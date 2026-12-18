@@ -16,7 +16,7 @@ Hiện app Android chỉ là bản thử (đo độ lệch với một metronome
 - **[Bạn]** Viết bằng Rust, dùng Leptos CSR, dùng lại `tapnotes-core`.
 - **[Đề xuất]** Giữ những gì `web/` đang có: danh sách bài, chỉnh BPM 40–200, đếm ngược 3-2-1, vẽ khuông nhạc hai tay, sáng nốt đang chạy.
 - **[Đề xuất]** Hai ô gõ, nửa màn hình trái là tay trái, nửa phải là tay phải, chấm riêng từng tay. Điện thoại cầm hai ngón cái hợp với cách này; trên máy tính có phím thay thế (ví dụ `F` và `J`).
-- **[Đề xuất]** Nút hiệu chỉnh độ trễ: gõ theo một chuỗi click, app lấy độ lệch trung vị làm độ trễ của máy và trừ đi khi chấm. Giá trị lưu theo máy.
+- **[Bạn]** Hiệu chỉnh độ trễ tự động. **[Đề xuất]** Mặc định app tự lấy độ trễ phát từ trình duyệt (`outputLatency` + `baseLatency`) và ghi "tự động (ước lượng)". Trình duyệt không biết độ trễ chạm và không báo đúng khi dùng tai nghe Bluetooth, nên vẫn có nút hiệu chỉnh tay (gõ theo một chuỗi click, lấy độ lệch trung vị) để thay thế giá trị tự động. Giá trị tay lưu theo máy.
 - **[Đề xuất]** Cài được như app (PWA) và chạy offline sau lần mở đầu.
 - **[Đề xuất]** Màn kết quả sau mỗi lần chạy: độ lệch trung bình mỗi tay, từng nốt sớm/trễ bao nhiêu ms, số nốt bị bỏ và số lần gõ thừa.
 
@@ -30,7 +30,7 @@ Hiện app Android chỉ là bản thử (đo độ lệch với một metronome
 
 ## Chống hiểu sai
 
-Số ms sai nhưng trông như thật là thất bại tệ nhất của app này. Vì vậy: nếu máy chưa hiệu chỉnh, màn kết quả phải ghi rõ "chưa hiệu chỉnh, số ms có thể lệch cả chục ms". Không bao giờ giấu điều đó.
+Số ms sai nhưng trông như thật là thất bại tệ nhất của app này. Vì vậy: nếu độ trễ chỉ là ước lượng tự động, màn kết quả ghi "độ trễ ước lượng"; nếu trình duyệt không báo gì (Safari) và chưa hiệu chỉnh tay, ghi rõ "chưa hiệu chỉnh, số ms có thể lệch cả chục ms". Không bao giờ giấu điều đó.
 
 ## Các cách làm đã cân nhắc
 
@@ -66,10 +66,12 @@ Lưu bài: **[Đề xuất]** dùng `localStorage` (bài chỉ vài KB, giới h
 - Màn chính **chỉ hiện nốt nhạc**. Nửa trái là tay trái, nửa phải là tay phải, ngăn giữa bằng một đường dọc màu đen. Màu cam và vàng trong hình chỉ để phân biệt khi vẽ, không phải màu giao diện.
 - Góc trên trái có nút ba gạch mở ngăn điều hướng, chứa BPM, chọn bài, thêm bài, hiệu chỉnh độ trễ và các thứ tương tự.
 - **[Đề xuất]** Hai nửa này chính là hai ô gõ, nên nốt nào ở nửa nào thì gõ ở nửa đó.
-- **[Đề xuất]** Port phần vẽ SVG từ `main.js` sang component Leptos, bỏ phần khuông 5 dòng kẻ và khoá nếu bạn chọn chỉ vẽ nốt (xem mục Còn mở).
+- **[Bạn]** Nốt vẽ trên một hàng ngang, không có dòng kẻ khuông, không có khoá. Chỉ thấy nhịp, không thấy cao độ. Cao độ vẫn có trong bài và vẫn được phát ra tiếng khi nghe thử.
+- **[Bạn]** Nút Chạy/Dừng nằm ngoài màn chính, cạnh nút ba gạch.
+- **[Đề xuất]** Port phần vẽ nốt, dấu lặng, dấu chấm, cờ, nốt chùm ba từ `main.js` sang component Leptos, bỏ phần dòng kẻ và khoá, cho mọi nốt cùng một độ cao.
 
 Trong ngăn điều hướng:
-- **BPM** 40–200, nút Chạy/Dừng, **bài**: bài có sẵn, bài đã nhập, "Thêm bài" (chọn file `.tapnotes`), xoá bài đã nhập. Lỗi file hiện đúng thông điệp tiếng Việt của `FileError`. Trùng tên thì đổi bằng `unique_name`.
+- **BPM** 40–200 và **bài**: bài có sẵn, bài đã nhập, "Thêm bài" (chọn file `.tapnotes`), xoá bài đã nhập. Lỗi file hiện đúng thông điệp tiếng Việt của `FileError`. Trùng tên thì đổi bằng `unique_name`.
 - **Hiệu chỉnh độ trễ**: hiện giá trị đã lưu, nút đặt lại.
 - Đếm ngược 3-2-1 và màn kết quả sau khi chạy hiện đè lên màn chính.
 
@@ -78,7 +80,7 @@ Trong ngăn điều hướng:
 - **Thời điểm gõ**: lấy `PointerEvent.timeStamp` (hoặc `KeyboardEvent.timeStamp`) lúc `pointerdown`, không lấy lúc xử lý. Ô gõ dùng `touch-action: none`. Hai ngón chạm cùng lúc vào hai ô là hai sự kiện `pointerdown` riêng (mỗi ngón một `pointerId`, mỗi sự kiện có `timeStamp` riêng), nên mỗi ô gắn handler `pointerdown` của riêng nó. Không dùng `click`.
 - **Quy về đồng hồ âm thanh**: dùng `AudioContext.getOutputTimestamp()` (cặp `contextTime`/`performanceTime`) để đổi mốc giờ của sự kiện sang giờ của `AudioContext`. Trừ độ trễ phát (`outputLatency` nếu máy báo, cộng độ trễ đã hiệu chỉnh). Đổi sang tick bằng `Transport` của `core`.
 - **Ghép gõ với nốt**: logic thuần, nằm trong `core` (module mới `core/src/tap.rs`), test bằng `cargo test`. Mỗi nốt (không tính dấu lặng) của một tay nhận lần gõ gần nhất của tay đó, mỗi lần gõ chỉ dùng một lần. Lần gõ không ghép được là gõ thừa; nốt không có lần gõ là bỏ. Độ lệch ms tính bằng `offset_to_grid_ms` / công thức tương đương, âm là sớm.
-- **Hiệu chỉnh**: chạy 8 click đều, người dùng gõ theo, lấy trung vị độ lệch làm bù trừ. Dùng chung đường quy đổi ở trên để số đo nhất quán.
+- **Hiệu chỉnh**: độ trễ dùng để trừ lấy theo thứ tự: giá trị hiệu chỉnh tay (nếu có), rồi giá trị tự động từ trình duyệt, rồi 0. Hiệu chỉnh tay chạy 8 click đều, người dùng gõ theo, lấy trung vị độ lệch. Dùng chung đường quy đổi ở trên để số đo nhất quán.
 
 ### Kiểm thử
 
@@ -93,11 +95,6 @@ Trong ngăn điều hướng:
 - Phím tắt gõ trên máy tính, kiểu hiển thị kết quả.
 - Icon và manifest PWA (có sẵn ảnh trong `docs/images/`), chiến lược cache của service worker (cache-first cho file build).
 - Phiên bản: Leptos **0.8.x** (bản ổn định mới nhất 0.8.23; 0.9 mới ở dạng rc nên không dùng), `trunk` 0.22. Xác nhận lại khi bắt đầu.
-
-## Còn mở, cần bạn quyết
-
-- Màn chính vẽ nốt có 5 dòng kẻ khuông (nốt cao thấp đúng cao độ) hay chỉ nốt trên một hàng ngang (chỉ thấy nhịp, không thấy cao độ)?
-- Nút Chạy/Dừng nằm trong ngăn điều hướng hay ra ngoài màn chính?
 
 ## Còn mở, cần bạn quyết sau (không chặn việc làm)
 
