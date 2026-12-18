@@ -5,10 +5,11 @@ use eframe::egui;
 use tapnotes_core::audio::Engine;
 use tapnotes_core::builtins;
 use tapnotes_core::clock::TICKS_PER_QUARTER;
-use tapnotes_core::file::unique_name;
+use tapnotes_core::file::{to_json, unique_name};
 use tapnotes_core::lesson::{Hand, Lesson, Pitch};
 use tapnotes_core::schedule::{Event, EventKind, Score};
 use tapnotes_core::store::{LessonId, Store};
+use tapnotes_core::timeline::fill_rests;
 
 use crate::edit::{self, Editor, Resize, Tool};
 use crate::{draw, staff};
@@ -49,6 +50,8 @@ impl OpenLesson {
 /// An action that waits for the user to answer a question.
 enum Pending {
     Switch(Source),
+    /// The window is closing with unsaved changes.
+    Close,
     Delete(LessonId, String),
     /// A new meter or bar count that drops notes.
     Resize(Lesson),
@@ -70,6 +73,20 @@ pub struct TapNotesApp {
     status: String,
     /// Sound of the note just placed; dropping it stops the sound.
     note_sound: Option<Engine>,
+    /// "Nghe thử": the engine and the lesson it plays, with rests filled in.
+    preview: Option<(Engine, Lesson)>,
+    /// Why the last save failed, shown next to the name.
+    name_error: Option<String>,
+    /// Set once the user agreed to close; the next close request goes through.
+    closing: bool,
+}
+
+/// An answer to a question with three buttons.
+#[derive(Clone, Copy, PartialEq)]
+enum Answer {
+    Yes,
+    No,
+    Cancel,
 }
 
 fn empty_lesson(name: String) -> Lesson {
@@ -92,6 +109,9 @@ impl TapNotesApp {
             dragging: None,
             status: String::new(),
             note_sound: None,
+            preview: None,
+            name_error: None,
+            closing: false,
         };
         app.refresh();
         app
@@ -141,6 +161,99 @@ impl TapNotesApp {
         };
         self.open = OpenLesson { source, lesson, dirty: source == Source::New };
         self.editor.selected = None;
+        self.preview = None;
+        self.name_error = None;
+    }
+
+    /// Saves the open lesson with rests filled in. False when it could not be saved.
+    fn save(&mut self) -> bool {
+        if self.open.read_only() {
+            return false;
+        }
+        let mut lesson = self.open.lesson.clone();
+        lesson.name = lesson.name.trim().to_string();
+        fill_rests(&mut lesson);
+        if self.builtins.iter().any(|b| b.name == lesson.name) {
+            self.name_error = Some("Trùng tên với một bài có sẵn".into());
+            return false;
+        }
+        let Ok(store) = &self.store else { return false };
+        match store.save(self.open.id(), &lesson) {
+            Ok(id) => {
+                applog!(info, DB, 8, "lesson saved", P2("name", &lesson.name), P2("id", id.0));
+                self.open = OpenLesson { source: Source::Saved(id), lesson, dirty: false };
+                self.name_error = None;
+                self.refresh();
+                true
+            }
+            Err(e) => {
+                applog!(warn, DB, 9, "lesson not saved", P2("name", &lesson.name), P2("error", e.to_string()));
+                self.name_error = Some(e.to_string());
+                false
+            }
+        }
+    }
+
+    /// Writes the open lesson to a `.tapnotes` file the user picks, saving it first.
+    fn export(&mut self) {
+        if self.open.dirty && !self.save() {
+            return;
+        }
+        let Some(path) = rfd::FileDialog::new()
+            .set_file_name(format!("{}.tapnotes", self.open.lesson.name))
+            .add_filter("Bài TapNotes", &["tapnotes"])
+            .save_file()
+        else {
+            return;
+        };
+        match std::fs::write(&path, to_json(&self.open.lesson)) {
+            Ok(()) => applog!(info, FILE, 1, "lesson exported", P2("path", path.display().to_string())),
+            Err(e) => {
+                applog!(error, FILE, 2, "cannot export", P2("path", path.display().to_string()), P2("error", e.to_string()));
+                self.error = Some(format!("Không ghi được file: {e}"));
+            }
+        }
+    }
+
+    fn toggle_preview(&mut self) {
+        if self.preview.take().is_some() {
+            return;
+        }
+        let mut lesson = self.open.lesson.clone();
+        fill_rests(&mut lesson);
+        let score = Score::from_lesson(&lesson, true);
+        match Engine::start(score, lesson.tempo as f64, 0.2) {
+            Ok(engine) => self.preview = Some((engine, lesson)),
+            Err(e) => {
+                applog!(error, AUD, 2, "cannot start preview", P2("error", e.to_string()));
+                self.error = Some(format!("Không phát được âm thanh: {e}"));
+            }
+        }
+    }
+
+    /// Ends a finished or failed preview; returns the elements sounding now.
+    fn preview_marks(&mut self) -> Vec<(Hand, usize)> {
+        let Some((engine, lesson)) = &self.preview else { return vec![] };
+        if engine.failed() {
+            applog!(error, AUD, 3, "audio output failed during preview");
+            self.error = Some("Âm thanh bị lỗi, đã dừng nghe thử".into());
+            self.preview = None;
+            return vec![];
+        }
+        if engine.finished() {
+            self.preview = None;
+            return vec![];
+        }
+        let tick = engine.now_tick();
+        let mut on = Vec::new();
+        for hand in [Hand::Right, Hand::Left] {
+            for (i, el) in staff::elements(lesson.hand(hand)).iter().enumerate() {
+                if el.pitch.is_some() && (el.tick as f64) <= tick && tick < (el.tick + el.ticks) as f64 {
+                    on.push((hand, i));
+                }
+            }
+        }
+        on
     }
 
     /// Plays one note for 0.4 s.
@@ -205,6 +318,19 @@ impl TapNotesApp {
                     self.edited();
                 }
             });
+            let play = if self.preview.is_some() { "■ Dừng" } else { "▶ Nghe thử" };
+            if ui.button(play).clicked() {
+                self.toggle_preview();
+            }
+            if ui.add_enabled(!ro && self.store.is_ok(), egui::Button::new("Lưu")).on_hover_text("Ctrl+S").clicked() {
+                self.save();
+            }
+            if ui.button("Xuất bài").clicked() {
+                self.export();
+            }
+            if let Some(e) = &self.name_error {
+                ui.colored_label(egui::Color32::RED, e);
+            }
         });
     }
 
@@ -457,56 +583,58 @@ impl TapNotesApp {
         }
 
         marks.highlight.extend(self.editor.selected);
+        marks.highlight.extend(self.preview_marks());
+        if self.preview.is_some() {
+            ui.ctx().request_repaint();
+        }
         draw::draw(ui.painter(), &self.open.lesson, &lay, &marks);
     }
 
     fn dialogs(&mut self, ctx: &egui::Context) {
         let Some(pending) = &self.pending else { return };
+        let (text, yes, no) = match pending {
+            Pending::Switch(_) | Pending::Close => ("Bài đang mở có thay đổi chưa lưu.".to_string(), "Lưu", Some("Không lưu")),
+            Pending::Delete(_, name) => (format!("Xóa bài «{name}»? Không thể hoàn tác."), "Xóa", None),
+            Pending::Resize(_) => ("Một số nốt sẽ bị xóa. Tiếp tục?".to_string(), "Tiếp tục", None),
+        };
         let mut answer = None;
-        egui::Modal::new(egui::Id::unique("confirm")).show(ctx, |ui| match pending {
-            Pending::Resize(_) => {
-                ui.label("Một số nốt sẽ bị xóa. Tiếp tục?");
-                ui.horizontal(|ui| {
-                    if ui.button("Tiếp tục").clicked() {
-                        answer = Some(true);
-                    }
-                    if ui.button("Hủy").clicked() {
-                        answer = Some(false);
-                    }
-                });
-            }
-            Pending::Switch(_) => {
-                ui.label("Bài đang mở có thay đổi chưa lưu.");
-                ui.horizontal(|ui| {
-                    if ui.button("Bỏ thay đổi").clicked() {
-                        answer = Some(true);
-                    }
-                    if ui.button("Hủy").clicked() {
-                        answer = Some(false);
-                    }
-                });
-            }
-            Pending::Delete(_, name) => {
-                ui.label(format!("Xóa bài «{name}»? Không thể hoàn tác."));
-                ui.horizontal(|ui| {
-                    if ui.button("Xóa").clicked() {
-                        answer = Some(true);
-                    }
-                    if ui.button("Hủy").clicked() {
-                        answer = Some(false);
-                    }
-                });
-            }
+        egui::Modal::new(egui::Id::unique("confirm")).show(ctx, |ui| {
+            ui.label(text);
+            ui.horizontal(|ui| {
+                if ui.button(yes).clicked() {
+                    answer = Some(Answer::Yes);
+                }
+                if let Some(no) = no
+                    && ui.button(no).clicked()
+                {
+                    answer = Some(Answer::No);
+                }
+                if ui.button("Hủy").clicked() {
+                    answer = Some(Answer::Cancel);
+                }
+            });
         });
-        let Some(yes) = answer else { return };
-        match self.pending.take() {
-            Some(Pending::Switch(s)) if yes => self.open_now(s),
-            Some(Pending::Delete(id, _)) if yes => self.delete_now(id),
-            Some(Pending::Resize(l)) if yes => {
+        let Some(answer) = answer else { return };
+        let Some(pending) = self.pending.take() else { return };
+        if answer == Answer::Cancel {
+            return;
+        }
+        // "Lưu" first saves; a failed save keeps the question's action from running.
+        let unsaved = matches!(pending, Pending::Switch(_) | Pending::Close);
+        if unsaved && answer == Answer::Yes && !self.save() {
+            return;
+        }
+        match pending {
+            Pending::Switch(s) => self.open_now(s),
+            Pending::Close => {
+                self.closing = true;
+                ctx.send_viewport_cmd(egui::ViewportCommand::Close);
+            }
+            Pending::Delete(id, _) => self.delete_now(id),
+            Pending::Resize(l) => {
                 self.open.lesson = l;
                 self.edited();
             }
-            _ => {}
         }
     }
 }
@@ -514,6 +642,13 @@ impl TapNotesApp {
 impl eframe::App for TapNotesApp {
     fn ui(&mut self, ui: &mut egui::Ui, _frame: &mut eframe::Frame) {
         let ctx = ui.ctx().clone();
+        if ctx.input(|i| i.viewport().close_requested()) && self.open.dirty && !self.closing {
+            ctx.send_viewport_cmd(egui::ViewportCommand::CancelClose);
+            self.pending = Some(Pending::Close);
+        }
+        if ctx.input_mut(|i| i.consume_key(egui::Modifiers::COMMAND, egui::Key::S)) {
+            self.save();
+        }
         if let Err(e) = &self.store {
             let msg = format!("Không mở được dữ liệu: {e}. Vẫn xem được bài có sẵn.");
             egui::Panel::top("db-error").show(ui, |ui| ui.colored_label(egui::Color32::RED, msg));

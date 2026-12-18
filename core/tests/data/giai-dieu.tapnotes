@@ -1,0 +1,182 @@
+{
+  "format": "tapnotes",
+  "version": 1,
+  "lesson": {
+    "name": "Giai điệu đầu tiên",
+    "beats": 4,
+    "bars": 4,
+    "tempo": 80,
+    "left": [
+      {
+        "single": {
+          "dur": "half",
+          "elem": {
+            "note": {
+              "step": "G",
+              "octave": 2,
+              "alter": 0
+            }
+          }
+        }
+      },
+      {
+        "single": {
+          "dur": "half",
+          "elem": {
+            "note": {
+              "step": "B",
+              "octave": 2,
+              "alter": 0
+            }
+          }
+        }
+      },
+      {
+        "single": {
+          "dur": "half",
+          "elem": {
+            "note": {
+              "step": "G",
+              "octave": 2,
+              "alter": 0
+            }
+          }
+        }
+      },
+      {
+        "single": {
+          "dur": "half",
+          "elem": {
+            "note": {
+              "step": "B",
+              "octave": 2,
+              "alter": 0
+            }
+          }
+        }
+      },
+      {
+        "single": {
+          "dur": "whole",
+          "elem": "rest"
+        }
+      },
+      {
+        "single": {
+          "dur": "whole",
+          "elem": "rest"
+        }
+      }
+    ],
+    "right": [
+      {
+        "single": {
+          "dur": "quarter",
+          "elem": {
+            "note": {
+              "step": "C",
+              "octave": 4,
+              "alter": 0
+            }
+          }
+        }
+      },
+      {
+        "single": {
+          "dur": "quarter",
+          "elem": {
+            "note": {
+              "step": "G",
+              "octave": 4,
+              "alter": 0
+            }
+          }
+        }
+      },
+      {
+        "single": {
+          "dur": "quarter",
+          "elem": {
+            "note": {
+              "step": "A",
+              "octave": 4,
+              "alter": 1
+            }
+          }
+        }
+      },
+      {
+        "single": {
+          "dur": "quarter",
+          "elem": {
+            "note": {
+              "step": "A",
+              "octave": 4,
+              "alter": 0
+            }
+          }
+        }
+      },
+      {
+        "single": {
+          "dur": "quarter",
+          "elem": {
+            "note": {
+              "step": "G",
+              "octave": 4,
+              "alter": 0
+            }
+          }
+        }
+      },
+      {
+        "single": {
+          "dur": "quarter",
+          "elem": {
+            "note": {
+              "step": "E",
+              "octave": 4,
+              "alter": 0
+            }
+          }
+        }
+      },
+      {
+        "single": {
+          "dur": "quarter",
+          "elem": {
+            "note": {
+              "step": "D",
+              "octave": 4,
+              "alter": 0
+            }
+          }
+        }
+      },
+      {
+        "single": {
+          "dur": "quarter",
+          "elem": {
+            "note": {
+              "step": "C",
+              "octave": 4,
+              "alter": 0
+            }
+          }
+        }
+      },
+      {
+        "single": {
+          "dur": "whole",
+          "elem": "rest"
+        }
+      },
+      {
+        "single": {
+          "dur": "whole",
+          "elem": "rest"
+        }
+      }
+    ]
+  }
+}
