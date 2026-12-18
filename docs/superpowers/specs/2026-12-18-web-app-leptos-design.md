@@ -14,11 +14,11 @@ Hiện app Android chỉ là bản thử (đo độ lệch với một metronome
 - **[Bạn]** Nhập bài từ file `.tapnotes` (do app desktop xuất) ngay trong trình duyệt. Bài lưu trên máy đang dùng.
 - **[Bạn]** Chấm độ lệch từng lần gõ bằng ms (sớm hay trễ).
 - **[Bạn]** Viết bằng Rust, dùng Leptos CSR, dùng lại `tapnotes-core`.
-- **[Đề xuất]** Giữ những gì `web/` đang có: danh sách bài, chỉnh BPM 40–200, đếm ngược 3-2-1, vẽ khuông nhạc hai tay, sáng nốt đang chạy.
+- **[Đề xuất]** Giữ những gì `web/` đang có: danh sách bài, chỉnh BPM 40–200, đếm ngược 3-2-1, vẽ nốt hai tay (không khuông), sáng nốt đang chạy.
 - **[Đề xuất]** Hai ô gõ, nửa màn hình trái là tay trái, nửa phải là tay phải, chấm riêng từng tay. Điện thoại cầm hai ngón cái hợp với cách này; trên máy tính có phím thay thế (ví dụ `F` và `J`).
 - **[Bạn]** Hiệu chỉnh độ trễ tự động. **[Đề xuất]** Mặc định app tự lấy độ trễ phát từ trình duyệt (`outputLatency` + `baseLatency`) và ghi "tự động (ước lượng)". Trình duyệt không biết độ trễ chạm và không báo đúng khi dùng tai nghe Bluetooth, nên vẫn có nút hiệu chỉnh tay (gõ theo một chuỗi click, lấy độ lệch trung vị) để thay thế giá trị tự động. Giá trị tay lưu theo máy.
-- **[Đề xuất]** Cài được như app (PWA) và chạy offline sau lần mở đầu.
-- **[Đề xuất]** Màn kết quả sau mỗi lần chạy: độ lệch trung bình mỗi tay, từng nốt sớm/trễ bao nhiêu ms, số nốt bị bỏ và số lần gõ thừa.
+- **[Đề xuất]** Cài được như app (PWA) và chạy offline sau lần mở đầu. => đồng ý
+- **[Đề xuất]** Màn kết quả sau mỗi lần chạy: độ lệch trung bình mỗi tay, từng nốt sớm/trễ bao nhiêu ms, số nốt bị bỏ và số lần gõ thừa. => đồng ý
 
 ## Không làm
 
@@ -46,8 +46,8 @@ Lưu bài: **[Đề xuất]** dùng `localStorage` (bài chỉ vài KB, giới h
 ### Cấu trúc
 
 - `web/` thành crate Leptos CSR (`cdylib` + `index.html` cho `trunk`). Phụ thuộc `tapnotes-core` với `default-features = false`, giống hiện tại. `web/main.js` và cầu JSON (`lessons()`, `render()` qua wasm-bindgen) bị thay bằng component Rust. `web/style.css` giữ lại và chỉnh nếu cần.
-- **[Đề xuất]** `scripts/build-web.ps1` đổi sang gọi `trunk serve` / `trunk build --release`. README cập nhật.
-- **[Đề xuất]** Xoá `server/` (chỉ là trang "Hello", web đã là tĩnh) và bỏ khỏi workspace.
+- **[Đề xuất]** `scripts/build-web.ps1` đổi sang gọi `trunk serve` / `trunk build --release`. README cập nhật. => đồng ý
+- **[Đề xuất]** Xoá `server/` (chỉ là trang "Hello", web đã là tĩnh) và bỏ khỏi workspace. => đồng ý
 - Phần dựng âm thanh cả bài thành mẫu (`render`) chuyển nguyên vào crate `web` như hiện tại.
 
 ### Màn hình
@@ -65,14 +65,15 @@ Lưu bài: **[Đề xuất]** dùng `localStorage` (bài chỉ vài KB, giới h
 
 - Màn chính **chỉ hiện nốt nhạc**. Nửa trái là tay trái, nửa phải là tay phải, ngăn giữa bằng một đường dọc màu đen. Màu cam và vàng trong hình chỉ để phân biệt khi vẽ, không phải màu giao diện.
 - Góc trên trái có nút ba gạch mở ngăn điều hướng, chứa BPM, chọn bài, thêm bài, hiệu chỉnh độ trễ và các thứ tương tự.
-- **[Đề xuất]** Hai nửa này chính là hai ô gõ, nên nốt nào ở nửa nào thì gõ ở nửa đó.
+- **[Đề xuất]** Hai nửa này chính là hai ô gõ, nên nốt nào ở nửa nào thì gõ ở nửa đó. => đồng ý
 - **[Bạn]** Nốt vẽ trên một hàng ngang, không có dòng kẻ khuông, không có khoá. Chỉ thấy nhịp, không thấy cao độ. Cao độ vẫn có trong bài và vẫn được phát ra tiếng khi nghe thử.
 - **[Bạn]** Nút Chạy/Dừng nằm ngoài màn chính, cạnh nút ba gạch.
-- **[Đề xuất]** Port phần vẽ nốt, dấu lặng, dấu chấm, cờ, nốt chùm ba từ `main.js` sang component Leptos, bỏ phần dòng kẻ và khoá, cho mọi nốt cùng một độ cao.
+- **[Đề xuất]** Port phần vẽ nốt, dấu lặng, dấu chấm, cờ, nốt chùm ba từ `main.js` sang component Leptos, bỏ phần dòng kẻ và khoá, cho mọi nốt cùng một độ cao. => đồng ý
 
 Trong ngăn điều hướng:
-- **BPM** 40–200 và **bài**: bài có sẵn, bài đã nhập, "Thêm bài" (chọn file `.tapnotes`), xoá bài đã nhập. Lỗi file hiện đúng thông điệp tiếng Việt của `FileError`. Trùng tên thì đổi bằng `unique_name`.
-- **Hiệu chỉnh độ trễ**: hiện giá trị đã lưu, nút đặt lại.
+- **BPM** 40–200: **[Bạn]** nút cộng/trừ theo bước 10 (40 → 50 → 60…) và ô nhập tay. **[Đề xuất]** ô nhập tay nhận mọi số nguyên trong 40–200 (ví dụ 85); ngoài khoảng thì kẹp về 40 hoặc 200 (`clamp_bpm` của `core`). Nút cộng/trừ từ 85 nhảy tới 90, 80 (làm tròn tới bội của 10).
+- **Bài**: bài có sẵn, bài đã nhập, "Thêm bài" (chọn file `.tapnotes`), xoá bài đã nhập. Lỗi file hiện đúng thông điệp tiếng Việt của `FileError`. Trùng tên thì đổi bằng `unique_name`. => BPM theo bước nhảy 10, nhảy từ 40 -> 50, cho nút cộng trừ và nhập tay 
+- **Hiệu chỉnh độ trễ**: hiện giá trị đã lưu, nút đặt lại, nút "Hiệu chỉnh tay". Bấm nút thì ngăn đóng lại và hiện một lớp phủ trên màn chính (cùng cơ chế với đếm ngược và kết quả): "Gõ theo tiếng click", 8 click đều, gõ vào nửa nào cũng được. Xong hiện "Độ trễ: X ms" với nút Lưu/Huỷ. **Không có màn hình riêng.**
 - Đếm ngược 3-2-1 và màn kết quả sau khi chạy hiện đè lên màn chính.
 
 ### Chấm điểm
