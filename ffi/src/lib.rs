@@ -11,13 +11,13 @@ uniffi::setup_scaffolding!();
 
 #[derive(Debug, uniffi::Error)]
 pub enum FfiError {
-    Audio { message: String },
+    Audio { reason: String },
 }
 
 impl fmt::Display for FfiError {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         match self {
-            FfiError::Audio { message } => write!(f, "{message}"),
+            FfiError::Audio { reason } => write!(f, "{reason}"),
         }
     }
 }
@@ -44,7 +44,7 @@ impl Metronome {
         // Close the old stream before opening a new one.
         *slot = None;
         let engine = Engine::start(bpm).map_err(|e| FfiError::Audio {
-            message: e.to_string(),
+            reason: e.to_string(),
         })?;
         *slot = Some(engine);
         Ok(())
