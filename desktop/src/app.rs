@@ -2,12 +2,19 @@
 
 use applog::applog;
 use eframe::egui;
+use tapnotes_core::audio::Engine;
 use tapnotes_core::builtins;
+use tapnotes_core::clock::TICKS_PER_QUARTER;
 use tapnotes_core::file::unique_name;
-use tapnotes_core::lesson::Lesson;
+use tapnotes_core::lesson::{Hand, Lesson, Pitch};
+use tapnotes_core::schedule::{Event, EventKind, Score};
 use tapnotes_core::store::{LessonId, Store};
 
+use crate::edit::{self, Editor, Resize, Tool};
 use crate::{draw, staff};
+
+/// Pixels from a notehead's centre that still select it.
+const HIT_RADIUS: f32 = 8.0;
 
 /// Font family that holds the music symbols (Segoe UI Symbol).
 pub const MUSIC_FONT: &str = "music";
@@ -43,6 +50,8 @@ impl OpenLesson {
 enum Pending {
     Switch(Source),
     Delete(LessonId, String),
+    /// A new meter or bar count that drops notes.
+    Resize(Lesson),
 }
 
 pub struct TapNotesApp {
@@ -53,6 +62,14 @@ pub struct TapNotesApp {
     pending: Option<Pending>,
     /// Last error shown in the red strip.
     error: Option<String>,
+    editor: Editor,
+    /// The hand the mouse was last over: tools apply to it.
+    active_hand: Hand,
+    /// The element being dragged up or down.
+    dragging: Option<(Hand, usize)>,
+    status: String,
+    /// Sound of the note just placed; dropping it stops the sound.
+    note_sound: Option<Engine>,
 }
 
 fn empty_lesson(name: String) -> Lesson {
@@ -63,7 +80,19 @@ impl TapNotesApp {
     pub fn new(store: Result<Store, String>) -> Self {
         let builtins = builtins::all();
         let open = OpenLesson { source: Source::Builtin(0), lesson: builtins[0].clone(), dirty: false };
-        let mut app = TapNotesApp { store, builtins, saved: vec![], open, pending: None, error: None };
+        let mut app = TapNotesApp {
+            store,
+            builtins,
+            saved: vec![],
+            open,
+            pending: None,
+            error: None,
+            editor: Editor::default(),
+            active_hand: Hand::Right,
+            dragging: None,
+            status: String::new(),
+            note_sound: None,
+        };
         app.refresh();
         app
     }
@@ -111,6 +140,149 @@ impl TapNotesApp {
             }
         };
         self.open = OpenLesson { source, lesson, dirty: source == Source::New };
+        self.editor.selected = None;
+    }
+
+    /// Plays one note for 0.4 s.
+    fn play_note(&mut self, pitch: Pitch) {
+        self.note_sound = None;
+        let score = Score {
+            events: vec![Event { tick: 0, kind: EventKind::Note { freq: pitch.freq(), ticks: TICKS_PER_QUARTER } }],
+            length_ticks: TICKS_PER_QUARTER,
+            looped: false,
+        };
+        match Engine::start(score, 150.0, 0.05) {
+            Ok(engine) => self.note_sound = Some(engine),
+            Err(e) => {
+                applog!(error, AUD, 1, "cannot play note", P2("error", e.to_string()));
+                self.error = Some(format!("Không phát được âm thanh: {e}"));
+            }
+        }
+    }
+
+    fn edited(&mut self) {
+        self.open.dirty = true;
+    }
+
+    fn apply_resize(&mut self, beats: u8, bars: u8) {
+        match edit::resize(&self.open.lesson, beats, bars) {
+            Resize::Same(l) => {
+                self.open.lesson = l;
+                self.edited();
+            }
+            Resize::NeedsConfirm(l) => self.pending = Some(Pending::Resize(l)),
+        }
+        self.editor.selected = None;
+    }
+
+    /// Name, meter, bars and tempo.
+    fn header(&mut self, ui: &mut egui::Ui) {
+        let ro = self.open.read_only();
+        ui.horizontal(|ui| {
+            let name = egui::TextEdit::singleline(&mut self.open.lesson.name).desired_width(260.0);
+            if ui.add_enabled(!ro, name).changed() {
+                self.edited();
+            }
+            ui.add_enabled_ui(!ro, |ui| {
+                let (beats, bars) = (self.open.lesson.beats, self.open.lesson.bars);
+                let mut new_beats = beats;
+                egui::ComboBox::from_id_salt("meter").selected_text(format!("{beats}/4")).width(60.0).show_ui(ui, |ui| {
+                    for b in [2, 3, 4] {
+                        ui.selectable_value(&mut new_beats, b, format!("{b}/4"));
+                    }
+                });
+                let mut new_bars = bars;
+                egui::ComboBox::from_id_salt("bars").selected_text(format!("{bars} ô")).width(60.0).show_ui(ui, |ui| {
+                    for n in 1..=tapnotes_core::lesson::MAX_BARS {
+                        ui.selectable_value(&mut new_bars, n, format!("{n} ô"));
+                    }
+                });
+                if (new_beats, new_bars) != (beats, bars) {
+                    self.apply_resize(new_beats, new_bars);
+                }
+                let tempo = egui::DragValue::new(&mut self.open.lesson.tempo).range(40..=200).suffix(" BPM");
+                if ui.add(tempo).changed() {
+                    self.edited();
+                }
+            });
+        });
+    }
+
+    /// Note values, rest, accidentals, triplet, delete.
+    fn toolbar(&mut self, ui: &mut egui::Ui) {
+        let ro = self.open.read_only();
+        let hand = self.selected_hand().unwrap_or(self.active_hand);
+        ui.add_enabled_ui(!ro, |ui| {
+            ui.horizontal(|ui| {
+                for (tool, label) in [
+                    (Tool::Whole, "Tròn"),
+                    (Tool::Half, "Trắng"),
+                    (Tool::Quarter, "Đen"),
+                    (Tool::Eighth, "Móc đơn"),
+                    (Tool::Sixteenth, "Móc kép"),
+                ] {
+                    let fits = Editor { tool, ..self.editor }.can_add(&self.open.lesson, hand);
+                    let b = egui::Button::selectable(self.editor.tool == tool, label);
+                    if ui.add_enabled(fits, b).clicked() {
+                        self.editor.tool = tool;
+                    }
+                }
+                let dot = egui::Button::selectable(self.editor.dotted, " · ").min_size(egui::vec2(28.0, 0.0));
+                if ui.add(dot).on_hover_text("Chấm dôi").clicked() {
+                    self.editor.dotted = !self.editor.dotted;
+                }
+                ui.separator();
+                let rest = egui::Button::selectable(self.editor.rest_mode, "Dấu lặng");
+                if ui.add(rest).clicked() {
+                    match self.editor.selected {
+                        Some(at) => {
+                            edit::toggle_rest(&mut self.open.lesson, at);
+                            self.edited();
+                        }
+                        None => self.editor.rest_mode = !self.editor.rest_mode,
+                    }
+                }
+                ui.separator();
+                let note = self.editor.selected.filter(|&at| edit::pitch_at(&self.open.lesson, at).is_some());
+                for (alter, label, tip) in [(1, "♯", "Thăng"), (-1, "♭", "Giáng"), (0, "♮", "Bình")] {
+                    let b = egui::Button::new(egui::RichText::new(label).size(18.0));
+                    if ui.add_enabled(note.is_some(), b).on_hover_text(tip).clicked()
+                        && let Some(at) = note
+                    {
+                        edit::set_alter(&mut self.open.lesson, at, alter);
+                        self.edited();
+                        if let Some(p) = edit::pitch_at(&self.open.lesson, at) {
+                            self.play_note(p);
+                        }
+                    }
+                }
+                ui.separator();
+                let fits = Editor { tool: Tool::Triplet, ..self.editor }.can_add(&self.open.lesson, hand);
+                let b = egui::Button::selectable(self.editor.tool == Tool::Triplet, "Chùm ba");
+                if ui.add_enabled(fits, b).clicked() {
+                    self.editor.tool = Tool::Triplet;
+                }
+                ui.separator();
+                let has = !self.open.lesson.hand(hand).is_empty();
+                if ui.add_enabled(has, egui::Button::new("Xóa nốt cuối")).clicked() {
+                    edit::delete_last(&mut self.open.lesson, hand);
+                    self.editor.selected = None;
+                    self.edited();
+                }
+            });
+        });
+    }
+
+    fn selected_hand(&self) -> Option<Hand> {
+        self.editor.selected.map(|(h, _)| h)
+    }
+
+    /// "Tay phải · Ô 1 · Phách 3 · Sol4" for a tick of a hand.
+    fn describe(&self, hand: Hand, tick: u32, pitch: Option<Pitch>) -> String {
+        let bar = self.open.lesson.bar_ticks();
+        let hand = if hand == Hand::Right { "Tay phải" } else { "Tay trái" };
+        let name = pitch.map_or("Dấu lặng".to_string(), |p| p.name_vi());
+        format!("{hand} · Ô {} · Phách {} · {name}", tick / bar + 1, tick % bar / TICKS_PER_QUARTER + 1)
     }
 
     /// Saves a copy of the open lesson under a free name and opens it.
@@ -195,15 +367,114 @@ impl TapNotesApp {
         let width = ui.available_width();
         let probe = draw::layout_for(egui::Rect::from_min_size(ui.cursor().min, egui::vec2(width, 0.0)), lesson.bars);
         let height = draw::rows(&probe, lesson.bars) as f32 * staff::SYSTEM_HEIGHT + 20.0;
-        let (rect, _response) = ui.allocate_exact_size(egui::vec2(width, height), egui::Sense::click_and_drag());
+        let (rect, response) = ui.allocate_exact_size(egui::vec2(width, height), egui::Sense::click_and_drag());
         let lay = draw::layout_for(rect, lesson.bars);
-        draw::draw(ui.painter(), lesson, &lay, &draw::Marks::default());
+        let editable = !self.open.read_only();
+        let heads = draw::heads(lesson, &lay);
+        // A click can arrive in the same frame the pointer jumps in, before any hover.
+        let pointer = response.hover_pos().or(response.interact_pointer_pos());
+        let head_at = |pos: egui::Pos2| {
+            heads.iter().find(|(_, _, c)| c.distance(pos) <= HIT_RADIUS).map(|&(h, i, _)| (h, i))
+        };
+        let mut marks = draw::Marks::default();
+
+        if let Some(pos) = pointer
+            && let Some((row, hand, offset)) = lay.pick(pos.y)
+            && row < draw::rows(&lay, lesson.bars)
+        {
+            self.active_hand = hand;
+            let diatonic = staff::clamp_to_range(hand, staff::diatonic_at(hand, offset));
+            let next: u32 = lesson.hand(hand).iter().map(|i| i.ticks()).sum();
+            if let Some(at) = head_at(pos) {
+                let el = staff::elements(lesson.hand(at.0))[at.1];
+                self.status = self.describe(at.0, el.tick, el.pitch);
+            } else if editable && self.editor.can_add(lesson, hand) {
+                let pitch = (!self.editor.rest_mode).then(|| Pitch::from_diatonic(diatonic, 0));
+                self.status = self.describe(hand, next, pitch);
+                marks.ghost = Some(draw::Ghost {
+                    hand,
+                    tick: next,
+                    offset: staff::step_offset(hand, diatonic),
+                    rest: self.editor.rest_mode,
+                });
+            }
+        }
+
+        // Dragging a note up or down changes its step.
+        if editable && response.drag_started() {
+            self.dragging = response.interact_pointer_pos().and_then(head_at);
+            self.editor.selected = self.dragging.or(self.editor.selected);
+        }
+        if let (Some(at), Some(pos)) = (self.dragging, response.interact_pointer_pos())
+            && response.dragged()
+        {
+            let base = lay.staff_bottom(0, at.0);
+            let el = staff::elements(self.open.lesson.hand(at.0))[at.1];
+            let (row, _) = lay.x_of(el.tick, self.open.lesson.bar_ticks());
+            let offset = ((base + row as f32 * staff::SYSTEM_HEIGHT - pos.y) / (staff::LINE_GAP / 2.0)).round() as i32;
+            let before = edit::pitch_at(&self.open.lesson, at);
+            edit::set_pitch(&mut self.open.lesson, at, staff::diatonic_at(at.0, offset));
+            let after = edit::pitch_at(&self.open.lesson, at);
+            if before != after {
+                self.edited();
+                self.status = self.describe(at.0, el.tick, after);
+            }
+        }
+        if response.drag_stopped()
+            && let Some(at) = self.dragging.take()
+            && let Some(p) = edit::pitch_at(&self.open.lesson, at)
+        {
+            self.play_note(p);
+        }
+
+        if response.clicked()
+            && let Some(pos) = response.interact_pointer_pos()
+        {
+            if let Some(at) = head_at(pos) {
+                // Always select: a short drag also ends in a click.
+                self.editor.selected = Some(at);
+            } else if let Some(ghost) = marks.ghost {
+                let diatonic = staff::diatonic_at(ghost.hand, ghost.offset);
+                let played = self.editor.add(&mut self.open.lesson, ghost.hand, diatonic);
+                self.edited();
+                if let Some(p) = played {
+                    self.play_note(p);
+                }
+            } else {
+                self.editor.selected = None;
+            }
+        }
+
+        if editable {
+            let can_grow = self.open.lesson.bars < tapnotes_core::lesson::MAX_BARS;
+            response.context_menu(|ui| {
+                if ui.add_enabled(can_grow, egui::Button::new("Thêm ô nhịp")).clicked() {
+                    edit::add_bar(&mut self.open.lesson);
+                    self.open.dirty = true;
+                    ui.close();
+                }
+            });
+        }
+
+        marks.highlight.extend(self.editor.selected);
+        draw::draw(ui.painter(), &self.open.lesson, &lay, &marks);
     }
 
     fn dialogs(&mut self, ctx: &egui::Context) {
         let Some(pending) = &self.pending else { return };
         let mut answer = None;
         egui::Modal::new(egui::Id::unique("confirm")).show(ctx, |ui| match pending {
+            Pending::Resize(_) => {
+                ui.label("Một số nốt sẽ bị xóa. Tiếp tục?");
+                ui.horizontal(|ui| {
+                    if ui.button("Tiếp tục").clicked() {
+                        answer = Some(true);
+                    }
+                    if ui.button("Hủy").clicked() {
+                        answer = Some(false);
+                    }
+                });
+            }
             Pending::Switch(_) => {
                 ui.label("Bài đang mở có thay đổi chưa lưu.");
                 ui.horizontal(|ui| {
@@ -231,6 +502,10 @@ impl TapNotesApp {
         match self.pending.take() {
             Some(Pending::Switch(s)) if yes => self.open_now(s),
             Some(Pending::Delete(id, _)) if yes => self.delete_now(id),
+            Some(Pending::Resize(l)) if yes => {
+                self.open.lesson = l;
+                self.edited();
+            }
             _ => {}
         }
     }
@@ -254,8 +529,11 @@ impl eframe::App for TapNotesApp {
             });
         }
         egui::Panel::left("lessons").default_size(260.0).show(ui, |ui| self.lesson_list(ui));
+        egui::Panel::bottom("status").show(ui, |ui| ui.label(&self.status));
         egui::CentralPanel::default_margins().show(ui, |ui| {
-            ui.heading(&self.open.lesson.name);
+            self.header(ui);
+            ui.add_space(4.0);
+            self.toolbar(ui);
             if self.open.read_only() {
                 ui.label("Bài có sẵn: chỉ xem. Bấm «Sao chép để sửa» để soạn.");
             }
