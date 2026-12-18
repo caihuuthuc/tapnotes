@@ -7,6 +7,8 @@ use tapnotes_core::file::unique_name;
 use tapnotes_core::lesson::Lesson;
 use tapnotes_core::store::{LessonId, Store};
 
+use crate::{draw, staff};
+
 /// Font family that holds the music symbols (Segoe UI Symbol).
 pub const MUSIC_FONT: &str = "music";
 
@@ -188,6 +190,16 @@ impl TapNotesApp {
         });
     }
 
+    fn staff(&mut self, ui: &mut egui::Ui) {
+        let lesson = &self.open.lesson;
+        let width = ui.available_width();
+        let probe = draw::layout_for(egui::Rect::from_min_size(ui.cursor().min, egui::vec2(width, 0.0)), lesson.bars);
+        let height = draw::rows(&probe, lesson.bars) as f32 * staff::SYSTEM_HEIGHT + 20.0;
+        let (rect, _response) = ui.allocate_exact_size(egui::vec2(width, height), egui::Sense::click_and_drag());
+        let lay = draw::layout_for(rect, lesson.bars);
+        draw::draw(ui.painter(), lesson, &lay, &draw::Marks::default());
+    }
+
     fn dialogs(&mut self, ctx: &egui::Context) {
         let Some(pending) = &self.pending else { return };
         let mut answer = None;
@@ -247,6 +259,7 @@ impl eframe::App for TapNotesApp {
             if self.open.read_only() {
                 ui.label("Bài có sẵn: chỉ xem. Bấm «Sao chép để sửa» để soạn.");
             }
+            egui::ScrollArea::vertical().auto_shrink(false).show(ui, |ui| self.staff(ui));
         });
         self.dialogs(&ctx);
     }

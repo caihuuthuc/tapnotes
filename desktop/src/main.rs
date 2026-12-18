@@ -3,6 +3,8 @@
 #![cfg_attr(not(debug_assertions), windows_subsystem = "windows")]
 
 mod app;
+mod draw;
+mod staff;
 
 use std::path::PathBuf;
 
