@@ -1,0 +1,17 @@
+[package]
+name = "tapnotes-ffi"
+version = "0.1.0"
+edition = "2024"
+publish = false
+
+[lib]
+crate-type = ["cdylib", "lib"]
+name = "tapnotes_ffi"
+
+[[bin]]
+name = "uniffi-bindgen"
+path = "src/bin/uniffi-bindgen.rs"
+
+[dependencies]
+tapnotes-core = { path = "../core" }
+uniffi = { version = "0.33", features = ["cli"] }
