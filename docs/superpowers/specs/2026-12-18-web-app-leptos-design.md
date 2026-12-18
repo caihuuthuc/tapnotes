@@ -52,11 +52,26 @@ Lưu bài: **[Đề xuất]** dùng `localStorage` (bài chỉ vài KB, giới h
 
 ### Màn hình
 
-Giữ ba tab như bản hiện có.
+**[Bạn]** Một màn hình chính, theo hình vẽ tay của bạn (màn nằm ngang):
 
-- **Tập**: khuông nhạc hai tay (port phần vẽ SVG từ `main.js` sang component Leptos), BPM, nút Chạy/Dừng, đếm ngược 3-2-1, hai ô gõ, màn kết quả sau khi chạy xong.
-- **Bài**: bài có sẵn, bài đã nhập, nút "Thêm bài" (chọn file `.tapnotes`), xoá bài đã nhập. Lỗi file hiện đúng thông điệp tiếng Việt của `FileError`. Trùng tên thì đổi bằng `unique_name`.
-- **Cài đặt**: hiệu chỉnh độ trễ, hiện giá trị đã lưu, nút đặt lại.
+```
+┌────┐
+│ ≡  │                 │
+└────┘                 │
+   ┌───────────────┐   │   ┌───────────────┐
+   │ nốt tay trái  │   │   │ nốt tay phải  │
+   └───────────────┘   │   └───────────────┘
+```
+
+- Màn chính **chỉ hiện nốt nhạc**. Nửa trái là tay trái, nửa phải là tay phải, ngăn giữa bằng một đường dọc màu đen. Màu cam và vàng trong hình chỉ để phân biệt khi vẽ, không phải màu giao diện.
+- Góc trên trái có nút ba gạch mở ngăn điều hướng, chứa BPM, chọn bài, thêm bài, hiệu chỉnh độ trễ và các thứ tương tự.
+- **[Đề xuất]** Hai nửa này chính là hai ô gõ, nên nốt nào ở nửa nào thì gõ ở nửa đó.
+- **[Đề xuất]** Port phần vẽ SVG từ `main.js` sang component Leptos, bỏ phần khuông 5 dòng kẻ và khoá nếu bạn chọn chỉ vẽ nốt (xem mục Còn mở).
+
+Trong ngăn điều hướng:
+- **BPM** 40–200, nút Chạy/Dừng, **bài**: bài có sẵn, bài đã nhập, "Thêm bài" (chọn file `.tapnotes`), xoá bài đã nhập. Lỗi file hiện đúng thông điệp tiếng Việt của `FileError`. Trùng tên thì đổi bằng `unique_name`.
+- **Hiệu chỉnh độ trễ**: hiện giá trị đã lưu, nút đặt lại.
+- Đếm ngược 3-2-1 và màn kết quả sau khi chạy hiện đè lên màn chính.
 
 ### Chấm điểm
 
@@ -78,6 +93,11 @@ Giữ ba tab như bản hiện có.
 - Phím tắt gõ trên máy tính, kiểu hiển thị kết quả.
 - Icon và manifest PWA (có sẵn ảnh trong `docs/images/`), chiến lược cache của service worker (cache-first cho file build).
 - Phiên bản: Leptos **0.8.x** (bản ổn định mới nhất 0.8.23; 0.9 mới ở dạng rc nên không dùng), `trunk` 0.22. Xác nhận lại khi bắt đầu.
+
+## Còn mở, cần bạn quyết
+
+- Màn chính vẽ nốt có 5 dòng kẻ khuông (nốt cao thấp đúng cao độ) hay chỉ nốt trên một hàng ngang (chỉ thấy nhịp, không thấy cao độ)?
+- Nút Chạy/Dừng nằm trong ngăn điều hướng hay ra ngoài màn chính?
 
 ## Còn mở, cần bạn quyết sau (không chặn việc làm)
 
