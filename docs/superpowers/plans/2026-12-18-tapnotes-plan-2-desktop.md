@@ -23,7 +23,7 @@ Kế hoạch 1 dừng ở Task 5 bước 5–7 (thử trên điện thoại th�
 - Dữ liệu: `%APPDATA%\TapNotes\tapnotes.db`, log ở `%APPDATA%\TapNotes\logs\`. App chuyển thư mục làm việc sang `%APPDATA%\TapNotes` trước `applog::init()`.
 - Lỗi SQLite không bao giờ dẫn tới xóa hay tạo lại file dữ liệu.
 - Tiếng nốt: bình quân 12, A4 = 440 Hz, tắt dần như đàn.
-- Ký hiệu nhạc: đầu nốt, thân nốt, đuôi, gạch nối, dòng kẻ vẽ bằng hình. Khóa Sol/Fa, ♯ ♭ ♮ và dấu lặng dùng glyph của font Segoe UI Symbol (`C:\Windows\Fonts\seguisym.ttf`, có sẵn trên Windows 10/11). Chữ dùng Segoe UI.
+- Ký hiệu nhạc: đầu nốt, thân nốt, đuôi, gạch nối, dòng kẻ vẽ bằng hình. Khóa Sol/Fa, ♯ ♭ ♮ và dấu lặng dùng glyph của font Segoe UI Symbol (`C:\Windows\Fonts\seguisym.ttf`, có sẵn trên Windows 10/11). Chữ dùng Segoe UI. **[Bạn]** Dùng font trước; nếu khi chạy khóa Sol/Fa lệch so với dòng kẻ hoặc trông không ổn, chuyển sang tự vẽ bằng đường cong Bézier trong cùng hàm vẽ khóa.
 
 ## Review Focus
 
@@ -377,9 +377,9 @@ Phần `/* … */` là các bài nhỏ dựng bằng helper `n`/`q` như ở Tas
 Bố cục, mở rộng từ hình `windows-pitched-editor.png`:
 ```
 ┌ TapNotes | Soạn bài ───────────────────────────────────────────────┐
-│ [Tên bài ✎] [4/4 ▾] [2 ô ▾] [80 BPM ▾] [▶ Nghe thử]  [Lưu] [Xuất bài] │
+│ [Tên bài ✎] [4/4 ▾] [4 ô ▾] [80 BPM ▾] [▶ Nghe thử]  [Lưu] [Xuất bài] │
 ├──────────────┬─────────────────────────────────────────────────────┤
-│ Bài có sẵn   │ [o 𝅗𝅥 ♩ ♪ 𝅘𝅥𝅯] [· chấm] [Dấu lặng] [♯ ♭ ♮] [chùm ba] [Xóa nốt cuối] │
+│ Bài có sẵn   │ [o 𝅗𝅥 ♩ ♪ 𝅘𝅥𝅯 ·] [Dấu lặng] [♯ ♭ ♮] [chùm ba] [Xóa nốt cuối] │
 │  Nốt đen…    │                                                     │
 │ Bài của tôi  │        hai khuông (Task 7)                         │
 │  Giai điệu…  │                                                     │
@@ -389,14 +389,14 @@ Bố cục, mở rộng từ hình `windows-pitched-editor.png`:
 │ Tay phải · Ô 1 · Phách 3 · Sol4                                     │
 └────────────────────────────────────────────────────────────────────┘
 ```
-Danh sách bài ở bên trái, ô chọn số ô nhịp và nút chấm dôi là **[Đề xuất]**: hình minh họa không có, nhưng đặc tả cần (mở và chọn bài, số ô 1–8, các trường độ có chấm).
+**[Bạn]** Danh sách bài ở cột trái. Ô chọn số ô nhịp (1–8), bài mới mặc định 4 ô; bấm chuột phải lên khuông có mục "Thêm ô nhịp" (mờ khi đã đủ 8). Nút chấm dôi `·` nằm ngay trong nhóm chọn trường độ, bấm để bật/tắt.
 
 - [ ] **Step 1: Viết test hỏng** `desktop/src/main.rs`: `#[test] fn log_ids_unique() { applog::assert_unique_ids("src"); }` cùng một test cho hàm `data_dir() -> PathBuf`, trả `%APPDATA%\TapNotes` (`std::env::var("APPDATA")`) và kết thúc bằng `TapNotes`.
 - [ ] **Step 2: Chạy thấy hỏng.** Run: `cargo test -p tapnotes-desktop`.
 - [ ] **Step 3: Viết `main`.** `create_dir_all(data_dir())`, `set_current_dir`, `applog::init()`, `applog!(info, APP, 1, "started")`. Nạp font Segoe UI (chữ) và Segoe UI Symbol (thêm làm font dự phòng cho family Proportional) bằng `std::fs::read`; thiếu font thì ghi `applog!(warn, APP, 2, ...)` và dùng font mặc định. Mở `Store` tại `data_dir()/tapnotes.db`; lỗi thì `applog!(error, DB, 1, ...)`, hiện dải báo lỗi đỏ, và vẫn cho xem bài có sẵn. Cửa sổ 1280×800, tiêu đề "TapNotes".
 - [ ] **Step 4: Viết `app.rs`.**
   - Danh sách bài: bài có sẵn và bài của tôi. Chọn một bài thì mở nó; nếu bài đang mở chưa lưu thì hỏi trước.
-  - "Bài mới": bài trống tên `unique_name("Bài mới", …)`, nhịp 4/4, 2 ô, 80 BPM.
+  - "Bài mới": bài trống tên `unique_name("Bài mới", …)`, nhịp 4/4, 4 ô, 80 BPM.
   - "Sao chép": dùng cho cả bài có sẵn ("Sao chép để sửa") và bài của mình. Bản sao lấy tên `unique_name`, lưu ngay.
   - "Xóa": hỏi trước; bài có sẵn thì nút mờ.
   - Bài có sẵn mở ở chế độ chỉ xem, thanh công cụ mờ.
@@ -482,6 +482,7 @@ Danh sách bài ở bên trái, ô chọn số ô nhịp và nút chấm dôi l�
   - `fn set_alter(l: &mut Lesson, at: (Hand, usize), alter: i8)`
   - `fn toggle_rest(l: &mut Lesson, at: (Hand, usize))`: nốt thành lặng thì mất cao độ; lặng thành nốt thì dùng C4 hoặc C3 theo tay.
   - `fn delete_last(l: &mut Lesson, hand: Hand)`: xóa cả nhóm nếu là chùm ba.
+  - `fn add_bar(l: &mut Lesson) -> bool`: tăng `bars` thêm 1; trả `false` và giữ nguyên khi đã là 8.
   - `fn resize(l: &Lesson, beats: u8, bars: u8) -> Resize`, với `enum Resize { Same(Lesson), NeedsConfirm(Lesson) }`. Bỏ các ô nhịp thừa; nếu đổi nhịp thì xóa nốt của cả hai tay. `NeedsConfirm` khi có nốt bị mất.
   - Chỉ số `(Hand, usize)` đánh theo phần tử: chùm ba chiếm 3 chỉ số, giống `shown_accidentals`.
 
@@ -518,6 +519,11 @@ Danh sách bài ở bên trái, ô chọn số ô nhịp và nút chấm dôi l�
     delete_last(&mut l, Hand::Right);
     assert!(l.right.is_empty());
 }
+#[test] fn add_bar_stops_at_eight() {
+    let mut l = empty(4, 7);
+    assert!(add_bar(&mut l)); assert_eq!(l.bars, 8);
+    assert!(!add_bar(&mut l)); assert_eq!(l.bars, 8);
+}
 #[test] fn shrink_needs_confirm() {
     let mut l = empty(4, 2); let mut e = Editor::default();
     e.tool = Tool::Whole; e.add(&mut l, Hand::Right, c4()); e.add(&mut l, Hand::Right, c4());
@@ -537,6 +543,7 @@ Danh sách bài ở bên trái, ô chọn số ô nhịp và nút chấm dôi l�
     - ♯ ♭ ♮ áp cho nốt đang chọn.
     - "Dấu lặng" bật `rest_mode`; nếu đang chọn một phần tử thì `toggle_rest`.
     - "Xóa nốt cuối" chạy cho tay đang hover hoặc tay của nốt đang chọn.
+  - Chuột phải lên khuông: menu ngữ cảnh có "Thêm ô nhịp" (`add_bar`, mờ khi đủ 8 ô).
   - Đổi nhịp hoặc số ô: gọi `resize`. Nếu `NeedsConfirm` thì hiện hộp "Một số nốt sẽ bị xóa. Tiếp tục?"; chọn Hủy thì giữ nguyên.
 - [ ] **Step 6: Kiểm tra bằng tay.** Soạn lại bài trong hình: tay phải `C4 E4 G4 A4 | G4 E4 D4 C4` (nốt đen), tay trái `G2 B2 | G2 B2` (nốt trắng). Chọn nốt thứ 3, kéo lên một bậc, bấm ♯. Expected: hình giống mockup; thanh trạng thái hiện "Tay phải · Ô 1 · Phách 3 · La♯4" (hoặc tên đúng theo vị trí); dấu ♯ hiện trước nốt.
 - [ ] **Step 7: Commit** — `git commit -m "Add pitch editing on the grand staff"`
