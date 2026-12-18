@@ -1,0 +1,15 @@
+[package]
+name = "tapnotes-desktop"
+version = "0.1.0"
+edition = "2024"
+publish = false
+
+[[bin]]
+name = "tapnotes"
+path = "src/main.rs"
+
+[dependencies]
+tapnotes-core = { path = "../core" }
+applog = { path = "../../applog-crate" }
+eframe = "0.38"
+rfd = "0.18"
