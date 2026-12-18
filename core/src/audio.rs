@@ -1,4 +1,4 @@
-//! Metronome output through cpal. Frames played are the master clock.
+//! Score output through cpal. Frames played are the master clock.
 
 use std::fmt;
 use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
@@ -8,12 +8,9 @@ use std::time::{Duration, Instant};
 use cpal::traits::{DeviceTrait, HostTrait, StreamTrait};
 
 use crate::clock::Transport;
-use crate::schedule::click_frames;
-use crate::synth::click;
-
-/// Seconds of stream time before beat 0 sounds.
-const LEAD_IN_SECS: f64 = 0.2;
-const BEATS_PER_BAR: u64 = 4;
+use crate::clock::TICKS_PER_QUARTER;
+use crate::schedule::{EventKind, Score, events_in_block};
+use crate::synth::{RELEASE_SECS, click, note_sample};
 
 #[derive(Debug)]
 pub enum AudioError {
@@ -45,9 +42,18 @@ struct Shared {
     transport: Mutex<Transport>,
     anchor: Mutex<Option<Anchor>>,
     failed: AtomicBool,
+    /// A score that does not loop has played to its end, release included.
+    finished: AtomicBool,
 }
 
-/// A running metronome. Dropping it stops the sound.
+enum Voice {
+    /// Sample index into the click sound.
+    Click { pos: usize, accent: bool },
+    /// Frames since the note started, and its length in seconds.
+    Note { pos: u64, freq: f64, dur: f64 },
+}
+
+/// A running score. Dropping it stops the sound.
 pub struct Engine {
     shared: Arc<Shared>,
     sample_rate: u32,
@@ -56,7 +62,8 @@ pub struct Engine {
 }
 
 impl Engine {
-    pub fn start(bpm: f64) -> Result<Engine, AudioError> {
+    /// Plays `score` at `bpm`; tick 0 sounds `lead_in` seconds after the stream starts.
+    pub fn start(score: Score, bpm: f64, lead_in: f64) -> Result<Engine, AudioError> {
         let device = cpal::default_host()
             .default_output_device()
             .ok_or(AudioError::NoDevice)?;
@@ -68,16 +75,17 @@ impl Engine {
         let channels = config.channels as usize;
 
         let shared = Arc::new(Shared {
-            transport: Mutex::new(Transport::new(bpm, LEAD_IN_SECS)),
+            transport: Mutex::new(Transport::new(bpm, lead_in)),
             anchor: Mutex::new(None),
             failed: AtomicBool::new(false),
+            finished: AtomicBool::new(false),
         });
         let frames = Arc::new(AtomicU64::new(0));
 
         let accent = click(true, sample_rate);
         let normal = click(false, sample_rate);
-        // Clicks still sounding: (sample index into the click, accent).
-        let mut playing: Vec<(usize, bool)> = Vec::new();
+        let sr = sample_rate as f64;
+        let mut playing: Vec<Voice> = Vec::new();
 
         let cb_shared = Arc::clone(&shared);
         let cb_frames = Arc::clone(&frames);
@@ -86,9 +94,14 @@ impl Engine {
             let first = cb_frames.load(Ordering::Relaxed);
             let ts = info.timestamp();
             let latency = ts.playback.duration_since(ts.callback);
-            let starts = {
+            let (starts, bpm, past_end) = {
                 let transport = cb_shared.transport.lock().unwrap();
-                click_frames(&transport, sample_rate, first, block)
+                let end_tick = transport.tick_at((first + block as u64) as f64 / sr);
+                (
+                    events_in_block(&score, &transport, sample_rate, first, block),
+                    transport.bpm(),
+                    !score.looped && end_tick >= score.length_ticks as f64,
+                )
             };
             *cb_shared.anchor.lock().unwrap() = Some(Anchor {
                 host: Instant::now() + latency,
@@ -99,25 +112,43 @@ impl Engine {
             let mut next = starts.iter().peekable();
             for (i, frame) in out.chunks_mut(channels).enumerate() {
                 let at = first + i as u64;
-                while let Some(&&(start, beat)) = next.peek() {
+                while let Some(&&(start, kind)) = next.peek() {
                     if start != at {
                         break;
                     }
-                    playing.push((0, beat % BEATS_PER_BAR == 0));
+                    playing.push(match kind {
+                        EventKind::Click { accent } => Voice::Click { pos: 0, accent },
+                        EventKind::Note { freq, ticks } => Voice::Note {
+                            pos: 0,
+                            freq,
+                            dur: ticks as f64 * 60.0 / (bpm * TICKS_PER_QUARTER as f64),
+                        },
+                    });
                     next.next();
                 }
                 let mut sample = 0.0;
-                for (pos, is_accent) in playing.iter_mut() {
-                    let sound = if *is_accent { &accent } else { &normal };
-                    sample += sound[*pos];
-                    *pos += 1;
+                for voice in playing.iter_mut() {
+                    match voice {
+                        Voice::Click { pos, accent: a } => {
+                            sample += if *a { accent[*pos] } else { normal[*pos] };
+                            *pos += 1;
+                        }
+                        Voice::Note { pos, freq, dur } => {
+                            sample += note_sample(*freq, *pos as f64 / sr, *dur);
+                            *pos += 1;
+                        }
+                    }
                 }
-                playing.retain(|(pos, is_accent)| {
-                    *pos < if *is_accent { accent.len() } else { normal.len() }
+                playing.retain(|voice| match voice {
+                    Voice::Click { pos, accent: a } => *pos < if *a { accent.len() } else { normal.len() },
+                    Voice::Note { pos, dur, .. } => (*pos as f64 / sr) < dur + RELEASE_SECS,
                 });
                 frame.fill(sample);
             }
             cb_frames.store(first + block as u64, Ordering::Relaxed);
+            if past_end && playing.is_empty() {
+                cb_shared.finished.store(true, Ordering::Relaxed);
+            }
         };
 
         let err_shared = Arc::clone(&shared);
@@ -162,6 +193,11 @@ impl Engine {
 
     pub fn failed(&self) -> bool {
         self.shared.failed.load(Ordering::Relaxed)
+    }
+
+    /// True once a score that does not loop has played to its end, release included.
+    pub fn finished(&self) -> bool {
+        self.shared.finished.load(Ordering::Relaxed)
     }
 
     fn anchor(&self) -> Option<Anchor> {

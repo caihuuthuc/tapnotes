@@ -1,4 +1,9 @@
-//! Click sounds generated in code.
+//! Click and note sounds generated in code.
+
+use std::f64::consts::TAU;
+
+/// Seconds a note takes to fade out after its length ends.
+pub const RELEASE_SECS: f64 = 0.030;
 
 /// A 30 ms decaying sine: 1500 Hz when `accent`, else 1000 Hz. Peak at most 0.8.
 pub fn click(accent: bool, sample_rate: u32) -> Vec<f32> {
@@ -13,6 +18,19 @@ pub fn click(accent: bool, sample_rate: u32) -> Vec<f32> {
         .collect()
 }
 
+/// A piano-like tone `t` seconds into a note `dur` seconds long: three harmonics, 5 ms attack,
+/// exponential decay, then a 30 ms release. Peak at most 0.3, so both hands and a click stay below 1.
+pub fn note_sample(freq: f64, t: f64, dur: f64) -> f32 {
+    if t <= 0.0 || t >= dur + RELEASE_SECS {
+        return 0.0;
+    }
+    let attack = (t / 0.005).min(1.0);
+    let release = if t > dur { 1.0 - (t - dur) / RELEASE_SECS } else { 1.0 };
+    let tone = (TAU * freq * t).sin() + 0.5 * (TAU * 2.0 * freq * t).sin()
+        + 0.25 * (TAU * 3.0 * freq * t).sin();
+    (0.3 / 1.75 * attack * (-t / 0.5).exp() * release * tone) as f32
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -23,5 +41,16 @@ mod tests {
         assert_eq!(c.len(), 1_440);
         assert!(c.iter().all(|s| s.abs() <= 0.8));
         assert!(c[c.len() - 1].abs() < 0.01);
+    }
+
+    #[test]
+    fn note_envelope() {
+        assert_eq!(note_sample(440.0, 0.0, 0.5), 0.0);
+        let peak = (0..24_000)
+            .map(|i| note_sample(440.0, i as f64 / 48_000.0, 0.5).abs())
+            .fold(0.0, f32::max);
+        assert!(peak > 0.1 && peak <= 0.3, "{peak}");
+        assert_eq!(note_sample(440.0, 0.5 + 0.031, 0.5), 0.0);
+        assert_eq!(note_sample(440.0, -0.001, 0.5), 0.0);
     }
 }

@@ -5,6 +5,7 @@ use std::sync::{Arc, Mutex};
 use std::time::{Duration, Instant};
 
 use tapnotes_core::audio::Engine;
+use tapnotes_core::schedule::Score;
 use tapnotes_core::clock::{TICKS_PER_QUARTER, offset_to_grid_ms};
 
 uniffi::setup_scaffolding!();
@@ -43,7 +44,7 @@ impl Metronome {
         let mut slot = self.engine.lock().unwrap();
         // Close the old stream before opening a new one.
         *slot = None;
-        let engine = Engine::start(bpm).map_err(|e| FfiError::Audio {
+        let engine = Engine::start(Score::metronome(4), bpm, 0.2).map_err(|e| FfiError::Audio {
             reason: e.to_string(),
         })?;
         *slot = Some(engine);
