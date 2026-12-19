@@ -14,7 +14,7 @@ const CALIBRATION_MIN_TAPS: usize = 4;
 /// How far ahead of its click a tap still counts. The rest of the gap is for late ones, so
 /// that a large delay is not read as an early tap on the next click.
 const CALIBRATION_EARLY_MS: f64 = 150.0;
-/// A device cannot be this far ahead: it is a delay past the window, seen on the next click.
+/// A device cannot be this far ahead: it is a delay past the window, seen on a later click.
 const CALIBRATION_LOWEST_MS: f64 = -100.0;
 
 /// Relates the audio clock to the clock of event timestamps.
@@ -99,8 +99,13 @@ pub fn calibrate(taps_ms: &[f64]) -> Option<f64> {
     let middles: Vec<f64> =
         (0..CALIBRATION_CLICKS).map(|i| i as f64 * gap_ms + shift).collect();
     let matched = match_taps(&middles, taps_ms, gap_ms / 2.0);
+    let first_missed = matched.offsets_ms[0].is_none();
     let offsets: Vec<f64> = matched.offsets_ms.into_iter().flatten().map(|o| o + shift).collect();
-    if offsets.len() < CALIBRATION_MIN_TAPS {
+    // No tap for the first click but one past the last click's window: every tap is a whole
+    // click or more behind, and the offsets above are measured against the wrong clicks.
+    let past_the_end = CALIBRATION_CLICKS as f64 * gap_ms - CALIBRATION_EARLY_MS;
+    let shifted = first_missed && taps_ms.iter().any(|t| *t >= past_the_end);
+    if offsets.len() < CALIBRATION_MIN_TAPS || shifted {
         return None;
     }
     median(&offsets).filter(|ms| *ms >= CALIBRATION_LOWEST_MS)
@@ -191,5 +196,21 @@ mod tests {
     fn a_delay_too_large_to_measure_is_not_read_as_an_early_tap() {
         let taps: Vec<f64> = (0..8).map(|i| i as f64 * 750.0 + 623.0).collect();
         assert_eq!(calibrate(&taps), None);
+    }
+
+    #[test]
+    fn a_delay_of_more_than_one_click_is_refused() {
+        for delay in [680.0, 800.0, 950.0] {
+            // Recording stops half a second after the last click's gap.
+            let taps: Vec<f64> =
+                (0..8).map(|i| i as f64 * 750.0 + delay).filter(|t| *t < 6500.0).collect();
+            assert_eq!(calibrate(&taps), None, "delay {delay}");
+        }
+    }
+
+    #[test]
+    fn missing_the_first_click_still_measures() {
+        let taps: Vec<f64> = (1..8).map(|i| i as f64 * 750.0 + 80.0).collect();
+        assert_eq!(calibrate(&taps), Some(80.0));
     }
 }
