@@ -14,3 +14,4 @@ pub mod store;
 pub mod synth;
 pub mod tap;
 pub mod timeline;
+pub mod view;

@@ -1,0 +1,354 @@
+//! One hand's rhythm as drawing primitives: one row per bar, no staff and no pitch.
+
+use crate::clock::TICKS_PER_QUARTER;
+use crate::lesson::{Hand, Item, Lesson};
+use crate::notation::{beam_groups, elements};
+
+pub const WIDTH: f64 = 300.0;
+pub const ROW: f64 = 60.0;
+/// Note heads sit this far below the top of their row.
+const HEAD_Y: f64 = 45.0;
+const STEM: f64 = 35.0;
+/// From the middle of a head to its stem.
+const STEM_DX: f64 = 5.6;
+/// The next bar starts to glide in this long before its first beat, so that it is halfway on the beat.
+const LEAD_SECS: f64 = 0.25;
+/// From the middle of one bar to the next.
+const ROW_GAP: f64 = 66.0;
+/// The view: the bar before, the current one, and the two after it, all the same size.
+pub const VIEW_TOP: f64 = -106.0;
+pub const VIEW: f64 = 268.0;
+
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct Glyph {
+    pub start: u32,
+    pub ticks: u32,
+    pub rest: bool,
+    pub bar: u32,
+    pub x: f64,
+}
+
+pub fn layout(lesson: &Lesson, hand: Hand) -> Vec<Glyph> {
+    let bar_ticks = lesson.bar_ticks();
+    elements(lesson.hand(hand))
+        .into_iter()
+        .map(|el| Glyph {
+            start: el.tick,
+            ticks: el.ticks,
+            rest: el.pitch.is_none(),
+            bar: el.tick / bar_ticks,
+            x: 14.0 + (el.tick % bar_ticks) as f64 / bar_ticks as f64 * (WIDTH - 28.0),
+        })
+        .collect()
+}
+
+/// Notes joined by a beam, as `beam_groups` of the hand finds them.
+#[derive(Clone, Debug, PartialEq)]
+pub struct Beam {
+    pub bar: u32,
+    /// The pitched notes of the group; with two or more they lose their flags.
+    pub notes: Vec<usize>,
+    /// `(x1, x2, below)`: from stem to stem, `below` under the stem tips.
+    pub lines: Vec<(f64, f64, f64)>,
+    /// Where the "3" of a triplet stands.
+    pub triplet: Option<f64>,
+}
+
+pub fn beams(items: &[Item], glyphs: &[Glyph]) -> Vec<Beam> {
+    let els = elements(items);
+    beam_groups(items)
+        .into_iter()
+        .map(|g| {
+            let notes: Vec<usize> = g.iter().copied().filter(|&i| !glyphs[i].rest).collect();
+            let stem = |i: usize| glyphs[i].x + STEM_DX;
+            let mut lines = Vec::new();
+            if notes.len() >= 2 {
+                lines.push((stem(notes[0]), stem(notes[notes.len() - 1]), 0.0));
+                // Second beam between sixteenths, a stub for a sixteenth next to a longer note.
+                let short = |i: usize| glyphs[i].ticks <= 3;
+                for (k, &i) in notes.iter().enumerate().filter(|&(_, &i)| short(i)) {
+                    let next = notes.get(k + 1).copied().filter(|&j| short(j));
+                    let prev = k.checked_sub(1).map(|k| notes[k]).filter(|&j| short(j));
+                    match (prev, next) {
+                        (_, Some(j)) => lines.push((stem(i), stem(j), 8.0)),
+                        (None, None) => {
+                            let dir = if k == 0 { 1.0 } else { -1.0 };
+                            lines.push((stem(i), stem(i) + dir * 10.0, 8.0));
+                        }
+                        _ => {}
+                    }
+                }
+            }
+            let (first, last) = (g[0], g[g.len() - 1]);
+            Beam {
+                bar: glyphs[first].bar,
+                notes,
+                lines,
+                triplet: els[first].dur.is_none().then(|| (glyphs[first].x + glyphs[last].x) / 2.0),
+            }
+        })
+        .collect()
+}
+
+/// The bar to show in the middle. `tick` is what is being heard, `None` when nothing is.
+pub fn current_bar(tick: Option<f64>, bpm: f64, bar_ticks: u32, bars: u32) -> u32 {
+    let Some(tick) = tick else { return 0 };
+    let lead = LEAD_SECS * bpm / 60.0 * TICKS_PER_QUARTER as f64;
+    (((tick + lead) / bar_ticks as f64) as u32).min(bars.saturating_sub(1))
+}
+
+/// How a bar is shown. `y` is its middle, from the middle of the current one.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct Look {
+    pub y: f64,
+    pub opacity: f64,
+}
+
+/// `place` is 0 for the current bar, 1 for the next one and -1 for the one before.
+pub fn look(place: i64) -> Look {
+    let opacity = match place {
+        -1 => 0.55,
+        0 => 1.0,
+        1 => 0.75,
+        2 => 0.39,
+        _ => 0.0,
+    };
+    Look { y: place.clamp(-2, 3) as f64 * ROW_GAP, opacity }
+}
+
+// Heads and flags are the outlines of desktop/src/draw/glyph.rs, one unit being a tenth of a staff space.
+const HEAD: &str = "M-6.3,1.8C-6.3,-4.5 6.3,-8.5 6.3,-1.8C6.3,4.5 -6.3,8.5 -6.3,1.8Z";
+const HALF_HOLE: &str = "M-5,3.1C-3.7,5.6 6.3,-0.6 5,-3.1C3.7,-5.6 -6.3,0.6 -5,3.1Z";
+const WHOLE: &str = "M-8.5,0a8.5,5.2 0 1,0 17,0a8.5,5.2 0 1,0 -17,0Z\
+    M-4,-1C-5,-6.2 3,-4.1 4,1C5,6.2 -3,4.1 -4,-1Z";
+const FLAG: &str = "M-0.7,0L0.7,0C1.5,8 14,10 7,23L6,22.6C10,12 3.5,11 -0.7,7Z";
+const DOUBLE_FLAG: &str = "M-0.7,0L0.7,0C1.5,6 12,7 9,17C11,21 9,25 7,28L6,27.6C11,18 3.5,17 -0.7,14L-0.7,8\
+    C1,11 5,12 8,15.5C8,10 3,9 -0.7,6Z";
+
+fn dotted(ticks: u32) -> bool {
+    matches!(ticks, 36 | 18 | 9)
+}
+
+/// One thing to draw, in the coordinates of a bar's row, in the ink of its note.
+#[derive(Clone, Debug, PartialEq)]
+pub enum Shape {
+    /// An SVG path filled even-odd, moved to `(x, y)`.
+    Fill { d: String, x: f64, y: f64 },
+    /// An SVG path stroked with round caps and joins, moved to `(x, y)`.
+    Stroke { d: String, x: f64, y: f64, width: f64 },
+    Line { x1: f64, y1: f64, x2: f64, y2: f64, width: f64 },
+    Rect { x: f64, y: f64, w: f64, h: f64 },
+    Dot { cx: f64, cy: f64, r: f64 },
+    /// 14 units high, centred on `x`, its baseline at `y`.
+    Text { x: f64, y: f64, text: String },
+}
+
+/// A note or rest of a bar.
+#[derive(Clone, Debug, PartialEq)]
+pub struct Note {
+    /// The ticks it sounds in: `start..end`.
+    pub start: u32,
+    pub end: u32,
+    pub rest: bool,
+    /// On the first beat of its bar.
+    pub downbeat: bool,
+    pub shapes: Vec<Shape>,
+}
+
+#[derive(Clone, Debug, Default, PartialEq)]
+pub struct Bar {
+    pub notes: Vec<Note>,
+    /// Beams and triplet numbers.
+    pub beams: Vec<Shape>,
+}
+
+fn dot(cx: f64, cy: f64, r: f64) -> Shape {
+    Shape::Dot { cx, cy, r }
+}
+
+fn line(x1: f64, y1: f64, x2: f64, y2: f64, width: f64) -> Shape {
+    Shape::Line { x1, y1, x2, y2, width }
+}
+
+fn block(x: f64, y: f64) -> Shape {
+    Shape::Rect { x, y, w: 12.0, h: 5.0 }
+}
+
+fn fill(d: String, x: f64, y: f64) -> Shape {
+    Shape::Fill { d, x, y }
+}
+
+fn stroke(d: &str, x: f64, y: f64, width: f64) -> Shape {
+    Shape::Stroke { d: d.to_string(), x, y, width }
+}
+
+fn rest_shape(g: Glyph, x: f64, cy: f64) -> Vec<Shape> {
+    let mut out = Vec::new();
+    match g.ticks {
+        // A whole rest hangs, a half rest sits.
+        48.. => out.push(block(x - 6.0, cy - 10.0)),
+        24..48 => out.push(block(x - 6.0, cy - 5.0)),
+        12..24 => out.push(stroke(
+            "M-2.5,-14L3.5,-6Q-1,-2 4,5Q-5,2 -1,13",
+            x, cy, 2.6,
+        )),
+        _ => {
+            // One hook for an eighth, two for a sixteenth.
+            out.push(dot(x - 3.0, cy - 5.0, 2.6));
+            out.push(stroke("M-3,-3Q1,-1 5,-7L-1,13", x, cy, 1.6));
+            if g.ticks == 3 {
+                out.push(dot(x - 5.0, cy + 3.0, 2.6));
+                out.push(stroke("M-5,5Q-1,7 2.6,1", x, cy, 1.6));
+            }
+        }
+    }
+    if dotted(g.ticks) {
+        out.push(dot(x + 13.0, cy - 5.0, 1.8));
+    }
+    out
+}
+
+fn note_shape(g: Glyph, x: f64, cy: f64, flagged: bool) -> Vec<Shape> {
+    let head = match g.ticks {
+        48.. => WHOLE.to_string(),
+        24..48 => format!("{HEAD}{HALF_HOLE}"),
+        _ => HEAD.to_string(),
+    };
+    let mut out = vec![fill(head, x, cy)];
+    if dotted(g.ticks) {
+        out.push(dot(x + 13.0, cy, 1.8));
+    }
+    if g.ticks < 48 {
+        let (sx, tip) = (x + STEM_DX, cy - STEM);
+        out.push(line(sx, cy - 1.6, sx, tip, 1.4));
+        let flag = match g.ticks {
+            3 => Some(DOUBLE_FLAG),
+            // A triplet note is written as an eighth.
+            4 | 6 | 9 => Some(FLAG),
+            _ => None,
+        };
+        if let Some(d) = flag.filter(|_| flagged) {
+            out.push(fill(d.to_string(), sx, tip));
+        }
+    }
+    out
+}
+
+/// Everything to draw for one hand, bar by bar.
+pub fn bars(lesson: &Lesson, hand: Hand) -> Vec<Bar> {
+    let glyphs = layout(lesson, hand);
+    let beams = beams(lesson.hand(hand), &glyphs);
+    let mut out = vec![Bar::default(); lesson.bars as usize];
+    for (i, &g) in glyphs.iter().enumerate() {
+        let shapes = if g.rest {
+            rest_shape(g, g.x, HEAD_Y - 15.0)
+        } else {
+            let beamed = beams.iter().any(|b| b.notes.len() >= 2 && b.notes.contains(&i));
+            note_shape(g, g.x, HEAD_Y, !beamed)
+        };
+        out[g.bar as usize].notes.push(Note {
+            start: g.start,
+            end: g.start + g.ticks,
+            rest: g.rest,
+            downbeat: g.x == 14.0,
+            shapes,
+        });
+    }
+    for beam in beams {
+        let bar = &mut out[beam.bar as usize];
+        let tip = HEAD_Y - STEM;
+        for (x1, x2, below) in beam.lines {
+            bar.beams.push(line(x1, tip + below, x2, tip + below, 5.0));
+        }
+        if let Some(x) = beam.triplet {
+            bar.beams.push(Shape::Text { x, y: tip - 5.0, text: "3".to_string() });
+        }
+    }
+    out
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::timeline::onsets;
+    use crate::builtins;
+
+    #[test]
+    fn bars_split_notes_and_beams_by_bar() {
+        let lesson = &builtins::all()[0];
+        let out = bars(lesson, Hand::Right);
+        assert_eq!(out.len(), lesson.bars as usize);
+        let first = &out[0].notes[0];
+        assert!(first.downbeat && !first.rest && !first.shapes.is_empty());
+        let count: usize = out.iter().map(|b| b.notes.len()).sum();
+        assert_eq!(count, elements(&lesson.right).len());
+    }
+
+    #[test]
+    fn layout_places_notes_by_time_within_each_bar() {
+        let lesson = &builtins::all()[0];
+        let g = layout(lesson, Hand::Right);
+        assert_eq!(g.len(), onsets(&lesson.right).len());
+        let second_bar = g.iter().find(|n| n.bar == 1).unwrap();
+        assert_eq!(second_bar.x, g[0].x);
+        assert!(g.windows(2).all(|w| w[0].bar < w[1].bar || w[0].x < w[1].x));
+    }
+
+    #[test]
+    fn short_notes_of_a_beat_share_a_beam() {
+        use crate::lesson::{Duration::*, Element, Item, Pitch, Step};
+        let note = |dur| Item::Single { dur, elem: Element::Note(Pitch { step: Step::C, octave: 4, alter: 0 }) };
+        let mut lesson = builtins::all()[0].clone();
+        // Beat 1: eighth, two sixteenths. Beat 2: a triplet with one rest. Then a lone eighth.
+        let c = Element::Note(Pitch { step: Step::C, octave: 4, alter: 0 });
+        lesson.right = vec![
+            note(Eighth), note(Sixteenth), note(Sixteenth),
+            Item::Triplet([c, Element::Rest, c]),
+            note(Eighth), Item::Single { dur: Eighth, elem: Element::Rest },
+        ];
+        let glyphs = layout(&lesson, Hand::Right);
+        let g = beams(&lesson.right, &glyphs);
+        assert_eq!(g.len(), 2);
+        assert_eq!((g[0].notes.clone(), g[0].triplet), (vec![0, 1, 2], None));
+        let x = |i: usize| glyphs[i].x + STEM_DX;
+        // One long beam, and a second one between the two sixteenths.
+        assert_eq!(g[0].lines, vec![(x(0), x(2), 0.0), (x(1), x(2), 8.0)]);
+        assert_eq!((g[1].notes.clone(), g[1].lines.clone()), (vec![3, 5], vec![(x(3), x(5), 0.0)]));
+        assert_eq!(g[1].triplet, Some((glyphs[3].x + glyphs[5].x) / 2.0));
+    }
+
+    #[test]
+    fn a_lone_sixteenth_beside_a_longer_note_gets_a_stub() {
+        use crate::lesson::{Duration::*, Element, Item, Pitch, Step};
+        let note = |dur| Item::Single { dur, elem: Element::Note(Pitch { step: Step::C, octave: 4, alter: 0 }) };
+        let mut lesson = builtins::all()[0].clone();
+        lesson.right = vec![note(DottedEighth), note(Sixteenth)];
+        let glyphs = layout(&lesson, Hand::Right);
+        let g = beams(&lesson.right, &glyphs);
+        let x = glyphs[1].x + STEM_DX;
+        assert_eq!(g[0].lines[1], (x, x - 10.0, 8.0));
+    }
+
+    #[test]
+    fn the_next_bar_moves_in_a_quarter_second_early() {
+        // 120 BPM: 24 ticks a second, so 0.25 s is 6 ticks. A 4/4 bar is 48 ticks.
+        assert_eq!(current_bar(None, 120.0, 48, 4), 0);
+        assert_eq!(current_bar(Some(41.9), 120.0, 48, 4), 0);
+        assert_eq!(current_bar(Some(42.0), 120.0, 48, 4), 1);
+    }
+
+    #[test]
+    fn the_last_bar_stays_in_the_middle() {
+        assert_eq!(current_bar(Some(1000.0), 120.0, 48, 4), 3);
+        assert_eq!(current_bar(Some(47.0), 200.0, 48, 1), 0);
+    }
+
+    #[test]
+    fn bars_keep_their_size_and_dim_away_from_the_current_one() {
+        let opacities: Vec<f64> = (-2..4).map(|p| look(p).opacity).collect();
+        assert_eq!(opacities, [0.0, 0.55, 1.0, 0.75, 0.39, 0.0]);
+        for p in -2..4 {
+            assert_eq!(look(p).y, p as f64 * ROW_GAP, "place {p}");
+        }
+    }
+}
