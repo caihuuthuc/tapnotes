@@ -5,6 +5,7 @@ use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Arc, Mutex};
 use std::time::{Duration, Instant};
 
+use cpal::ErrorKind;
 use cpal::traits::{DeviceTrait, HostTrait, StreamTrait};
 
 use crate::clock::Transport;
@@ -186,6 +187,11 @@ impl Engine {
     }
 }
 
+/// Whether the stream is dead. An underrun or a change of output leaves it playing.
+fn ends_stream(kind: ErrorKind) -> bool {
+    !matches!(kind, ErrorKind::Xrun | ErrorKind::RealtimeDenied | ErrorKind::DeviceChanged)
+}
+
 /// Copies `samples`, from frame `first`, to every channel of `out`; silence past the end.
 fn fill(samples: &[f32], first: usize, out: &mut [f32], channels: usize) {
     for (i, frame) in out.chunks_mut(channels).enumerate() {
@@ -233,7 +239,11 @@ impl Playback {
             first += out.len() / channels;
         };
         let err_shared = Arc::clone(&shared);
-        let error = move |_e: cpal::Error| err_shared.failed.store(true, Ordering::Relaxed);
+        let error = move |e: cpal::Error| {
+            if ends_stream(e.kind()) {
+                err_shared.failed.store(true, Ordering::Relaxed);
+            }
+        };
 
         let stream = device
             .build_output_stream::<f32, _, _>(config, data, error, None)
@@ -270,6 +280,15 @@ impl Playback {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn an_underrun_or_a_reroute_does_not_end_the_playback() {
+        for kind in [ErrorKind::Xrun, ErrorKind::RealtimeDenied, ErrorKind::DeviceChanged] {
+            assert!(!ends_stream(kind), "{kind:?}");
+        }
+        assert!(ends_stream(ErrorKind::DeviceNotAvailable));
+        assert!(ends_stream(ErrorKind::StreamInvalidated));
+    }
 
     #[test]
     fn fill_copies_to_every_channel_and_pads_with_silence() {

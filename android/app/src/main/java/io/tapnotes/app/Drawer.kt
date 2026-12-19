@@ -75,7 +75,8 @@ private fun readText(context: Context, uri: Uri): String? = runCatching {
             if (n < 0) break
             size += n
         }
-        if (size > MAX_FILE) null else buffer.decodeToString(0, size)
+        // Browsers drop a byte order mark when they read a file; so does this.
+        if (size > MAX_FILE) null else buffer.decodeToString(0, size).removePrefix("\uFEFF")
     }
 }.getOrNull()
 
@@ -152,7 +153,7 @@ private fun Panel(state: AppState, onClose: () -> Unit, onCalibrate: () -> Unit)
         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
             Text("BPM")
             OutlinedButton(
-                { state.tempo(stepBpm(state.bpm.toUInt(), false).toInt()) },
+                { commit(); state.tempo(stepBpm(state.bpm.toUInt(), false).toInt()) },
                 Modifier.size(48.dp).semantics { contentDescription = "Giảm nhịp độ" },
                 contentPadding = PaddingValues(0.dp),
             ) { Text("−") }
@@ -168,7 +169,7 @@ private fun Panel(state: AppState, onClose: () -> Unit, onCalibrate: () -> Unit)
                 keyboardActions = KeyboardActions(onDone = { commit(); focus.clearFocus() }),
             )
             OutlinedButton(
-                { state.tempo(stepBpm(state.bpm.toUInt(), true).toInt()) },
+                { commit(); state.tempo(stepBpm(state.bpm.toUInt(), true).toInt()) },
                 Modifier.size(48.dp).semantics { contentDescription = "Tăng nhịp độ" },
                 contentPadding = PaddingValues(0.dp),
             ) { Text("+") }
@@ -185,6 +186,8 @@ private fun Panel(state: AppState, onClose: () -> Unit, onCalibrate: () -> Unit)
                     Modifier
                         .weight(1f)
                         .clickable {
+                            // Else what was typed would replace this lesson's tempo on close.
+                            typed = ""
                             state.pick(row.name)
                             onClose()
                         }

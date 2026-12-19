@@ -1,6 +1,7 @@
 package io.tapnotes.app
 
 import android.content.Context
+import android.media.AudioManager
 import android.os.Bundle
 import androidx.activity.ComponentActivity
 import androidx.activity.SystemBarStyle
@@ -33,6 +34,8 @@ class MainActivity : ComponentActivity() {
             initAndroid(applicationContext)
             started = true
         }
+        // The volume keys set the click's volume even before the first run.
+        volumeControlStream = AudioManager.STREAM_MUSIC
         // Light theme only, so dark icons in the system bars.
         val bars = SystemBarStyle.light(0, 0)
         enableEdgeToEdge(statusBarStyle = bars, navigationBarStyle = bars)
