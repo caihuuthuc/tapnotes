@@ -1,5 +1,6 @@
 /* Tokens from docs/design-system.md */
 :root {
+  color-scheme: dark;
   --bg: #1C1D22; --bar: #26282E; --text: #fff; --muted: #B0B3B8;
   --blue: #1677FF; --blue-flash: #5AA0FF; --downbeat: #B98CFF;
   --pip-off: #55575C; --danger: #D93A3A; --error: #FF6B6B;

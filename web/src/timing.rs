@@ -14,6 +14,8 @@ const CALIBRATION_MIN_TAPS: usize = 4;
 /// How far ahead of its click a tap still counts. The rest of the gap is for late ones, so
 /// that a large delay is not read as an early tap on the next click.
 const CALIBRATION_EARLY_MS: f64 = 150.0;
+/// A device cannot be this far ahead: it is a delay past the window, seen on the next click.
+const CALIBRATION_LOWEST_MS: f64 = -100.0;
 
 /// Relates the audio clock to the clock of event timestamps.
 #[derive(Default)]
@@ -98,7 +100,10 @@ pub fn calibrate(taps_ms: &[f64]) -> Option<f64> {
         (0..CALIBRATION_CLICKS).map(|i| i as f64 * gap_ms + shift).collect();
     let matched = match_taps(&middles, taps_ms, gap_ms / 2.0);
     let offsets: Vec<f64> = matched.offsets_ms.into_iter().flatten().map(|o| o + shift).collect();
-    if offsets.len() < CALIBRATION_MIN_TAPS { None } else { median(&offsets) }
+    if offsets.len() < CALIBRATION_MIN_TAPS {
+        return None;
+    }
+    median(&offsets).filter(|ms| *ms >= CALIBRATION_LOWEST_MS)
 }
 
 #[cfg(test)]
@@ -180,5 +185,11 @@ mod tests {
     fn calibration_measures_a_large_delay_as_positive() {
         let taps: Vec<f64> = (0..8).map(|i| i as f64 * 750.0 + 450.0).collect();
         assert_eq!(calibrate(&taps), Some(450.0));
+    }
+
+    #[test]
+    fn a_delay_too_large_to_measure_is_not_read_as_an_early_tap() {
+        let taps: Vec<f64> = (0..8).map(|i| i as f64 * 750.0 + 623.0).collect();
+        assert_eq!(calibrate(&taps), None);
     }
 }

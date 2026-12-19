@@ -241,6 +241,11 @@ pub fn App() -> impl IntoView {
             run.stop();
         }
     });
+    // A result belongs to the lesson it was scored on.
+    Effect::new(move |_| {
+        state.lesson_name.track();
+        run.results.set(None);
+    });
     window_event_listener(ev::visibilitychange, move |_| {
         if document().hidden() {
             run.stop();
@@ -318,7 +323,7 @@ pub fn App() -> impl IntoView {
                 }.into_any(),
                 Calibration::Done(None) => view! {
                     <div class="overlay" role="dialog">
-                        <p>"Chưa đủ lần gõ, thử lại"</p>
+                        <p>"Chưa đo được, hãy gõ đúng theo từng tiếng click"</p>
                         <button class="primary" on:click=move |_| run.calibrate()>"Thử lại"</button>
                         <button class="step" on:click=cancel>"Huỷ"</button>
                     </div>

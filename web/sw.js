@@ -5,7 +5,8 @@ const CACHE = "tapnotes";
 async function refresh(page) {
   const cache = await caches.open(CACHE);
   const html = await page.clone().text();
-  const assets = [...html.matchAll(/["'](\.\/[^"']+\.(?:js|wasm|css|png|webmanifest))["']/g)].map((m) => m[1]);
+  const found = [...html.matchAll(/["'](\.\/[^"']+\.(?:js|wasm|css|png|webmanifest))["']/g)].map((m) => m[1]);
+  const assets = [...new Set(found)]; // index.html names some files twice, which addAll rejects
   await cache.addAll(assets); // all or nothing: a failed download keeps the old page
   await cache.put("./", page);
   const keep = new Set(["./", ...assets].map((a) => new URL(a, self.registration.scope).href));
