@@ -4,7 +4,7 @@ Source of truth for the web app: the tokens in `web/style.css`.
 
 ## Principles
 
-1. **Dark stage, one loud panel.** Dark chrome recedes; the beat panel is the only large saturated area.
+1. **White page, black notes.** Like printed music; colour only for actions and the sounding note.
 2. **Big targets, big numbers.** The user taps by feel, eyes on the beat. Everything glanceable at arm's length.
 3. **Color = timing.** Blue is steady, lighter blue is a beat, violet is the downbeat. Never reuse these for decoration.
 4. **Vietnamese first.** Copy is Vietnamese, short, imperative ("Chạm theo tiếng click").
@@ -15,32 +15,32 @@ Source of truth for the web app: the tokens in `web/style.css`.
 
 | Token | Hex | Used as |
 |---|---|---|
-| `ink-900` | `#1C1D22` | app background |
-| `ink-800` | `#26282E` | top/bottom bars |
-| `ink-600` | `#55575C` | inactive beat pip |
-| `ink-300` | `#B0B3B8` | secondary text |
-| `white` | `#FFFFFF` | primary text |
+| `white` | `#FFFFFF` | app background, text on filled buttons |
+| `grey-100` | `#F1F2F4` | round menu button, inputs, separators |
+| `grey-400` | `#C4C7CC` | outlines |
+| `grey-700` | `#5F6368` | secondary text |
+| `ink-900` | `#111111` | notes and primary text |
 | `blue-500` | `#1677FF` | idle panel, primary action, active pip |
-| `blue-300` | `#5AA0FF` | beat flash (beats 2-4) |
-| `violet-300` | `#B98CFF` | downbeat flash (beat 1) |
+| `blue-700` | `#0A64E0` | sounding note |
+| `violet-600` | `#7C3AED` | sounding note on the downbeat |
 | `red-500` | `#D93A3A` | stop action |
-| `red-300` | `#FF6B6B` | error text |
+| `red-700` | `#C62828` | error text |
 
 ### Semantic color
 
 | Token | → | Note |
 |---|---|---|
-| `bg` | ink-900 | |
-| `surface-bar` | ink-800 | |
-| `text` | white | |
-| `text-muted` | ink-300 | 8.0:1 on `bg` |
-| `text-error` | red-300 | 6.1:1 on `bg` |
+| `bg` | white | |
+| `surface-bar` | grey-100 | |
+| `text` | ink-900 | |
+| `text-muted` | grey-700 | 6.0:1 on `bg` |
+| `text-error` | red-700 | 5.6:1 on `bg` |
 | `action-primary` | blue-500 | Chạy |
 | `action-danger` | red-500 | Dừng (white text 4.6:1) |
 | `beat-idle` | blue-500 | |
-| `beat-flash` | blue-300 | first 100 ms of a beat |
-| `beat-downbeat` | violet-300 | first 100 ms of beat 1 |
-| `pip-on` / `pip-off` | blue-500 / ink-600 | |
+| `beat-flash` | blue-700 | sounding note |
+| `beat-downbeat` | violet-600 | sounding note on beat 1 |
+| `pip-off` | grey-400 | outlines |
 
 ### Type (sp, system sans)
 

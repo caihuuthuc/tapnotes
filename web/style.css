@@ -1,9 +1,9 @@
 /* Tokens from docs/design-system.md */
 :root {
-  color-scheme: dark;
-  --bg: #1C1D22; --bar: #26282E; --text: #fff; --muted: #B0B3B8;
-  --blue: #1677FF; --blue-flash: #5AA0FF; --downbeat: #B98CFF;
-  --pip-off: #55575C; --danger: #D93A3A; --error: #FF6B6B;
+  color-scheme: light;
+  --bg: #fff; --bar: #F1F2F4; --text: #111; --muted: #5F6368;
+  --blue: #1677FF; --blue-flash: #0A64E0; --downbeat: #7C3AED;
+  --pip-off: #C4C7CC; --danger: #D93A3A; --error: #C62828;
 }
 * { box-sizing: border-box; }
 html, body { height: 100%; margin: 0; overflow: hidden; }
@@ -15,7 +15,7 @@ button:focus-visible, input:focus-visible, .add:focus-within { outline: 2px soli
 /* The two halves are the two tap zones; the black gap is the divider. */
 .zones { display: flex; gap: 3px; height: 100dvh; background: #000; }
 .zone {
-  flex: 1; min-width: 0; background: var(--bar);
+  flex: 1; min-width: 0; background: var(--bg);
   padding: calc(64px + env(safe-area-inset-top)) 12px calc(8px + env(safe-area-inset-bottom));
   touch-action: none; user-select: none; -webkit-user-select: none; -webkit-touch-callout: none;
 }
@@ -35,14 +35,14 @@ button:focus-visible, input:focus-visible, .add:focus-within { outline: 2px soli
   top: calc(8px + env(safe-area-inset-top)); left: calc(8px + env(safe-area-inset-left));
 }
 .menu, .run { height: 48px; border: 0; border-radius: 24px; }
-.menu { width: 48px; background: var(--bg); font-size: 24px; }
-.run { min-width: 120px; background: var(--blue); }
+.menu { width: 48px; background: var(--bar); font-size: 24px; }
+.run { min-width: 120px; background: var(--blue); color: #fff; }
 .run.running { background: var(--danger); }
 
 .count {
   position: fixed; inset: 0; z-index: 1; pointer-events: none;
   display: flex; align-items: center; justify-content: center;
-  font-size: 160px; font-weight: 900; background: rgb(0 0 0 / 55%);
+  font-size: 160px; font-weight: 900; background: rgb(255 255 255 / 70%);
 }
 
 .overlay {
@@ -52,7 +52,7 @@ button:focus-visible, input:focus-visible, .add:focus-within { outline: 2px soli
   background: var(--bg);
 }
 /* Taps must reach the zones underneath. */
-.overlay.calibrating { pointer-events: none; background: rgb(0 0 0 / 55%); }
+.overlay.calibrating { pointer-events: none; background: rgb(255 255 255 / 70%); }
 .overlay.calibrating button { pointer-events: auto; background: var(--bg); }
 .columns { display: flex; gap: 16px; width: 100%; }
 .columns section { flex: 1; min-width: 0; text-align: center; }
@@ -60,7 +60,7 @@ button:focus-visible, input:focus-visible, .add:focus-within { outline: 2px soli
 .columns p { margin: 4px 0; }
 .columns ol { display: flex; flex-wrap: wrap; justify-content: center; gap: 4px 12px; margin: 8px 0; padding: 0; list-style: none; color: var(--muted); }
 .latency { color: var(--muted); margin: 0; text-align: center; }
-.primary { min-width: 200px; min-height: 48px; border: 0; border-radius: 24px; background: var(--blue); }
+.primary { min-width: 200px; min-height: 48px; border: 0; border-radius: 24px; background: var(--blue); color: #fff; }
 
 .scrim { position: fixed; inset: 0; z-index: 3; background: rgb(0 0 0 / 50%); }
 .drawer {
