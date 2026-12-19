@@ -1,0 +1,190 @@
+//! What the Android app sees of `tapnotes-core`. Kotlin draws and takes touches; every rule is here
+//! or in core.
+
+use std::fmt;
+use std::sync::{Arc, Mutex};
+
+use tapnotes_core::file::FileError;
+use tapnotes_core::lesson::{Hand, Lesson};
+use tapnotes_core::library::Library;
+use tapnotes_core::practice;
+use tapnotes_core::view::{self, Bar, Look, Note, Shape};
+
+#[cfg(target_os = "android")]
+mod android;
+mod session;
+
+pub use session::{Column, Frame, Report, Session};
+
+uniffi::setup_scaffolding!();
+
+#[uniffi::remote(Enum)]
+pub enum Shape {
+    Fill { d: String, x: f64, y: f64 },
+    Stroke { d: String, x: f64, y: f64, width: f64 },
+    Line { x1: f64, y1: f64, x2: f64, y2: f64, width: f64 },
+    Rect { x: f64, y: f64, w: f64, h: f64 },
+    Dot { cx: f64, cy: f64, r: f64 },
+    Text { x: f64, y: f64, text: String },
+}
+
+#[uniffi::remote(Record)]
+pub struct Note {
+    pub start: u32,
+    pub end: u32,
+    pub rest: bool,
+    pub downbeat: bool,
+    pub shapes: Vec<Shape>,
+}
+
+#[uniffi::remote(Record)]
+pub struct Bar {
+    pub notes: Vec<Note>,
+    pub beams: Vec<Shape>,
+}
+
+#[uniffi::remote(Record)]
+pub struct Look {
+    pub y: f64,
+    pub opacity: f64,
+}
+
+#[derive(Debug, uniffi::Error)]
+pub enum FfiError {
+    BadFile { reason: String },
+}
+
+impl fmt::Display for FfiError {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        match self {
+            FfiError::BadFile { reason } => write!(f, "{reason}"),
+        }
+    }
+}
+
+impl std::error::Error for FfiError {}
+
+impl From<FileError> for FfiError {
+    fn from(e: FileError) -> FfiError {
+        FfiError::BadFile { reason: e.to_string() }
+    }
+}
+
+#[derive(uniffi::Record)]
+pub struct Row {
+    pub name: String,
+    pub tempo: u32,
+    pub deletable: bool,
+}
+
+#[derive(uniffi::Record)]
+pub struct Meta {
+    pub name: String,
+    pub tempo: u32,
+    pub bar_ticks: u32,
+    pub bars: u32,
+}
+
+/// The lessons on this device. Kotlin keeps `stored()` and hands it back to `new`.
+#[derive(uniffi::Object)]
+pub struct Shelf {
+    library: Mutex<Library>,
+}
+
+impl Shelf {
+    /// The lesson called `name`, else the first built-in one.
+    pub(crate) fn lesson(&self, name: &str) -> Lesson {
+        let library = self.library.lock().unwrap();
+        library.find(name).unwrap_or(&library.builtins[0]).clone()
+    }
+}
+
+#[uniffi::export]
+impl Shelf {
+    #[uniffi::constructor]
+    pub fn new(stored: Option<String>) -> Arc<Shelf> {
+        Arc::new(Shelf { library: Mutex::new(Library::load(stored.as_deref())) })
+    }
+
+    pub fn rows(&self) -> Vec<Row> {
+        let library = self.library.lock().unwrap();
+        let row = |l: &Lesson, deletable| Row { name: l.name.clone(), tempo: l.tempo as u32, deletable };
+        let builtins = library.builtins.iter().map(|l| row(l, false));
+        builtins.chain(library.imported.iter().map(|l| row(l, true))).collect()
+    }
+
+    /// Adds a `.tapnotes` file and returns the name it was saved under.
+    pub fn import(&self, text: String) -> Result<String, FfiError> {
+        Ok(self.library.lock().unwrap().import(&text)?)
+    }
+
+    pub fn remove(&self, name: String) {
+        self.library.lock().unwrap().remove(&name);
+    }
+
+    pub fn stored(&self) -> String {
+        self.library.lock().unwrap().to_stored()
+    }
+
+    pub fn meta(&self, name: String) -> Meta {
+        let l = self.lesson(&name);
+        Meta { bar_ticks: l.bar_ticks(), bars: l.bars as u32, tempo: l.tempo as u32, name: l.name }
+    }
+
+    /// What to draw for hand 0 (left) or 1 (right).
+    pub fn bars(&self, name: String, hand: u32) -> Vec<Bar> {
+        view::bars(&self.lesson(&name), if hand == 0 { Hand::Left } else { Hand::Right })
+    }
+}
+
+/// The measures of a row and of the view over the rows.
+#[derive(uniffi::Record)]
+pub struct Geometry {
+    pub width: f64,
+    pub row: f64,
+    pub view_top: f64,
+    pub view: f64,
+}
+
+#[uniffi::export]
+pub fn geometry() -> Geometry {
+    Geometry { width: view::WIDTH, row: view::ROW, view_top: view::VIEW_TOP, view: view::VIEW }
+}
+
+#[uniffi::export]
+pub fn current_bar(tick: Option<f64>, bpm: u32, bar_ticks: u32, bars: u32) -> u32 {
+    view::current_bar(tick, bpm as f64, bar_ticks, bars)
+}
+
+#[uniffi::export]
+pub fn look(place: i64) -> Look {
+    view::look(place)
+}
+
+#[uniffi::export]
+pub fn step_bpm(bpm: u32, up: bool) -> u32 {
+    practice::step_bpm(bpm, up)
+}
+
+#[uniffi::export]
+pub fn parse_bpm(text: String) -> Option<u32> {
+    practice::parse_bpm(&text)
+}
+
+#[uniffi::export]
+pub fn latency_label(manual_ms: Option<f64>) -> String {
+    practice::latency_label(manual_ms)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn shelf_survives_junk() {
+        let shelf = Shelf::new(Some("not json".into()));
+        assert!(shelf.import("{".into()).is_err());
+        assert_eq!(shelf.meta("gone".into()).name, shelf.rows()[0].name);
+        assert!(shelf.stored().contains("not json"));
+    }
+}

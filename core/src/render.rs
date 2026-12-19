@@ -2,11 +2,23 @@
 
 use crate::clock::{TICKS_PER_QUARTER, Transport};
 use crate::lesson::Lesson;
+use crate::practice::{CALIBRATION_CLICKS, CALIBRATION_GAP_SECS};
 use crate::schedule::{EventKind, Score};
 use crate::synth::{RELEASE_SECS, click, note_sample};
 
 /// Clicks before the lesson, one per beat: the 3 2 1 count-in.
 pub const COUNT_IN_BEATS: u32 = 3;
+
+/// The calibration clicks, evenly spaced, the first at sample 0.
+pub fn calibration_clicks(sample_rate: u32) -> Vec<f32> {
+    let gap = (CALIBRATION_GAP_SECS * sample_rate as f64) as usize;
+    let one = click(false, sample_rate);
+    let mut out = vec![0.0f32; gap * CALIBRATION_CLICKS];
+    for beat in out.chunks_mut(gap) {
+        beat[..one.len()].copy_from_slice(&one);
+    }
+    out
+}
 
 /// Mono samples: `COUNT_IN_BEATS` clicks, then `lesson` with a click on every beat.
 pub fn render(lesson: &Lesson, bpm: f64, sample_rate: u32) -> Vec<f32> {
