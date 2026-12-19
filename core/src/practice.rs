@@ -9,6 +9,10 @@ const MAX_WINDOW_MS: f64 = 250.0;
 
 pub const CALIBRATION_CLICKS: usize = 8;
 pub const CALIBRATION_GAP_SECS: f64 = 0.75;
+/// Clicks to listen to first, so the tempo is known before the first one that is tapped.
+pub const CALIBRATION_WARMUP: usize = 4;
+/// When the first click to tap sounds. [`calibrate`] counts from here.
+pub const CALIBRATION_LEAD_SECS: f64 = CALIBRATION_WARMUP as f64 * CALIBRATION_GAP_SECS;
 /// Too few matched taps say nothing about the device.
 const CALIBRATION_MIN_TAPS: usize = 4;
 /// How far ahead of its click a tap still counts. The rest of the gap is for late ones, so

@@ -131,6 +131,10 @@ fun ResultsScreen(report: Report, onClose: () -> Unit) {
     }
 }
 
+// As in core/src/practice.rs.
+private const val WARMUP_CLICKS = 4
+private const val TAPPED_CLICKS = 8
+
 @Composable
 fun CalibrationScreen(
     calibration: Calibration,
@@ -140,13 +144,30 @@ fun CalibrationScreen(
 ) {
     when (calibration) {
         // No background handler: taps must reach the zones underneath.
-        is Calibration.Listening -> Column(
-            Modifier.fillMaxSize().background(veil),
-            horizontalAlignment = Alignment.CenterHorizontally,
-            verticalArrangement = Arrangement.spacedBy(12.dp, Alignment.CenterVertically),
-        ) {
-            Text("Gõ theo tiếng click", color = Ink.text)
-            TextButton(onCancel) { Text("Huỷ") }
+        // Opaque: notes behind the dots are only in the way.
+        is Calibration.Listening -> Box(Modifier.fillMaxSize().background(Ink.bg)) {
+            val tapping = calibration.click - WARMUP_CLICKS
+            Column(
+                Modifier.align(Alignment.Center),
+                horizontalAlignment = Alignment.CenterHorizontally,
+                verticalArrangement = Arrangement.spacedBy(12.dp),
+            ) {
+                Text(
+                    if (tapping <= 0) "Nghe nhịp, chưa gõ" else "Gõ theo từng tiếng click",
+                    fontSize = 24.sp,
+                    color = Ink.text,
+                )
+                // One dot per click: the ones heard are filled.
+                val (filled, dots) = if (tapping <= 0) {
+                    calibration.click to WARMUP_CLICKS
+                } else {
+                    tapping to TAPPED_CLICKS
+                }
+                Text("●".repeat(filled) + "○".repeat(dots - filled), fontSize = 32.sp, color = Ink.text)
+                Text("Đã nhận ${calibration.taps} lần gõ", color = Ink.text)
+            }
+            // At the bottom, where a tap for the click will not land on it.
+            TextButton(onCancel, Modifier.align(Alignment.BottomCenter).padding(16.dp)) { Text("Huỷ") }
         }
         is Calibration.Done -> Overlay {
             val ms = calibration.ms?.let { Math.round(it) }

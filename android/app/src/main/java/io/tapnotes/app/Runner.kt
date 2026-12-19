@@ -9,7 +9,7 @@ import uniffi.tapnotes_ffi.Report
 import uniffi.tapnotes_ffi.Session
 
 sealed interface Calibration {
-    data object Listening : Calibration
+    data class Listening(val click: Int = 0, val taps: Int = 0) : Calibration
     data class Done(val ms: Double?) : Calibration
 }
 
@@ -38,7 +38,7 @@ class Runner(private val state: AppState) {
         stop()
         report = null
         began(session.calibrate())
-        if (running) calibration = Calibration.Listening
+        if (running) calibration = Calibration.Listening()
     }
 
     private fun began(ok: Boolean) {
@@ -69,6 +69,9 @@ class Runner(private val state: AppState) {
             is Frame.Done -> {
                 stop()
                 report = f.report
+            }
+            is Frame.Calibrating -> {
+                calibration = Calibration.Listening(f.click.toInt(), f.taps.toInt())
             }
             is Frame.Calibrated -> {
                 stop()

@@ -1,5 +1,6 @@
 use leptos::ev;
 use leptos::prelude::*;
+use tapnotes_core::practice::CALIBRATION_LEAD_SECS;
 use tapnotes_core::clock::TICKS_PER_QUARTER;
 use wasm_bindgen::JsValue;
 use web_sys::Element;
@@ -167,8 +168,9 @@ impl Run {
     /// Either half counts while calibrating.
     fn measure(self) -> Option<f64> {
         let start_at = self.player.with_value(|p| p.as_ref().map(Player::start_at))?;
-        let mut taps = self.taps_after(0, start_at);
-        taps.extend(self.taps_after(1, start_at));
+        let zero = start_at + CALIBRATION_LEAD_SECS;
+        let mut taps = self.taps_after(0, zero);
+        taps.extend(self.taps_after(1, zero));
         timing::calibrate(&taps)
     }
 
@@ -311,7 +313,7 @@ pub fn App() -> impl IntoView {
             match c {
                 Calibration::Listening => view! {
                     <div class="overlay calibrating">
-                        <p>"Gõ theo tiếng click"</p>
+                        <p>"Nghe 4 tiếng cao, rồi gõ theo từng tiếng tiếp theo"</p>
                         <button class="step" on:click=cancel>"Huỷ"</button>
                     </div>
                 }.into_any(),

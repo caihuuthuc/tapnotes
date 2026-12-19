@@ -3,6 +3,7 @@
 use std::sync::{Arc, Mutex};
 use std::time::Duration;
 
+use tapnotes_core::practice::{CALIBRATION_CLICKS, CALIBRATION_GAP_SECS, CALIBRATION_LEAD_SECS, CALIBRATION_WARMUP};
 use tapnotes_core::audio::Playback;
 use tapnotes_core::clock::{MAX_BPM, MIN_BPM, TICKS_PER_QUARTER};
 use tapnotes_core::lesson::{Hand, Lesson};
@@ -21,6 +22,8 @@ pub enum Frame {
     /// `count` is 3, 2, 1 while counting in; `tick` counts from the start of the lesson.
     Playing { count: Option<u32>, tick: Option<f64> },
     Done { report: Report },
+    /// `click` counts the clicks heard, warm-up included; `taps` those on the clicks to tap.
+    Calibrating { click: u32, taps: u32 },
     Calibrated { ms: Option<f64> },
     Failed,
 }
@@ -67,7 +70,12 @@ impl Take {
 
     fn frame(&self, heard_secs: f64) -> Frame {
         if self.lesson.is_none() {
-            return Frame::Playing { count: None, tick: None };
+            let clicks = (CALIBRATION_WARMUP + CALIBRATION_CLICKS) as f64;
+            let click = (heard_secs / CALIBRATION_GAP_SECS + 1.0).floor().clamp(0.0, clicks);
+            // Half a gap of grace: a tap a little ahead of the first click still counts.
+            let from = CALIBRATION_LEAD_SECS - CALIBRATION_GAP_SECS / 2.0;
+            let taps = self.taps.iter().flatten().filter(|t| **t >= from).count();
+            return Frame::Calibrating { click: click as u32, taps: taps as u32 };
         }
         let beats = heard_secs * self.bpm / 60.0 - COUNT_IN_BEATS as f64;
         let tick = beats * TICKS_PER_QUARTER as f64;
@@ -77,8 +85,10 @@ impl Take {
 
     fn finish(&self, manual_ms: Option<f64>) -> Frame {
         let Some(lesson) = &self.lesson else {
-            // Either half counts, and the first click is at 0.
-            let taps: Vec<f64> = self.taps.iter().flatten().map(|t| t * 1000.0).collect();
+            // Either half counts, from the first click that is there to be tapped.
+            let taps: Vec<f64> = self.taps.iter().flatten()
+                .map(|t| (t - CALIBRATION_LEAD_SECS) * 1000.0)
+                .collect();
             return Frame::Calibrated { ms: practice::calibrate(&taps) };
         };
         // The player already accounts for the output delay, so only a calibrated one is left.
@@ -197,9 +207,19 @@ mod tests {
     fn calibration_takes_either_hand() {
         let mut t = Take::new(None, 0.0);
         for i in 0..8u32 {
-            t.tap(i % 2, i as f64 * 0.75 + 0.08);
+            t.tap(i % 2, CALIBRATION_LEAD_SECS + i as f64 * 0.75 + 0.08);
         }
         assert!(matches!(t.finish(None), Frame::Calibrated { ms: Some(ms) } if (ms - 80.0).abs() < 1e-6));
+    }
+
+    #[test]
+    fn calibration_reports_clicks_heard_and_taps_counted() {
+        let mut t = Take::new(None, 0.0);
+        t.tap(0, 0.8); // while listening: not counted
+        t.tap(1, CALIBRATION_LEAD_SECS + 0.1);
+        assert!(matches!(t.frame(0.0), Frame::Calibrating { click: 1, taps: 1 }));
+        assert!(matches!(t.frame(3.1), Frame::Calibrating { click: 5, taps: 1 }));
+        assert!(matches!(t.frame(20.0), Frame::Calibrating { click: 12, .. }));
     }
 
     #[test]
