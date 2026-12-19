@@ -144,7 +144,7 @@ Quy tắc:
 11. Chùm ba
 12. 3 chọi 2: trái 2 móc đơn, phải chùm ba
 
-**[Bạn]** Nốt của bài có sẵn mang cao độ Đô3 ở tay trái và Đô4 ở tay phải, để bài tập vẫn tập trung vào nhịp.
+**[Bạn]** (sửa 2026-12-19) Bài có sẵn có giai điệu đơn giản trong tầm năm ngón: Đô đến Son, Đô3 ở tay trái và Đô4 ở tay phải. Tiết tấu không đổi.
 
 Bài có sẵn có trên cả hai máy, không sửa hay xóa được. Trên máy tính, bấm "Sao chép để sửa" để tạo bản riêng.
 
