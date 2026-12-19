@@ -1,12 +1,15 @@
 use leptos::ev;
 use leptos::prelude::*;
 use tapnotes_core::clock::TICKS_PER_QUARTER;
+use web_sys::Element;
 use tapnotes_core::lesson::{Hand, Lesson};
 
 use crate::audio::{COUNT_IN_BEATS, Player};
 use crate::drawer::Drawer;
 use crate::library::{self, Library};
 use crate::notes::NotesView;
+use crate::results::{Results, ResultsView};
+use crate::timing::{self, ClockSync, Latency};
 
 #[derive(Clone, Copy)]
 pub struct State {
@@ -43,6 +46,11 @@ struct Run {
     id: StoredValue<u32>,
     player: StoredValue<Option<Player>, LocalStorage>,
     bpm: StoredValue<f64>,
+    lesson: StoredValue<Option<Lesson>>,
+    sync: StoredValue<ClockSync>,
+    /// Event timestamps of the taps of this run: left, right.
+    taps: StoredValue<[Vec<f64>; 2]>,
+    results: RwSignal<Option<Results>>,
     running: RwSignal<bool>,
     /// 3, 2, 1 while counting in.
     count: RwSignal<Option<u32>>,
@@ -56,6 +64,10 @@ impl Run {
             id: StoredValue::new(0),
             player: StoredValue::new_local(None),
             bpm: StoredValue::new(0.0),
+            lesson: StoredValue::new(None),
+            sync: StoredValue::new(ClockSync::default()),
+            taps: StoredValue::new(Default::default()),
+            results: RwSignal::new(None),
             running: RwSignal::new(false),
             count: RwSignal::new(None),
             tick: RwSignal::new(None),
@@ -70,6 +82,10 @@ impl Run {
         };
         self.player.set_value(Some(player));
         self.bpm.set_value(bpm);
+        self.lesson.set_value(Some(lesson.clone()));
+        self.sync.set_value(ClockSync::default());
+        self.taps.set_value(Default::default());
+        self.results.set(None);
         self.running.set(true);
         self.next_frame(self.id.get_value());
     }
@@ -86,6 +102,39 @@ impl Run {
         self.tick.set(None);
     }
 
+    fn tap(self, hand: usize, stamp_ms: f64) {
+        if self.running.get_untracked() {
+            self.taps.update_value(|t| t[hand].push(stamp_ms));
+        }
+    }
+
+    fn latency(player: &Player) -> Latency {
+        let manual = library::get("tapnotes.latency_ms").and_then(|s| s.parse().ok());
+        let (output, base) = player.reported_latency();
+        timing::choose_latency(manual, output, base)
+    }
+
+    fn score(self) -> Option<Results> {
+        let bpm = self.bpm.get_value();
+        let (start_at, latency) = self.player.with_value(|p| {
+            p.as_ref().map(|p| (p.start_at(), Run::latency(p)))
+        })?;
+        let lesson_start = start_at + COUNT_IN_BEATS as f64 * 60.0 / bpm;
+        let lesson = self.lesson.get_value()?;
+        let [left, right] = [(Hand::Left, 0), (Hand::Right, 1)].map(|(hand, i)| {
+            let taps: Vec<f64> = self.sync.with_value(|sync| {
+                self.taps.with_value(|t| {
+                    t[i].iter()
+                        .filter_map(|&stamp| sync.audio_secs(stamp))
+                        .map(|secs| (secs - lesson_start) * 1000.0 - latency.ms)
+                        .collect()
+                })
+            });
+            timing::score(&timing::note_times_ms(&lesson, hand, bpm), &taps)
+        });
+        Some(Results { hands: [left, right], latency })
+    }
+
     fn next_frame(self, id: u32) {
         request_animation_frame(move || self.frame(id));
     }
@@ -97,8 +146,11 @@ impl Run {
         let ticks_per_sec = self.bpm.get_value() / 60.0 * TICKS_PER_QUARTER as f64;
         let Some((tick, over)) = self.player.with_value(|p| {
             let p = p.as_ref()?;
+            if let Some(perf) = window().performance() {
+                self.sync.update_value(|s| s.add(p.now(), perf.now()));
+            }
             let elapsed = p.now() - p.start_at();
-            let heard = elapsed - p.reported_latency().0.unwrap_or(0.0);
+            let heard = elapsed - Run::latency(p).ms / 1000.0;
             let lead = (COUNT_IN_BEATS * TICKS_PER_QUARTER) as f64;
             // Half a second more than the sound, for a late tap on the last note.
             Some((heard * ticks_per_sec - lead, elapsed > p.duration() + 0.5))
@@ -106,7 +158,9 @@ impl Run {
             return;
         };
         if over {
+            let results = self.score();
             self.stop();
+            self.results.set(results);
             return;
         }
         let beats_left = (-tick / TICKS_PER_QUARTER as f64).ceil() as u32;
@@ -137,11 +191,28 @@ pub fn App() -> impl IntoView {
             run.start(&state.lesson.get_untracked(), state.bpm.get_untracked() as f64);
         }
     };
+    window_event_listener(ev::keydown, move |ev| {
+        let typing = event_target::<Element>(&ev).tag_name() == "INPUT";
+        if typing || ev.repeat() || ev.ctrl_key() || ev.meta_key() || ev.alt_key() {
+            return;
+        }
+        match ev.key().to_ascii_lowercase().as_str() {
+            "f" => run.tap(0, ev.time_stamp()),
+            "j" => run.tap(1, ev.time_stamp()),
+            _ => {}
+        }
+    });
+    let touch = move |hand| {
+        move |ev: ev::PointerEvent| {
+            ev.prevent_default();
+            run.tap(hand, ev.time_stamp());
+        }
+    };
     let tick = run.tick;
     view! {
         <main class="zones">
-            <div class="zone left"><NotesView lesson=state.lesson hand=Hand::Left tick=tick /></div>
-            <div class="zone right"><NotesView lesson=state.lesson hand=Hand::Right tick=tick /></div>
+            <div class="zone left" on:pointerdown=touch(0)><NotesView lesson=state.lesson hand=Hand::Left tick=tick /></div>
+            <div class="zone right" on:pointerdown=touch(1)><NotesView lesson=state.lesson hand=Hand::Right tick=tick /></div>
         </main>
         <header class="bar">
             <button class="menu" aria-label="Menu" on:click=move |_| state.drawer_open.set(true)>
@@ -152,6 +223,9 @@ pub fn App() -> impl IntoView {
             </button>
         </header>
         {move || run.count.get().map(|n| view! { <div class="count">{n}</div> })}
+        {move || run.results.get().map(|results| view! {
+            <ResultsView results=results on_close=Callback::new(move |_| run.results.set(None)) />
+        })}
         <Drawer state=state />
     }
 }
