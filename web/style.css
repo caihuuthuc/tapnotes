@@ -35,6 +35,12 @@ button:focus-visible, input:focus-visible, .add:focus-within { outline: 2px soli
 .run { min-width: 120px; background: var(--blue); }
 .run.running { background: var(--danger); }
 
+.count {
+  position: fixed; inset: 0; z-index: 1; pointer-events: none;
+  display: flex; align-items: center; justify-content: center;
+  font-size: 160px; font-weight: 900; background: rgb(0 0 0 / 55%);
+}
+
 .scrim { position: fixed; inset: 0; z-index: 3; background: rgb(0 0 0 / 50%); }
 .drawer {
   position: fixed; z-index: 4; top: 0; bottom: 0; left: 0; width: min(360px, 90vw);

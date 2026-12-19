@@ -1,9 +1,13 @@
-//! A whole lesson rendered to samples.
+//! A whole lesson rendered to samples, and played.
+
+use std::cell::RefCell;
 
 use tapnotes_core::clock::{TICKS_PER_QUARTER, Transport};
 use tapnotes_core::lesson::Lesson;
 use tapnotes_core::schedule::{EventKind, Score};
 use tapnotes_core::synth::{RELEASE_SECS, click, note_sample};
+use wasm_bindgen::JsValue;
+use web_sys::{AudioBufferSourceNode, AudioContext};
 
 /// Clicks before the lesson, one per beat: the 3 2 1 count-in.
 pub const COUNT_IN_BEATS: u32 = 3;
@@ -45,4 +49,72 @@ pub fn render(lesson: &Lesson, bpm: f64, sample_rate: u32) -> Vec<f32> {
         }
     }
     out
+}
+
+thread_local! {
+    /// One per page: browsers limit how many may exist.
+    static CONTEXT: RefCell<Option<AudioContext>> = const { RefCell::new(None) };
+}
+
+fn context() -> Result<AudioContext, JsValue> {
+    CONTEXT.with_borrow_mut(|slot| {
+        if slot.is_none() {
+            *slot = Some(AudioContext::new()?);
+        }
+        Ok(slot.clone().expect("just filled"))
+    })
+}
+
+/// A lesson scheduled on the audio clock.
+pub struct Player {
+    ctx: AudioContext,
+    source: AudioBufferSourceNode,
+    start_at: f64,
+    duration: f64,
+}
+
+impl Player {
+    /// Must be called straight from a tap handler: iOS only unlocks audio there.
+    pub fn start(lesson: &Lesson, bpm: f64) -> Result<Player, JsValue> {
+        let ctx = context()?;
+        let _ = ctx.resume()?;
+        let samples = render(lesson, bpm, ctx.sample_rate() as u32);
+        Player::play(ctx, &samples)
+    }
+
+    fn play(ctx: AudioContext, samples: &[f32]) -> Result<Player, JsValue> {
+        let buffer = ctx.create_buffer(1, samples.len() as u32, ctx.sample_rate())?;
+        buffer.copy_to_channel(samples, 0)?;
+        let source = ctx.create_buffer_source()?;
+        source.set_buffer(Some(&buffer));
+        source.connect_with_audio_node(&ctx.destination())?;
+        let start_at = ctx.current_time() + 0.1;
+        source.start_with_when(start_at)?;
+        Ok(Player { ctx, source, start_at, duration: buffer.duration() })
+    }
+
+    /// The audio clock, in seconds.
+    pub fn now(&self) -> f64 {
+        self.ctx.current_time()
+    }
+
+    /// Audio time of the first count-in click.
+    pub fn start_at(&self) -> f64 {
+        self.start_at
+    }
+
+    pub fn duration(&self) -> f64 {
+        self.duration
+    }
+
+    pub fn stop(&self) {
+        let node: &web_sys::AudioScheduledSourceNode = self.source.as_ref();
+        let _ = node.stop();
+    }
+
+    /// `(outputLatency, baseLatency)` in seconds, where the browser reports them.
+    pub fn reported_latency(&self) -> (Option<f64>, Option<f64>) {
+        let read = |key: &str| js_sys::Reflect::get(&self.ctx, &key.into()).ok()?.as_f64();
+        (read("outputLatency"), read("baseLatency"))
+    }
 }
