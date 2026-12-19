@@ -1,4 +1,4 @@
-//! One hand's rhythm: one row per bar, no staff and no pitch. The bar being played is in the middle.
+//! One hand's rhythm: one row per bar, no staff and no pitch. The bar being played is the bright one.
 
 use leptos::prelude::*;
 use tapnotes_core::clock::TICKS_PER_QUARTER;
@@ -14,8 +14,11 @@ const STEM: f64 = 35.0;
 const STEM_DX: f64 = 5.6;
 /// The next bar starts to glide in this long before its first beat, so that it is halfway on the beat.
 const LEAD_SECS: f64 = 0.25;
-/// Height of the view: the current bar in the middle, the two after it below.
-const VIEW: f64 = 216.0;
+/// From the middle of one bar to the next.
+const ROW_GAP: f64 = 66.0;
+/// The view: the bar before, the current one, and the two after it, all the same size.
+const VIEW_TOP: f64 = -106.0;
+const VIEW: f64 = 268.0;
 
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub struct Glyph {
@@ -95,25 +98,23 @@ pub fn current_bar(tick: Option<f64>, bpm: f64, bar_ticks: u32, bars: u32) -> u3
     (((tick + lead) / bar_ticks as f64) as u32).min(bars.saturating_sub(1))
 }
 
-/// How a bar is shown. `y` is its middle, from the middle of the view.
+/// How a bar is shown. `y` is its middle, from the middle of the current one.
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub struct Look {
     pub y: f64,
-    pub scale: f64,
     pub opacity: f64,
 }
 
 /// `place` is 0 for the current bar, 1 for the next one and -1 for the one before.
 pub fn look(place: i64) -> Look {
-    let (y, scale, opacity) = match place {
-        ..=-2 => (-84.0, 0.6, 0.0),
-        -1 => (-48.0, 0.6, 0.55),
-        0 => (0.0, 1.0, 1.0),
-        1 => (51.0, 0.7, 0.75),
-        2 => (90.0, 0.6, 0.39),
-        3.. => (126.0, 0.6, 0.0),
+    let opacity = match place {
+        -1 => 0.55,
+        0 => 1.0,
+        1 => 0.75,
+        2 => 0.39,
+        _ => 0.0,
     };
-    Look { y, scale, opacity }
+    Look { y: place.clamp(-2, 3) as f64 * ROW_GAP, opacity }
 }
 
 // Heads and flags are the outlines of desktop/src/draw/glyph.rs, one unit being a tenth of a staff space.
@@ -274,13 +275,7 @@ pub fn NotesView(
             .map(|(n, shapes)| {
                 let style = move || {
                     let l = look(n as i64 - current.get() as i64);
-                    format!(
-                        "transform: translate({}px, {}px) scale({}); opacity: {}",
-                        WIDTH / 2.0 * (1.0 - l.scale),
-                        l.y - ROW / 2.0 * l.scale,
-                        l.scale,
-                        l.opacity,
-                    )
+                    format!("transform: translate(0px, {}px); opacity: {}", l.y - ROW / 2.0, l.opacity)
                 };
                 view! { <g class="bar-row" style=style>{shapes}</g> }
             })
@@ -289,7 +284,7 @@ pub fn NotesView(
     view! {
         <svg class="notes" role="img"
             aria-label=match hand { Hand::Left => "Tay trái", Hand::Right => "Tay phải" }
-            viewBox=format!("0 {} {WIDTH} {VIEW}", -VIEW / 2.0)
+            viewBox=format!("0 {VIEW_TOP} {WIDTH} {VIEW}")
             preserveAspectRatio="xMidYMid meet">
             {rows}
         </svg>
@@ -362,18 +357,11 @@ mod tests {
     }
 
     #[test]
-    fn bars_shrink_and_dim_away_from_the_current_one() {
-        let sizes = |p| (look(p).scale, look(p).opacity);
-        assert_eq!(sizes(-1), (0.6, 0.55));
-        assert_eq!(sizes(0), (1.0, 1.0));
-        assert_eq!(sizes(1), (0.7, 0.75));
-        assert_eq!(sizes(2), (0.6, 0.39));
-        assert_eq!((look(-2).opacity, look(3).opacity), (0.0, 0.0));
-        assert_eq!(look(0).y, 0.0);
-        // Top to bottom without overlap: each middle is at least two half heights further.
-        for p in -2..3 {
-            let (a, b) = (look(p), look(p + 1));
-            assert!(b.y - a.y >= (a.scale + b.scale) * ROW / 2.0, "places {p} and {}", p + 1);
+    fn bars_keep_their_size_and_dim_away_from_the_current_one() {
+        let opacities: Vec<f64> = (-2..4).map(|p| look(p).opacity).collect();
+        assert_eq!(opacities, [0.0, 0.55, 1.0, 0.75, 0.39, 0.0]);
+        for p in -2..4 {
+            assert_eq!(look(p).y, p as f64 * ROW_GAP, "place {p}");
         }
     }
 }

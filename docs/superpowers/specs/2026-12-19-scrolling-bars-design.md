@@ -4,19 +4,21 @@ Trạng thái: **đã duyệt** (2026-12-19). Chỉ app web.
 
 ## Mục đích
 
-Mắt nhìn một chỗ: ô đang chơi to, rõ, nằm giữa; thấy trước ô kế. Hiện nay cả bài vẽ cùng một cỡ nên bài dài thì nốt rất nhỏ.
+Mắt nhìn một chỗ: ô đang chơi rõ nhất, luôn ở một chỗ; thấy trước ô kế. Hiện nay cả bài vẽ cùng một cỡ nên bài dài thì nốt rất nhỏ.
 
 ## Hành vi
 
 Một ô nhịp đóng vai một câu lời. Hai tay cuộn cùng lúc.
 
-| Ô | Cỡ | Độ rõ |
-|---|---|---|
-| Vừa chơi | 0.6 | 0.55 |
-| Đang chơi (giữa nửa màn hình) | 1.0 | 1.0 |
-| Kế | 0.7 | 0.75 |
-| Sau nữa | 0.6 | 0.39 |
-| Còn lại | ẩn | 0 |
+Mọi ô cùng một cỡ (bản đầu thu nhỏ các ô sau, dùng thử thấy khó theo dõi). Ô đang chơi nằm hơi cao hơn giữa nửa màn hình.
+
+| Ô | Độ rõ |
+|---|---|
+| Vừa chơi | 0.55 |
+| Đang chơi | 1.0 |
+| Kế | 0.75 |
+| Sau nữa | 0.39 |
+| Còn lại | ẩn |
 
 - Chuyển mượt trong 0,5 giây, bắt đầu 0,25 giây trước phách đầu của ô mới, nên đúng phách đó thì đã đi được nửa đường.
 - Chưa bấm **Chạy**, đang đếm 3 2 1, và sau khi hết bài: ô 1 ở giữa.
