@@ -125,7 +125,8 @@ pub fn Drawer(state: State, on_calibrate: Callback<()>) -> impl IntoView {
             <ul class="lessons">{rows}</ul>
             <label class="add">
                 "Thêm bài"
-                <input type="file" accept=".tapnotes" on:change=add />
+                // No `accept`: iOS greys out every file for an extension it does not know.
+                <input type="file" on:change=add />
             </label>
             {move || error.get().map(|e| view! { <p class="error" role="alert">{e}</p> })}
         </aside>

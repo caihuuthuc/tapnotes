@@ -181,7 +181,7 @@ impl Run {
         let [left, right] = [(Hand::Left, 0), (Hand::Right, 1)].map(|(hand, i)| {
             let taps: Vec<f64> =
                 self.taps_after(i, lesson_start).into_iter().map(|t| t - latency.ms).collect();
-            timing::score(&timing::note_times_ms(&lesson, hand, bpm), &taps)
+            timing::score(&timing::note_times_ms(&lesson, hand, bpm), &taps, bpm)
         });
         Some(Results { hands: [left, right], latency })
     }

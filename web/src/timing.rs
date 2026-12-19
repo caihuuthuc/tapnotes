@@ -11,11 +11,14 @@ pub const CALIBRATION_CLICKS: usize = 8;
 pub const CALIBRATION_GAP_SECS: f64 = 0.75;
 /// Too few matched taps say nothing about the device.
 const CALIBRATION_MIN_TAPS: usize = 4;
+/// How far ahead of its click a tap still counts. The rest of the gap is for late ones, so
+/// that a large delay is not read as an early tap on the next click.
+const CALIBRATION_EARLY_MS: f64 = 150.0;
 
 /// Relates the audio clock to the clock of event timestamps.
 #[derive(Default)]
 pub struct ClockSync {
-    offsets: Vec<f64>,
+    offset: Option<f64>,
     last_ctx: f64,
 }
 
@@ -25,13 +28,16 @@ impl ClockSync {
     pub fn add(&mut self, ctx_secs: f64, perf_ms: f64) {
         if ctx_secs > self.last_ctx {
             self.last_ctx = ctx_secs;
-            self.offsets.push(ctx_secs - perf_ms / 1000.0);
+            // The audio clock moves in steps, so a reading can only be behind: keep the
+            // largest offset. A median would sit half a step low and make taps look early.
+            let offset = ctx_secs - perf_ms / 1000.0;
+            self.offset = Some(self.offset.map_or(offset, |o| o.max(offset)));
         }
     }
 
     /// Audio time at an event timestamp; `None` until the audio clock has moved.
     pub fn audio_secs(&self, perf_ms: f64) -> Option<f64> {
-        median(&self.offsets).map(|o| o + perf_ms / 1000.0)
+        self.offset.map(|o| o + perf_ms / 1000.0)
     }
 }
 
@@ -74,9 +80,10 @@ pub fn note_times_ms(lesson: &Lesson, hand: Hand, bpm: f64) -> Vec<f64> {
         .collect()
 }
 
-/// Scores one hand. Taps before the first note's window belong to the count-in and are ignored.
-pub fn score(notes_ms: &[f64], taps_ms: &[f64]) -> HandResult {
-    let from = notes_ms.first().copied().unwrap_or(0.0) - MAX_WINDOW_MS;
+/// Scores one hand. Taps before the lesson belong to the count-in and are ignored: nearer
+/// to its last click (one beat early) than to the first beat, or more than a window early.
+pub fn score(notes_ms: &[f64], taps_ms: &[f64], bpm: f64) -> HandResult {
+    let from = -MAX_WINDOW_MS.min(30_000.0 / bpm);
     let taps: Vec<f64> = taps_ms.iter().copied().filter(|t| *t >= from).collect();
     match_taps(notes_ms, &taps, MAX_WINDOW_MS)
 }
@@ -85,10 +92,12 @@ pub fn score(notes_ms: &[f64], taps_ms: &[f64]) -> HandResult {
 /// the first click, with no delay taken off.
 pub fn calibrate(taps_ms: &[f64]) -> Option<f64> {
     let gap_ms = CALIBRATION_GAP_SECS * 1000.0;
-    let clicks: Vec<f64> = (0..CALIBRATION_CLICKS).map(|i| i as f64 * gap_ms).collect();
-    // Half the gap: the widest window that keeps the clicks apart.
-    let matched = match_taps(&clicks, taps_ms, gap_ms / 2.0);
-    let offsets: Vec<f64> = matched.offsets_ms.into_iter().flatten().collect();
+    // Matching windows are centred, so match against the middle of each click's window.
+    let shift = gap_ms / 2.0 - CALIBRATION_EARLY_MS;
+    let middles: Vec<f64> =
+        (0..CALIBRATION_CLICKS).map(|i| i as f64 * gap_ms + shift).collect();
+    let matched = match_taps(&middles, taps_ms, gap_ms / 2.0);
+    let offsets: Vec<f64> = matched.offsets_ms.into_iter().flatten().map(|o| o + shift).collect();
     if offsets.len() < CALIBRATION_MIN_TAPS { None } else { median(&offsets) }
 }
 
@@ -97,7 +106,7 @@ mod tests {
     use super::*;
 
     #[test]
-    fn clock_sync_uses_the_median_and_ignores_a_stalled_clock() {
+    fn clock_sync_takes_the_freshest_reading_and_ignores_a_stalled_clock() {
         let mut c = ClockSync::default();
         assert_eq!(c.audio_secs(0.0), None);
         c.add(0.0, 500.0); // context not running yet
@@ -105,6 +114,10 @@ mod tests {
         c.add(1.0, 2000.0);
         c.add(1.0, 2200.0); // stalled
         c.add(1.5, 2500.0);
+        // The audio clock moves in steps: these three readings are 12 ms old.
+        c.add(1.6, 2612.0);
+        c.add(1.7, 2712.0);
+        c.add(1.8, 2812.0);
         assert!((c.audio_secs(3000.0).unwrap() - 2.0).abs() < 1e-9);
     }
 
@@ -126,7 +139,7 @@ mod tests {
 
     #[test]
     fn count_in_taps_are_not_extra() {
-        let r = score(&[0.0, 1000.0], &[-2000.0, -1000.0, 5.0, 995.0]);
+        let r = score(&[0.0, 1000.0], &[-2000.0, -1000.0, 5.0, 995.0], 60.0);
         assert_eq!((r.extra, r.missed()), (0, 0));
     }
 
@@ -148,5 +161,24 @@ mod tests {
     fn too_few_taps_give_no_value() {
         assert_eq!(calibrate(&[80.0, 830.0, 1580.0]), None);
         assert_eq!(calibrate(&[]), None);
+    }
+
+    #[test]
+    fn late_count_in_taps_are_not_extra_at_a_fast_tempo() {
+        // 200 BPM: the last count-in click is at -300 ms.
+        let r = score(&[0.0, 300.0], &[-200.0, 0.0, 300.0], 200.0);
+        assert_eq!((r.extra, r.offsets_ms), (0, vec![Some(0.0), Some(0.0)]));
+    }
+
+    #[test]
+    fn taps_during_leading_rests_are_extra() {
+        let r = score(&[2000.0], &[0.0, 2000.0], 60.0);
+        assert_eq!(r.extra, 1);
+    }
+
+    #[test]
+    fn calibration_measures_a_large_delay_as_positive() {
+        let taps: Vec<f64> = (0..8).map(|i| i as f64 * 750.0 + 450.0).collect();
+        assert_eq!(calibrate(&taps), Some(450.0));
     }
 }

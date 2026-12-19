@@ -61,10 +61,22 @@ thread_local! {
 fn context() -> Result<AudioContext, JsValue> {
     CONTEXT.with_borrow_mut(|slot| {
         if slot.is_none() {
+            play_when_silenced();
             *slot = Some(AudioContext::new()?);
         }
         Ok(slot.clone().expect("just filled"))
     })
+}
+
+/// iOS mutes Web Audio with the ringer switch unless the page says it is playback.
+/// Browsers without `navigator.audioSession` are left alone.
+fn play_when_silenced() {
+    let Some(window) = web_sys::window() else { return };
+    if let Ok(session) = js_sys::Reflect::get(&window.navigator(), &"audioSession".into())
+        && session.is_object()
+    {
+        let _ = js_sys::Reflect::set(&session, &"type".into(), &"playback".into());
+    }
 }
 
 /// A lesson scheduled on the audio clock.
