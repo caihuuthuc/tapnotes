@@ -8,4 +8,5 @@ pub mod schedule;
 #[cfg(feature = "store")]
 pub mod store;
 pub mod synth;
+pub mod tap;
 pub mod timeline;
