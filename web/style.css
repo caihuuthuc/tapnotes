@@ -26,6 +26,9 @@ button:focus-visible, input:focus-visible, .add:focus-within { outline: 2px soli
 /* Sounding note: flash color; the downbeat is violet. */
 .note.on { color: var(--blue-flash); }
 .note.on.down { color: var(--downbeat); }
+/* The bar being played glides to the middle: halfway after 0.25 s. */
+.bar-row { transition: transform 0.5s ease-in-out, opacity 0.5s ease-in-out; }
+@media (prefers-reduced-motion: reduce) { .bar-row { transition: none; } }
 
 .bar {
   position: fixed; z-index: 2; display: flex; gap: 8px;

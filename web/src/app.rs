@@ -291,8 +291,8 @@ pub fn App() -> impl IntoView {
     let tick = run.tick;
     view! {
         <main class="zones">
-            <div class="zone left" on:pointerdown=touch(0)><NotesView lesson=state.lesson hand=Hand::Left tick=tick /></div>
-            <div class="zone right" on:pointerdown=touch(1)><NotesView lesson=state.lesson hand=Hand::Right tick=tick /></div>
+            <div class="zone left" on:pointerdown=touch(0)><NotesView lesson=state.lesson hand=Hand::Left tick=tick bpm=state.bpm /></div>
+            <div class="zone right" on:pointerdown=touch(1)><NotesView lesson=state.lesson hand=Hand::Right tick=tick bpm=state.bpm /></div>
         </main>
         <header class="bar">
             <button class="menu" aria-label="Menu" on:click=move |_| state.drawer_open.set(true)>
