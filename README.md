@@ -111,7 +111,7 @@ Chỉ build bản phát hành: thêm `-NoServe`. Kết quả nằm ở `web/dist
 
 ## Android
 
-App native, cùng chức năng và giao diện với bản web. Khác ở cách chạy: khi đang dừng, chạm vào giữa màn hình (dấu ▶) để chạy; dừng bằng nút hoặc cử chỉ Quay lại.
+App native, cùng chức năng và giao diện với bản web, chạy ở màn hình ngang. Khác ở cách chạy: khi đang dừng, chạm vào giữa màn hình (dấu ▶) để chạy; dừng bằng nút hoặc cử chỉ Quay lại.
 
 Cần Android Studio (SDK, NDK) và cài một lần:
 
