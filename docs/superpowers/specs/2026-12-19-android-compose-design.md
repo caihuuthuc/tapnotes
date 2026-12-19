@@ -13,7 +13,11 @@ App Android native viết bằng Kotlin, trông và dùng giống bản web hi�
 
 - Hai nửa màn hình là hai vùng gõ, trái xanh pastel `#E3EFFF`, phải hồng pastel `#FFE5EF`, không vạch ngăn.
 - Nốt đen trên nền sáng, hình nốt giống web. Cuộn theo ô nhịp: ô trước, ô hiện tại, hai ô sau, cùng cỡ, mờ dần (0.55, 1, 0.75, 0.39), trượt trong 0,5 s. Tắt hiệu ứng khi máy tắt animation.
-- Nút menu và Chạy/Dừng, đếm 3-2-1, bảng kết quả từng tay.
+- Nút menu, đếm 3-2-1, bảng kết quả từng tay.
+- **Khác web:** không có nút Chạy/Dừng.
+  - Đang dừng: chạm vào giữa màn hình để chạy; ở đó có dấu ▶ mờ.
+  - Đang chạy: giữa màn hình là vùng gõ bình thường (nửa trái hoặc phải). Dừng bằng nút hoặc cử chỉ **Quay lại**.
+  - **[Đề xuất]** Quay lại còn đóng menu hoặc bảng đang mở; không có gì mở và không chạy thì thoát app.
 - Menu: BPM (nút ±10 và ô gõ), độ trễ, hiệu chỉnh tay, đặt lại, chọn bài, xoá bài đã thêm, thêm bài từ file `.tapnotes`.
 - Nhớ bài, BPM, độ trễ và các bài đã thêm.
 - Chữ tiếng Việt y như web.
