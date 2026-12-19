@@ -1,6 +1,6 @@
 # Builds the signed release APK (arm64). Creates the signing key on the first run.
 # Run from anywhere: powershell -ExecutionPolicy Bypass -File scripts/release-android.ps1 [-Keystore path]
-# keytool and apksigner ask for the password; it is never stored.
+# The password comes from TAPNOTES_KEY_PASSWORD in .env; without it keytool and apksigner ask.
 param([string]$Keystore = (Join-Path $HOME 'tapnotes-release.jks'))
 
 $ErrorActionPreference = 'Stop'
@@ -14,10 +14,21 @@ $tools = Get-ChildItem (Join-Path $sdk 'build-tools') -Directory |
     Sort-Object { [version]$_.Name } | Select-Object -Last 1
 $apksigner = Join-Path $tools.FullName 'apksigner.bat'
 
+# Passed by environment variable name, so the password is never on a command line.
+$password = Get-Content .env -ErrorAction SilentlyContinue |
+    Where-Object { $_ -match '^TAPNOTES_KEY_PASSWORD=(.+)$' } | ForEach-Object { $Matches[1] }
+$keytoolPass = @()
+$signerPass = @()
+if ($password) {
+    $env:TAPNOTES_KEY_PASSWORD = $password
+    $keytoolPass = @('-storepass:env', 'TAPNOTES_KEY_PASSWORD', '-keypass:env', 'TAPNOTES_KEY_PASSWORD')
+    $signerPass = @('--ks-pass', 'env:TAPNOTES_KEY_PASSWORD')
+}
+
 if (-not (Test-Path $Keystore)) {
     Write-Host "Creating a new signing key at $Keystore. Choose a password and remember it."
     & "$env:JAVA_HOME\bin\keytool.exe" -genkeypair -keystore $Keystore -alias tapnotes `
-        -keyalg RSA -keysize 4096 -validity 10000 -dname 'CN=TapNotes'
+        -keyalg RSA -keysize 4096 -validity 10000 -dname 'CN=TapNotes' @keytoolPass
     if ($LASTEXITCODE -ne 0) { throw 'keytool failed' }
     Write-Host 'Back up this file and the password: without them an installed app cannot be updated.'
 }
@@ -32,7 +43,7 @@ if ($LASTEXITCODE -ne 0) { throw 'gradle assembleRelease failed' }
 
 $out = Join-Path $root 'android\app\build\outputs\apk\release'
 $signed = Join-Path $out 'tapnotes.apk'
-& $apksigner sign --ks $Keystore --out $signed (Join-Path $out 'app-release-unsigned.apk')
+& $apksigner sign --ks $Keystore @signerPass --out $signed (Join-Path $out 'app-release-unsigned.apk')
 if ($LASTEXITCODE -ne 0) { throw 'apksigner failed' }
 & $apksigner verify $signed
 if ($LASTEXITCODE -ne 0) { throw 'signature check failed' }

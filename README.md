@@ -145,7 +145,7 @@ Một lệnh build và ký APK cho máy thật (arm64):
 powershell -ExecutionPolicy Bypass -File scripts/release-android.ps1
 ```
 
-Lần đầu, lệnh tạo khoá ký ở `%USERPROFILE%\tapnotes-release.jks` và hỏi mật khẩu; các lần sau chỉ hỏi mật khẩu để ký. Sao lưu file này cùng mật khẩu: mất thì không cập nhật được app đã cài. Dùng khoá ở chỗ khác bằng `-Keystore <đường dẫn>`.
+Lần đầu, lệnh tạo khoá ký ở `%USERPROFILE%\tapnotes-release.jks` và hỏi mật khẩu; các lần sau chỉ hỏi mật khẩu để ký. Để khỏi gõ, ghi `TAPNOTES_KEY_PASSWORD=<mật khẩu>` vào file `.env` ở thư mục gốc (git bỏ qua file này; mật khẩu nằm dạng chữ thường trên máy). Sao lưu file này cùng mật khẩu: mất thì không cập nhật được app đã cài. Dùng khoá ở chỗ khác bằng `-Keystore <đường dẫn>`.
 
 APK ra ở `android/app/build/outputs/apk/release/tapnotes.apk`. Trước mỗi bản mới, tăng `versionCode` trong `android/app/build.gradle.kts`. Nếu máy đang cài bản debug thì gỡ ra trước, vì khác khoá ký.
 
