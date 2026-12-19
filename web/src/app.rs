@@ -4,8 +4,9 @@ use tapnotes_core::clock::TICKS_PER_QUARTER;
 use wasm_bindgen::JsValue;
 use web_sys::Element;
 use tapnotes_core::lesson::{Hand, Lesson};
+use tapnotes_core::render::COUNT_IN_BEATS;
 
-use crate::audio::{COUNT_IN_BEATS, Player};
+use crate::audio::Player;
 use crate::drawer::Drawer;
 use crate::library::{self, Library};
 use crate::notes::NotesView;

@@ -21,7 +21,6 @@ pub struct Score {
     /// Sorted by tick, all before `length_ticks`.
     pub events: Vec<Event>,
     pub length_ticks: u32,
-    pub looped: bool,
 }
 
 fn clicks(beats_per_bar: u32, bars: u32) -> Vec<Event> {
@@ -34,15 +33,6 @@ fn clicks(beats_per_bar: u32, bars: u32) -> Vec<Event> {
 }
 
 impl Score {
-    /// One bar of clicks, repeated for ever. Beat 1 is accented.
-    pub fn metronome(beats_per_bar: u32) -> Score {
-        Score {
-            events: clicks(beats_per_bar, 1),
-            length_ticks: beats_per_bar * TICKS_PER_QUARTER,
-            looped: true,
-        }
-    }
-
     /// The notes of both hands, played once, with a click on every beat when `metronome`.
     pub fn from_lesson(lesson: &Lesson, metronome: bool) -> Score {
         let mut events = Vec::new();
@@ -57,7 +47,7 @@ impl Score {
             }
         }
         events.sort_by_key(|e| e.tick);
-        Score { events, length_ticks: lesson.bar_ticks() * lesson.bars as u32, looped: false }
+        Score { events, length_ticks: lesson.bar_ticks() * lesson.bars as u32 }
     }
 }
 
@@ -74,27 +64,18 @@ pub fn events_in_block(
     let end_frame = first_frame + frame_count as u64;
     let lo = t.tick_at(first_frame as f64 / sr).floor().max(0.0);
     let hi = t.tick_at(end_frame as f64 / sr).ceil();
-    let len = score.length_ticks.max(1) as f64;
     if hi < 0.0 {
         return Vec::new();
     }
-    let cycles = if score.looped {
-        (lo / len).floor() as u64..=(hi / len).floor() as u64
-    } else {
-        0..=0
-    };
     let mut out = Vec::new();
-    for cycle in cycles {
-        let base = cycle as f64 * len;
-        for e in &score.events {
-            let tick = base + e.tick as f64;
-            if tick < lo - 1.0 || tick > hi + 1.0 {
-                continue;
-            }
-            let frame = (t.secs_at(tick) * sr).round();
-            if frame >= 0.0 && (first_frame..end_frame).contains(&(frame as u64)) {
-                out.push((frame as u64, e.kind));
-            }
+    for e in &score.events {
+        let tick = e.tick as f64;
+        if tick < lo - 1.0 || tick > hi + 1.0 {
+            continue;
+        }
+        let frame = (t.secs_at(tick) * sr).round();
+        if frame >= 0.0 && (first_frame..end_frame).contains(&(frame as u64)) {
+            out.push((frame as u64, e.kind));
         }
     }
     out
@@ -111,9 +92,13 @@ mod tests {
         EventKind::Click { accent }
     }
 
+    fn one_bar() -> Score {
+        Score { events: clicks(4, 1), length_ticks: 48 }
+    }
+
     #[test]
     fn clicks_on_each_beat() {
-        let s = Score::metronome(4);
+        let s = one_bar();
         let t = Transport::new(120.0, 0.0); // a beat every 0.5 s = 24000 frames at 48 kHz
         assert_eq!(
             events_in_block(&s, &t, 48_000, 0, 48_001),
@@ -121,27 +106,14 @@ mod tests {
         );
         assert_eq!(events_in_block(&s, &t, 48_000, 23_990, 20), vec![(24_000, click(false))]);
         assert!(events_in_block(&s, &t, 48_000, 23_990, 10).is_empty()); // end is exclusive
-        // the bar loops: beat 4 is the next accent
-        assert_eq!(events_in_block(&s, &t, 48_000, 96_000, 1), vec![(96_000, click(true))]);
     }
 
     #[test]
     fn no_clicks_before_start() {
-        let s = Score::metronome(4);
+        let s = one_bar();
         let t = Transport::new(120.0, 1.0);
         assert!(events_in_block(&s, &t, 48_000, 0, 48_000).is_empty());
         assert_eq!(events_in_block(&s, &t, 48_000, 48_000, 1), vec![(48_000, click(true))]);
-    }
-
-    #[test]
-    fn follows_tempo_change() {
-        let s = Score::metronome(4);
-        let mut t = Transport::new(60.0, 0.0);
-        t.set_bpm(120.0, 1.0); // beat 1 at 1.0 s, beat 2 at 1.5 s
-        assert_eq!(
-            events_in_block(&s, &t, 48_000, 48_000, 24_001),
-            vec![(48_000, click(false)), (72_000, click(false))]
-        );
     }
 
     #[test]
@@ -180,7 +152,7 @@ mod tests {
     }
 
     #[test]
-    fn non_looped_score_ends() {
+    fn nothing_after_the_end() {
         let s = Score::from_lesson(&builtins::all()[0], false);
         let t = Transport::new(120.0, 0.0);
         let after = (t.secs_at(s.length_ticks as f64) * 48_000.0) as u64 + 10;

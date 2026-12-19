@@ -330,7 +330,6 @@ impl TapNotesApp {
         let score = Score {
             events: vec![Event { tick: 0, kind: EventKind::Note { freq: pitch.freq(), ticks: TICKS_PER_QUARTER } }],
             length_ticks: TICKS_PER_QUARTER,
-            looped: false,
         };
         match Engine::start(score, 150.0, 0.05) {
             Ok(engine) => self.note_sound = Some(engine),

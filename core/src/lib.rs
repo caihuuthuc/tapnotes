@@ -4,6 +4,7 @@ pub mod builtins;
 pub mod clock;
 pub mod file;
 pub mod lesson;
+pub mod render;
 pub mod schedule;
 #[cfg(feature = "store")]
 pub mod store;
