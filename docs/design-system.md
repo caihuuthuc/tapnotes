@@ -1,7 +1,6 @@
 # TapNotes Design System (mobile)
 
-Source of truth: the hard-coded values in `android/app/src/main/java/io/tapnotes/app/MainActivity.kt`.
-The generated `ui/theme/*` files (Purple80, Pink80, dynamic color) are Android Studio template defaults and are **not used** by the screen. This system replaces them.
+Source of truth for the web app: the tokens in `web/style.css`.
 
 ## Principles
 
@@ -88,27 +87,6 @@ No easing. State flips instantly and is driven by the audio clock, not animation
 | **Stepper** | M3 outlined button "–" / "+" around `value` text; step 5, range 40-200 BPM. |
 
 Layout: top bar → tap area (weight 1) → bottom bar; safe-drawing insets on the root; edge-to-edge.
-
-## Known gaps in the current UI (fix when adopting)
-
-- **Contrast.** White on `blue-500` is 4.1:1 (OK only for large text). White on `blue-300` is 2.7:1 and white on `violet-300` is 2.6:1 — both fail even large-text 3:1. Use `ink-900` text on flash states (≈6.6:1 on violet-300).
-- **Color-only state.** Beat state is shown by color alone; the number and "Phách n / 4" already carry it, keep them.
-- **Touch targets.** Stepper buttons use M3 defaults (40 dp high). Raise to 48 dp.
-- **Theme file unused.** `TapNotesTheme` still ships purple/dynamic color; wire in the tokens below and force dark.
-
-## Compose mapping
-
-```kotlin
-object TapColors {
-    val Bg = Color(0xFF1C1D22);        val Bar = Color(0xFF26282E)
-    val Text = Color.White;            val TextMuted = Color(0xFFB0B3B8)
-    val Blue = Color(0xFF1677FF);      val BlueFlash = Color(0xFF5AA0FF)
-    val Downbeat = Color(0xFFB98CFF);  val PipOff = Color(0xFF55575C)
-    val Danger = Color(0xFFD93A3A);    val Error = Color(0xFFFF6B6B)
-}
-```
-
-`darkColorScheme(primary = Blue, background = Bg, surface = Bar, onSurface = Text, error = Error, tertiary = Downbeat)` with `dynamicColor = false`.
 
 ## Cross-platform
 
