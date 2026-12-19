@@ -25,9 +25,10 @@ android {
 
     buildTypes {
         release {
+            // Off: shrinking only the library packages crashed at launch (IllegalAccessError),
+            // and shrinking everything needs keep rules for JNA and the UniFFI bindings.
             optimization {
-                enable = true
-                packageScope = setOf("androidx.**", "kotlin.**", "kotlinx.**")
+                enable = false
             }
         }
     }

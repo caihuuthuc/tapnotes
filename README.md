@@ -136,3 +136,16 @@ $env:JAVA_HOME = 'C:\Program Files\Android\Android Studio\jbr'; .\android\gradle
 ```
 
 APK nằm ở `android/app/build/outputs/apk/debug/app-debug.apk`.
+
+### Bản phát hành (đã ký)
+
+Một lệnh build và ký APK cho máy thật (arm64):
+
+```powershell
+powershell -ExecutionPolicy Bypass -File scripts/release-android.ps1
+```
+
+Lần đầu, lệnh tạo khoá ký ở `%USERPROFILE%\tapnotes-release.jks` và hỏi mật khẩu; các lần sau chỉ hỏi mật khẩu để ký. Sao lưu file này cùng mật khẩu: mất thì không cập nhật được app đã cài. Dùng khoá ở chỗ khác bằng `-Keystore <đường dẫn>`.
+
+APK ra ở `android/app/build/outputs/apk/release/tapnotes.apk`. Trước mỗi bản mới, tăng `versionCode` trong `android/app/build.gradle.kts`. Nếu máy đang cài bản debug thì gỡ ra trước, vì khác khoá ký.
+
