@@ -2,8 +2,9 @@
 
 use std::collections::HashMap;
 
-use tapnotes_core::clock::TICKS_PER_QUARTER;
-use tapnotes_core::lesson::{Duration, Element, Hand, Item, Pitch, Step};
+pub use tapnotes_core::notation::{El, beam_groups, elements};
+use tapnotes_core::lesson::{Hand, Item, Step};
+use tapnotes_core::lesson::Pitch;
 
 /// Pixels between two staff lines. One step (line to space) is half of it.
 pub const LINE_GAP: f32 = 10.0;
@@ -60,46 +61,6 @@ pub fn stem_up(offset: i32) -> bool {
     offset < 4
 }
 
-/// One note or rest as drawn: a triplet gives three.
-#[derive(Clone, Copy, Debug, PartialEq)]
-pub struct El {
-    pub tick: u32,
-    pub ticks: u32,
-    pub pitch: Option<Pitch>,
-    /// `None` inside a triplet, where each element is a triplet eighth.
-    pub dur: Option<Duration>,
-}
-
-impl El {
-    /// The written value: eighth for a triplet element.
-    pub fn written(&self) -> Duration {
-        self.dur.unwrap_or(Duration::Eighth)
-    }
-}
-
-pub fn elements(items: &[Item]) -> Vec<El> {
-    let mut out = Vec::new();
-    let mut tick = 0;
-    let pitch = |e: &Element| match e {
-        Element::Note(p) => Some(*p),
-        Element::Rest => None,
-    };
-    for item in items {
-        match item {
-            Item::Single { dur, elem } => {
-                out.push(El { tick, ticks: dur.ticks(), pitch: pitch(elem), dur: Some(*dur) })
-            }
-            Item::Triplet(elems) => {
-                for (i, e) in elems.iter().enumerate() {
-                    out.push(El { tick: tick + i as u32 * 4, ticks: 4, pitch: pitch(e), dur: None });
-                }
-            }
-        }
-        tick += item.ticks();
-    }
-    out
-}
-
 /// The accidental to draw before each element: shown when it differs from what the bar
 /// has had so far on that line or space (natural at the start of every bar).
 pub fn shown_accidentals(items: &[Item], bar_ticks: u32) -> Vec<Option<i8>> {
@@ -117,48 +78,6 @@ pub fn shown_accidentals(items: &[Item], bar_ticks: u32) -> Vec<Option<i8>> {
             (current != p.alter).then_some(p.alter)
         })
         .collect()
-}
-
-/// Element indices joined by a beam: notes shorter than a quarter, next to each other in the
-/// same beat, two or more; and every triplet.
-pub fn beam_groups(items: &[Item]) -> Vec<Vec<usize>> {
-    let els = elements(items);
-    let mut groups = Vec::new();
-    let mut run: Vec<usize> = Vec::new();
-    let flush = |run: &mut Vec<usize>, groups: &mut Vec<Vec<usize>>| {
-        if run.len() >= 2 {
-            groups.push(std::mem::take(run));
-        }
-        run.clear();
-    };
-    for (i, el) in els.iter().enumerate() {
-        let beamable = el.dur.is_some() && el.pitch.is_some() && el.ticks < TICKS_PER_QUARTER;
-        let same_beat = run
-            .last()
-            .is_some_and(|&j| els[j].tick / TICKS_PER_QUARTER == el.tick / TICKS_PER_QUARTER);
-        if !(beamable && same_beat) {
-            flush(&mut run, &mut groups);
-        }
-        if beamable {
-            run.push(i);
-        }
-    }
-    flush(&mut run, &mut groups);
-    // Triplets: every group of three elements.
-    let mut tick_groups: Vec<Vec<usize>> = Vec::new();
-    for (i, el) in els.iter().enumerate() {
-        if el.dur.is_none() {
-            match tick_groups.last_mut() {
-                Some(g) if g.len() < 3 && els[g[0]].tick / TICKS_PER_QUARTER == el.tick / TICKS_PER_QUARTER => {
-                    g.push(i)
-                }
-                _ => tick_groups.push(vec![i]),
-            }
-        }
-    }
-    groups.extend(tick_groups);
-    groups.sort();
-    groups
 }
 
 /// Where bars go on screen. Every bar is as wide as the others.
@@ -269,21 +188,6 @@ mod tests {
             note(Whole, Step::F, 4, 1),
         ];
         assert_eq!(shown_accidentals(&items, 48), vec![Some(1), Some(0), Some(1), None, Some(1)]);
-    }
-
-    #[test]
-    fn beams_by_beat() {
-        use Duration::*;
-        let items = vec![
-            note(Eighth, Step::C, 4, 0),
-            note(Eighth, Step::C, 4, 0),
-            note(Quarter, Step::C, 4, 0),
-            note(Eighth, Step::C, 4, 0),
-            rest(Eighth),
-            note(Quarter, Step::C, 4, 0),
-            Item::Triplet([Element::Rest; 3]),
-        ];
-        assert_eq!(beam_groups(&items), vec![vec![0, 1], vec![6, 7, 8]]);
     }
 
     #[test]

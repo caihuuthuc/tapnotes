@@ -21,6 +21,7 @@ Một ô nhịp đóng vai một câu lời. Hai tay cuộn cùng lúc.
 - Chuyển mượt trong 0,5 giây, bắt đầu 0,25 giây trước phách đầu của ô mới, nên đúng phách đó thì đã đi được nửa đường.
 - Chưa bấm **Chạy**, đang đếm 3 2 1, và sau khi hết bài: ô 1 ở giữa.
 - Nốt đang vang đổi màu như cũ.
+- Hình nốt giống desktop (đầu nốt, móc, chùm nốt, số 3), không khuông, không khoá, mọi nốt cùng độ cao, đuôi luôn quay lên. Dấu lặng đen, móc đơn, móc kép vẽ riêng vì desktop dùng phông chỉ có trên Windows.
 - Máy bật "giảm chuyển động" thì đổi ô ngay, không trượt.
 
 ## Không làm
