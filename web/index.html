@@ -7,6 +7,12 @@
 <title>TapNotes</title>
 <link data-trunk rel="rust">
 <link data-trunk rel="css" href="style.css">
+<link data-trunk rel="copy-file" href="manifest.webmanifest">
+<link data-trunk rel="copy-file" href="sw.js">
+<link data-trunk rel="copy-dir" href="icons">
+<link rel="manifest" href="./manifest.webmanifest">
+<link rel="apple-touch-icon" href="./icons/icon-192.png">
+<script>navigator.serviceWorker?.register("./sw.js");</script>
 </head>
 <body></body>
 </html>

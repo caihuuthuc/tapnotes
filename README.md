@@ -13,7 +13,7 @@ App học nhịp nốt nhạc bằng hai tay: tay phải theo khuông khoá sol,
 | `desktop/` | App soạn bài (egui), file chạy `tapnotes` |
 | `ffi/` | Cầu nối UniFFI giữa `core` và Android |
 | `android/` | App Android (Kotlin/Compose) |
-| `web/` | App web (HTML/JS + cầu nối WASM) |
+| `web/` | App web (Leptos) |
 | `scripts/` | Script build |
 
 ## Cần cài (desktop)
@@ -138,19 +138,28 @@ Bản máy thật chỉ có `arm64-v8a`; chạy trên emulator phải build vớ
 
 ## Web
 
-App web thay cho app Android: chọn bài, chỉnh nhịp độ, bấm Chạy để đếm ngược 3 2 1 rồi chơi bài. `core/` được build ra WASM (`web/`), giao diện là HTML/JS thuần trong `web/`.
+App web tĩnh (Leptos, chạy trong trình duyệt), thay cho app Android: chọn bài có sẵn hoặc nhập file `.tapnotes` xuất từ app desktop, chỉnh BPM, bấm Chạy rồi gõ theo. Nửa trái màn hình là tay trái, nửa phải là tay phải; trên máy tính dùng phím `F` và `J`. Mỗi lượt xong hiện độ lệch từng nốt, tính bằng ms (âm là sớm). Bài nhập lưu trên máy đang dùng.
+
+Dòng độ trễ trong kết quả cho biết số ms đáng tin đến đâu:
+
+- `Độ trễ ước lượng`: lấy từ trình duyệt, không tính độ trễ chạm và có thể sai với tai nghe Bluetooth.
+- `Độ trễ đã hiệu chỉnh`: đo bằng nút `Hiệu chỉnh tay` trong ngăn điều hướng.
+- `Chưa hiệu chỉnh`: trình duyệt không báo gì; nên hiệu chỉnh tay.
 
 Cần cài một lần:
 
 ```powershell
 rustup target add wasm32-unknown-unknown
-cargo install wasm-bindgen-cli --version 0.2.130
 ```
 
-Build và mở tại <http://localhost:8080> (cần Python để chạy server tĩnh):
+```powershell
+cargo install trunk --version 0.22.2 --locked
+```
+
+Chạy thử tại <http://localhost:8080>:
 
 ```powershell
 powershell -ExecutionPolicy Bypass -File scripts/build-web.ps1
 ```
 
-Chỉ build, không chạy server: thêm `-NoServe`. Kết quả nằm ở `web/pkg/` (git bỏ qua). Trình duyệt chỉ phát tiếng sau khi người dùng chạm, nên nút Chạy là lần chạm đầu.
+Chỉ build bản phát hành: thêm `-NoServe`. Kết quả nằm ở `web/dist/` (git bỏ qua), đặt lên máy chủ file tĩnh nào cũng được. Cài như app và chạy offline cần HTTPS.
