@@ -1,6 +1,7 @@
 use leptos::ev;
 use leptos::prelude::*;
 use tapnotes_core::clock::TICKS_PER_QUARTER;
+use wasm_bindgen::JsValue;
 use web_sys::Element;
 use tapnotes_core::lesson::{Hand, Lesson};
 
@@ -18,6 +19,15 @@ pub struct State {
     pub lesson: Memo<Lesson>,
     pub bpm: RwSignal<u32>,
     pub drawer_open: RwSignal<bool>,
+    /// The hand-calibrated delay, if any.
+    pub manual_ms: RwSignal<Option<f64>>,
+}
+
+#[derive(Clone, Copy)]
+pub enum Calibration {
+    Listening,
+    /// `None` when there were too few taps.
+    Done(Option<f64>),
 }
 
 fn load_state() -> State {
@@ -37,7 +47,15 @@ fn load_state() -> State {
     Effect::new(move |_| {
         library::set("tapnotes.bpm", &bpm.get().to_string());
     });
-    State { library, lesson_name, lesson, bpm, drawer_open: RwSignal::new(false) }
+    let manual_ms = library::get("tapnotes.latency_ms").and_then(|s| s.parse().ok());
+    State {
+        library,
+        lesson_name,
+        lesson,
+        bpm,
+        drawer_open: RwSignal::new(false),
+        manual_ms: RwSignal::new(manual_ms),
+    }
 }
 
 #[derive(Clone, Copy)]
@@ -51,6 +69,9 @@ struct Run {
     /// Event timestamps of the taps of this run: left, right.
     taps: StoredValue<[Vec<f64>; 2]>,
     results: RwSignal<Option<Results>>,
+    manual_ms: RwSignal<Option<f64>>,
+    /// Set while the calibration clicks play, and afterwards until it is dismissed.
+    calibration: RwSignal<Option<Calibration>>,
     running: RwSignal<bool>,
     /// 3, 2, 1 while counting in.
     count: RwSignal<Option<u32>>,
@@ -59,7 +80,7 @@ struct Run {
 }
 
 impl Run {
-    fn new() -> Run {
+    fn new(manual_ms: RwSignal<Option<f64>>) -> Run {
         Run {
             id: StoredValue::new(0),
             player: StoredValue::new_local(None),
@@ -68,6 +89,8 @@ impl Run {
             sync: StoredValue::new(ClockSync::default()),
             taps: StoredValue::new(Default::default()),
             results: RwSignal::new(None),
+            manual_ms,
+            calibration: RwSignal::new(None),
             running: RwSignal::new(false),
             count: RwSignal::new(None),
             tick: RwSignal::new(None),
@@ -76,13 +99,26 @@ impl Run {
 
     fn start(self, lesson: &Lesson, bpm: f64) {
         self.stop();
-        let Ok(player) = Player::start(lesson, bpm) else {
+        self.bpm.set_value(bpm);
+        self.lesson.set_value(Some(lesson.clone()));
+        self.play(Player::start(lesson, bpm));
+    }
+
+    fn calibrate(self) {
+        self.stop();
+        self.lesson.set_value(None);
+        self.play(Player::start_clicks());
+        if self.running.get_untracked() {
+            self.calibration.set(Some(Calibration::Listening));
+        }
+    }
+
+    fn play(self, player: Result<Player, JsValue>) {
+        let Ok(player) = player else {
             let _ = window().alert_with_message("Không phát được âm thanh");
             return;
         };
         self.player.set_value(Some(player));
-        self.bpm.set_value(bpm);
-        self.lesson.set_value(Some(lesson.clone()));
         self.sync.set_value(ClockSync::default());
         self.taps.set_value(Default::default());
         self.results.set(None);
@@ -98,6 +134,7 @@ impl Run {
             }
         });
         self.running.set(false);
+        self.calibration.set(None);
         self.count.set(None);
         self.tick.set(None);
     }
@@ -108,28 +145,42 @@ impl Run {
         }
     }
 
-    fn latency(player: &Player) -> Latency {
-        let manual = library::get("tapnotes.latency_ms").and_then(|s| s.parse().ok());
+    fn latency(self, player: &Player) -> Latency {
         let (output, base) = player.reported_latency();
-        timing::choose_latency(manual, output, base)
+        timing::choose_latency(self.manual_ms.get_untracked(), output, base)
+    }
+
+    /// The taps of `hand`, in ms after audio time `zero_secs`.
+    fn taps_after(self, hand: usize, zero_secs: f64) -> Vec<f64> {
+        self.sync.with_value(|sync| {
+            self.taps.with_value(|t| {
+                t[hand]
+                    .iter()
+                    .filter_map(|&stamp| sync.audio_secs(stamp))
+                    .map(|secs| (secs - zero_secs) * 1000.0)
+                    .collect()
+            })
+        })
+    }
+
+    /// Either half counts while calibrating.
+    fn measure(self) -> Option<f64> {
+        let start_at = self.player.with_value(|p| p.as_ref().map(Player::start_at))?;
+        let mut taps = self.taps_after(0, start_at);
+        taps.extend(self.taps_after(1, start_at));
+        timing::calibrate(&taps)
     }
 
     fn score(self) -> Option<Results> {
         let bpm = self.bpm.get_value();
         let (start_at, latency) = self.player.with_value(|p| {
-            p.as_ref().map(|p| (p.start_at(), Run::latency(p)))
+            p.as_ref().map(|p| (p.start_at(), self.latency(p)))
         })?;
         let lesson_start = start_at + COUNT_IN_BEATS as f64 * 60.0 / bpm;
         let lesson = self.lesson.get_value()?;
         let [left, right] = [(Hand::Left, 0), (Hand::Right, 1)].map(|(hand, i)| {
-            let taps: Vec<f64> = self.sync.with_value(|sync| {
-                self.taps.with_value(|t| {
-                    t[i].iter()
-                        .filter_map(|&stamp| sync.audio_secs(stamp))
-                        .map(|secs| (secs - lesson_start) * 1000.0 - latency.ms)
-                        .collect()
-                })
-            });
+            let taps: Vec<f64> =
+                self.taps_after(i, lesson_start).into_iter().map(|t| t - latency.ms).collect();
             timing::score(&timing::note_times_ms(&lesson, hand, bpm), &taps)
         });
         Some(Results { hands: [left, right], latency })
@@ -144,13 +195,14 @@ impl Run {
             return;
         }
         let ticks_per_sec = self.bpm.get_value() / 60.0 * TICKS_PER_QUARTER as f64;
+        let calibrating = self.lesson.with_value(Option::is_none);
         let Some((tick, over)) = self.player.with_value(|p| {
             let p = p.as_ref()?;
             if let Some(perf) = window().performance() {
                 self.sync.update_value(|s| s.add(p.now(), perf.now()));
             }
             let elapsed = p.now() - p.start_at();
-            let heard = elapsed - Run::latency(p).ms / 1000.0;
+            let heard = elapsed - self.latency(p).ms / 1000.0;
             let lead = (COUNT_IN_BEATS * TICKS_PER_QUARTER) as f64;
             // Half a second more than the sound, for a late tap on the last note.
             Some((heard * ticks_per_sec - lead, elapsed > p.duration() + 0.5))
@@ -158,9 +210,19 @@ impl Run {
             return;
         };
         if over {
-            let results = self.score();
-            self.stop();
-            self.results.set(results);
+            if calibrating {
+                let measured = self.measure();
+                self.stop();
+                self.calibration.set(Some(Calibration::Done(measured)));
+            } else {
+                let results = self.score();
+                self.stop();
+                self.results.set(results);
+            }
+            return;
+        }
+        if calibrating {
+            self.next_frame(id);
             return;
         }
         let beats_left = (-tick / TICKS_PER_QUARTER as f64).ceil() as u32;
@@ -173,7 +235,7 @@ impl Run {
 #[component]
 pub fn App() -> impl IntoView {
     let state = load_state();
-    let run = Run::new();
+    let run = Run::new(state.manual_ms);
     Effect::new(move |_| {
         if state.drawer_open.get() {
             run.stop();
@@ -208,6 +270,18 @@ pub fn App() -> impl IntoView {
             run.tap(hand, ev.time_stamp());
         }
     };
+    let calibrate = Callback::new(move |()| {
+        state.drawer_open.set(false);
+        run.calibrate();
+    });
+    let save = move |ms: f64| {
+        if library::set("tapnotes.latency_ms", &ms.to_string()) {
+            state.manual_ms.set(Some(ms));
+        } else {
+            let _ = window().alert_with_message("Không lưu được độ trễ trên máy này");
+        }
+        run.calibration.set(None);
+    };
     let tick = run.tick;
     view! {
         <main class="zones">
@@ -226,6 +300,31 @@ pub fn App() -> impl IntoView {
         {move || run.results.get().map(|results| view! {
             <ResultsView results=results on_close=Callback::new(move |_| run.results.set(None)) />
         })}
-        <Drawer state=state />
+        {move || run.calibration.get().map(|c| {
+            let cancel = move |_| run.stop();
+            match c {
+                Calibration::Listening => view! {
+                    <div class="overlay calibrating">
+                        <p>"Gõ theo tiếng click"</p>
+                        <button class="step" on:click=cancel>"Huỷ"</button>
+                    </div>
+                }.into_any(),
+                Calibration::Done(Some(ms)) => view! {
+                    <div class="overlay" role="dialog">
+                        <p>{format!("Độ trễ: {} ms", ms.round())}</p>
+                        <button class="primary" on:click=move |_| save(ms.round())>"Lưu"</button>
+                        <button class="step" on:click=cancel>"Huỷ"</button>
+                    </div>
+                }.into_any(),
+                Calibration::Done(None) => view! {
+                    <div class="overlay" role="dialog">
+                        <p>"Chưa đủ lần gõ, thử lại"</p>
+                        <button class="primary" on:click=move |_| run.calibrate()>"Thử lại"</button>
+                        <button class="step" on:click=cancel>"Huỷ"</button>
+                    </div>
+                }.into_any(),
+            }
+        })}
+        <Drawer state=state on_calibrate=calibrate />
     }
 }

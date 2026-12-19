@@ -9,6 +9,8 @@ use tapnotes_core::synth::{RELEASE_SECS, click, note_sample};
 use wasm_bindgen::JsValue;
 use web_sys::{AudioBufferSourceNode, AudioContext};
 
+use crate::timing::{CALIBRATION_CLICKS, CALIBRATION_GAP_SECS};
+
 /// Clicks before the lesson, one per beat: the 3 2 1 count-in.
 pub const COUNT_IN_BEATS: u32 = 3;
 
@@ -82,6 +84,20 @@ impl Player {
         Player::play(ctx, &samples)
     }
 
+    /// The calibration clicks, evenly spaced, the first at `start_at`. Same rule as `start`.
+    pub fn start_clicks() -> Result<Player, JsValue> {
+        let ctx = context()?;
+        let _ = ctx.resume()?;
+        let sr = ctx.sample_rate();
+        let gap = (CALIBRATION_GAP_SECS * sr as f64) as usize;
+        let one = click(false, sr as u32);
+        let mut samples = vec![0.0f32; gap * CALIBRATION_CLICKS];
+        for beat in samples.chunks_mut(gap) {
+            beat[..one.len()].copy_from_slice(&one);
+        }
+        Player::play(ctx, &samples)
+    }
+
     fn play(ctx: AudioContext, samples: &[f32]) -> Result<Player, JsValue> {
         let buffer = ctx.create_buffer(1, samples.len() as u32, ctx.sample_rate())?;
         buffer.copy_to_channel(samples, 0)?;
@@ -112,9 +128,18 @@ impl Player {
         let _ = node.stop();
     }
 
-    /// `(outputLatency, baseLatency)` in seconds, where the browser reports them.
     pub fn reported_latency(&self) -> (Option<f64>, Option<f64>) {
-        let read = |key: &str| js_sys::Reflect::get(&self.ctx, &key.into()).ok()?.as_f64();
-        (read("outputLatency"), read("baseLatency"))
+        latency_of(&self.ctx)
     }
+}
+
+/// `(outputLatency, baseLatency)` in seconds, where the browser reports them.
+fn latency_of(ctx: &AudioContext) -> (Option<f64>, Option<f64>) {
+    let read = |key: &str| js_sys::Reflect::get(ctx, &key.into()).ok()?.as_f64();
+    (read("outputLatency"), read("baseLatency"))
+}
+
+/// The same, once something has played; `None` before that.
+pub fn context_latency() -> Option<(Option<f64>, Option<f64>)> {
+    CONTEXT.with_borrow(|slot| slot.as_ref().map(latency_of))
 }

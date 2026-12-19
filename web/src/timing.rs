@@ -7,6 +7,11 @@ use tapnotes_core::timeline::onsets;
 
 const MAX_WINDOW_MS: f64 = 250.0;
 
+pub const CALIBRATION_CLICKS: usize = 8;
+pub const CALIBRATION_GAP_SECS: f64 = 0.75;
+/// Too few matched taps say nothing about the device.
+const CALIBRATION_MIN_TAPS: usize = 4;
+
 /// Relates the audio clock to the clock of event timestamps.
 #[derive(Default)]
 pub struct ClockSync {
@@ -76,6 +81,17 @@ pub fn score(notes_ms: &[f64], taps_ms: &[f64]) -> HandResult {
     match_taps(notes_ms, &taps, MAX_WINDOW_MS)
 }
 
+/// The device delay: the median offset of taps against the clicks. `taps_ms` counts from
+/// the first click, with no delay taken off.
+pub fn calibrate(taps_ms: &[f64]) -> Option<f64> {
+    let gap_ms = CALIBRATION_GAP_SECS * 1000.0;
+    let clicks: Vec<f64> = (0..CALIBRATION_CLICKS).map(|i| i as f64 * gap_ms).collect();
+    // Half the gap: the widest window that keeps the clicks apart.
+    let matched = match_taps(&clicks, taps_ms, gap_ms / 2.0);
+    let offsets: Vec<f64> = matched.offsets_ms.into_iter().flatten().collect();
+    if offsets.len() < CALIBRATION_MIN_TAPS { None } else { median(&offsets) }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -119,5 +135,18 @@ mod tests {
         let lesson = &tapnotes_core::builtins::all()[3]; // quarter, quarter rest, ...
         let t = note_times_ms(lesson, Hand::Right, 60.0);
         assert_eq!(&t[..2], &[0.0, 2000.0]);
+    }
+
+    #[test]
+    fn calibration_is_the_median_offset() {
+        let taps: Vec<f64> =
+            (0..8).map(|i| i as f64 * 750.0 + if i == 0 { 300.0 } else { 80.0 }).collect();
+        assert_eq!(calibrate(&taps), Some(80.0));
+    }
+
+    #[test]
+    fn too_few_taps_give_no_value() {
+        assert_eq!(calibrate(&[80.0, 830.0, 1580.0]), None);
+        assert_eq!(calibrate(&[]), None);
     }
 }

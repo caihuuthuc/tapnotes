@@ -47,6 +47,9 @@ button:focus-visible, input:focus-visible, .add:focus-within { outline: 2px soli
   padding: calc(64px + env(safe-area-inset-top)) 16px calc(16px + env(safe-area-inset-bottom));
   background: var(--bg);
 }
+/* Taps must reach the zones underneath. */
+.overlay.calibrating { pointer-events: none; background: rgb(0 0 0 / 55%); }
+.overlay.calibrating button { pointer-events: auto; background: var(--bg); }
 .columns { display: flex; gap: 16px; width: 100%; }
 .columns section { flex: 1; min-width: 0; text-align: center; }
 .columns h2 { font-size: 20px; margin: 0 0 8px; }
@@ -70,7 +73,8 @@ button:focus-visible, input:focus-visible, .add:focus-within { outline: 2px soli
 .step, .add, .delete {
   min-height: 48px; border-radius: 24px; background: transparent; border: 1px solid var(--pip-off);
 }
-.step { min-width: 56px; font-size: 22px; }
+.step { min-width: 56px; padding: 0 16px; }
+.row .step[aria-label] { font-size: 22px; }
 .value {
   width: 72px; height: 48px; text-align: center; font: inherit; color: var(--text);
   background: var(--bar); border: 1px solid var(--pip-off); border-radius: 12px;

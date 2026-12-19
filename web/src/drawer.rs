@@ -6,13 +6,15 @@ use wasm_bindgen_futures::JsFuture;
 use web_sys::HtmlInputElement;
 
 use crate::app::State;
+use crate::audio;
 use crate::library;
+use crate::timing::{Source, choose_latency};
 
 const SAVE_FAILED: &str = "Không lưu được bài trên máy này";
 
 #[component]
-pub fn Drawer(state: State) -> impl IntoView {
-    let State { library, lesson_name, lesson, bpm, drawer_open } = state;
+pub fn Drawer(state: State, on_calibrate: Callback<()>) -> impl IntoView {
+    let State { library, lesson_name, lesson, bpm, drawer_open, manual_ms } = state;
     let error = RwSignal::new(None::<String>);
 
     let save = move || {
@@ -66,6 +68,26 @@ pub fn Drawer(state: State) -> impl IntoView {
         });
     };
 
+    let delay = move || {
+        // The browser's figure is not reactive, so read it again each time the drawer opens.
+        drawer_open.track();
+        if let Some(ms) = manual_ms.get() {
+            return format!("{ms} ms (hiệu chỉnh tay)");
+        }
+        let Some((output, base)) = audio::context_latency() else {
+            return "tự động, đo khi chạy".to_string();
+        };
+        let auto = choose_latency(None, output, base);
+        match auto.source {
+            Source::Unknown => "chưa hiệu chỉnh".to_string(),
+            _ => format!("{} ms, tự động (ước lượng)", auto.ms.round()),
+        }
+    };
+    let reset = move |_| {
+        library::set("tapnotes.latency_ms", "");
+        manual_ms.set(None);
+    };
+
     let row = move |name: String, deletable: bool| {
         let (current, picked, deleted) = (name.clone(), name.clone(), name.clone());
         view! {
@@ -94,6 +116,11 @@ pub fn Drawer(state: State) -> impl IntoView {
                 <input class="value" inputmode="numeric" aria-label="Nhịp độ"
                     prop:value=move || bpm.get().to_string() on:change=typed />
                 <button class="step" aria-label="Tăng nhịp độ" on:click=move |_| step(true)>"+"</button>
+            </div>
+            <p>"Độ trễ: " {delay}</p>
+            <div class="row">
+                <button class="step" on:click=move |_| on_calibrate.run(())>"Hiệu chỉnh tay"</button>
+                <button class="step" on:click=reset>"Đặt lại"</button>
             </div>
             <ul class="lessons">{rows}</ul>
             <label class="add">
