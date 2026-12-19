@@ -3,7 +3,9 @@
 use leptos::prelude::*;
 use tapnotes_core::tap::HandResult;
 
-use crate::timing::{Latency, Source};
+use tapnotes_core::practice::{hand_lines, latency_text, offset_text};
+
+use crate::timing::Latency;
 
 #[derive(Clone)]
 pub struct Results {
@@ -12,50 +14,11 @@ pub struct Results {
     pub latency: Latency,
 }
 
-fn offset_text(offset: Option<f64>) -> String {
-    match offset.map(|o| o.round() as i64) {
-        None => "bỏ".to_string(),
-        Some(ms) if ms > 0 => format!("+{ms}"),
-        Some(ms) if ms < 0 => format!("−{}", -ms),
-        Some(_) => "0".to_string(),
-    }
-}
-
-fn latency_text(latency: Latency) -> String {
-    let ms = latency.ms.round();
-    match latency.source {
-        Source::Auto => format!("Độ trễ ước lượng: {ms} ms (tự động)"),
-        Source::Manual => format!("Độ trễ đã hiệu chỉnh: {ms} ms"),
-        Source::Unknown => "Chưa hiệu chỉnh, số ms có thể lệch cả chục ms".to_string(),
-    }
-}
-
 fn column(title: &'static str, hand: HandResult) -> impl IntoView {
-    let body = if hand.offsets_ms.is_empty() {
-        view! { <p>"Không có nốt"</p><p>{format!("Thừa {}", hand.extra)}</p> }.into_any()
-    } else {
-        let mean = hand
-            .mean_abs_ms()
-            .map(|m| view! { <p>{format!("Lệch trung bình {} ms", m.round())}</p> });
-        let trend = hand.bias_ms().map(|b| {
-            let ms = b.round() as i64;
-            let text = match ms {
-                1.. => format!("Xu hướng: trễ {ms} ms"),
-                0 => "Xu hướng: 0 ms".to_string(),
-                _ => format!("Xu hướng: sớm {} ms", -ms),
-            };
-            view! { <p>{text}</p> }
-        });
-        let notes = hand.offsets_ms.iter().map(|&o| view! { <li>{offset_text(o)}</li> });
-        view! {
-            {mean}
-            {trend}
-            <p>{format!("Bỏ {} · Thừa {}", hand.missed(), hand.extra)}</p>
-            <ol>{notes.collect_view()}</ol>
-        }
-        .into_any()
-    };
-    view! { <section><h2>{title}</h2>{body}</section> }
+    let lines = hand_lines(&hand).into_iter().map(|l| view! { <p>{l}</p> }).collect_view();
+    let notes = hand.offsets_ms.iter().map(|&o| view! { <li>{offset_text(o)}</li> }).collect_view();
+    let list = (!hand.offsets_ms.is_empty()).then(|| view! { <ol>{notes}</ol> });
+    view! { <section><h2>{title}</h2>{lines}{list}</section> }
 }
 
 #[component]
@@ -75,18 +38,5 @@ pub fn ResultsView(results: Results, on_close: Callback<()>) -> impl IntoView {
             <p class="latency">{latency_text(results.latency)}</p>
             <button class="primary" on:click=close>"Đóng"</button>
         </div>
-    }
-}
-
-#[cfg(test)]
-mod tests {
-    use super::*;
-
-    #[test]
-    fn offsets_are_signed_whole_milliseconds() {
-        assert_eq!(offset_text(Some(12.4)), "+12");
-        assert_eq!(offset_text(Some(-8.4)), "−8");
-        assert_eq!(offset_text(Some(-0.2)), "0");
-        assert_eq!(offset_text(None), "bỏ");
     }
 }
