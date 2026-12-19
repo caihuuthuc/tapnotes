@@ -12,8 +12,13 @@ body { background: var(--bg); color: var(--text); font: 400 18px system-ui, sans
 button { font: inherit; color: inherit; cursor: pointer; }
 button:focus-visible, input:focus-visible, .add:focus-within { outline: 2px solid var(--blue-flash); outline-offset: 2px; }
 
-/* The two halves are the two tap zones; the black gap is the divider. */
-.zones { display: flex; gap: 3px; height: 100dvh; background: #000; }
+/* The two halves are the two tap zones. */
+.zones { display: flex; gap: 3px; height: 100dvh; position: relative; }
+/* The divider: half the height, centred on the notes, which sit 28px below the middle of the page. */
+.zones::after {
+  content: ""; position: absolute; left: calc(50% - 1.5px); width: 3px;
+  top: calc(25% + 28px); bottom: calc(25% - 28px); background: #000; pointer-events: none;
+}
 .zone {
   flex: 1; min-width: 0; background: var(--bg);
   padding: calc(64px + env(safe-area-inset-top)) 12px calc(8px + env(safe-area-inset-bottom));

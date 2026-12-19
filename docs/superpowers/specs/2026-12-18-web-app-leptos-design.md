@@ -63,7 +63,7 @@ Lưu bài: **[Đề xuất]** dùng `localStorage` (bài chỉ vài KB, giới h
    └───────────────┘   │   └───────────────┘
 ```
 
-- Màn chính **chỉ hiện nốt nhạc**. Nửa trái là tay trái, nửa phải là tay phải, ngăn giữa bằng một đường dọc màu đen. Màu cam và vàng trong hình chỉ để phân biệt khi vẽ, không phải màu giao diện.
+- Màn chính **chỉ hiện nốt nhạc**. Nửa trái là tay trái, nửa phải là tay phải, ngăn giữa bằng một đường dọc màu đen (sửa 2026-12-19: chỉ dài nửa màn hình, quanh khu vực nốt). Màu cam và vàng trong hình chỉ để phân biệt khi vẽ, không phải màu giao diện.
 - Góc trên trái có nút ba gạch mở ngăn điều hướng, chứa BPM, chọn bài, thêm bài, hiệu chỉnh độ trễ và các thứ tương tự.
 - **[Đề xuất]** Hai nửa này chính là hai ô gõ, nên nốt nào ở nửa nào thì gõ ở nửa đó. => đồng ý
 - **[Bạn]** Nốt vẽ trên một hàng ngang, không có dòng kẻ khuông, không có khoá. Chỉ thấy nhịp, không thấy cao độ. Cao độ vẫn có trong bài và vẫn được phát ra tiếng khi nghe thử.
