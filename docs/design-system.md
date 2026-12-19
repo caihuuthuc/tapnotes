@@ -20,6 +20,8 @@ Source of truth for the web app: the tokens in `web/style.css`.
 | `grey-400` | `#C4C7CC` | outlines |
 | `grey-700` | `#5F6368` | secondary text |
 | `ink-900` | `#111111` | notes and primary text |
+| `blue-pastel` | `#E3EFFF` | left hand's half |
+| `pink-pastel` | `#FFE5EF` | right hand's half |
 | `blue-500` | `#1677FF` | idle panel, primary action, active pip |
 | `blue-700` | `#0A64E0` | sounding note |
 | `violet-600` | `#7C3AED` | sounding note on the downbeat |

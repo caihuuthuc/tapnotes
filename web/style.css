@@ -3,7 +3,7 @@
   color-scheme: light;
   --bg: #fff; --bar: #F1F2F4; --text: #111; --muted: #5F6368;
   --blue: #1677FF; --blue-flash: #0A64E0; --downbeat: #7C3AED;
-  --pip-off: #C4C7CC; --danger: #D93A3A; --error: #C62828;
+  --zone-left: #E3EFFF; --zone-right: #FFE5EF; --pip-off: #C4C7CC; --danger: #D93A3A; --error: #C62828;
 }
 * { box-sizing: border-box; }
 html, body { height: 100%; margin: 0; overflow: hidden; }
@@ -19,8 +19,8 @@ button:focus-visible, input:focus-visible, .add:focus-within { outline: 2px soli
   padding: calc(64px + env(safe-area-inset-top)) 12px calc(8px + env(safe-area-inset-bottom));
   touch-action: none; user-select: none; -webkit-user-select: none; -webkit-touch-callout: none;
 }
-.zone.left { padding-left: calc(12px + env(safe-area-inset-left)); background: var(--bar); }
-.zone.right { padding-right: calc(12px + env(safe-area-inset-right)); }
+.zone.left { padding-left: calc(12px + env(safe-area-inset-left)); background: var(--zone-left); }
+.zone.right { padding-right: calc(12px + env(safe-area-inset-right)); background: var(--zone-right); }
 .notes { display: block; width: 100%; height: 100%; }
 .note { color: var(--text); }
 /* Sounding note: flash color; the downbeat is violet. */
