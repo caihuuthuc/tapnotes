@@ -33,11 +33,13 @@ import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -112,6 +114,9 @@ private fun Panel(state: AppState, onClose: () -> Unit, onCalibrate: () -> Unit)
         parseBpm(typed)?.let { state.tempo(it.toInt()) }
         typed = state.bpm.toString()
     }
+    // Closing the menu does not take the focus away first, so keep what was typed.
+    val commitOnClose by rememberUpdatedState(::commit)
+    DisposableEffect(Unit) { onDispose { commitOnClose() } }
 
     val picker = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
         if (uri == null) return@rememberLauncherForActivityResult
