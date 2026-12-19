@@ -1,0 +1,65 @@
+/* Tokens from docs/design-system.md */
+:root {
+  --bg: #1C1D22; --bar: #26282E; --text: #fff; --muted: #B0B3B8;
+  --blue: #1677FF; --blue-flash: #5AA0FF; --downbeat: #B98CFF;
+  --pip-off: #55575C; --danger: #D93A3A; --error: #FF6B6B;
+}
+* { box-sizing: border-box; }
+html, body { height: 100%; margin: 0; }
+body {
+  background: var(--bg); color: var(--text);
+  font: 400 18px system-ui, sans-serif;
+  display: flex; flex-direction: column;
+  padding: env(safe-area-inset-top) env(safe-area-inset-right) 0 env(safe-area-inset-left);
+}
+.screen { flex: 1; min-height: 0; position: relative; overflow-y: auto; padding: 12px 20px 96px; }
+[hidden] { display: none !important; }
+
+#cells { display: grid; gap: 12px; grid-template-columns: repeat(auto-fit, minmax(300px, 1fr)); }
+.cell { background: var(--bar); border-radius: 20px; padding: 12px; }
+.cell svg { display: block; width: 100%; height: auto; color: var(--text); }
+.cell .line { stroke: var(--muted); stroke-width: 1; }
+.cell .clef, .cell .timesig, .cell .beam-num { fill: var(--text); font-family: "Noto Music", "Segoe UI Symbol", "Apple Symbols", serif; }
+.cell .beam { stroke: var(--text); }
+.note { stroke: var(--text); fill: var(--text); }
+/* Active note: flash color; downbeat is violet. */
+.note.on, .note.on * { stroke: var(--blue-flash); }
+.note.on ellipse:not([fill="none"]), .note.on rect, .note.on circle { fill: var(--blue-flash); }
+.note.on.down, .note.on.down * { stroke: var(--downbeat); }
+.note.on.down ellipse:not([fill="none"]), .note.on.down rect, .note.on.down circle { fill: var(--downbeat); }
+
+#count {
+  position: absolute; inset: 0; display: flex; align-items: center; justify-content: center;
+  font-size: 160px; font-weight: 900; background: var(--bg);
+}
+.primary {
+  position: fixed; left: 50%; transform: translateX(-50%); bottom: 88px; z-index: 2;
+  width: 200px; height: 48px; border: 0; border-radius: 24px;
+  background: var(--blue); color: #fff; font-size: 20px;
+}
+.primary.running { background: var(--danger); }
+
+#lesson-list { list-style: none; margin: 0; padding: 0; }
+#lesson-list li { padding: 16px 12px; border-bottom: 1px solid var(--bar); min-height: 48px; cursor: pointer; }
+#lesson-list li.on { color: var(--blue-flash); font-weight: 600; }
+
+.row { display: flex; align-items: center; gap: 12px; }
+.label { flex: 1; }
+.step {
+  min-width: 56px; height: 48px; border-radius: 24px; background: transparent;
+  color: #fff; border: 1px solid var(--pip-off); font-size: 22px;
+}
+.value { min-width: 90px; text-align: center; }
+
+#nav {
+  position: fixed; left: 0; right: 0; bottom: 0; display: flex; background: var(--bar);
+  padding-bottom: env(safe-area-inset-bottom); z-index: 3;
+}
+#nav button {
+  flex: 1; min-height: 64px; background: none; border: 0; color: var(--muted);
+  font-size: 14px; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px;
+}
+#nav button span { font-size: 22px; }
+#nav button.on { color: var(--text); }
+#nav button.on span { color: var(--blue-flash); }
+button:focus-visible { outline: 2px solid var(--blue-flash); outline-offset: 2px; }

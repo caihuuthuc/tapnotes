@@ -1,9 +1,11 @@
-//! Editing a lesson: add notes at the end of a hand, change pitch, rests, bars.
+//! Editing a lesson one bar at a time: add notes, change pitch, rests, bars.
+//! Rests are the empty space of a bar: the editor rewrites them around the notes.
 //! An element index counts every note and rest, three for a triplet.
+
+use std::ops::Range;
 
 use tapnotes_core::clock::TICKS_PER_QUARTER;
 use tapnotes_core::lesson::{Duration, Element, Hand, Item, Lesson, MAX_BARS, Pitch, Step};
-use tapnotes_core::timeline::remaining_in_bar;
 
 use crate::staff::{clamp_to_range, elements};
 
@@ -23,12 +25,118 @@ pub struct Editor {
     pub dotted: bool,
     pub rest_mode: bool,
     pub selected: Option<(Hand, usize)>,
+    /// The bar being written, per hand (left, right).
+    pub bars: [u8; 2],
+    /// Where the next note goes in that bar, in ticks, per hand (left, right).
+    pub cursor: [u32; 2],
 }
 
 impl Default for Editor {
     fn default() -> Self {
-        Editor { tool: Tool::Quarter, dotted: false, rest_mode: false, selected: None }
+        Editor { tool: Tool::Quarter, dotted: false, rest_mode: false, selected: None, bars: [0, 0], cursor: [0, 0] }
     }
+}
+
+fn slot(hand: Hand) -> usize {
+    match hand {
+        Hand::Left => 0,
+        Hand::Right => 1,
+    }
+}
+
+fn has_note(item: &Item) -> bool {
+    item.elements().iter().any(|e| matches!(e, Element::Note(_)))
+}
+
+/// Rests filling `from..to` of one bar, each starting on a multiple of its own length.
+fn rests(mut from: u32, to: u32) -> Vec<Item> {
+    const SIZES: [Duration; 5] =
+        [Duration::Whole, Duration::Half, Duration::Quarter, Duration::Eighth, Duration::Sixteenth];
+    let mut out = Vec::new();
+    while from < to {
+        // Every tick count here is a multiple of a sixteenth, so one always fits.
+        let Some(dur) = SIZES.into_iter().find(|d| d.ticks() <= to - from && from.is_multiple_of(d.ticks())) else { break };
+        out.push(Item::Single { dur, elem: Element::Rest });
+        from += dur.ticks();
+    }
+    out
+}
+
+/// The items of `bar` as an index range, and its notes with their tick in the bar.
+fn bar_span(l: &Lesson, hand: Hand, bar: u8) -> (Range<usize>, Vec<(u32, Item)>) {
+    let bar_ticks = l.bar_ticks();
+    let start = bar as u32 * bar_ticks;
+    let items = l.hand(hand);
+    let (mut first, mut end) = (None, items.len());
+    let mut notes = Vec::new();
+    let mut tick = 0;
+    for (i, item) in items.iter().enumerate() {
+        if tick >= start + bar_ticks {
+            end = i;
+            break;
+        }
+        if tick >= start {
+            first.get_or_insert(i);
+            if has_note(item) {
+                notes.push((tick - start, item.clone()));
+            }
+        }
+        tick += item.ticks();
+    }
+    (first.unwrap_or(end)..end, notes)
+}
+
+/// Fills `hand` with rests up to `target` ticks.
+fn pad_to(l: &mut Lesson, hand: Hand, target: u32) {
+    let bar_ticks = l.bar_ticks();
+    let mut used: u32 = l.hand(hand).iter().map(Item::ticks).sum();
+    while used < target {
+        let bar_end = (used / bar_ticks + 1) * bar_ticks;
+        let to = bar_end.min(target);
+        let filler = rests(used % bar_ticks, used % bar_ticks + (to - used));
+        l.hand_mut(hand).extend(filler);
+        used = to;
+    }
+}
+
+/// Rewrites `bar` of `hand` as `notes` (sorted, tick in bar) with rests in between.
+fn write_bar(l: &mut Lesson, hand: Hand, bar: u8, notes: Vec<(u32, Item)>, written_end: u32) {
+    let bar_ticks = l.bar_ticks();
+    // Earlier bars must be complete for this one to start on time.
+    pad_to(l, hand, bar as u32 * bar_ticks);
+    let (range, _) = bar_span(l, hand, bar);
+    let mut items = Vec::new();
+    let mut at = 0;
+    for (tick, item) in notes {
+        items.extend(rests(at, tick));
+        at = tick + item.ticks();
+        items.push(item);
+    }
+    // Pad a complete bar only when later music depends on its length.
+    let end = if range.end < l.hand(hand).len() { bar_ticks } else { written_end };
+    items.extend(rests(at, end));
+    l.hand_mut(hand).splice(range, items);
+}
+
+/// Removes every note of `bar` in both hands; later bars keep their place.
+pub fn clear_bar(l: &mut Lesson, bar: u8) {
+    for hand in [Hand::Left, Hand::Right] {
+        if !bar_span(l, hand, bar).0.is_empty() {
+            write_bar(l, hand, bar, Vec::new(), 0);
+        }
+    }
+}
+
+/// `bar` alone as a one-bar lesson, and how many elements each hand (left, right) has before it.
+pub fn bar_lesson(l: &Lesson, bar: u8) -> (Lesson, [usize; 2]) {
+    let mut one = Lesson { bars: 1, left: Vec::new(), right: Vec::new(), ..l.clone() };
+    let mut first = [0; 2];
+    for hand in [Hand::Left, Hand::Right] {
+        let (range, _) = bar_span(l, hand, bar);
+        first[slot(hand)] = elements(&l.hand(hand)[..range.start]).len();
+        *one.hand_mut(hand) = l.hand(hand)[range].to_vec();
+    }
+    (one, first)
 }
 
 /// C4 for the right hand, C3 for the left: where a rest turned into a note lands.
@@ -53,30 +161,96 @@ impl Editor {
         })
     }
 
-    /// Whether the current tool fits in what is left of the bar being written.
-    pub fn can_add(&self, l: &Lesson, hand: Hand) -> bool {
-        let Some(left) = remaining_in_bar(l, hand) else { return false };
-        match self.tool {
-            Tool::Triplet => left >= TICKS_PER_QUARTER && left % TICKS_PER_QUARTER == 0,
-            _ => self.duration().is_some_and(|d| d.ticks() <= left),
+    /// The bar `hand` is writing.
+    pub fn bar(&self, hand: Hand) -> u8 {
+        self.bars[slot(hand)]
+    }
+
+    /// Makes `bar` the one both hands write.
+    pub fn activate(&mut self, l: &Lesson, bar: u8) {
+        for hand in [Hand::Left, Hand::Right] {
+            self.activate_hand(l, hand, bar);
         }
     }
 
-    /// Adds the tool at the end of `hand`; a triplet gets three equal notes.
+    /// Makes `bar` the one `hand` writes; it continues after its last note there.
+    pub fn activate_hand(&mut self, l: &Lesson, hand: Hand, bar: u8) {
+        let bar = bar.min(l.bars.saturating_sub(1));
+        let (_, notes) = bar_span(l, hand, bar);
+        self.bars[slot(hand)] = bar;
+        self.cursor[slot(hand)] = notes.last().map_or(0, |(tick, item)| tick + item.ticks());
+        self.selected = None;
+    }
+
+    pub fn select(&mut self, l: &Lesson, at: (Hand, usize)) {
+        let tick = elements(l.hand(at.0))[at.1].tick;
+        let bar = (tick / l.bar_ticks()) as u8;
+        if self.bar(at.0) != bar {
+            self.activate_hand(l, at.0, bar);
+        }
+        self.selected = Some(at);
+    }
+
+    /// Where the next note of `hand` goes, in ticks from the start of the lesson.
+    pub fn next_tick(&self, l: &Lesson, hand: Hand) -> u32 {
+        self.bar(hand) as u32 * l.bar_ticks() + self.cursor[slot(hand)]
+    }
+
+    fn ticks(&self) -> Option<u32> {
+        match self.tool {
+            Tool::Triplet => Some(TICKS_PER_QUARTER),
+            _ => self.duration().map(Duration::ticks),
+        }
+    }
+
+    /// Whether the current tool fits at the cursor without covering a note.
+    pub fn can_add(&self, l: &Lesson, hand: Hand) -> bool {
+        let at = self.cursor[slot(hand)];
+        let Some(len) = self.ticks() else { return false };
+        if self.bar(hand) >= l.bars || at + len > l.bar_ticks() {
+            return false;
+        }
+        if self.tool == Tool::Triplet && !at.is_multiple_of(TICKS_PER_QUARTER) {
+            return false;
+        }
+        let (_, notes) = bar_span(l, hand, self.bar(hand));
+        notes.iter().all(|(tick, item)| tick + item.ticks() <= at || at + len <= *tick)
+    }
+
+    /// Writes the tool at the cursor of `hand`; a triplet gets three equal notes.
+    /// In rest mode the cursor skips ahead and the gap stays a rest.
     /// Returns the pitch to play, `None` for a rest or when nothing fits.
     pub fn add(&mut self, l: &mut Lesson, hand: Hand, diatonic: i32) -> Option<Pitch> {
         if !self.can_add(l, hand) {
             return None;
         }
+        let at = self.cursor[slot(hand)];
         let pitch = Pitch::from_diatonic(clamp_to_range(hand, diatonic), 0);
-        let elem = if self.rest_mode { Element::Rest } else { Element::Note(pitch) };
-        let item = match self.duration() {
-            Some(dur) => Item::Single { dur, elem },
-            None => Item::Triplet([elem; 3]),
-        };
-        l.hand_mut(hand).push(item);
+        let (_, mut notes) = bar_span(l, hand, self.bar(hand));
+        let len = self.ticks().unwrap_or(0);
+        if !self.rest_mode {
+            let elem = Element::Note(pitch);
+            let item = match self.duration() {
+                Some(dur) => Item::Single { dur, elem },
+                None => Item::Triplet([elem; 3]),
+            };
+            notes.push((at, item));
+            notes.sort_by_key(|(tick, _)| *tick);
+        }
+        write_bar(l, hand, self.bar(hand), notes, at + len);
+        self.cursor[slot(hand)] = at + len;
         self.selected = None;
         (!self.rest_mode).then_some(pitch)
+    }
+
+    /// Removes the last note of `hand` in the bar being written, a whole triplet at once.
+    pub fn delete_last(&mut self, l: &mut Lesson, hand: Hand) {
+        let (_, mut notes) = bar_span(l, hand, self.bar(hand));
+        if let Some((tick, _)) = notes.pop() {
+            write_bar(l, hand, self.bar(hand), notes, tick);
+            self.cursor[slot(hand)] = tick;
+            self.selected = None;
+        }
     }
 }
 
@@ -133,11 +307,6 @@ pub fn toggle_rest(l: &mut Lesson, at: (Hand, usize)) {
     }
 }
 
-/// Removes the last item of `hand`, a whole triplet at once.
-pub fn delete_last(l: &mut Lesson, hand: Hand) {
-    l.hand_mut(hand).pop();
-}
-
 /// One more bar, up to the limit.
 pub fn add_bar(l: &mut Lesson) -> bool {
     if l.bars >= MAX_BARS {
@@ -155,7 +324,7 @@ pub enum Resize {
 }
 
 /// The lesson with a new meter and bar count. A new meter clears both hands;
-/// fewer bars drop what is in the bars removed.
+/// fewer bars drop what is in the bars removed. Only losing a note needs a confirm.
 pub fn resize(l: &Lesson, beats: u8, bars: u8) -> Resize {
     let mut out = l.clone();
     out.beats = beats;
@@ -164,7 +333,7 @@ pub fn resize(l: &Lesson, beats: u8, bars: u8) -> Resize {
     for hand in [Hand::Left, Hand::Right] {
         let items = out.hand_mut(hand);
         if beats != l.beats {
-            lost |= !items.is_empty();
+            lost |= items.iter().any(has_note);
             items.clear();
             continue;
         }
@@ -178,7 +347,7 @@ pub fn resize(l: &Lesson, beats: u8, bars: u8) -> Resize {
                 start < end
             })
             .count();
-        lost |= keep < items.len();
+        lost |= items[keep..].iter().any(has_note);
         items.truncate(keep);
     }
     if lost { Resize::NeedsConfirm(out) } else { Resize::Same(out) }
@@ -196,6 +365,16 @@ mod tests {
         Lesson { name: "T".into(), beats, bars, tempo: 80, left: vec![], right: vec![] }
     }
 
+    fn note(step: Step, octave: i8) -> Element {
+        Element::Note(Pitch { step, octave, alter: 0 })
+    }
+    fn q(elem: Element) -> Item {
+        Item::Single { dur: Duration::Quarter, elem }
+    }
+    fn rest(dur: Duration) -> Item {
+        Item::Single { dur, elem: Element::Rest }
+    }
+
     #[test]
     fn add_until_bar_full() {
         let mut l = empty(4, 1);
@@ -205,6 +384,107 @@ mod tests {
             assert_eq!(e.add(&mut l, Hand::Right, d(Step::C, 4)), Some(Pitch { step: Step::C, octave: 4, alter: 0 }));
         }
         assert!(!e.can_add(&l, Hand::Right));
+    }
+
+    #[test]
+    fn unwritten_beats_stay_empty_until_save() {
+        let mut l = empty(4, 1);
+        let mut e = Editor::default();
+        e.add(&mut l, Hand::Right, d(Step::C, 4));
+        assert_eq!(l.right, vec![q(note(Step::C, 4))]);
+        e.add(&mut l, Hand::Right, d(Step::D, 4));
+        assert_eq!(l.right, vec![q(note(Step::C, 4)), q(note(Step::D, 4))]);
+        tapnotes_core::timeline::fill_rests(&mut l);
+        assert_eq!(l.right[2], rest(Duration::Half));
+    }
+
+    #[test]
+    fn later_bar_pads_earlier_bars_with_rests() {
+        let mut l = empty(4, 3);
+        let mut e = Editor::default();
+        e.add(&mut l, Hand::Right, d(Step::C, 4));
+        e.activate(&l, 2);
+        e.add(&mut l, Hand::Right, d(Step::E, 4));
+        assert_eq!(
+            l.right,
+            vec![
+                q(note(Step::C, 4)),
+                rest(Duration::Quarter),
+                rest(Duration::Half),
+                rest(Duration::Whole),
+                q(note(Step::E, 4)),
+            ]
+        );
+        assert!(l.left.is_empty());
+    }
+
+    #[test]
+    fn going_back_continues_after_last_note() {
+        let mut l = empty(4, 2);
+        let mut e = Editor::default();
+        e.add(&mut l, Hand::Right, d(Step::C, 4));
+        e.activate(&l, 1);
+        e.add(&mut l, Hand::Right, d(Step::G, 4));
+        e.activate(&l, 0);
+        e.add(&mut l, Hand::Right, d(Step::D, 4));
+        assert_eq!(&l.right[..3], &[q(note(Step::C, 4)), q(note(Step::D, 4)), rest(Duration::Half)]);
+        assert_eq!(l.right[3], q(note(Step::G, 4))); // bar 2 unchanged
+    }
+
+    #[test]
+    fn selection_moves_only_that_hand_to_the_selected_bar() {
+        let mut l = empty(4, 2);
+        let mut editor = Editor::default();
+        editor.activate(&l, 1);
+        editor.add(&mut l, Hand::Right, d(Step::C, 4));
+        editor.activate(&l, 0);
+        let index = elements(l.hand(Hand::Right)).iter().position(|el| el.pitch.is_some()).unwrap();
+        editor.select(&l, (Hand::Right, index));
+        assert_eq!(editor.selected, Some((Hand::Right, index)));
+        assert_eq!((editor.bar(Hand::Right), editor.bar(Hand::Left)), (1, 0));
+        assert_eq!(editor.next_tick(&l, Hand::Right), 60);
+        assert_eq!(editor.next_tick(&l, Hand::Left), 0);
+    }
+
+    #[test]
+    fn each_hand_writes_its_own_bar() {
+        let mut l = empty(4, 2);
+        let mut e = Editor::default();
+        e.activate_hand(&l, Hand::Right, 1);
+        e.add(&mut l, Hand::Right, d(Step::C, 4));
+        e.add(&mut l, Hand::Left, d(Step::C, 3));
+        assert_eq!((e.bar(Hand::Right), e.bar(Hand::Left)), (1, 0));
+        assert_eq!(l.right[..2], [rest(Duration::Whole), q(note(Step::C, 4))]);
+        assert_eq!(l.left[0], q(note(Step::C, 3)));
+    }
+
+    #[test]
+    fn clear_bar_keeps_later_bars_in_place() {
+        let mut l = empty(4, 2);
+        let mut e = Editor { tool: Tool::Whole, ..Editor::default() };
+        e.add(&mut l, Hand::Right, d(Step::C, 4));
+        e.add(&mut l, Hand::Left, d(Step::C, 3));
+        e.activate(&l, 1);
+        e.add(&mut l, Hand::Right, d(Step::G, 4));
+        clear_bar(&mut l, 0);
+        assert_eq!(l.right, vec![rest(Duration::Whole), Item::Single { dur: Duration::Whole, elem: note(Step::G, 4) }]);
+        assert!(l.left.is_empty()); // no later bar to keep in place for this hand
+        e.activate(&l, 0);
+        assert!(e.can_add(&l, Hand::Right));
+    }
+
+    #[test]
+    fn bar_lesson_holds_one_bar() {
+        let mut l = empty(4, 2);
+        let mut e = Editor::default();
+        e.add(&mut l, Hand::Right, d(Step::C, 4));
+        e.activate(&l, 1);
+        e.add(&mut l, Hand::Right, d(Step::G, 4));
+        let (one, first) = bar_lesson(&l, 1);
+        assert_eq!(one.bars, 1);
+        assert_eq!(one.right[0], q(note(Step::G, 4)));
+        assert!(one.left.is_empty());
+        assert_eq!(first, [0, 3]); // elements before bar 2: none left, three right
     }
 
     #[test]
@@ -226,14 +506,14 @@ mod tests {
     }
 
     #[test]
-    fn rest_mode_adds_rest_and_clamps_pitch() {
+    fn rest_mode_skips_ahead_and_clamps_pitch() {
         let mut l = empty(4, 1);
         let mut e = Editor { rest_mode: true, ..Editor::default() };
         assert_eq!(e.add(&mut l, Hand::Right, d(Step::C, 4)), None);
-        assert_eq!(l.right[0], Item::Single { dur: Duration::Quarter, elem: Element::Rest });
         e.rest_mode = false;
         let p = e.add(&mut l, Hand::Right, d(Step::C, 1)).unwrap();
         assert_eq!(p.diatonic(), d(Step::A, 3));
+        assert_eq!(l.right[..2], [rest(Duration::Quarter), q(note(Step::A, 3))]);
     }
 
     #[test]
@@ -283,9 +563,11 @@ mod tests {
         let mut l = empty(4, 1);
         let mut e = Editor { tool: Tool::Triplet, ..Editor::default() };
         e.add(&mut l, Hand::Right, d(Step::C, 4));
-        delete_last(&mut l, Hand::Right);
+        e.delete_last(&mut l, Hand::Right);
         assert!(l.right.is_empty());
-        delete_last(&mut l, Hand::Right); // nothing left: no panic
+        e.tool = Tool::Whole;
+        assert!(e.can_add(&l, Hand::Right)); // the bar is free again
+        e.delete_last(&mut l, Hand::Right); // nothing left: no panic
     }
 
     #[test]
@@ -302,6 +584,7 @@ mod tests {
         let mut l = empty(4, 2);
         let mut e = Editor { tool: Tool::Whole, ..Editor::default() };
         e.add(&mut l, Hand::Right, d(Step::C, 4));
+        e.activate(&l, 1);
         e.add(&mut l, Hand::Right, d(Step::C, 4));
         match resize(&l, 4, 1) {
             Resize::NeedsConfirm(n) => assert_eq!((n.bars, n.right.len()), (1, 1)),
@@ -310,5 +593,15 @@ mod tests {
         assert!(matches!(resize(&empty(4, 2), 4, 1), Resize::Same(_)));
         assert!(matches!(resize(&l, 4, 3), Resize::Same(_)));
         assert!(matches!(resize(&l, 3, 2), Resize::NeedsConfirm(_)));
+    }
+
+    #[test]
+    fn dropping_only_rests_needs_no_confirm() {
+        let mut l = empty(4, 2);
+        let mut e = Editor::default();
+        e.add(&mut l, Hand::Right, d(Step::C, 4));
+        clear_bar(&mut l, 0);
+        assert!(matches!(resize(&l, 4, 1), Resize::Same(_)));
+        assert!(matches!(resize(&l, 3, 2), Resize::Same(_)));
     }
 }

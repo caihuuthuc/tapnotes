@@ -11,8 +11,8 @@ pub const LINE_GAP: f32 = 10.0;
 pub const BAR_PAD: f32 = 20.0;
 /// Space inside a bar after its last note.
 const BAR_END_PAD: f32 = 10.0;
-/// Height of one system: room for ledger lines, the treble staff, the gap, the bass staff, counts.
-pub const SYSTEM_HEIGHT: f32 = 27.0 * LINE_GAP;
+/// Height of one system, including the beat counts and per-bar playback buttons.
+pub const SYSTEM_HEIGHT: f32 = 29.0 * LINE_GAP;
 /// From the top of a system to the bottom line of its treble staff.
 const TREBLE_BOTTOM: f32 = 9.0 * LINE_GAP;
 /// From the bottom line of the treble staff to the bottom line of the bass staff.
@@ -208,6 +208,13 @@ impl Layout {
         self.staff_bottom(row, Hand::Left) + 3.5 * LINE_GAP
     }
 
+    pub fn play_button_rect(&self, bar: u8) -> eframe::egui::Rect {
+        let (row, col) = (bar / self.bars_per_row, bar % self.bars_per_row);
+        let x = self.barline_x(col) + self.bar_width / 2.0;
+        let y = self.count_y(row) + 2.6 * LINE_GAP;
+        eframe::egui::Rect::from_center_size(eframe::egui::pos2(x, y), eframe::egui::vec2(36.0, 30.0))
+    }
+
     /// The row, staff and step under a y position. The staves split halfway between them.
     pub fn pick(&self, y: f32) -> Option<(u8, Hand, i32)> {
         if y < self.top {
@@ -286,6 +293,17 @@ mod tests {
         assert_eq!(lay.x_of(48, 48), (0, 480.0 + BAR_PAD));
         assert_eq!(lay.x_of(96, 48).0, 1); // third bar wraps
         assert!(lay.x_of(24, 48).1 > lay.x_of(12, 48).1);
+    }
+
+    #[test]
+    fn playback_buttons_fit_between_counts_and_next_system() {
+        let lay = Layout { bars_per_row: 2, bar_width: 400.0, left_margin: 80.0, top: 10.0 };
+        for bar in 0..4 {
+            let row = bar / lay.bars_per_row;
+            let button = lay.play_button_rect(bar);
+            assert!(button.top() >= lay.count_y(row) + LINE_GAP);
+            assert!(button.bottom() + 2.0 <= lay.system_top(row + 1));
+        }
     }
 
     #[test]

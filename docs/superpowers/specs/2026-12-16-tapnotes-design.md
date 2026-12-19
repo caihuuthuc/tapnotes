@@ -150,7 +150,7 @@ Bài có sẵn có trên cả hai máy, không sửa hay xóa được. Trên m�
 
 ## 7. Soạn bài (chỉ trên máy tính)
 
-**[Đề xuất] Hai khuông dùng chung trục thời gian.** Tay phải ở khuông khóa Sol phía trên, tay trái ở khuông khóa Fa phía dưới. Mỗi khuông có năm dòng và dòng kẻ phụ khi cần. Các nốt bắt đầu cùng tick thẳng hàng theo chiều dọc, kể cả khi trường độ hai tay khác nhau. Vạch ô nhịp và hàng số đếm dùng chung cho cả hai tay.
+**[Đề xuất] Hai khuông dùng chung trục thời gian.** **[Bạn, sau khi chạy thử]** Tay phải ở khuông khóa Sol phía trên, tay trái ở khuông khóa Fa phía dưới. Vị trí và khóa nhạc là dấu hiệu nhận biết tay trong trình soạn Windows. Hai nhãn màu «Tay phải» và «Tay trái» trong mockup là chi tiết của bản trước. Mỗi khuông có năm dòng và dòng kẻ phụ khi cần. Các nốt bắt đầu cùng tick thẳng hàng theo chiều dọc, kể cả khi trường độ hai tay khác nhau. Vạch ô nhịp và hàng số đếm dùng chung cho cả hai tay.
 
 - **Thêm nốt.** Chọn trường độ rồi đưa chuột lên khuông của tay cần soạn. Nốt xem trước nằm ở vị trí thời gian kế tiếp của tay đó; di chuột lên xuống để chọn dòng hoặc khe. Tên nốt và quãng tám hiện ở thanh trạng thái. Bấm để ghi và nghe nốt vừa đặt, con trỏ tiến đúng trường độ.
 - **Sửa nốt.** Bấm vào đầu nốt đã có để chọn. Kéo dọc để đổi bậc, dùng ♯, ♭, ♮ để đổi biến âm. Giữ nguyên thời điểm và trường độ khi đổi cao độ. Dấu hóa hiển thị theo quy tắc trong từng ô nhịp; khi giá trị trở về tự nhiên trong cùng ô, hiện dấu bình nếu cần.

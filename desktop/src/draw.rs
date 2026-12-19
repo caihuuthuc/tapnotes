@@ -1,6 +1,6 @@
 //! Paints the grand staff: right hand on the treble staff, left hand on the bass staff.
 
-use eframe::egui::{Align2, Color32, FontFamily, FontId, Painter, Pos2, Rect, Shape, Stroke, pos2, vec2};
+use eframe::egui::{Align2, Color32, FontFamily, FontId, Painter, Pos2, Rect, Stroke, pos2};
 use tapnotes_core::lesson::{Duration, Hand, Lesson};
 use tapnotes_core::timeline::count_row;
 
@@ -9,14 +9,20 @@ use crate::staff::{
     El, LINE_GAP, Layout, beam_groups, elements, ledger_lines, shown_accidentals, stem_up, step_offset,
 };
 
+mod glyph;
+use glyph::Glyph;
+
 const G: f32 = LINE_GAP;
-pub const INK: Color32 = Color32::from_gray(30);
-pub const ACCENT: Color32 = Color32::from_rgb(124, 77, 255);
-const GHOST: Color32 = Color32::from_rgba_premultiplied(60, 40, 130, 90);
+pub const INK: Color32 = Color32::from_rgb(25, 29, 38);
+pub const ACCENT: Color32 = Color32::from_rgb(109, 74, 255);
+pub const TINT: Color32 = Color32::from_rgb(240, 235, 255);
+pub const PLAYING: Color32 = Color32::from_rgb(5, 150, 105);
+const GHOST: Color32 = Color32::from_rgba_premultiplied(56, 38, 130, 130);
 const LIGHT: Color32 = Color32::from_gray(120);
 /// Room left of the first bar for the clef and time signature.
 pub const LEFT_MARGIN: f32 = 90.0;
 const MIN_BAR_WIDTH: f32 = 360.0;
+pub const MIN_WIDTH: f32 = MIN_BAR_WIDTH + LEFT_MARGIN + 10.0;
 
 /// A note shown under the mouse before it is placed.
 #[derive(Clone, Copy, Debug)]
@@ -25,13 +31,21 @@ pub struct Ghost {
     pub tick: u32,
     pub offset: i32,
     pub rest: bool,
+    /// The duration picked in the toolbar; each note of a triplet is an eighth.
+    pub dur: Duration,
+    /// Three beamed eighths with a "3", as a triplet is written.
+    pub triplet: bool,
 }
 
 /// What to draw on top of the lesson.
 #[derive(Default)]
 pub struct Marks {
-    pub highlight: Vec<(Hand, usize)>,
+    pub selected: Option<(Hand, usize)>,
+    pub playing: Vec<(Hand, usize)>,
     pub ghost: Option<Ghost>,
+    /// The bar being written, shaded behind the staff.
+    /// The bar each hand (left, right) is writing.
+    pub active_bars: Option<[u8; 2]>,
 }
 
 fn music(size: f32) -> FontId {
@@ -71,23 +85,44 @@ pub fn heads(lesson: &Lesson, lay: &Layout) -> Vec<(Hand, usize, Pos2)> {
 pub fn draw(p: &Painter, lesson: &Lesson, lay: &Layout, marks: &Marks) {
     let line = Stroke::new(1.0, INK);
     let bar_ticks = lesson.bar_ticks();
+    for (hand, bar) in marks.active_bars.into_iter().flat_map(|[l, r]| [(Hand::Left, l), (Hand::Right, r)]) {
+        if bar >= lesson.bars {
+            continue;
+        }
+        let (row, col) = (bar / lay.bars_per_row, bar % lay.bars_per_row);
+        let x = lay.barline_x(col);
+        let (top, bottom) = (lay.y_of(row, hand, 8) - G, lay.y_of(row, hand, 0) + G);
+        p.rect_filled(Rect::from_min_max(pos2(x, top), pos2(x + lay.bar_width, bottom)), 4.0, TINT);
+    }
     for row in 0..rows(lay, lesson.bars) {
         let first_bar = row * lay.bars_per_row;
         let in_row = lay.bars_per_row.min(lesson.bars - first_bar);
         let x_start = lay.left_margin - LEFT_MARGIN + 12.0;
         let x_end = lay.barline_x(in_row);
+        for col in 0..in_row {
+            let bar = first_bar + col;
+            let active = marks.active_bars.is_some_and(|bars| bars.contains(&bar));
+            let x = lay.barline_x(col);
+            let y = lay.system_top(row) + G;
+            p.text(pos2(x, y), Align2::LEFT_CENTER, format!("Ô {}", bar + 1),
+                FontId::proportional(13.0), if active { ACCENT } else { LIGHT });
+            if active {
+                p.line_segment([pos2(x, y + G), pos2(x + lay.bar_width, y + G)], Stroke::new(2.0, ACCENT));
+            }
+        }
         for hand in [Hand::Right, Hand::Left] {
             for o in (0..=8).step_by(2) {
                 let y = lay.y_of(row, hand, o);
-                p.line_segment([pos2(x_start, y), pos2(x_end, y)], line);
+                p.line_segment([pos2(x_start, y), pos2(x_end, y)], Stroke::new(1.0, LIGHT));
             }
         }
         let top = lay.y_of(row, Hand::Right, 8);
         let bottom = lay.y_of(row, Hand::Left, 0);
         p.line_segment([pos2(x_start, top), pos2(x_start, bottom)], Stroke::new(3.0, INK));
         // Clefs: the treble clef curls round the G line, the bass clef's dots sit round the F line.
-        p.text(pos2(x_start + 6.0, lay.y_of(row, Hand::Right, 2)), Align2::LEFT_CENTER, "𝄞", music(6.5 * G), INK);
-        p.text(pos2(x_start + 6.0, lay.y_of(row, Hand::Left, 6)), Align2::LEFT_CENTER, "𝄢", music(3.4 * G), INK);
+        let clef_x = x_start + 2.2 * G;
+        Glyph::Treble.draw(p, pos2(clef_x, lay.y_of(row, Hand::Right, 2)), INK, false);
+        Glyph::Bass.draw(p, pos2(clef_x, lay.y_of(row, Hand::Left, 6)), INK, false);
         if row == 0 {
             let x = x_start + 52.0;
             let digits = FontId::proportional(2.6 * G);
@@ -96,14 +131,6 @@ pub fn draw(p: &Painter, lesson: &Lesson, lay: &Layout, marks: &Marks) {
                     p.text(pos2(x, lay.y_of(0, hand, o)), Align2::CENTER_CENTER, n.to_string(), digits.clone(), INK);
                 }
             }
-            p.text(pos2(x_start, top - 3.0 * G), Align2::LEFT_BOTTOM, "Tay phải", FontId::proportional(12.0), LIGHT);
-            p.text(
-                pos2(x_start, lay.y_of(0, Hand::Left, 8) - 2.5 * G),
-                Align2::LEFT_BOTTOM,
-                "Tay trái",
-                FontId::proportional(12.0),
-                LIGHT,
-            );
         }
         for col in 1..=in_row {
             let x = lay.barline_x(col);
@@ -127,28 +154,37 @@ pub fn draw(p: &Painter, lesson: &Lesson, lay: &Layout, marks: &Marks) {
     if let Some(g) = marks.ghost {
         let (row, x) = lay.x_of(g.tick, bar_ticks);
         if g.rest {
-            p.text(pos2(x, lay.y_of(row, g.hand, 4)), Align2::CENTER_CENTER, "𝄽", music(4.0 * G), GHOST);
+            draw_rest(p, lay, row, g.hand, x, g.dur, GHOST);
         } else {
             let y = lay.y_of(row, g.hand, g.offset);
             for o in ledger_lines(g.offset) {
                 let ly = lay.y_of(row, g.hand, o);
                 p.line_segment([pos2(x - 1.2 * G, ly), pos2(x + 1.2 * G, ly)], Stroke::new(1.0, GHOST));
             }
-            p.add(Shape::ellipse_filled(pos2(x, y), vec2(0.62 * G, 0.45 * G), GHOST));
+            let up = stem_up(g.offset);
+            let tip = if up { y - 3.5 * G } else { y + 3.5 * G };
+            if g.triplet {
+                let xs = [0, 4, 8].map(|t| lay.x_of(g.tick + t, bar_ticks).1);
+                for x in xs {
+                    for o in ledger_lines(g.offset) {
+                        let ly = lay.y_of(row, g.hand, o);
+                        p.line_segment([pos2(x - 1.2 * G, ly), pos2(x + 1.2 * G, ly)], Stroke::new(1.0, GHOST));
+                    }
+                    draw_note(p, x, y, g.offset, Duration::Eighth, GHOST, (up, tip), false);
+                }
+                let (a, b) = (xs[0] + stem_offset(up), xs[2] + stem_offset(up));
+                p.line_segment([pos2(a, tip), pos2(b, tip)], Stroke::new(0.5 * G, GHOST));
+                let label_y = tip + if up { -1.2 * G } else { 1.2 * G };
+                p.text(pos2((a + b) / 2.0, label_y), Align2::CENTER_CENTER, "3", FontId::proportional(1.5 * G), GHOST);
+            } else {
+                draw_note(p, x, y, g.offset, g.dur, GHOST, (up, tip), true);
+            }
         }
     }
 }
 
-fn hollow(d: Duration) -> bool {
-    d.ticks() >= Duration::Half.ticks() && d != Duration::DottedQuarter
-}
-
-fn flags(d: Duration) -> u8 {
-    match d {
-        Duration::Eighth | Duration::DottedEighth => 1,
-        Duration::Sixteenth => 2,
-        _ => 0,
-    }
+fn stem_offset(up: bool) -> f32 {
+    if up { 0.56 * G } else { -0.56 * G }
 }
 
 fn dotted(d: Duration) -> bool {
@@ -165,7 +201,15 @@ fn draw_hand(p: &Painter, lesson: &Lesson, lay: &Layout, hand: Hand, marks: &Mar
         let (row, x) = lay.x_of(el.tick, bar_ticks);
         (row, x, el.pitch.map_or(4, |p| step_offset(hand, p.diatonic())))
     };
-    let color = |i: usize| if marks.highlight.contains(&(hand, i)) { ACCENT } else { INK };
+    let color = |i: usize| {
+        if marks.playing.contains(&(hand, i)) {
+            PLAYING
+        } else if marks.selected == Some((hand, i)) {
+            ACCENT
+        } else {
+            INK
+        }
+    };
 
     // Beamed notes: index -> (stem up, stem tip y).
     let mut beamed = std::collections::HashMap::new();
@@ -190,7 +234,7 @@ fn draw_hand(p: &Painter, lesson: &Lesson, lay: &Layout, hand: Hand, marks: &Mar
             ys.iter().copied().fold(f32::MIN, f32::max) + 3.5 * G
         };
         if notes.len() >= 2 {
-            let stem_x = |i: usize| pos(&els[i]).1 + if up { 0.58 * G } else { -0.58 * G };
+            let stem_x = |i: usize| pos(&els[i]).1 + stem_offset(up);
             let (a, b) = (stem_x(notes[0]), stem_x(*notes.last().unwrap()));
             p.line_segment([pos2(a, beam_y), pos2(b, beam_y)], Stroke::new(0.5 * G, INK));
             // Second beam between sixteenths, a stub for a sixteenth next to a longer note.
@@ -237,12 +281,11 @@ fn draw_hand(p: &Painter, lesson: &Lesson, lay: &Layout, hand: Hand, marks: &Mar
             let ly = lay.y_of(row, hand, o);
             p.line_segment([pos2(x - 1.2 * G, ly), pos2(x + 1.2 * G, ly)], Stroke::new(1.0, INK));
         }
-        let radius = vec2(0.62 * G, 0.45 * G);
-        if hollow(d) {
-            p.add(Shape::ellipse_stroke(pos2(x, y), radius, Stroke::new(1.6, c)));
-        } else {
-            p.add(Shape::ellipse_filled(pos2(x, y), radius, c));
-        }
+        let stem = beamed.get(&i).copied().unwrap_or_else(|| {
+            let up = stem_up(offset);
+            (up, if up { y - 3.5 * G } else { y + 3.5 * G })
+        });
+        draw_note(p, x, y, offset, d, c, stem, !beamed.contains_key(&i));
         if let Some(alter) = accidentals[i] {
             let glyph = match alter {
                 1 => "♯",
@@ -251,29 +294,42 @@ fn draw_hand(p: &Painter, lesson: &Lesson, lay: &Layout, hand: Hand, marks: &Mar
             };
             p.text(pos2(x - 1.6 * G, y), Align2::CENTER_CENTER, glyph, music(2.4 * G), c);
         }
-        if dotted(d) {
-            let dy = if offset % 2 == 0 { -G / 2.0 } else { 0.0 };
-            p.circle_filled(pos2(x + 1.3 * G, y + dy), 0.18 * G, c);
-        }
-        if d == Duration::Whole {
-            continue;
-        }
-        let (up, tip) = match beamed.get(&i) {
-            Some(&(up, tip)) => (up, tip),
-            None => {
-                let up = stem_up(offset);
-                (up, if up { y - 3.5 * G } else { y + 3.5 * G })
-            }
+    }
+}
+
+/// Head, dot, stem and (when `flag`) the flag of one note; `stem` is its direction and tip.
+pub fn tool_note(p: &Painter, center: Pos2, d: Duration, c: Color32) {
+    let y = center.y + if d == Duration::Whole { 0.0 } else { 12.0 };
+    let x = center.x - if matches!(d, Duration::Eighth | Duration::Sixteenth) { 4.0 } else { 0.0 };
+    draw_note(p, x, y, 0, d, c, (true, y - 29.0), true);
+}
+
+#[allow(clippy::too_many_arguments)]
+fn draw_note(p: &Painter, x: f32, y: f32, offset: i32, d: Duration, c: Color32, stem: (bool, f32), flag: bool) {
+    let head = match d {
+        Duration::Whole => Glyph::Whole,
+        Duration::Half | Duration::DottedHalf => Glyph::Half,
+        _ => Glyph::Black,
+    };
+    head.draw(p, pos2(x, y), c, false);
+    if dotted(d) {
+        let dy = if offset % 2 == 0 { -G / 2.0 } else { 0.0 };
+        p.circle_filled(pos2(x + 1.3 * G, y + dy), 0.18 * G, c);
+    }
+    if d == Duration::Whole {
+        return;
+    }
+    let (up, tip) = stem;
+    let sx = x + stem_offset(up);
+    let dir = if up { 1.0 } else { -1.0 };
+    p.line_segment([pos2(sx, y - dir * 0.16 * G), pos2(sx, tip)], Stroke::new(0.14 * G, c));
+    if flag {
+        let glyph = match d {
+            Duration::Eighth | Duration::DottedEighth => Glyph::Flag,
+            Duration::Sixteenth => Glyph::DoubleFlag,
+            _ => return,
         };
-        let sx = x + if up { 0.58 * G } else { -0.58 * G };
-        p.line_segment([pos2(sx, y), pos2(sx, tip)], Stroke::new(1.2, c));
-        if !beamed.contains_key(&i) {
-            for f in 0..flags(d) {
-                let fy = tip + f as f32 * if up { 0.8 * G } else { -0.8 * G };
-                let end = pos2(sx + 0.9 * G, fy + if up { 1.6 * G } else { -1.6 * G });
-                p.line_segment([pos2(sx, fy), end], Stroke::new(1.6, c));
-            }
-        }
+        glyph.draw(p, pos2(sx, tip), c, !up);
     }
 }
 

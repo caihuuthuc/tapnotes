@@ -13,3 +13,7 @@ tapnotes-core = { path = "../core" }
 applog = { path = "../../applog-crate" }
 eframe = "0.38"
 rfd = "0.18"
+tiny-skia = { version = "0.11.4", default-features = false, features = ["std"] }
+
+[build-dependencies]
+embed-resource = "3"
