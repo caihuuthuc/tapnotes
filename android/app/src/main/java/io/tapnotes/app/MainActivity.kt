@@ -13,6 +13,10 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.lightColorScheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
 import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Modifier
 
@@ -63,10 +67,14 @@ private fun App(state: AppState, run: Runner) {
     // A result belongs to the lesson and tempo it was scored on.
     LaunchedEffect(state.lesson, state.bpm) { run.report = null }
 
+    var menu by rememberSaveable { mutableStateOf(false) }
+
     BackHandler(run.running || run.report != null || run.calibration != null) {
         run.stop()
         run.report = null
     }
+    // Declared last, so it wins while the menu is open.
+    BackHandler(menu) { menu = false }
 
     Box(Modifier.fillMaxSize()) {
         Zones(state, run.tick, run::tap)
@@ -84,6 +92,19 @@ private fun App(state: AppState, run: Runner) {
                 onCancel = run::stop,
             )
         }
+        MenuButton {
+            run.stop()
+            menu = true
+        }
+        Drawer(
+            menu,
+            state,
+            onClose = { menu = false },
+            onCalibrate = {
+                menu = false
+                run.calibrate()
+            },
+        )
         run.error?.let { ErrorDialog(it) { run.error = null } }
     }
 }

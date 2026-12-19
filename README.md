@@ -4,6 +4,7 @@ App học nhịp nốt nhạc bằng hai tay: tay phải theo khuông khoá sol,
 
 - **Desktop (Windows)**: soạn bài. Viết nốt, nghe thử, lưu bài, xuất file `.tapnotes` để chia sẻ.
 - **Web** (điện thoại và máy tính): tập luyện, gõ theo bài.
+- **Android**: như bản web, viết bằng Kotlin.
 
 ## Cấu trúc thư mục
 
@@ -12,6 +13,8 @@ App học nhịp nốt nhạc bằng hai tay: tay phải theo khuông khoá sol,
 | `core/` | Phần Rust dùng chung: mô hình bài, định dạng file, lưu SQLite, âm thanh |
 | `desktop/` | App soạn bài (egui), file chạy `tapnotes` |
 | `web/` | App web (Leptos) |
+| `ffi/` | Cầu nối Rust cho app Android (UniFFI) |
+| `android/` | App Android (Kotlin, Compose) |
 | `scripts/` | Script build |
 
 ## Cần cài (desktop)
@@ -105,3 +108,31 @@ powershell -ExecutionPolicy Bypass -File scripts/build-web.ps1
 ```
 
 Chỉ build bản phát hành: thêm `-NoServe`. Kết quả nằm ở `web/dist/` (git bỏ qua), đặt lên máy chủ file tĩnh nào cũng được. Cài như app và chạy offline cần HTTPS.
+
+## Android
+
+App native, cùng chức năng và giao diện với bản web. Khác ở cách chạy: khi đang dừng, chạm vào giữa màn hình (dấu ▶) để chạy; dừng bằng nút hoặc cử chỉ Quay lại.
+
+Cần Android Studio (SDK, NDK) và cài một lần:
+
+```powershell
+rustup target add aarch64-linux-android x86_64-linux-android
+```
+
+```powershell
+cargo install cargo-ndk
+```
+
+Build thư viện Rust (thêm `-Emulator` nếu chạy trên máy ảo):
+
+```powershell
+powershell -ExecutionPolicy Bypass -File scripts/build-android.ps1
+```
+
+Rồi build APK, hoặc mở thư mục `android` bằng Android Studio và bấm Run:
+
+```powershell
+$env:JAVA_HOME = 'C:\Program Files\Android\Android Studio\jbr'; .\android\gradlew.bat -p android assembleDebug
+```
+
+APK nằm ở `android/app/build/outputs/apk/debug/app-debug.apk`.

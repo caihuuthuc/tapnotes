@@ -59,6 +59,24 @@ fun StartTarget(onStart: () -> Unit) {
     }
 }
 
+/** Top left, over everything but the menu itself. */
+@Composable
+fun MenuButton(onClick: () -> Unit) {
+    Box(
+        Modifier
+            .safeDrawingPadding()
+            .padding(8.dp)
+            .size(48.dp)
+            .clip(CircleShape)
+            .background(Ink.bg)
+            .clickable(role = Role.Button, onClick = onClick)
+            .semantics { contentDescription = "Menu" },
+        contentAlignment = Alignment.Center,
+    ) {
+        Text("≡", fontSize = 24.sp, color = Ink.text)
+    }
+}
+
 @Composable
 fun CountOverlay(count: Int) {
     Box(Modifier.fillMaxSize().background(veil), contentAlignment = Alignment.Center) {
