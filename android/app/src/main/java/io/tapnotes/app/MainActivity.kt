@@ -4,12 +4,21 @@ import android.content.Context
 import android.os.Bundle
 import androidx.activity.ComponentActivity
 import androidx.activity.SystemBarStyle
+import androidx.activity.compose.BackHandler
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.lightColorScheme
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.withFrameNanos
+import androidx.compose.ui.Modifier
 
 class MainActivity : ComponentActivity() {
+    private var runner: Runner? = null
+
     private external fun initAndroid(context: Context)
 
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -24,12 +33,57 @@ class MainActivity : ComponentActivity() {
         val bars = SystemBarStyle.light(0, 0)
         enableEdgeToEdge(statusBarStyle = bars, navigationBarStyle = bars)
         val state = AppState(applicationContext)
+        val run = Runner(state).also { runner = it }
         setContent {
-            MaterialTheme(colorScheme = lightColorScheme(primary = Ink.blue)) { Zones(state, null) }
+            MaterialTheme(colorScheme = lightColorScheme(primary = Ink.blue)) { App(state, run) }
         }
+    }
+
+    /** Leaving the app ends the run. */
+    override fun onStop() {
+        super.onStop()
+        runner?.stop()
+    }
+
+    override fun onDestroy() {
+        super.onDestroy()
+        runner?.stop()
     }
 
     private companion object {
         var started = false
+    }
+}
+
+@Composable
+private fun App(state: AppState, run: Runner) {
+    LaunchedEffect(run.running) {
+        while (run.running) withFrameNanos { run.frame() }
+    }
+    // A result belongs to the lesson and tempo it was scored on.
+    LaunchedEffect(state.lesson, state.bpm) { run.report = null }
+
+    BackHandler(run.running || run.report != null || run.calibration != null) {
+        run.stop()
+        run.report = null
+    }
+
+    Box(Modifier.fillMaxSize()) {
+        Zones(state, run.tick, run::tap)
+        if (!run.running && run.report == null && run.calibration == null) StartTarget(run::start)
+        run.count?.let { CountOverlay(it) }
+        run.report?.let { ResultsScreen(it) { run.report = null } }
+        run.calibration?.let { calibration ->
+            CalibrationScreen(
+                calibration,
+                onSave = { ms ->
+                    if (!state.setLatency(ms)) run.error = "Không lưu được độ trễ trên máy này"
+                    run.stop()
+                },
+                onRetry = run::calibrate,
+                onCancel = run::stop,
+            )
+        }
+        run.error?.let { ErrorDialog(it) { run.error = null } }
     }
 }

@@ -1,0 +1,87 @@
+package io.tapnotes.app
+
+import android.os.SystemClock
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
+import uniffi.tapnotes_ffi.Frame
+import uniffi.tapnotes_ffi.Report
+import uniffi.tapnotes_ffi.Session
+
+sealed interface Calibration {
+    data object Listening : Calibration
+    data class Done(val ms: Double?) : Calibration
+}
+
+/** The run in progress and what it left behind. */
+class Runner(private val state: AppState) {
+    private val session = Session()
+
+    var running by mutableStateOf(false)
+        private set
+    var count by mutableStateOf<Int?>(null)
+        private set
+    var tick by mutableStateOf<Double?>(null)
+        private set
+    var report by mutableStateOf<Report?>(null)
+    var calibration by mutableStateOf<Calibration?>(null)
+        private set
+    var error by mutableStateOf<String?>(null)
+
+    fun start() {
+        stop()
+        report = null
+        began(session.start(state.shelf, state.lesson, state.bpm.toUInt()))
+    }
+
+    fun calibrate() {
+        stop()
+        report = null
+        began(session.calibrate())
+        if (running) calibration = Calibration.Listening
+    }
+
+    private fun began(ok: Boolean) {
+        running = ok
+        if (!ok) error = NO_SOUND
+    }
+
+    fun stop() {
+        session.stop()
+        running = false
+        calibration = null
+        count = null
+        tick = null
+    }
+
+    /** `eventMs` is when the finger landed, on the `uptimeMillis` clock. */
+    fun tap(hand: Int, eventMs: Long) {
+        if (running) session.tap(hand.toUInt(), SystemClock.uptimeMillis() - eventMs)
+    }
+
+    fun frame() {
+        when (val f = session.frame(state.manualMs)) {
+            is Frame.Idle -> Unit
+            is Frame.Playing -> {
+                count = f.count?.toInt()
+                tick = f.tick
+            }
+            is Frame.Done -> {
+                stop()
+                report = f.report
+            }
+            is Frame.Calibrated -> {
+                stop()
+                calibration = Calibration.Done(f.ms)
+            }
+            is Frame.Failed -> {
+                stop()
+                error = NO_SOUND
+            }
+        }
+    }
+
+    private companion object {
+        const val NO_SOUND = "Không phát được âm thanh"
+    }
+}

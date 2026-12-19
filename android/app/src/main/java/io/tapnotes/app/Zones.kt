@@ -18,6 +18,7 @@ import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
@@ -35,6 +36,8 @@ import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.nativeCanvas
 import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.graphics.vector.PathParser
+import androidx.compose.ui.input.pointer.changedToDown
+import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
@@ -61,7 +64,13 @@ object Ink {
 
 /** The two halves of the screen, one per hand, told apart by their backgrounds. */
 @Composable
-fun Zones(state: AppState, tick: Double?, modifier: Modifier = Modifier) {
+fun Zones(
+    state: AppState,
+    tick: Double?,
+    onTap: (hand: Int, eventMs: Long) -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    val tap by rememberUpdatedState(onTap)
     val meta = remember(state.lesson) { state.shelf.meta(state.lesson) }
     val current = currentBar(tick, state.bpm.toUInt(), meta.barTicks, meta.bars).toInt()
     Row(modifier.fillMaxSize()) {
@@ -73,6 +82,19 @@ fun Zones(state: AppState, tick: Double?, modifier: Modifier = Modifier) {
                     .weight(1f)
                     .fillMaxHeight()
                     .background(if (hand == 0) Ink.left else Ink.right)
+                    // Every finger that lands is a tap, so both hands count when they land together.
+                    .pointerInput(hand) {
+                        awaitPointerEventScope {
+                            while (true) {
+                                for (change in awaitPointerEvent().changes) {
+                                    if (change.changedToDown()) {
+                                        tap(hand, change.uptimeMillis)
+                                        change.consume()
+                                    }
+                                }
+                            }
+                        }
+                    }
                     .windowInsetsPadding(
                         WindowInsets.safeDrawing.only(side + WindowInsetsSides.Vertical)
                     )
