@@ -4,13 +4,30 @@ Tài liệu này đủ để một AI (hoặc người) viết file text cho `ta
 
 ## Cách dùng
 
+Chạy ở thư mục gốc của repo:
+
 ```powershell
-tapnotes-cli bai.txt --name "Tên bài" --beats 4 --tempo 80
+cargo run -q -p tapnotes-cli -- list
 ```
 
-Kết quả là file `bai.tapnotes`. Nhập file này vào app bằng chức năng nhập có sẵn.
+```powershell
+cargo run -q -p tapnotes-cli -- show "Chùm ba"
+```
 
-`--beats` là 2, 3 hoặc 4 (mặc định 4). Nhịp **không** viết trong file text.
+```powershell
+cargo run -q -p tapnotes-cli -- check bai.txt --beats 4 --name "Tên bài"
+```
+
+```powershell
+cargo run -q -p tapnotes-cli -- add bai.txt --beats 4 --tempo 80 --name "Tên bài"
+```
+
+- `list`: các bài đang có.
+- `show`: in một bài theo định dạng dưới đây, dùng làm mẫu.
+- `check`: kiểm tra file, không thêm bài.
+- `add`: thêm bài vào app desktop. App đang mở thì mở lại để thấy.
+
+Mặc định: `--beats 4`, `--tempo 80`, `--name Untitled`. Nhịp **không** viết trong file text. CLI không sửa và không xóa bài.
 
 ## Cấu trúc file
 
@@ -44,7 +61,9 @@ số_đếm/r          dấu lặng, ví dụ 4/r
 | `a` | 3/4 phách |
 | `la`, `li` | nốt thứ 2 và 3 của chùm ba trong phách |
 
-`e`, `&`, `a`, `la`, `li` luôn thuộc phách số nguyên đứng ngay trước nó trong ô.
+`e`, `&`, `a`, `la`, `li` thuộc phách số nguyên đứng ngay trước nó trong ô.
+
+Khi một phách không có nốt ở đầu phách, ghi số phách liền trước: `2e`, `2&`, `2a`. Ví dụ đen chấm rồi móc đơn là `1 2& 3 4`. Viết `1 & 3 4` thì `&` là của phách 1.
 
 **Cao độ** là `A`..`G`, tùy chọn `#` (thăng) hoặc `b` (giáng), rồi **một chữ số quãng tám bắt buộc**. `C4` là Đô giữa. Ví dụ: `C4`, `F#4`, `Bb3`. Không được bỏ quãng tám (`E` là sai).
 
@@ -68,12 +87,13 @@ Ví dụ trong ô 4/4:
 | `1 e & a 2 3 4` | bốn móc kép, rồi ba nốt đen |
 | `1 la li 2 3 4` | chùm ba, rồi ba nốt đen |
 | `1/C4 2/r 3 4` | đen, lặng đen, hai đen |
+| `1 2& 3 4` | đen chấm, móc đơn, hai đen |
 
 ## Quy tắc
 
 1. Mỗi ô bắt đầu ở số đếm `1`. Muốn im lặng từ đầu ô thì viết `1/r`.
 2. Trong một ô, số đếm tăng dần và không lặp. Số nguyên không vượt `beats`. Ở 2/4 không có `3`, `4`. Ở 3/4 không có `4`.
-3. Chùm ba luôn đủ ba token liền nhau `b la li`. Phách đó không được có `e`, `&`, `a`. Mỗi nốt trong chùm có thể có cao độ hoặc `r` riêng.
+3. Chùm ba luôn đủ ba token liền nhau `b la li`. Phách đó không được có `e`, `&`, `a`. Sau `li` phải là số của phách kế tiếp, trừ khi chùm ba ở phách cuối ô. Mỗi nốt trong chùm có thể có cao độ hoặc `r` riêng.
 4. Mỗi tay một giọng đơn. Không viết hai nốt cùng số đếm trong một tay.
 5. Hai nốt của hai tay bắt đầu cùng số đếm sẽ thẳng hàng trên hai khuông.
 
@@ -99,13 +119,18 @@ R: 1 2 3 4 | 1 & 2 & 3 4 | 1 la li 2 3 4
 
 | Thông báo | Nguyên nhân | Cách sửa |
 |---|---|---|
-| ô nhịp không bắt đầu ở số đếm 1 | ô mở đầu bằng `2`, `&`… | thêm `1/r` ở đầu |
-| số đếm 3 không có trong nhịp 2/4 | số nguyên lớn hơn `beats` | bỏ token hoặc đổi `--beats` |
-| trường độ không hợp lệ | khoảng cách là 15, 30… tick | đổi chỗ đặt token |
-| chùm ba thiếu `la` hoặc `li` | không đủ ba token | viết đủ `b la li` |
-| nốt nằm ngoài khuông | cao độ ngoài giới hạn mỗi tay | đổi quãng tám |
+| ô nhịp phải bắt đầu ở số đếm 1 | ô mở đầu bằng `2`, `&`… | thêm `1/r` ở đầu |
+| số đếm vượt quá số phách của nhịp | số nguyên lớn hơn `beats` | bỏ token hoặc đổi `--beats` |
+| khoảng cách giữa hai số đếm không phải một trường độ | khoảng cách là 15, 30… tick | đổi chỗ đặt token |
+| chùm ba phải đủ `b la li` và được nối tiếp bằng phách kế | không đủ ba token | viết đủ `b la li` |
+| nốt "3/G3" nằm ngoài khuông (phải A3–C6, trái C2–E4) | cao độ ngoài giới hạn mỗi tay | đổi quãng tám |
 | hai tay khác số ô nhịp | số `|` hai dòng không bằng nhau | thêm hoặc bớt ô |
 
 ## Gợi ý cho AI
 
-Khi được nhờ viết một bài: hỏi hoặc giả định `--beats`, viết file text đúng cấu trúc trên, rồi nói rõ lệnh `tapnotes-cli` cần chạy. Với mỗi ô, cộng trường độ ra phải đủ `beats` phách. Trước khi trả lời, tự kiểm tra từng quy tắc ở mục Quy tắc.
+Khi được nhờ viết một bài:
+
+1. Chạy `list` để tránh trùng tên. `show` một bài gần giống nếu cần mẫu.
+2. Hỏi hoặc giả định `--beats`, viết file text theo cấu trúc trên.
+3. Chạy `check`, sửa tới khi `Hợp lệ`.
+4. Chạy `add`, rồi báo tên bài đã thêm.

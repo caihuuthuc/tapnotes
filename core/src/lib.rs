@@ -13,5 +13,6 @@ pub mod schedule;
 pub mod store;
 pub mod synth;
 pub mod tap;
+pub mod text;
 pub mod timeline;
 pub mod view;

@@ -11,6 +11,7 @@ App học nhịp nốt nhạc bằng hai tay: tay phải theo khuông khoá sol,
 | Thư mục | Nội dung |
 |---|---|
 | `core/` | Phần Rust dùng chung: mô hình bài, định dạng file, lưu SQLite, âm thanh |
+| `cli/` | `tapnotes-cli`: xem, kiểm tra và thêm bài từ file text |
 | `desktop/` | App soạn bài (egui), file chạy `tapnotes` |
 | `web/` | App web (Leptos) |
 | `ffi/` | Cầu nối Rust cho app Android (UniFFI) |
@@ -66,6 +67,16 @@ Nếu build báo `Access is denied` thì `tapnotes.exe` vẫn đang chạy. Tắ
 ```powershell
 taskkill /IM tapnotes.exe /F
 ```
+
+## CLI
+
+`tapnotes-cli` xem, đọc, kiểm tra và thêm bài vào dữ liệu của app desktop:
+
+```powershell
+cargo run -q -p tapnotes-cli -- --help
+```
+
+Định dạng file text: [docs/score-text-format.md](docs/score-text-format.md).
 
 ## Test
 
