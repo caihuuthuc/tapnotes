@@ -5,6 +5,7 @@ use std::time::Duration;
 
 use tapnotes_core::audio::Playback;
 use tapnotes_core::clock::{MAX_BPM, MIN_BPM};
+use tapnotes_core::lesson::Hand;
 use tapnotes_core::practice::{self, Latency, Source};
 use tapnotes_core::render::{calibration_clicks, render};
 use tapnotes_core::run::{Calibration, CalibrationFrame, Run, RunFrame};
@@ -53,10 +54,13 @@ enum Active {
 
 impl Active {
     fn tap(&mut self, hand: u32, heard_secs: f64) {
+        // 0 is left, 1 is right; other integers are ignored.
+        let Some(&hand) = [Hand::Left, Hand::Right].get(hand as usize) else {
+            return;
+        };
         match self {
-            Active::Run(run) => run.tap(hand as usize, heard_secs),
-            Active::Calibration(calibration) if hand < 2 => calibration.tap(heard_secs),
-            Active::Calibration(_) => {}
+            Active::Run(run) => run.tap(hand, heard_secs),
+            Active::Calibration(calibration) => calibration.tap(heard_secs),
         }
     }
 
@@ -182,6 +186,7 @@ mod tests {
     fn manual_delay_is_taken_off_taps() {
         let mut r = run();
         r.tap(1, 3.080);
+        r.tap(7, 3.0); // ignored
         let Frame::Done { report } = r.frame(20.0, Some(80.0)) else { panic!("not done") };
         assert_eq!(report.right.offsets[0], "0");
     }
@@ -192,6 +197,7 @@ mod tests {
         for i in 0..8u32 {
             c.tap(i % 2, CALIBRATION_LEAD_SECS + i as f64 * 0.75 + 0.08);
         }
+        c.tap(7, CALIBRATION_LEAD_SECS); // ignored
         assert!(matches!(c.frame(9.5, Some(200.0)), Frame::Calibrating { click: 12, taps: 8 }));
         assert!(matches!(c.frame(9.6, Some(200.0)), Frame::Calibrated { ms: Some(ms) } if (ms - 80.0).abs() < 1e-6));
     }

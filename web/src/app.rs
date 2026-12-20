@@ -3,7 +3,7 @@ use leptos::prelude::*;
 use wasm_bindgen::JsValue;
 use web_sys::Element;
 use tapnotes_core::lesson::{Hand, Lesson};
-use tapnotes_core::run::{Calibration as Measurement, CalibrationFrame, Run as PracticeRun, RunFrame};
+use tapnotes_core::run::{Calibration, CalibrationFrame, Run, RunFrame};
 
 use crate::audio::Player;
 use crate::drawer::Drawer;
@@ -24,7 +24,7 @@ pub struct State {
 }
 
 #[derive(Clone, Copy)]
-pub enum Calibration {
+pub enum CalibrationDialog {
     Listening,
     /// `None` when there were too few taps.
     Done(Option<f64>),
@@ -60,12 +60,12 @@ fn load_state() -> State {
 
 /// What the sound now playing is for.
 enum Active {
-    Run(PracticeRun),
-    Calibration(Measurement),
+    Run(Run),
+    Calibration(Calibration),
 }
 
 #[derive(Clone, Copy)]
-struct Run {
+struct Runner {
     /// Bumped whenever a run ends, so a frame loop left over from it stops.
     id: StoredValue<u32>,
     player: StoredValue<Option<Player>, LocalStorage>,
@@ -76,7 +76,7 @@ struct Run {
     results: RwSignal<Option<Results>>,
     manual_ms: RwSignal<Option<f64>>,
     /// Set while the calibration clicks play, and afterwards until it is dismissed.
-    calibration: RwSignal<Option<Calibration>>,
+    calibration: RwSignal<Option<CalibrationDialog>>,
     running: RwSignal<bool>,
     /// 3, 2, 1 while counting in.
     count: RwSignal<Option<u32>>,
@@ -84,9 +84,9 @@ struct Run {
     tick: RwSignal<Option<f64>>,
 }
 
-impl Run {
-    fn new(manual_ms: RwSignal<Option<f64>>) -> Run {
-        Run {
+impl Runner {
+    fn new(manual_ms: RwSignal<Option<f64>>) -> Runner {
+        Runner {
             id: StoredValue::new(0),
             player: StoredValue::new_local(None),
             active: StoredValue::new(None),
@@ -104,17 +104,17 @@ impl Run {
     fn start(self, lesson: &Lesson, bpm: f64) {
         self.stop();
         self.play(Player::start(lesson, bpm), |sound_secs| {
-            Active::Run(PracticeRun::new(lesson.clone(), bpm, sound_secs))
+            Active::Run(Run::new(lesson.clone(), bpm, sound_secs))
         });
     }
 
     fn calibrate(self) {
         self.stop();
         self.play(Player::start_clicks(), |sound_secs| {
-            Active::Calibration(Measurement::new(sound_secs))
+            Active::Calibration(Calibration::new(sound_secs))
         });
         if self.running.get_untracked() {
-            self.calibration.set(Some(Calibration::Listening));
+            self.calibration.set(Some(CalibrationDialog::Listening));
         }
     }
 
@@ -181,7 +181,7 @@ impl Run {
         self.stop();
         match active {
             Some(Active::Run(mut run)) => {
-                for (hand, taps) in taps.into_iter().enumerate() {
+                for (hand, taps) in [Hand::Left, Hand::Right].into_iter().zip(taps) {
                     taps.into_iter().for_each(|secs| run.tap(hand, secs));
                 }
                 let hands = run.finish(latency.ms);
@@ -190,7 +190,7 @@ impl Run {
             // Either half counts while calibrating.
             Some(Active::Calibration(mut measurement)) => {
                 taps.into_iter().flatten().for_each(|secs| measurement.tap(secs));
-                self.calibration.set(Some(Calibration::Done(measurement.finish())));
+                self.calibration.set(Some(CalibrationDialog::Done(measurement.finish())));
             }
             None => {}
         }
@@ -215,25 +215,21 @@ impl Run {
         };
         let Some(frame) = self.active.with_value(|a| {
             a.as_ref().map(|a| match a {
-                Active::Run(run) => run.frame(secs, delay_ms),
-                // Calibration shows nothing that moves here: only its end matters.
-                Active::Calibration(measurement) => match measurement.frame(secs) {
-                    CalibrationFrame::Over => RunFrame::Over,
-                    CalibrationFrame::Listening { .. } => {
-                        RunFrame::Playing { count: None, tick: None }
-                    }
-                },
+                Active::Run(run) => Ok(run.frame(secs, delay_ms)),
+                Active::Calibration(measurement) => Err(measurement.frame(secs)),
             })
         }) else {
             return;
         };
         match frame {
-            RunFrame::Playing { count, tick } => {
+            Ok(RunFrame::Playing { count, tick }) => {
                 self.count.set(count);
                 self.tick.set(tick);
                 self.next_frame(id);
             }
-            RunFrame::Over => self.finish(),
+            // Calibration shows nothing that moves here: only its end matters.
+            Err(CalibrationFrame::Listening { .. }) => self.next_frame(id),
+            Ok(RunFrame::Over) | Err(CalibrationFrame::Over) => self.finish(),
         }
     }
 }
@@ -241,7 +237,7 @@ impl Run {
 #[component]
 pub fn App() -> impl IntoView {
     let state = load_state();
-    let run = Run::new(state.manual_ms);
+    let run = Runner::new(state.manual_ms);
     Effect::new(move |_| {
         if state.drawer_open.get() {
             run.stop();
@@ -314,20 +310,20 @@ pub fn App() -> impl IntoView {
         {move || run.calibration.get().map(|c| {
             let cancel = move |_| run.stop();
             match c {
-                Calibration::Listening => view! {
+                CalibrationDialog::Listening => view! {
                     <div class="overlay calibrating">
                         <p>"Nghe 4 tiếng cao, rồi gõ theo từng tiếng tiếp theo"</p>
                         <button class="step" on:click=cancel>"Huỷ"</button>
                     </div>
                 }.into_any(),
-                Calibration::Done(Some(ms)) => view! {
+                CalibrationDialog::Done(Some(ms)) => view! {
                     <div class="overlay" role="dialog">
                         <p>{format!("Độ trễ: {} ms", ms.round())}</p>
                         <button class="primary" on:click=move |_| save(ms.round())>"Lưu"</button>
                         <button class="step" on:click=cancel>"Huỷ"</button>
                     </div>
                 }.into_any(),
-                Calibration::Done(None) => view! {
+                CalibrationDialog::Done(None) => view! {
                     <div class="overlay" role="dialog">
                         <p>"Chưa đo được, hãy gõ đúng theo từng tiếng click"</p>
                         <button class="primary" on:click=move |_| run.calibrate()>"Thử lại"</button>

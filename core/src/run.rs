@@ -46,11 +46,9 @@ impl Run {
         RunFrame::Playing { count, tick: (tick >= 0.0).then_some(tick) }
     }
 
-    /// A tap of hand 0 (left) or 1 (right); other hands are ignored.
-    pub fn tap(&mut self, hand: usize, secs: f64) {
-        if let Some(taps) = self.taps.get_mut(hand) {
-            taps.push(secs);
-        }
+    /// A tap of one hand.
+    pub fn tap(&mut self, hand: Hand, secs: f64) {
+        self.taps[hand as usize].push(secs);
     }
 
     /// The results, left then right.
@@ -151,8 +149,7 @@ mod tests {
     #[test]
     fn delay_is_taken_off_taps() {
         let mut r = run();
-        r.tap(1, 3.080);
-        r.tap(7, 3.0);
+        r.tap(Hand::Right, 3.080);
         let [left, right] = r.finish(80.0);
         assert!(right.offsets_ms[0].unwrap().abs() < 1e-6);
         assert_eq!((left.extra, right.extra), (0, 0));
