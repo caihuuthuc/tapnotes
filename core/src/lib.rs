@@ -8,6 +8,7 @@ pub mod library;
 pub mod notation;
 pub mod practice;
 pub mod render;
+pub mod run;
 pub mod schedule;
 #[cfg(feature = "store")]
 pub mod store;
