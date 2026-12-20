@@ -39,6 +39,7 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import uniffi.tapnotes_ffi.Report
+import uniffi.tapnotes_ffi.clickCounts
 
 private val veil = Color.White.copy(alpha = 0.7f)
 
@@ -131,10 +132,6 @@ fun ResultsScreen(report: Report, onClose: () -> Unit) {
     }
 }
 
-// As in core/src/practice.rs.
-private const val WARMUP_CLICKS = 4
-private const val TAPPED_CLICKS = 8
-
 @Composable
 fun CalibrationScreen(
     calibration: Calibration,
@@ -142,11 +139,13 @@ fun CalibrationScreen(
     onRetry: () -> Unit,
     onCancel: () -> Unit,
 ) {
+    val counts = remember { clickCounts() }
+    val warmup = counts.warmup.toInt()
     when (calibration) {
         // No background handler: taps must reach the zones underneath.
         // Opaque: notes behind the dots are only in the way.
         is Calibration.Listening -> Box(Modifier.fillMaxSize().background(Ink.bg)) {
-            val tapping = calibration.click - WARMUP_CLICKS
+            val tapping = calibration.click - warmup
             Column(
                 Modifier.align(Alignment.Center),
                 horizontalAlignment = Alignment.CenterHorizontally,
@@ -159,9 +158,9 @@ fun CalibrationScreen(
                 )
                 // One dot per click: the ones heard are filled.
                 val (filled, dots) = if (tapping <= 0) {
-                    calibration.click to WARMUP_CLICKS
+                    calibration.click to warmup
                 } else {
-                    tapping to TAPPED_CLICKS
+                    tapping to counts.tapped.toInt()
                 }
                 Text("●".repeat(filled) + "○".repeat(dots - filled), fontSize = 32.sp, color = Ink.text)
                 Text("Đã nhận ${calibration.taps} lần gõ", color = Ink.text)

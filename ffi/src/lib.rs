@@ -151,6 +151,21 @@ pub fn geometry() -> Geometry {
     Geometry { width: view::WIDTH, row: view::ROW, view_top: view::VIEW_TOP, view: view::VIEW }
 }
 
+/// How many clicks a calibration plays: to listen to first, then to tap.
+#[derive(uniffi::Record)]
+pub struct ClickCounts {
+    pub warmup: u32,
+    pub tapped: u32,
+}
+
+#[uniffi::export]
+pub fn click_counts() -> ClickCounts {
+    ClickCounts {
+        warmup: practice::CALIBRATION_WARMUP as u32,
+        tapped: practice::CALIBRATION_CLICKS as u32,
+    }
+}
+
 #[uniffi::export]
 pub fn current_bar(tick: Option<f64>, bpm: u32, bar_ticks: u32, bars: u32) -> u32 {
     view::current_bar(tick, bpm as f64, bar_ticks, bars)
