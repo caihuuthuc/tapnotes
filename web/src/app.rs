@@ -1,11 +1,9 @@
 use leptos::ev;
 use leptos::prelude::*;
-use tapnotes_core::practice::CALIBRATION_LEAD_SECS;
-use tapnotes_core::clock::TICKS_PER_QUARTER;
 use wasm_bindgen::JsValue;
 use web_sys::Element;
 use tapnotes_core::lesson::{Hand, Lesson};
-use tapnotes_core::render::COUNT_IN_BEATS;
+use tapnotes_core::run::{Calibration as Measurement, CalibrationFrame, Run as PracticeRun, RunFrame};
 
 use crate::audio::Player;
 use crate::drawer::Drawer;
@@ -60,13 +58,18 @@ fn load_state() -> State {
     }
 }
 
+/// What the sound now playing is for.
+enum Active {
+    Run(PracticeRun),
+    Calibration(Measurement),
+}
+
 #[derive(Clone, Copy)]
 struct Run {
     /// Bumped whenever a run ends, so a frame loop left over from it stops.
     id: StoredValue<u32>,
     player: StoredValue<Option<Player>, LocalStorage>,
-    bpm: StoredValue<f64>,
-    lesson: StoredValue<Option<Lesson>>,
+    active: StoredValue<Option<Active>>,
     sync: StoredValue<ClockSync>,
     /// Event timestamps of the taps of this run: left, right.
     taps: StoredValue<[Vec<f64>; 2]>,
@@ -86,8 +89,7 @@ impl Run {
         Run {
             id: StoredValue::new(0),
             player: StoredValue::new_local(None),
-            bpm: StoredValue::new(0.0),
-            lesson: StoredValue::new(None),
+            active: StoredValue::new(None),
             sync: StoredValue::new(ClockSync::default()),
             taps: StoredValue::new(Default::default()),
             results: RwSignal::new(None),
@@ -101,25 +103,27 @@ impl Run {
 
     fn start(self, lesson: &Lesson, bpm: f64) {
         self.stop();
-        self.bpm.set_value(bpm);
-        self.lesson.set_value(Some(lesson.clone()));
-        self.play(Player::start(lesson, bpm));
+        self.play(Player::start(lesson, bpm), |sound_secs| {
+            Active::Run(PracticeRun::new(lesson.clone(), bpm, sound_secs))
+        });
     }
 
     fn calibrate(self) {
         self.stop();
-        self.lesson.set_value(None);
-        self.play(Player::start_clicks());
+        self.play(Player::start_clicks(), |sound_secs| {
+            Active::Calibration(Measurement::new(sound_secs))
+        });
         if self.running.get_untracked() {
             self.calibration.set(Some(Calibration::Listening));
         }
     }
 
-    fn play(self, player: Result<Player, JsValue>) {
+    fn play(self, player: Result<Player, JsValue>, active: impl FnOnce(f64) -> Active) {
         let Ok(player) = player else {
             let _ = window().alert_with_message("Không phát được âm thanh");
             return;
         };
+        self.active.set_value(Some(active(player.duration())));
         self.player.set_value(Some(player));
         self.sync.set_value(ClockSync::default());
         self.taps.set_value(Default::default());
@@ -152,41 +156,44 @@ impl Run {
         timing::choose_latency(self.manual_ms.get_untracked(), output, base)
     }
 
-    /// The taps of `hand`, in ms after audio time `zero_secs`.
-    fn taps_after(self, hand: usize, zero_secs: f64) -> Vec<f64> {
+    /// The taps of `hand`, in audio seconds after `start_at`.
+    fn taps_after(self, hand: usize, start_at: f64) -> Vec<f64> {
         self.sync.with_value(|sync| {
             self.taps.with_value(|t| {
                 t[hand]
                     .iter()
                     .filter_map(|&stamp| sync.audio_secs(stamp))
-                    .map(|secs| (secs - zero_secs) * 1000.0)
+                    .map(|secs| secs - start_at)
                     .collect()
             })
         })
     }
 
-    /// Either half counts while calibrating.
-    fn measure(self) -> Option<f64> {
-        let start_at = self.player.with_value(|p| p.as_ref().map(Player::start_at))?;
-        let zero = start_at + CALIBRATION_LEAD_SECS;
-        let mut taps = self.taps_after(0, zero);
-        taps.extend(self.taps_after(1, zero));
-        timing::calibrate(&taps)
-    }
-
-    fn score(self) -> Option<Results> {
-        let bpm = self.bpm.get_value();
-        let (start_at, latency) = self.player.with_value(|p| {
+    /// Hands the taps over, ends the run and shows what came out of it.
+    fn finish(self) {
+        let Some((start_at, latency)) = self.player.with_value(|p| {
             p.as_ref().map(|p| (p.start_at(), self.latency(p)))
-        })?;
-        let lesson_start = start_at + COUNT_IN_BEATS as f64 * 60.0 / bpm;
-        let lesson = self.lesson.get_value()?;
-        let [left, right] = [(Hand::Left, 0), (Hand::Right, 1)].map(|(hand, i)| {
-            let taps: Vec<f64> =
-                self.taps_after(i, lesson_start).into_iter().map(|t| t - latency.ms).collect();
-            timing::score(&timing::note_times_ms(&lesson, hand, bpm), &taps, bpm)
-        });
-        Some(Results { hands: [left, right], latency })
+        }) else {
+            return;
+        };
+        let taps = [0, 1].map(|hand| self.taps_after(hand, start_at));
+        let active = self.active.try_update_value(Option::take).flatten();
+        self.stop();
+        match active {
+            Some(Active::Run(mut run)) => {
+                for (hand, taps) in taps.into_iter().enumerate() {
+                    taps.into_iter().for_each(|secs| run.tap(hand, secs));
+                }
+                let hands = run.finish(latency.ms);
+                self.results.set(Some(Results { hands, latency }));
+            }
+            // Either half counts while calibrating.
+            Some(Active::Calibration(mut measurement)) => {
+                taps.into_iter().flatten().for_each(|secs| measurement.tap(secs));
+                self.calibration.set(Some(Calibration::Done(measurement.finish())));
+            }
+            None => {}
+        }
     }
 
     fn next_frame(self, id: u32) {
@@ -197,41 +204,37 @@ impl Run {
         if self.id.get_value() != id {
             return;
         }
-        let ticks_per_sec = self.bpm.get_value() / 60.0 * TICKS_PER_QUARTER as f64;
-        let calibrating = self.lesson.with_value(Option::is_none);
-        let Some((tick, over)) = self.player.with_value(|p| {
+        let Some((secs, delay_ms)) = self.player.with_value(|p| {
             let p = p.as_ref()?;
             if let Some(perf) = window().performance() {
                 self.sync.update_value(|s| s.add(p.now(), perf.now()));
             }
-            let elapsed = p.now() - p.start_at();
-            let heard = elapsed - self.latency(p).ms / 1000.0;
-            let lead = (COUNT_IN_BEATS * TICKS_PER_QUARTER) as f64;
-            // Half a second more than the sound, for a late tap on the last note.
-            Some((heard * ticks_per_sec - lead, elapsed > p.duration() + 0.5))
+            Some((p.now() - p.start_at(), self.latency(p).ms))
         }) else {
             return;
         };
-        if over {
-            if calibrating {
-                let measured = self.measure();
-                self.stop();
-                self.calibration.set(Some(Calibration::Done(measured)));
-            } else {
-                let results = self.score();
-                self.stop();
-                self.results.set(results);
+        let Some(frame) = self.active.with_value(|a| {
+            a.as_ref().map(|a| match a {
+                Active::Run(run) => run.frame(secs, delay_ms),
+                // Calibration shows nothing that moves here: only its end matters.
+                Active::Calibration(measurement) => match measurement.frame(secs) {
+                    CalibrationFrame::Over => RunFrame::Over,
+                    CalibrationFrame::Listening { .. } => {
+                        RunFrame::Playing { count: None, tick: None }
+                    }
+                },
+            })
+        }) else {
+            return;
+        };
+        match frame {
+            RunFrame::Playing { count, tick } => {
+                self.count.set(count);
+                self.tick.set(tick);
+                self.next_frame(id);
             }
-            return;
+            RunFrame::Over => self.finish(),
         }
-        if calibrating {
-            self.next_frame(id);
-            return;
-        }
-        let beats_left = (-tick / TICKS_PER_QUARTER as f64).ceil() as u32;
-        self.count.set((tick < 0.0).then(|| beats_left.min(COUNT_IN_BEATS)));
-        self.tick.set((tick >= 0.0).then_some(tick));
-        self.next_frame(id);
     }
 }
 

@@ -1,8 +1,6 @@
 //! Turns event timestamps into audio time; the rules themselves live in `tapnotes_core::practice`.
 
-pub use tapnotes_core::practice::{
-    Latency, Source, calibrate, choose_latency, note_times_ms, score,
-};
+pub use tapnotes_core::practice::{Latency, Source, choose_latency};
 
 /// Relates the audio clock to the clock of event timestamps.
 #[derive(Default)]
