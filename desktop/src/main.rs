@@ -11,12 +11,7 @@ use std::path::PathBuf;
 
 use applog::applog;
 use eframe::egui;
-use tapnotes_core::store::Store;
-
-/// `%APPDATA%\TapNotes`: database, `applog.conf` and `logs\`.
-fn data_dir() -> PathBuf {
-    PathBuf::from(std::env::var_os("APPDATA").unwrap_or_else(|| ".".into())).join("TapNotes")
-}
+use tapnotes_core::store::{Store, data_dir};
 
 fn install_fonts(ctx: &egui::Context) {
     use egui::{FontData, FontFamily, FontInsert, FontPriority, InsertFontFamily};
@@ -90,12 +85,5 @@ mod tests {
     #[test]
     fn log_ids_unique() {
         applog::assert_unique_ids("src");
-    }
-
-    #[test]
-    fn data_dir_is_appdata_tapnotes() {
-        let d = super::data_dir();
-        assert!(d.ends_with("TapNotes"));
-        assert!(d.starts_with(std::env::var("APPDATA").unwrap()));
     }
 }

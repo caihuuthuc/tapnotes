@@ -1,0 +1,16 @@
+[package]
+name = "tapnotes-cli"
+version = "0.1.0"
+edition = "2024"
+publish = false
+
+[[bin]]
+name = "tapnotes-cli"
+path = "src/main.rs"
+
+[dependencies]
+tapnotes-core = { path = "../core", default-features = false, features = ["store"] }
+
+[dev-dependencies]
+rusqlite = "0.44"
+tempfile = "3"

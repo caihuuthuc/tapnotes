@@ -34,7 +34,8 @@ pub fn elements(items: &[Item]) -> Vec<El> {
             }
             Item::Triplet(elems) => {
                 for (i, e) in elems.iter().enumerate() {
-                    out.push(El { tick: tick + i as u32 * 4, ticks: 4, pitch: pitch(e), dur: None });
+                    let ticks = TICKS_PER_QUARTER / 3;
+                    out.push(El { tick: tick + i as u32 * ticks, ticks, pitch: pitch(e), dur: None });
                 }
             }
         }

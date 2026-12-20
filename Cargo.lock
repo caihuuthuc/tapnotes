@@ -4467,6 +4467,15 @@ dependencies = [
 ]
 
 [[package]]
+name = "tapnotes-cli"
+version = "0.1.0"
+dependencies = [
+ "rusqlite",
+ "tapnotes-core",
+ "tempfile",
+]
+
+[[package]]
 name = "tapnotes-core"
 version = "0.1.0"
 dependencies = [

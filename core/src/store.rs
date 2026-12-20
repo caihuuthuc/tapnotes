@@ -1,13 +1,18 @@
 //! The user's own lessons in SQLite. Never deletes or recreates the file.
 
 use std::fmt;
-use std::path::Path;
+use std::path::{Path, PathBuf};
 use std::time::{SystemTime, UNIX_EPOCH};
 
 use rusqlite::{Connection, ErrorCode, params};
 
 use crate::file::{from_json, to_json};
 use crate::lesson::{Lesson, LessonError, validate};
+
+/// `%APPDATA%\TapNotes`: database, `applog.conf` and `logs\`.
+pub fn data_dir() -> PathBuf {
+    PathBuf::from(std::env::var_os("APPDATA").unwrap_or_else(|| ".".into())).join("TapNotes")
+}
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
 pub struct LessonId(pub i64);
@@ -62,9 +67,13 @@ impl Store {
                  name TEXT NOT NULL UNIQUE,
                  json TEXT NOT NULL,
                  updated_at INTEGER NOT NULL
-             );
-             PRAGMA user_version = 1;",
+             );",
         )?;
+        // Mark only a database that has no mark: a newer app's mark must survive.
+        let version: i64 = conn.query_row("PRAGMA user_version", [], |r| r.get(0))?;
+        if version == 0 {
+            conn.execute_batch("PRAGMA user_version = 1")?;
+        }
         Ok(Store { conn })
     }
 
@@ -115,6 +124,13 @@ impl Store {
 
 #[cfg(test)]
 mod tests {
+    #[test]
+    fn data_dir_is_appdata_tapnotes() {
+        let d = super::data_dir();
+        assert!(d.ends_with("TapNotes"));
+        assert!(d.starts_with(std::env::var("APPDATA").unwrap_or_else(|_| ".".into())));
+    }
+
     use super::*;
     use crate::builtins;
 
@@ -122,6 +138,16 @@ mod tests {
         let dir = tempfile::tempdir().unwrap();
         let s = Store::open(&dir.path().join("t.db")).unwrap();
         (dir, s)
+    }
+
+    #[test]
+    fn a_newer_version_mark_is_kept() {
+        let (dir, s) = open();
+        s.conn.execute_batch("PRAGMA user_version = 2").unwrap();
+        drop(s);
+        let s = Store::open(&dir.path().join("t.db")).unwrap();
+        let version: i64 = s.conn.query_row("PRAGMA user_version", [], |r| r.get(0)).unwrap();
+        assert_eq!(version, 2);
     }
 
     #[test]

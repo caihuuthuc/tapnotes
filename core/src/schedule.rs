@@ -1,6 +1,6 @@
-//! What to play and when: a score of clicks and notes, and which of them start in a block of frames.
+//! What to play and when: a score of clicks and notes.
 
-use crate::clock::{TICKS_PER_QUARTER, Transport};
+use crate::clock::TICKS_PER_QUARTER;
 use crate::lesson::{Hand, Lesson};
 use crate::timeline::onsets;
 
@@ -51,78 +51,18 @@ impl Score {
     }
 }
 
-/// `(frame, event)` for every event starting in `[first_frame, first_frame + frame_count)`.
-/// Only events at tick >= 0 count.
-pub fn events_in_block(
-    score: &Score,
-    t: &Transport,
-    sample_rate: u32,
-    first_frame: u64,
-    frame_count: u32,
-) -> Vec<(u64, EventKind)> {
-    let sr = sample_rate as f64;
-    let end_frame = first_frame + frame_count as u64;
-    let lo = t.tick_at(first_frame as f64 / sr).floor().max(0.0);
-    let hi = t.tick_at(end_frame as f64 / sr).ceil();
-    if hi < 0.0 {
-        return Vec::new();
-    }
-    let mut out = Vec::new();
-    for e in &score.events {
-        let tick = e.tick as f64;
-        if tick < lo - 1.0 || tick > hi + 1.0 {
-            continue;
-        }
-        let frame = (t.secs_at(tick) * sr).round();
-        if frame >= 0.0 && (first_frame..end_frame).contains(&(frame as u64)) {
-            out.push((frame as u64, e.kind));
-        }
-    }
-    out
-}
-
 #[cfg(test)]
 mod tests {
     use super::*;
     use crate::builtins;
-    use crate::clock::Transport;
     use crate::lesson::{Duration, Element, Item};
-
-    fn click(accent: bool) -> EventKind {
-        EventKind::Click { accent }
-    }
-
-    fn one_bar() -> Score {
-        Score { events: clicks(4, 1), length_ticks: 48 }
-    }
-
-    #[test]
-    fn clicks_on_each_beat() {
-        let s = one_bar();
-        let t = Transport::new(120.0, 0.0); // a beat every 0.5 s = 24000 frames at 48 kHz
-        assert_eq!(
-            events_in_block(&s, &t, 48_000, 0, 48_001),
-            vec![(0, click(true)), (24_000, click(false)), (48_000, click(false))]
-        );
-        assert_eq!(events_in_block(&s, &t, 48_000, 23_990, 20), vec![(24_000, click(false))]);
-        assert!(events_in_block(&s, &t, 48_000, 23_990, 10).is_empty()); // end is exclusive
-    }
-
-    #[test]
-    fn no_clicks_before_start() {
-        let s = one_bar();
-        let t = Transport::new(120.0, 1.0);
-        assert!(events_in_block(&s, &t, 48_000, 0, 48_000).is_empty());
-        assert_eq!(events_in_block(&s, &t, 48_000, 48_000, 1), vec![(48_000, click(true))]);
-    }
 
     #[test]
     fn lesson_score_plays_both_hands_at_once() {
         let s = Score::from_lesson(&builtins::all()[0], false);
-        let t = Transport::new(120.0, 0.0);
-        let ev = events_in_block(&s, &t, 48_000, 0, 1);
-        assert_eq!(ev.len(), 2);
-        assert!(ev.iter().all(|(f, k)| *f == 0 && matches!(k, EventKind::Note { .. })));
+        let first: Vec<_> = s.events.iter().filter(|e| e.tick == 0).collect();
+        assert_eq!(first.len(), 2);
+        assert!(first.iter().all(|e| matches!(e.kind, EventKind::Note { .. })));
     }
 
     #[test]
@@ -151,11 +91,4 @@ mod tests {
         assert_eq!(clicks[4], (48, true));
     }
 
-    #[test]
-    fn nothing_after_the_end() {
-        let s = Score::from_lesson(&builtins::all()[0], false);
-        let t = Transport::new(120.0, 0.0);
-        let after = (t.secs_at(s.length_ticks as f64) * 48_000.0) as u64 + 10;
-        assert!(events_in_block(&s, &t, 48_000, after, 48_000).is_empty());
-    }
 }

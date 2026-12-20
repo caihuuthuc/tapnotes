@@ -1,4 +1,4 @@
-//! Score output through cpal. Frames played are the master clock.
+//! Plays a finished buffer through cpal. Frames played are the master clock.
 
 use std::fmt;
 use std::sync::atomic::{AtomicBool, Ordering};
@@ -7,11 +7,6 @@ use std::time::{Duration, Instant};
 
 use cpal::ErrorKind;
 use cpal::traits::{DeviceTrait, HostTrait, StreamTrait};
-
-use crate::clock::Transport;
-use crate::clock::TICKS_PER_QUARTER;
-use crate::schedule::{EventKind, Score, events_in_block};
-use crate::synth::{RELEASE_SECS, click, note_sample};
 
 #[derive(Debug)]
 pub enum AudioError {
@@ -41,150 +36,6 @@ struct Anchor {
 struct Shared {
     anchor: Mutex<Option<Anchor>>,
     failed: AtomicBool,
-    /// The score has played to its end, release included.
-    finished: AtomicBool,
-}
-
-enum Voice {
-    /// Sample index into the click sound.
-    Click { pos: usize, accent: bool },
-    /// Frames since the note started, and its length in seconds.
-    Note { pos: u64, freq: f64, dur: f64 },
-}
-
-/// A running score. Dropping it stops the sound.
-pub struct Engine {
-    shared: Arc<Shared>,
-    transport: Transport,
-    _stream: cpal::Stream,
-}
-
-impl Engine {
-    /// Plays `score` at `bpm`; tick 0 sounds `lead_in` seconds after the stream starts.
-    pub fn start(score: Score, bpm: f64, lead_in: f64) -> Result<Engine, AudioError> {
-        let device = cpal::default_host()
-            .default_output_device()
-            .ok_or(AudioError::NoDevice)?;
-        let supported = device
-            .default_output_config()
-            .map_err(|e| AudioError::Open(e.to_string()))?;
-        let config = supported.config();
-        let sample_rate = config.sample_rate;
-        let channels = config.channels as usize;
-
-        let shared = Arc::new(Shared {
-            anchor: Mutex::new(None),
-            failed: AtomicBool::new(false),
-            finished: AtomicBool::new(false),
-        });
-        let transport = Transport::new(bpm, lead_in);
-        let cb_transport = transport.clone();
-        // Frames handed to the device so far.
-        let mut first = 0u64;
-
-        let accent = click(true, sample_rate);
-        let normal = click(false, sample_rate);
-        let sr = sample_rate as f64;
-        let mut playing: Vec<Voice> = Vec::new();
-
-        let cb_shared = Arc::clone(&shared);
-        let data = move |out: &mut [f32], info: &cpal::OutputCallbackInfo| {
-            let block = (out.len() / channels) as u32;
-            let ts = info.timestamp();
-            let latency = ts.playback.duration_since(ts.callback);
-            let starts = events_in_block(&score, &cb_transport, sample_rate, first, block);
-            let end_tick = cb_transport.tick_at((first + block as u64) as f64 / sr);
-            let past_end = end_tick >= score.length_ticks as f64;
-            let bpm = cb_transport.bpm();
-            *cb_shared.anchor.lock().unwrap() = Some(Anchor {
-                host: Instant::now() + latency,
-                stream_secs: first as f64 / sample_rate as f64,
-            });
-
-            let mut next = starts.iter().peekable();
-            for (i, frame) in out.chunks_mut(channels).enumerate() {
-                let at = first + i as u64;
-                while let Some(&&(start, kind)) = next.peek() {
-                    if start != at {
-                        break;
-                    }
-                    playing.push(match kind {
-                        EventKind::Click { accent } => Voice::Click { pos: 0, accent },
-                        EventKind::Note { freq, ticks } => Voice::Note {
-                            pos: 0,
-                            freq,
-                            dur: ticks as f64 * 60.0 / (bpm * TICKS_PER_QUARTER as f64),
-                        },
-                    });
-                    next.next();
-                }
-                let mut sample = 0.0;
-                for voice in playing.iter_mut() {
-                    match voice {
-                        Voice::Click { pos, accent: a } => {
-                            sample += if *a { accent[*pos] } else { normal[*pos] };
-                            *pos += 1;
-                        }
-                        Voice::Note { pos, freq, dur } => {
-                            sample += note_sample(*freq, *pos as f64 / sr, *dur);
-                            *pos += 1;
-                        }
-                    }
-                }
-                playing.retain(|voice| match voice {
-                    Voice::Click { pos, accent: a } => *pos < if *a { accent.len() } else { normal.len() },
-                    Voice::Note { pos, dur, .. } => (*pos as f64 / sr) < dur + RELEASE_SECS,
-                });
-                frame.fill(sample);
-            }
-            first += block as u64;
-            if past_end && playing.is_empty() {
-                cb_shared.finished.store(true, Ordering::Relaxed);
-            }
-        };
-
-        let err_shared = Arc::clone(&shared);
-        let error = move |_e: cpal::Error| err_shared.failed.store(true, Ordering::Relaxed);
-
-        let stream = device
-            .build_output_stream::<f32, _, _>(config, data, error, None)
-            .map_err(|e| AudioError::Open(e.to_string()))?;
-        stream.play().map_err(|e| AudioError::Open(e.to_string()))?;
-
-        Ok(Engine {
-            shared,
-            transport,
-            _stream: stream,
-        })
-    }
-
-    /// The tick being heard right now.
-    pub fn now_tick(&self) -> f64 {
-        self.transport.tick_at(self.stream_secs_now())
-    }
-
-    pub fn failed(&self) -> bool {
-        self.shared.failed.load(Ordering::Relaxed)
-    }
-
-    /// True once the score has played to its end, release included.
-    pub fn finished(&self) -> bool {
-        self.shared.finished.load(Ordering::Relaxed)
-    }
-
-    /// Stream time heard now. Before the first callback, nothing has played yet.
-    fn stream_secs_now(&self) -> f64 {
-        let Some(a) = *self.shared.anchor.lock().unwrap() else {
-            return 0.0;
-        };
-        let now = Instant::now();
-        let delta = if now >= a.host {
-            (now - a.host).as_secs_f64()
-        } else {
-            -(a.host - now).as_secs_f64()
-        };
-        a.stream_secs + delta
-    }
 }
 
 /// Whether the stream is dead. An underrun or a change of output leaves it playing.
@@ -224,7 +75,6 @@ impl Playback {
         let shared = Arc::new(Shared {
             anchor: Mutex::new(None),
             failed: AtomicBool::new(false),
-            finished: AtomicBool::new(false),
         });
         let cb_shared = Arc::clone(&shared);
         let mut first = 0usize;

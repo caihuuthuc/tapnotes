@@ -24,6 +24,13 @@ pub fn Drawer(state: State, on_calibrate: Callback<()>) -> impl IntoView {
         }
     };
 
+    // Another tab may have changed the lessons: start from what is stored, not from our copy.
+    let reload = move || {
+        if let Some(stored) = library::get("tapnotes.lessons") {
+            library.set(library::Library::load(Some(&stored)));
+        }
+    };
+
     let step = move |up| bpm.update(|b| *b = library::step_bpm(*b, up));
     let typed = move |ev| {
         let input = event_target::<HtmlInputElement>(&ev);
@@ -44,6 +51,7 @@ pub fn Drawer(state: State, on_calibrate: Callback<()>) -> impl IntoView {
         let ask = format!("Xoá bài \"{name}\"?");
         if window().confirm_with_message(&ask).unwrap_or(false) {
             error.set(None);
+            reload();
             library.update(|l| l.remove(&name));
             save();
         }
@@ -60,6 +68,7 @@ pub fn Drawer(state: State, on_calibrate: Callback<()>) -> impl IntoView {
                 return;
             };
             error.set(None);
+            reload();
             match library.try_update(|l| l.import(&text)) {
                 Some(Ok(_)) => save(),
                 Some(Err(e)) => error.set(Some(e.to_string())),
