@@ -23,41 +23,44 @@ pub fn calibration_clicks(sample_rate: u32) -> Vec<f32> {
 
 /// Mono samples: `COUNT_IN_BEATS` clicks, then `lesson` with a click on every beat.
 pub fn render(lesson: &Lesson, bpm: f64, sample_rate: u32) -> Vec<f32> {
+    let beat_secs = Transport::new(bpm, 0.0).secs_at(TICKS_PER_QUARTER as f64);
     let score = Score::from_lesson(lesson, true);
-    let lead = COUNT_IN_BEATS * TICKS_PER_QUARTER;
-    // Tick 0 of the transport is the first count-in click.
-    let transport = Transport::new(bpm, 0.0);
+    let mut out = render_score(&score, bpm, sample_rate, COUNT_IN_BEATS as f64 * beat_secs);
+    let normal = click(false, sample_rate);
+    for beat in 0..COUNT_IN_BEATS {
+        add(&mut out, (beat as f64 * beat_secs * sample_rate as f64) as usize, normal.iter().copied());
+    }
+    out
+}
+
+/// Mono samples of `score`, its tick 0 sounding `lead_secs` in.
+pub fn render_score(score: &Score, bpm: f64, sample_rate: u32, lead_secs: f64) -> Vec<f32> {
+    let transport = Transport::new(bpm, lead_secs);
     let sr = sample_rate as f64;
-    let secs_of = |tick: u32| transport.secs_at(tick as f64);
-    let end = secs_of(lead + score.length_ticks) + RELEASE_SECS + 0.1;
+    let end = transport.secs_at(score.length_ticks as f64) + RELEASE_SECS + 0.1;
     let mut out = vec![0.0f32; (end * sr) as usize];
     let (accent, normal) = (click(true, sample_rate), click(false, sample_rate));
-
-    let mut add = |frame: usize, samples: &mut dyn Iterator<Item = f32>| {
-        for (i, s) in samples.enumerate() {
-            if let Some(o) = out.get_mut(frame + i) {
-                *o += s;
-            }
-        }
-    };
-    for beat in 0..COUNT_IN_BEATS {
-        let f = (secs_of(beat * TICKS_PER_QUARTER) * sr) as usize;
-        add(f, &mut normal.iter().copied());
-    }
     for e in &score.events {
-        let f = (secs_of(lead + e.tick) * sr) as usize;
+        let f = (transport.secs_at(e.tick as f64) * sr) as usize;
         match e.kind {
             EventKind::Click { accent: a } => {
-                add(f, &mut if a { accent.iter() } else { normal.iter() }.copied());
+                add(&mut out, f, if a { &accent } else { &normal }.iter().copied());
             }
             EventKind::Note { freq, ticks } => {
-                let dur = ticks as f64 * 60.0 / (bpm * TICKS_PER_QUARTER as f64);
+                let dur = transport.secs_at(ticks as f64) - transport.secs_at(0.0);
                 let n = ((dur + RELEASE_SECS) * sr) as usize;
-                add(f, &mut (0..n).map(|i| note_sample(freq, i as f64 / sr, dur)));
+                add(&mut out, f, (0..n).map(|i| note_sample(freq, i as f64 / sr, dur)));
             }
         }
     }
     out
+}
+
+/// Mixes `samples` into `out` from `frame`; what runs past the end is dropped.
+fn add(out: &mut [f32], frame: usize, samples: impl Iterator<Item = f32>) {
+    for (o, s) in out.iter_mut().skip(frame).zip(samples) {
+        *o += s;
+    }
 }
 
 #[cfg(test)]
@@ -121,6 +124,16 @@ mod tests {
         let last = (0..out.len()).rfind(|&i| with[i] != out[i]).unwrap();
         let end = 3 * beat + ((0.5 + RELEASE_SECS) * SR as f64) as usize;
         assert!(last < end && last > end - 100, "note ends at {last}, not {end}");
+    }
+
+    #[test]
+    fn a_score_alone_has_no_count_in() {
+        let score = Score::from_lesson(&silent(), true);
+        let out = render_score(&score, 60.0, SR, 0.2);
+        let lead = (0.2 * SR as f64) as usize;
+        assert!(out[..lead].iter().all(|s| *s == 0.0));
+        assert_eq!(&out[lead..][..click(true, SR).len()], &click(true, SR)[..]);
+        assert_eq!(out.len(), ((0.2 + 4.0 + RELEASE_SECS + 0.1) * SR as f64) as usize);
     }
 
     #[test]

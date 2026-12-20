@@ -14,21 +14,29 @@ $tools = Get-ChildItem (Join-Path $sdk 'build-tools') -Directory |
     Sort-Object { [version]$_.Name } | Select-Object -Last 1
 $apksigner = Join-Path $tools.FullName 'apksigner.bat'
 
-# Passed by environment variable name, so the password is never on a command line.
+# Passed by environment variable name, so the password is never on a command line. The variable
+# exists only while keytool or apksigner runs, so the build and its plugins never see it.
 $password = Get-Content .env -ErrorAction SilentlyContinue |
     Where-Object { $_ -match '^TAPNOTES_KEY_PASSWORD=(.+)$' } | ForEach-Object { $Matches[1] }
 $keytoolPass = @()
 $signerPass = @()
 if ($password) {
-    $env:TAPNOTES_KEY_PASSWORD = $password
     $keytoolPass = @('-storepass:env', 'TAPNOTES_KEY_PASSWORD', '-keypass:env', 'TAPNOTES_KEY_PASSWORD')
     $signerPass = @('--ks-pass', 'env:TAPNOTES_KEY_PASSWORD')
 }
 
+function Invoke-WithKeyPassword([scriptblock]$Command) {
+    if ($password) { $env:TAPNOTES_KEY_PASSWORD = $password }
+    try { & $Command }
+    finally { Remove-Item Env:TAPNOTES_KEY_PASSWORD -ErrorAction SilentlyContinue }
+}
+
 if (-not (Test-Path $Keystore)) {
     Write-Host "Creating a new signing key at $Keystore. Choose a password and remember it."
-    & "$env:JAVA_HOME\bin\keytool.exe" -genkeypair -keystore $Keystore -alias tapnotes `
-        -keyalg RSA -keysize 4096 -validity 10000 -dname 'CN=TapNotes' @keytoolPass
+    Invoke-WithKeyPassword {
+        & "$env:JAVA_HOME\bin\keytool.exe" -genkeypair -keystore $Keystore -alias tapnotes `
+            -keyalg RSA -keysize 4096 -validity 10000 -dname 'CN=TapNotes' @keytoolPass
+    }
     if ($LASTEXITCODE -ne 0) { throw 'keytool failed' }
     Write-Host 'Back up this file and the password: without them an installed app cannot be updated.'
 }
@@ -43,7 +51,9 @@ if ($LASTEXITCODE -ne 0) { throw 'gradle assembleRelease failed' }
 
 $out = Join-Path $root 'android\app\build\outputs\apk\release'
 $signed = Join-Path $out 'tapnotes.apk'
-& $apksigner sign --ks $Keystore @signerPass --out $signed (Join-Path $out 'app-release-unsigned.apk')
+Invoke-WithKeyPassword {
+    & $apksigner sign --ks $Keystore @signerPass --out $signed (Join-Path $out 'app-release-unsigned.apk')
+}
 if ($LASTEXITCODE -ne 0) { throw 'apksigner failed' }
 & $apksigner verify $signed
 if ($LASTEXITCODE -ne 0) { throw 'signature check failed' }

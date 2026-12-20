@@ -2,11 +2,12 @@
 
 use applog::applog;
 use eframe::egui::{self, Button, Color32, Frame, RichText, Stroke, Ui, vec2};
-use tapnotes_core::audio::Engine;
+use tapnotes_core::audio::{AudioError, Playback};
 use tapnotes_core::builtins;
 use tapnotes_core::clock::TICKS_PER_QUARTER;
 use tapnotes_core::file::{to_json, unique_name};
 use tapnotes_core::lesson::{Duration, Hand, Lesson, Pitch};
+use tapnotes_core::render::render_score;
 use tapnotes_core::schedule::{Event, EventKind, Score};
 use tapnotes_core::store::{LessonId, Store};
 use tapnotes_core::timeline::fill_rests;
@@ -56,6 +57,19 @@ const HIT_RADIUS: f32 = 8.0;
 
 /// Font family that holds the music symbols (Segoe UI Symbol).
 pub const MUSIC_FONT: &str = "music";
+
+/// Silence before a preview, while the device opens.
+const PREVIEW_LEAD_SECS: f64 = 0.2;
+
+fn play(score: Score, bpm: f64, lead_secs: f64) -> Result<Playback, AudioError> {
+    Playback::start(|sample_rate| render_score(&score, bpm, sample_rate, lead_secs))
+}
+
+/// The file name offered on export: a lesson name may hold what Windows forbids in one.
+fn export_file_name(name: &str) -> String {
+    let forbidden = |c: char| c.is_control() || r#"\/:*?"<>|"#.contains(c);
+    format!("{}.tapnotes", name.replace(forbidden, "-"))
+}
 
 /// Which lesson to show.
 #[derive(Clone, Copy, Debug, PartialEq)]
@@ -111,10 +125,10 @@ pub struct TapNotesApp {
     dragging: Option<(Hand, usize)>,
     status: String,
     /// Sound of the note just placed; dropping it stops the sound.
-    note_sound: Option<Engine>,
-    /// "Nghe thử": the engine and the lesson it plays, with rests filled in.
+    note_sound: Option<Playback>,
+    /// "Nghe thử": the playback and the lesson it plays, with rests filled in.
     /// Also how many elements each hand (left, right) has before what is played.
-    preview: Option<(Engine, Lesson, [usize; 2])>,
+    preview: Option<(Playback, Lesson, [usize; 2])>,
     /// The bar being played alone, if the preview is one bar.
     preview_bar: Option<u8>,
     /// The bar the context menu acts on.
@@ -253,7 +267,7 @@ impl TapNotesApp {
         }
         let Some(path) = rfd::FileDialog::new()
             .set_title("Xuất bài TapNotes")
-            .set_file_name(format!("{}.tapnotes", self.open.lesson.name))
+            .set_file_name(export_file_name(&self.open.lesson.name))
             .add_filter("Bài TapNotes", &["tapnotes"])
             .save_file()
         else {
@@ -290,8 +304,8 @@ impl TapNotesApp {
     fn start_preview(&mut self, mut lesson: Lesson, first: [usize; 2]) {
         fill_rests(&mut lesson);
         let score = Score::from_lesson(&lesson, true);
-        match Engine::start(score, lesson.tempo as f64, 0.2) {
-            Ok(engine) => self.preview = Some((engine, lesson, first)),
+        match play(score, lesson.tempo as f64, PREVIEW_LEAD_SECS) {
+            Ok(playback) => self.preview = Some((playback, lesson, first)),
             Err(e) => {
                 applog!(error, AUD, 2, "cannot start preview", P2("error", e.to_string()));
                 self.error = Some(format!("Không phát được âm thanh: {e}"));
@@ -301,18 +315,19 @@ impl TapNotesApp {
 
     /// Ends a finished or failed preview; returns the elements sounding now.
     fn preview_marks(&mut self) -> Vec<(Hand, usize)> {
-        let Some((engine, lesson, first)) = &self.preview else { return vec![] };
-        if engine.failed() {
+        let Some((playback, lesson, first)) = &self.preview else { return vec![] };
+        if playback.failed() {
             applog!(error, AUD, 3, "audio output failed during preview");
             self.error = Some("Âm thanh bị lỗi, đã dừng nghe thử".into());
             self.preview = None;
             return vec![];
         }
-        if engine.finished() {
+        let heard = playback.heard_secs(std::time::Duration::ZERO);
+        if heard >= playback.duration_secs() {
             self.preview = None;
             return vec![];
         }
-        let tick = engine.now_tick();
+        let tick = (heard - PREVIEW_LEAD_SECS) * lesson.tempo as f64 / 60.0 * TICKS_PER_QUARTER as f64;
         let mut on = Vec::new();
         for (hand, first) in [(Hand::Left, first[0]), (Hand::Right, first[1])] {
             for (i, el) in staff::elements(lesson.hand(hand)).iter().enumerate() {
@@ -331,8 +346,8 @@ impl TapNotesApp {
             events: vec![Event { tick: 0, kind: EventKind::Note { freq: pitch.freq(), ticks: TICKS_PER_QUARTER } }],
             length_ticks: TICKS_PER_QUARTER,
         };
-        match Engine::start(score, 150.0, 0.05) {
-            Ok(engine) => self.note_sound = Some(engine),
+        match play(score, 150.0, 0.05) {
+            Ok(playback) => self.note_sound = Some(playback),
             Err(e) => {
                 applog!(error, AUD, 1, "cannot play note", P2("error", e.to_string()));
                 self.error = Some(format!("Không phát được âm thanh: {e}"));
@@ -1093,5 +1108,16 @@ impl eframe::App for TapNotesApp {
             });
         });
         self.dialogs(&ctx);
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn export_name_has_nothing_windows_forbids() {
+        assert_eq!(export_file_name("Nhịp 3/4: trái phách 1"), "Nhịp 3-4- trái phách 1.tapnotes");
+        assert_eq!(export_file_name("a\\b*c?d\"e<f>g|h\ti"), "a-b-c-d-e-f-g-h-i.tapnotes");
     }
 }

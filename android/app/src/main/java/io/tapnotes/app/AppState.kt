@@ -13,6 +13,18 @@ import uniffi.tapnotes_ffi.parseBpm
 class AppState(context: Context) {
     private val prefs = context.getSharedPreferences("tapnotes", Context.MODE_PRIVATE)
 
+    // What belongs to this phone alone; the backup rules leave this file out.
+    private val device = context.getSharedPreferences("tapnotes_device", Context.MODE_PRIVATE)
+
+    init {
+        // Earlier builds kept the delay with the rest.
+        prefs.getString("tapnotes.latency_ms", null)?.let {
+            if (device.edit().putString("tapnotes.latency_ms", it).commit()) {
+                prefs.edit().remove("tapnotes.latency_ms").commit()
+            }
+        }
+    }
+
     val shelf = Shelf(prefs.getString("tapnotes.lessons", null))
 
     // A saved name that no longer exists falls back to the first built-in lesson.
@@ -24,7 +36,7 @@ class AppState(context: Context) {
     )
         private set
     private var latency by mutableDoubleStateOf(
-        prefs.getString("tapnotes.latency_ms", null)?.toDoubleOrNull() ?: Double.NaN
+        device.getString("tapnotes.latency_ms", null)?.toDoubleOrNull() ?: Double.NaN
     )
 
     /** The calibrated delay, if there is one. */
@@ -46,7 +58,7 @@ class AppState(context: Context) {
     }
 
     fun setLatency(ms: Double?): Boolean {
-        if (!put("tapnotes.latency_ms", ms?.toString() ?: "")) return false
+        if (!device.edit().putString("tapnotes.latency_ms", ms?.toString() ?: "").commit()) return false
         latency = ms ?: Double.NaN
         return true
     }

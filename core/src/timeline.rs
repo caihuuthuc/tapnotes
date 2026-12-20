@@ -4,32 +4,13 @@ use std::collections::BTreeMap;
 
 use crate::clock::TICKS_PER_QUARTER;
 use crate::lesson::{Duration, Element, Hand, Item, Lesson, Pitch};
+use crate::notation::elements;
 
 const TRIPLET_NOTE: u32 = TICKS_PER_QUARTER / 3;
 
-fn pitch(e: Element) -> Option<Pitch> {
-    match e {
-        Element::Note(p) => Some(p),
-        Element::Rest => None,
-    }
-}
-
 /// (start tick, pitch or `None` for a rest, length in ticks) of every element.
 pub fn onsets(items: &[Item]) -> Vec<(u32, Option<Pitch>, u32)> {
-    let mut out = Vec::new();
-    let mut tick = 0;
-    for item in items {
-        match item {
-            Item::Single { dur, elem } => out.push((tick, pitch(*elem), dur.ticks())),
-            Item::Triplet(elems) => {
-                for (i, e) in elems.iter().enumerate() {
-                    out.push((tick + i as u32 * TRIPLET_NOTE, pitch(*e), TRIPLET_NOTE));
-                }
-            }
-        }
-        tick += item.ticks();
-    }
-    out
+    elements(items).into_iter().map(|el| (el.tick, el.pitch, el.ticks)).collect()
 }
 
 fn hand_ticks(lesson: &Lesson, hand: Hand) -> u32 {

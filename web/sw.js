@@ -23,7 +23,9 @@ self.addEventListener("fetch", (e) => {
     // Network first, so a new build shows up; cached page when offline.
     const net = fetch(e.request);
     e.waitUntil(net.then((r) => r.ok && refresh(r.clone())).catch(() => {}));
-    e.respondWith(net.then((r) => r.clone()).catch(() => caches.match("./")));
+    // A server error must not hide the page we already have.
+    const page = async (r) => (r.status >= 500 && (await caches.match("./"))) || r.clone();
+    e.respondWith(net.then(page).catch(() => caches.match("./")));
   } else {
     e.respondWith(caches.match(e.request).then((hit) => hit ?? fetch(e.request)));
   }
