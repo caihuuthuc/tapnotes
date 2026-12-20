@@ -74,21 +74,20 @@ Pip 28 · primary button width 200 · BPM stepper uses M3 `OutlinedButton`.
 
 ### Motion
 
-No easing. State flips instantly and is driven by the audio clock, not animation: flash for `bpm × 0.02` ticks (≈100 ms) at each beat start. Do not animate the panel color; a fade would hide timing error.
+The bar being played glides to the middle in 0.5 s, ease-in-out; off when the system removes animations. A sounding note flips color at once: a fade would hide timing error.
 
 ## Components
 
+The web and Android apps share these.
+
 | Component | Spec |
 |---|---|
-| **Top bar** | `surface-bar`, padding 20 × 8, row: title · [– BPM +] · latency caption. |
-| **Beat panel** | fills remaining space, radius 20, fill by beat state, centered `display` number over `headline` label. Whole tap area (not only the panel) is the touch target. |
-| **Beat pips** | 4 × 28 dp squares, gap 12; `pip-on` up to current beat, else `pip-off`. |
-| **Hint / error line** | `prompt`, white; error swaps to `text-error`. One line, replaces hint. |
-| **Stats line** | `caption`, `text-muted`. Signed ms (`+12 ms`), `–` when empty. |
-| **Primary button** | 200 dp wide, `button` text. Idle `action-primary` "▶  Chạy"; running `action-danger` "■  Dừng". |
-| **Stepper** | M3 outlined button "–" / "+" around `value` text; step 5, range 40-200 BPM. |
-
-Layout: top bar → tap area (weight 1) → bottom bar; safe-drawing insets on the root; edge-to-edge.
+| **Zones** | two equal halves, the two tap targets: left `blue-pastel`, right `pink-pastel`, no divider. |
+| **Rows** | one row per bar, all the same size: the one before (opacity .55), current (1), then two more (.75, .39). Geometry in `core/src/view.rs`. |
+| **Menu button** | 48 dp white circle, top left. |
+| **Start** | Android: faint ▶ in a 128 dp circle at the centre, Back stops. Web: a "Chạy" / "Dừng" button next to the menu button. |
+| **Count-in** | 3, 2, 1 at 160 sp on a 70% white veil. |
+| **Drawer** | at most 360 dp: tempo stepper, latency, lessons, "Thêm bài". |
 
 ## Cross-platform
 

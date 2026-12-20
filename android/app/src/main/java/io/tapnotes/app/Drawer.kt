@@ -1,0 +1,223 @@
+package io.tapnotes.app
+
+import android.content.Context
+import android.net.Uri
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.slideInHorizontally
+import androidx.compose.animation.slideOutHorizontally
+import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.gestures.detectTapGestures
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxHeight
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.safeDrawingPadding
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.text.KeyboardActions
+import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.OutlinedButton
+import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.rememberUpdatedState
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.focus.onFocusChanged
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalFocusManager
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.input.ImeAction
+import androidx.compose.ui.text.input.KeyboardType
+import androidx.compose.ui.unit.dp
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
+import uniffi.tapnotes_ffi.FfiException
+import uniffi.tapnotes_ffi.latencyLabel
+import uniffi.tapnotes_ffi.parseBpm
+import uniffi.tapnotes_ffi.stepBpm
+
+private const val SAVE_FAILED = "Không lưu được bài trên máy này"
+private const val MAX_FILE = 1 shl 20
+
+/** The file's text; `null` when it cannot be read or is too big to be a lesson. */
+private fun readText(context: Context, uri: Uri): String? = runCatching {
+    context.contentResolver.openInputStream(uri)?.use { input ->
+        val buffer = ByteArray(MAX_FILE + 1)
+        var size = 0
+        while (size < buffer.size) {
+            val n = input.read(buffer, size, buffer.size - size)
+            if (n < 0) break
+            size += n
+        }
+        // Browsers drop a byte order mark when they read a file; so does this.
+        if (size > MAX_FILE) null else buffer.decodeToString(0, size).removePrefix("\uFEFF")
+    }
+}.getOrNull()
+
+/** The slide-out panel: tempo and lessons. */
+@Composable
+fun Drawer(open: Boolean, state: AppState, onClose: () -> Unit, onCalibrate: () -> Unit) {
+    AnimatedVisibility(open, enter = androidx.compose.animation.fadeIn(), exit = androidx.compose.animation.fadeOut()) {
+        Box(
+            Modifier
+                .fillMaxSize()
+                .background(Color.Black.copy(alpha = 0.5f))
+                .pointerInput(Unit) { detectTapGestures { onClose() } }
+        )
+    }
+    AnimatedVisibility(
+        open,
+        enter = slideInHorizontally { -it },
+        exit = slideOutHorizontally { -it },
+    ) {
+        Panel(state, onClose, onCalibrate)
+    }
+}
+
+@Composable
+private fun Panel(state: AppState, onClose: () -> Unit, onCalibrate: () -> Unit) {
+    val context = LocalContext.current
+    val scope = rememberCoroutineScope()
+    val focus = LocalFocusManager.current
+    var error by remember { mutableStateOf<String?>(null) }
+    var doomed by remember { mutableStateOf<String?>(null) }
+    // The shelf is not observable, so this is bumped after it changes.
+    var version by remember { mutableIntStateOf(0) }
+    val rows = remember(version) { state.shelf.rows() }
+    var typed by remember(state.bpm) { mutableStateOf(state.bpm.toString()) }
+    fun commit() {
+        parseBpm(typed)?.let { state.tempo(it.toInt()) }
+        typed = state.bpm.toString()
+    }
+    // Closing the menu does not take the focus away first, so keep what was typed.
+    val commitOnClose by rememberUpdatedState(::commit)
+    DisposableEffect(Unit) { onDispose { commitOnClose() } }
+
+    val picker = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
+        if (uri == null) return@rememberLauncherForActivityResult
+        scope.launch {
+            val text = withContext(Dispatchers.IO) { readText(context, uri) }
+            error = null
+            if (text == null) {
+                error = "Không đọc được file"
+                return@launch
+            }
+            try {
+                state.shelf.import(text)
+                version++
+                if (!state.saveLessons()) error = SAVE_FAILED
+            } catch (e: FfiException.BadFile) {
+                error = e.reason
+            }
+        }
+    }
+
+    Column(
+        Modifier
+            .widthIn(max = 360.dp)
+            .fillMaxWidth(0.9f)
+            .fillMaxHeight()
+            .background(Ink.bg)
+            .pointerInput(Unit) { detectTapGestures { focus.clearFocus() } }
+            .safeDrawingPadding()
+            .verticalScroll(rememberScrollState())
+            .padding(horizontal = 16.dp, vertical = 12.dp),
+        verticalArrangement = Arrangement.spacedBy(12.dp),
+    ) {
+        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+            Text("BPM")
+            OutlinedButton(
+                { commit(); state.tempo(stepBpm(state.bpm.toUInt(), false).toInt()) },
+                Modifier.size(48.dp).semantics { contentDescription = "Giảm nhịp độ" },
+                contentPadding = PaddingValues(0.dp),
+            ) { Text("−") }
+            OutlinedTextField(
+                typed,
+                { typed = it },
+                Modifier
+                    .width(80.dp)
+                    .onFocusChanged { if (!it.isFocused) commit() }
+                    .semantics { contentDescription = "Nhịp độ" },
+                singleLine = true,
+                keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number, imeAction = ImeAction.Done),
+                keyboardActions = KeyboardActions(onDone = { commit(); focus.clearFocus() }),
+            )
+            OutlinedButton(
+                { commit(); state.tempo(stepBpm(state.bpm.toUInt(), true).toInt()) },
+                Modifier.size(48.dp).semantics { contentDescription = "Tăng nhịp độ" },
+                contentPadding = PaddingValues(0.dp),
+            ) { Text("+") }
+        }
+        Text("Độ trễ: " + latencyLabel(state.manualMs))
+        Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+            OutlinedButton(onCalibrate) { Text("Hiệu chỉnh tay") }
+            OutlinedButton({ state.setLatency(null) }) { Text("Đặt lại") }
+        }
+        for (row in rows) {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Text(
+                    row.name,
+                    Modifier
+                        .weight(1f)
+                        .clickable {
+                            // Else what was typed would replace this lesson's tempo on close.
+                            typed = ""
+                            state.pick(row.name)
+                            onClose()
+                        }
+                        .padding(vertical = 12.dp),
+                    fontWeight = if (row.name == state.lesson) FontWeight.Bold else FontWeight.Normal,
+                    color = if (row.name == state.lesson) Ink.blue else Ink.text,
+                )
+                if (row.deletable) TextButton({ doomed = row.name }) { Text("Xoá", color = Ink.danger) }
+            }
+        }
+        OutlinedButton({ picker.launch(arrayOf("*/*")) }) { Text("Thêm bài") }
+        error?.let { Text(it, color = Ink.error) }
+    }
+
+    doomed?.let { name ->
+        AlertDialog(
+            onDismissRequest = { doomed = null },
+            text = { Text("Xoá bài \"$name\"?") },
+            confirmButton = {
+                TextButton({
+                    doomed = null
+                    error = null
+                    state.shelf.remove(name)
+                    version++
+                    if (!state.saveLessons()) error = SAVE_FAILED
+                    // The deleted lesson may be the one on screen.
+                    if (state.lesson == name) state.pick("")
+                }) { Text("Xoá") }
+            },
+            dismissButton = { TextButton({ doomed = null }) { Text("Huỷ") } },
+        )
+    }
+}

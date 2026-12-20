@@ -4,7 +4,9 @@ pub mod builtins;
 pub mod clock;
 pub mod file;
 pub mod lesson;
+pub mod library;
 pub mod notation;
+pub mod practice;
 pub mod render;
 pub mod schedule;
 #[cfg(feature = "store")]
@@ -12,3 +14,4 @@ pub mod store;
 pub mod synth;
 pub mod tap;
 pub mod timeline;
+pub mod view;

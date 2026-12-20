@@ -2,11 +2,24 @@
 
 use crate::clock::{TICKS_PER_QUARTER, Transport};
 use crate::lesson::Lesson;
+use crate::practice::{CALIBRATION_CLICKS, CALIBRATION_GAP_SECS, CALIBRATION_WARMUP};
 use crate::schedule::{EventKind, Score};
 use crate::synth::{RELEASE_SECS, click, note_sample};
 
 /// Clicks before the lesson, one per beat: the 3 2 1 count-in.
 pub const COUNT_IN_BEATS: u32 = 3;
+
+/// The calibration clicks, evenly spaced, the first at sample 0. The ones to listen to are higher.
+pub fn calibration_clicks(sample_rate: u32) -> Vec<f32> {
+    let gap = (CALIBRATION_GAP_SECS * sample_rate as f64) as usize;
+    let (high, one) = (click(true, sample_rate), click(false, sample_rate));
+    let mut out = vec![0.0f32; gap * (CALIBRATION_WARMUP + CALIBRATION_CLICKS)];
+    for (i, beat) in out.chunks_mut(gap).enumerate() {
+        let sound = if i < CALIBRATION_WARMUP { &high } else { &one };
+        beat[..sound.len()].copy_from_slice(sound);
+    }
+    out
+}
 
 /// Mono samples: `COUNT_IN_BEATS` clicks, then `lesson` with a click on every beat.
 pub fn render(lesson: &Lesson, bpm: f64, sample_rate: u32) -> Vec<f32> {
@@ -108,5 +121,16 @@ mod tests {
         let last = (0..out.len()).rfind(|&i| with[i] != out[i]).unwrap();
         let end = 3 * beat + ((0.5 + RELEASE_SECS) * SR as f64) as usize;
         assert!(last < end && last > end - 100, "note ends at {last}, not {end}");
+    }
+
+    #[test]
+    fn calibration_starts_with_clicks_to_listen_to() {
+        let sr = 48_000;
+        let out = calibration_clicks(sr);
+        let gap = (CALIBRATION_GAP_SECS * sr as f64) as usize;
+        assert_eq!(out.len(), gap * (CALIBRATION_WARMUP + CALIBRATION_CLICKS));
+        let at = |i: usize| &out[i * gap..i * gap + 100];
+        assert_eq!(at(0), &click(true, sr)[..100]);
+        assert_eq!(at(CALIBRATION_WARMUP), &click(false, sr)[..100]);
     }
 }

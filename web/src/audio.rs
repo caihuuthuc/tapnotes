@@ -3,12 +3,9 @@
 use std::cell::RefCell;
 
 use tapnotes_core::lesson::Lesson;
-use tapnotes_core::render::render;
-use tapnotes_core::synth::click;
+use tapnotes_core::render::{calibration_clicks, render};
 use wasm_bindgen::JsValue;
 use web_sys::{AudioBufferSourceNode, AudioContext};
-
-use crate::timing::{CALIBRATION_CLICKS, CALIBRATION_GAP_SECS};
 
 thread_local! {
     /// One per page: browsers limit how many may exist.
@@ -57,13 +54,7 @@ impl Player {
     pub fn start_clicks() -> Result<Player, JsValue> {
         let ctx = context()?;
         let _ = ctx.resume()?;
-        let sr = ctx.sample_rate();
-        let gap = (CALIBRATION_GAP_SECS * sr as f64) as usize;
-        let one = click(false, sr as u32);
-        let mut samples = vec![0.0f32; gap * CALIBRATION_CLICKS];
-        for beat in samples.chunks_mut(gap) {
-            beat[..one.len()].copy_from_slice(&one);
-        }
+        let samples = calibration_clicks(ctx.sample_rate() as u32);
         Player::play(ctx, &samples)
     }
 
