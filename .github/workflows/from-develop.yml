@@ -1,0 +1,19 @@
+name: from-develop
+on:
+  pull_request:
+    branches: [main]
+    # "edited" covers a PR whose base branch is changed to main
+    types: [opened, synchronize, reopened, edited]
+permissions: {}
+jobs:
+  # The ruleset of main requires this job name
+  from-develop:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Only develop of this repo may merge into main
+        env:
+          SOURCE: ${{ github.event.pull_request.head.repo.full_name }}:${{ github.head_ref }}
+          EXPECTED: ${{ github.repository }}:develop
+        run: |
+          echo "source: $SOURCE"
+          [ "$SOURCE" = "$EXPECTED" ]
