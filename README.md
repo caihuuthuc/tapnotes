@@ -84,7 +84,7 @@ cargo run -q -p tapnotes-cli -- --help
 cargo test --workspace --exclude tapnotes-web
 ```
 
-Kiểm tra trước khi push (chạy test; thêm `-Android` để biên dịch cả Kotlin):
+Kiểm tra trước khi push (chạy test và clippy; thêm `-Android` để biên dịch cả Kotlin):
 
 ```powershell
 powershell -ExecutionPolicy Bypass -File scripts/check.ps1

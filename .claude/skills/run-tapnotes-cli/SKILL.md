@@ -39,6 +39,8 @@ cargo run -q -p tapnotes-cli -- check "$env:TEMP\bai.txt" --beats 4 --name "Đ�
 cargo run -q -p tapnotes-cli -- add "$env:TEMP\bai.txt" --beats 4 --tempo 80 --name "Đảo phách thử"
 ```
 
+**Trong app Claude (desktop), chạy `add` và `list` bằng công cụ `run_in_terminal`, và để file bài trong Documents.** Bash và PowerShell của agent ghi vào một bản `%APPDATA%` riêng: `list` ở đó vẫn thấy bài, nhưng app của người dùng thì không. Xong khi `list` trong terminal in ra tên bài mới.
+
 `add` ghi vào dữ liệu thật (`%APPDATA%\TapNotes\tapnotes.db`) và CLI **không sửa, không xóa được**. Chỉ `add` khi người dùng muốn có bài đó.
 
 ## Thử mà không đụng dữ liệu thật

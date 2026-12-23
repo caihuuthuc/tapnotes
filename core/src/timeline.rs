@@ -170,7 +170,6 @@ mod tests {
             Item::Single { dur: Duration::Eighth, elem: n(Step::C, 3) },
             Item::Single { dur: Duration::DottedQuarter, elem: n(Step::C, 3) },
         ];
-        let row: Vec<_> = count_row(&l).into_iter().map(|(t, s)| (t, s)).collect();
-        assert_eq!(row, vec![(0, "1".to_string()), (6, "&".to_string()), (12, "2".to_string())]);
+        assert_eq!(count_row(&l), vec![(0, "1".to_string()), (6, "&".to_string()), (12, "2".to_string())]);
     }
 }

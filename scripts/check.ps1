@@ -1,4 +1,4 @@
-# Runs the tests; -Android also compiles the Kotlin app. The web app is deprecated and left out.
+# Runs the tests and clippy; -Android also compiles the Kotlin app. The web app is deprecated and left out.
 # Run from anywhere: powershell -ExecutionPolicy Bypass -File scripts/check.ps1 [-Android]
 param([switch]$Android)
 
@@ -7,6 +7,9 @@ Set-Location (Split-Path -Parent $PSScriptRoot)
 
 cargo test --workspace --exclude tapnotes-web -q
 if ($LASTEXITCODE -ne 0) { throw 'cargo test failed' }
+
+cargo clippy --workspace --exclude tapnotes-web --all-targets -q -- -D warnings
+if ($LASTEXITCODE -ne 0) { throw 'cargo clippy failed' }
 
 if ($Android) {
     & (Join-Path $PSScriptRoot 'build-android.ps1')

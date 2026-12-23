@@ -460,7 +460,8 @@ pub(crate) mod tests {
 
     #[test]
     fn header_limits() {
-        let cases: [(fn(&mut Lesson), LessonError); 4] = [
+        type Case = (fn(&mut Lesson), LessonError);
+        let cases: [Case; 4] = [
             (|l| l.name = "  ".into(), LessonError::EmptyName),
             (|l| l.beats = 5, LessonError::BadBeats),
             (|l| l.bars = 9, LessonError::BadBars),
