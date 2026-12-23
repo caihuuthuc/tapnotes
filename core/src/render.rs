@@ -38,22 +38,23 @@ pub fn render(lesson: &Lesson, bpm: f64, sample_rate: u32, clicks_only: bool) ->
 
 /// Mono samples of one note, 0.4 s long.
 pub fn render_note(pitch: Pitch, sample_rate: u32) -> Vec<f32> {
-    render_notes(&[(0, pitch)], sample_rate)
+    render_notes(&[(0, pitch)], 0.4, sample_rate)
 }
 
 /// Each pair one note after the other, 0.4 s each, and as long a rest before the next pair.
 pub fn render_pairs(pairs: &[[Pitch; 2]], sample_rate: u32) -> Vec<f32> {
     let at = |i: usize, [low, high]: [Pitch; 2]| [(3 * i as u32, low), (3 * i as u32 + 1, high)];
     let notes: Vec<_> = pairs.iter().enumerate().flat_map(|(i, &pair)| at(i, pair)).collect();
-    render_notes(&notes, sample_rate)
+    render_notes(&notes, 0.4, sample_rate)
 }
 
-/// Notes of 0.4 s, each with the place it starts at, counted in such notes.
-fn render_notes(notes: &[(u32, Pitch)], sample_rate: u32) -> Vec<f32> {
+/// Notes of `secs`, each with the place it starts at, counted in such notes. Two in the same place
+/// sound together. The last one comes last.
+pub fn render_notes(notes: &[(u32, Pitch)], secs: f64, sample_rate: u32) -> Vec<f32> {
     let kind = |pitch: Pitch| EventKind::Note { freq: pitch.freq(), ticks: TICKS_PER_QUARTER };
     let events = notes.iter().map(|&(at, p)| Event { tick: at * TICKS_PER_QUARTER, kind: kind(p) }).collect();
     let length_ticks = notes.last().map_or(0, |n| (n.0 + 1) * TICKS_PER_QUARTER);
-    render_score(&Score { events, length_ticks }, &Transport::new(150.0, TICKS_PER_QUARTER, 0.05), sample_rate)
+    render_score(&Score { events, length_ticks }, &Transport::new(60.0 / secs, TICKS_PER_QUARTER, 0.05), sample_rate)
 }
 
 /// Mono samples of `score`, timed by `transport`.
@@ -110,6 +111,16 @@ mod tests {
         assert!(near(place(0), &alone(c)) && near(place(1), &alone(e)));
         assert!(place(2)[SR as usize / 10..].iter().all(|s| *s == 0.0));
         assert!(near(place(3), &alone(e)) && near(place(4), &alone(c)));
+    }
+
+    #[test]
+    fn two_notes_sound_together_without_clipping() {
+        let [c, e] = [Step::C, Step::E].map(|step| Pitch { step, octave: 4, alter: 0 });
+        let one = |p| render_notes(&[(0, p)], 0.6, SR);
+        let both = render_notes(&[(0, c), (0, e)], 0.6, SR);
+        assert_eq!(both, one(c).iter().zip(one(e)).map(|(a, b)| a + b).collect::<Vec<_>>());
+        let peak = both.iter().fold(0f32, |m, s| m.max(s.abs()));
+        assert!(peak > 0.3 && peak < 1.0, "{peak}");
     }
 
     #[test]

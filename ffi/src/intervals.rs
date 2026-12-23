@@ -12,7 +12,7 @@ use tapnotes_core::view::Drawing;
 use crate::reading::{Level, Pass};
 
 /// The pairs of a page sound for 2.1 s; the rest is for the delay of the device.
-const GUIDE_MS: u32 = 2600;
+pub(crate) const GUIDE_MS: u32 = 2600;
 
 /// The piano with the two notes marked.
 #[derive(uniffi::Record)]
@@ -33,6 +33,12 @@ pub struct Guide {
     pub staff: Drawing,
     pub keyboard: Keyboard,
     pub text: String,
+}
+
+impl From<intervals::Guide> for Guide {
+    fn from(g: intervals::Guide) -> Guide {
+        Guide { staff: g.staff, keyboard: g.keyboard.into(), text: g.text.into() }
+    }
 }
 
 /// What to show now.
@@ -105,8 +111,7 @@ impl IntervalTrainer {
 
     /// The page of the level that is open.
     pub fn guide(&self) -> Guide {
-        let g = self.intervals.lock().unwrap().guide();
-        Guide { staff: g.staff, keyboard: g.keyboard.into(), text: g.text.into() }
+        self.intervals.lock().unwrap().guide().into()
     }
 
     /// Plays the pairs on that page. How long to wait before `stop`, in ms.

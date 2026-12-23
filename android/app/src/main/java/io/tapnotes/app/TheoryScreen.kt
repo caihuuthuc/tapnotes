@@ -38,16 +38,20 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.unit.TextUnit
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import kotlinx.coroutines.delay
 import uniffi.tapnotes_ffi.Drawing
+import uniffi.tapnotes_ffi.Guide
 import uniffi.tapnotes_ffi.IntervalCard
 import uniffi.tapnotes_ffi.IntervalTrainer
 import uniffi.tapnotes_ffi.Keyboard
@@ -133,7 +137,7 @@ fun TheoryScreen(
                 }
                 shown == Theory.Guide -> {
                     Heading("‹ Các cấp", card.title, ::toLevels)
-                    GuidePage(trainer, card.level, { sound = sound.first + 1 to trainer.playGuide() }, ::ask)
+                    GuidePage(remember(card.level) { trainer.guide() }, { sound = sound.first + 1 to trainer.playGuide() }, ::ask)
                 }
                 pass != null -> Passed(
                     pass,
@@ -142,21 +146,9 @@ fun TheoryScreen(
                     onLevels = ::toLevels,
                 )
                 else -> {
-                    Row(
-                        Modifier.widthIn(max = 720.dp).fillMaxWidth(),
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(16.dp),
-                    ) {
-                        OutlinedButton(::toLevels) { Text("‹ Các cấp") }
-                        Climb(card.title, card.points, card.goal)
-                        OutlinedButton(
-                            {
-                                spent = SystemClock.uptimeMillis() - askedAt
-                                shown = Theory.Guide
-                            },
-                            Modifier.size(48.dp).semantics { contentDescription = "Xem lại giải thích" },
-                            contentPadding = PaddingValues(0.dp),
-                        ) { Text("?", fontSize = 18.sp) }
+                    LevelBar(card.title, card.points, card.goal, ::toLevels) {
+                        spent = SystemClock.uptimeMillis() - askedAt
+                        shown = Theory.Guide
                     }
                     Question(card) { choice ->
                         if (trainer.answer(choice, (SystemClock.uptimeMillis() - askedAt).toDouble())) {
@@ -169,6 +161,24 @@ fun TheoryScreen(
             }
             if (!saved) Text("Không lưu được tiến độ trên máy này", color = Ink.error)
         }
+    }
+}
+
+/** The top row of a question: the way back, how far the level is, and its page again. */
+@Composable
+fun LevelBar(title: String, points: UInt, goal: UInt, onLevels: () -> Unit, onGuide: () -> Unit) {
+    Row(
+        Modifier.widthIn(max = 720.dp).fillMaxWidth(),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(16.dp),
+    ) {
+        OutlinedButton(onLevels) { Text("‹ Các cấp") }
+        Climb(title, points, goal)
+        OutlinedButton(
+            onGuide,
+            Modifier.size(48.dp).semantics { contentDescription = "Xem lại giải thích" },
+            contentPadding = PaddingValues(0.dp),
+        ) { Text("?", fontSize = 18.sp) }
     }
 }
 
@@ -187,9 +197,15 @@ private fun ColumnScope.Question(card: IntervalCard, onAnswer: (UInt) -> Unit) {
         fontWeight = FontWeight.SemiBold,
         color = if (card.wrong != null) Ink.error else Ink.text,
     )
-    val many = card.options.size > 8
+    Answers(card.options, card.solution, card.wrong, if (card.counting) 24.sp else 18.sp, onAnswer)
+}
+
+/** One button for each answer, in two rows of smaller ones if there are many. */
+@Composable
+fun Answers(options: List<String>, solution: UInt?, wrong: UInt?, size: TextUnit, onAnswer: (UInt) -> Unit) {
+    val many = options.size > 8
     Column(Modifier.widthIn(max = 720.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-        card.options.withIndex().chunked(if (many) (card.options.size + 1) / 2 else card.options.size).forEach { row ->
+        options.withIndex().chunked(if (many) (options.size + 1) / 2 else options.size).forEach { row ->
             Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                 for ((i, name) in row) {
                     OutlinedButton(
@@ -197,17 +213,18 @@ private fun ColumnScope.Question(card: IntervalCard, onAnswer: (UInt) -> Unit) {
                         Modifier.weight(1f).height(if (many) 52.dp else 72.dp),
                         shape = RoundedCornerShape(24.dp),
                         colors = when (i.toUInt()) {
-                            card.solution -> filled(Ink.good)
-                            card.wrong -> filled(Ink.danger)
+                            solution -> filled(Ink.good)
+                            wrong -> filled(Ink.danger)
                             else -> plain()
                         },
                         contentPadding = PaddingValues(0.dp),
                     ) {
                         Text(
                             name,
-                            fontSize = if (many) 15.sp else if (card.counting) 24.sp else 18.sp,
+                            fontSize = if (many) 15.sp else size,
                             fontWeight = FontWeight.SemiBold,
-                            maxLines = 1,
+                            textAlign = TextAlign.Center,
+                            maxLines = if (many) 2 else 1,
                         )
                     }
                 }
@@ -218,8 +235,7 @@ private fun ColumnScope.Question(card: IntervalCard, onAnswer: (UInt) -> Unit) {
 
 /** Explains the level: a picture, a few sentences, and what it sounds like. */
 @Composable
-private fun ColumnScope.GuidePage(trainer: IntervalTrainer, level: UInt, onPlay: () -> Unit, onStart: () -> Unit) {
-    val guide = remember(level) { trainer.guide() }
+fun ColumnScope.GuidePage(guide: Guide, onPlay: () -> Unit, onStart: () -> Unit) {
     Row(
         Modifier.weight(1f).widthIn(max = 720.dp).fillMaxWidth(),
         horizontalArrangement = Arrangement.spacedBy(24.dp),
@@ -256,6 +272,6 @@ private fun Piano(keyboard: Keyboard, modifier: Modifier) {
 }
 
 @Composable
-private fun Picture(drawing: Drawing, modifier: Modifier) {
-    Shapes(drawing.shapes, drawing.width, drawing.height, modifier)
+fun Picture(drawing: Drawing, modifier: Modifier, color: Color = Ink.text) {
+    Shapes(drawing.shapes, drawing.width, drawing.height, modifier, color)
 }

@@ -31,6 +31,10 @@ _Avoid_: Bậc, which is a **Degree**
 The distance between two notes: a number counted in note names, both ends included, and a quality (đúng, trưởng, thứ, tăng, giảm).
 _Avoid_: Khoảng cách
 
+**Ear training** (luyện tai):
+Naming what is heard, an **Interval** so far, with nothing on the staff until the answer is given.
+_Avoid_: Calling it a topic of music theory (nhạc lý), which trains the eye
+
 **Scale** (gam):
 The notes of a **Key** in order, from its tonic up to the next one.
 _Avoid_: Using it for the key itself

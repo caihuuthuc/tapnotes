@@ -2,6 +2,7 @@
 pub mod audio;
 pub mod builtins;
 pub mod clock;
+pub mod ear;
 pub mod file;
 pub mod intervals;
 pub mod lesson;

@@ -1,0 +1,180 @@
+package io.tapnotes.app
+
+import android.os.SystemClock
+import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.junit4.createComposeRule
+import androidx.compose.ui.test.onNodeWithContentDescription
+import androidx.compose.ui.test.onNodeWithText
+import androidx.compose.ui.test.performClick
+import java.time.Duration
+import org.junit.Assert.assertEquals
+import org.junit.Rule
+import org.junit.Test
+import org.junit.runner.RunWith
+import org.robolectric.RobolectricTestRunner
+import org.robolectric.RuntimeEnvironment
+import org.robolectric.shadows.ShadowSystemClock
+import uniffi.tapnotes_ffi.EarTrainer
+
+private const val ASKED = "Bạn nghe thấy quãng nào?"
+private const val SILENT = "Máy không phát được tiếng"
+private const val PLAY_MS = 1_300L
+
+/** Asks the same first question every time, plays nothing, and remembers what the screen told it. */
+private class SilentTrainer : EarTrainer(null, 0.0) {
+    var device = true
+    var broken = false
+    val played = mutableListOf<String>()
+    val answeredAfter = mutableListOf<Double>()
+
+    private fun sound(name: String): UInt? {
+        if (!device) return null
+        played += name
+        return PLAY_MS.toUInt()
+    }
+
+    override fun start(level: UInt, random: Double) = super.start(level, 0.0)
+    override fun play() = sound("question")
+    override fun playWrong() = sound("wrong")
+    override fun playBoth() = sound("both")
+    override fun playGuide() = sound("guide")
+    override fun lost() = broken
+
+    override fun answer(choice: UInt, ms: Double): Boolean {
+        answeredAfter += ms
+        return super.answer(choice, ms)
+    }
+}
+
+@RunWith(RobolectricTestRunner::class)
+class EarScreenTest {
+    @get:Rule
+    val rule = createComposeRule()
+
+    private val state = AppState(RuntimeEnvironment.getApplication())
+    private val trainer = SilentTrainer()
+
+    /** Lets time pass, for the timers and for the clock that times answers. */
+    private fun pass(ms: Long) {
+        val end = SystemClock.uptimeMillis() + ms
+        // In steps, as one timer here starts the next. Waiting moves the clock a little by itself.
+        repeat((ms / 100).toInt()) {
+            rule.mainClock.advanceTimeBy(100, ignoreFrameDuration = true)
+            rule.waitForIdle()
+        }
+        ShadowSystemClock.advanceBy(Duration.ofMillis(maxOf(0, end - SystemClock.uptimeMillis())))
+    }
+
+    private fun press(text: String) = rule.onNodeWithText(text).performClick()
+
+    private fun shows(text: String) = rule.onNodeWithText(text).assertIsDisplayed()
+
+    /** Opens "Quãng 3" for the first time, which shows its page, and goes on to the question. */
+    private fun open() {
+        rule.setContent { EarScreen(state, trainer) {} }
+        press("Quãng 3")
+        press("Bắt đầu")
+    }
+
+    private val right by lazy {
+        EarTrainer(null, 0.0).use {
+            it.start(2u, 0.0)
+            it.answer(0u, 0.0)
+            it.card().solution!!.toInt()
+        }
+    }
+    private val names = listOf("3 thứ", "3 trưởng")
+
+    @Test
+    fun aQuestionPlaysByItselfAndAgainForFree() {
+        open()
+        assertEquals(listOf("question"), trainer.played)
+        shows("Đang phát…")
+        pass(PLAY_MS + 300)
+        press("Nghe lại")
+        pass(PLAY_MS + 300)
+        press("Nghe lại")
+        assertEquals(3, trainer.played.size)
+        shows("0/20")
+        shows(ASKED)
+    }
+
+    @Test
+    fun theClockStartsWhenTheFirstPlayingEnds() {
+        open()
+        pass(PLAY_MS + 1_000)
+        press("Nghe lại")
+        pass(1_000)
+        press(names[right])
+        assertEquals(2_000.0, trainer.answeredAfter.single(), 200.0)
+        shows("Đúng, ${names[right]}")
+        assertEquals(trainer.stored(), AppState(RuntimeEnvironment.getApplication()).ear())
+        pass(1_500)
+        shows(ASKED)
+        assertEquals(listOf("question", "question", "question"), trainer.played)
+    }
+
+    @Test
+    fun aMissPlaysBothAndEachStaffPlaysItsOwn() {
+        open()
+        press(names[1 - right])
+        shows("Chưa đúng, đây là ${names[right]}. Bấm ${names[right]} để tiếp")
+        press("✗ Bạn chọn: ${names[1 - right]}")
+        press("✓ Đúng là: ${names[right]}")
+        assertEquals(listOf("question", "both", "wrong", "question"), trainer.played)
+        pass(10_000)
+        press("✓ ${names[right]}")
+        pass(1_500)
+        shows(ASKED)
+    }
+
+    @Test
+    fun withoutSoundThereIsNothingToAnswer() {
+        trainer.device = false
+        open()
+        shows(SILENT)
+        rule.onNodeWithText(names[0]).assertDoesNotExist()
+        pass(60_000)
+        trainer.device = true
+        press("Thử lại")
+        pass(PLAY_MS + 1_000)
+        press(names[right])
+        assertEquals(1_000.0, trainer.answeredAfter.single(), 200.0)
+    }
+
+    @Test
+    fun aSoundThatBreaksOffTakesNoPoints() {
+        open()
+        trainer.broken = true
+        press(names[1 - right])
+        shows(SILENT)
+        assertEquals(0, trainer.answeredAfter.size)
+    }
+
+    @Test
+    fun thePageStopsTheClockAndTheQuestionPlaysAfterIt() {
+        open()
+        pass(PLAY_MS + 3_000)
+        rule.onNodeWithContentDescription("Xem lại giải thích").performClick()
+        pass(60_000)
+        press("Bắt đầu")
+        assertEquals(listOf("question", "question"), trainer.played)
+        pass(PLAY_MS + 1_000)
+        press(names[right])
+        assertEquals(4_000.0, trainer.answeredAfter.single(), 200.0)
+    }
+
+    @Test
+    fun theNextQuestionStaysSilentUntilItIsOnScreen() {
+        open()
+        press(names[right])
+        rule.onNodeWithContentDescription("Xem lại giải thích").performClick()
+        pass(5_000)
+        assertEquals(listOf("question"), trainer.played)
+        press("Bắt đầu")
+        assertEquals(listOf("question", "question"), trainer.played)
+        press("‹ Các cấp")
+        pass(5_000)
+        assertEquals(2, trainer.played.size)
+    }
+}

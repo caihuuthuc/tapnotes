@@ -12,6 +12,7 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawingPadding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Surface
@@ -29,16 +30,19 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import uniffi.tapnotes_ffi.EarTrainer
 import uniffi.tapnotes_ffi.IntervalTrainer
 import uniffi.tapnotes_ffi.Reader
+import uniffi.tapnotes_ffi.earPicture
 import uniffi.tapnotes_ffi.intervalPicture
 
 /** The first page: what to practise. */
 @Composable
-fun HomeScreen(state: AppState, onRhythm: () -> Unit, onRead: () -> Unit, onTheory: () -> Unit) {
+fun HomeScreen(state: AppState, onRhythm: () -> Unit, onRead: () -> Unit, onTheory: () -> Unit, onEar: () -> Unit) {
     val bar = remember(state.lesson) { state.shelf.bars(state.lesson, 1u).firstOrNull() }
     val (card, summary) = remember { Reader(state.reading(), 0.0).use { it.card() to it.summary() } }
     val place = remember { IntervalTrainer(state.intervals(), 0.0).use { it.place() } }
+    val earPlace = remember { EarTrainer(state.ear(), 0.0).use { it.place() } }
     Column(
         Modifier.fillMaxSize().background(Ink.bg).safeDrawingPadding().padding(16.dp),
         horizontalAlignment = Alignment.CenterHorizontally,
@@ -53,8 +57,8 @@ fun HomeScreen(state: AppState, onRhythm: () -> Unit, onRead: () -> Unit, onTheo
         )
         Box(Modifier.weight(1f), contentAlignment = Alignment.Center) {
             Row(
-                Modifier.widthIn(max = 720.dp).heightIn(max = 360.dp),
-                horizontalArrangement = Arrangement.spacedBy(16.dp),
+                Modifier.widthIn(max = 960.dp).heightIn(max = 360.dp),
+                horizontalArrangement = Arrangement.spacedBy(12.dp),
             ) {
                 Card("Luyện nhịp", "Gõ theo bài bằng hai tay", "Tiếp: ${state.lesson}", onRhythm, Modifier.weight(1f)) {
                     bar?.let { MarkedBar(it) }
@@ -64,6 +68,9 @@ fun HomeScreen(state: AppState, onRhythm: () -> Unit, onRead: () -> Unit, onTheo
                 }
                 Card("Nhạc lý", "Hai nốt cách nhau bao xa", "Quãng: $place", onTheory, Modifier.weight(1f)) {
                     IntervalPicture()
+                }
+                Card("Luyện tai", "Nghe hai nốt, đoán quãng", "Đang ở $earPlace", onEar, Modifier.weight(1f)) {
+                    Picture(remember { earPicture() }, Modifier.size(64.dp))
                 }
             }
         }

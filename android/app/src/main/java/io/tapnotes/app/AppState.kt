@@ -100,6 +100,10 @@ class AppState(context: Context) {
 
     fun saveIntervals(stored: String): Boolean = put("tapnotes.intervals", stored)
 
+    fun ear(): String? = prefs.getString("tapnotes.ear", null)
+
+    fun saveEar(stored: String): Boolean = put("tapnotes.ear", stored)
+
     fun setLatency(ms: Double?): Boolean {
         if (!device.edit().putString("tapnotes.latency_ms", ms?.toString() ?: "").commit()) return false
         latency = ms ?: Double.NaN

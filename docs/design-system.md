@@ -87,7 +87,7 @@ The web and Android apps share these.
 
 | Component | Spec |
 |---|---|
-| **Home** | the first page: three equal cards, "Luyện nhịp", "Đọc nốt" and "Nhạc lý", 2 dp blue border, radius 20; in one row, two in a row in portrait (web). Each has a picture, a line on what it is, and where the learner is. On Android, Back on another page leads here. |
+| **Home** | the first page: four equal cards, "Luyện nhịp", "Đọc nốt", "Nhạc lý" and "Luyện tai", 2 dp blue border, radius 20, 12 dp apart, in one row at most 960 dp wide (web: without "Luyện tai", two in a row in portrait). Each has a picture, a line on what it is, and where the learner is. On Android, Back on another page leads here. |
 | **Zones** | two equal halves, the two tap targets: left `blue-pastel`, right `pink-pastel`, no divider. The hand not practised has its notes at opacity .3. |
 | **Rows** | one row per bar, all the same size: the one before (opacity .55), current (1), then two more (.75, .39). Geometry in `core/src/view.rs`. |
 | **Menu button** | 48 dp white circle, top left. |
@@ -96,10 +96,12 @@ The web and Android apps share these.
 | **Time signature** | two digits, 25 bold, line height 23, `ink-900`, no background; right of the run button (web) or the menu button (Android), on every lesson, also while it runs. Takes no taps. Read out as "Nhịp 6/8". |
 | **Count-in** | 3, 2, 1 at 160 sp on a 70% white veil; in 6/8 6 to 1, with 5, 4, 2 and 1 in regular weight, `grey-700`; while looping, the last verdict with it. |
 | **Drawer** | at most 360 dp: "‹ Trang chủ", tempo stepper with the note BPM counts (quarter, or dotted quarter in 6/8), hand choice (Trái / Phải / Hai tay), loop, clicks only, latency, lessons with the best tempo passed, "Thêm bài". |
-| **Levels** | Đọc nốt and each topic of Nhạc lý, full screen: back ("‹ Trang chủ" or "‹ Nhạc lý") and the title, then a card for each level, four in a row (two in portrait, web), radius 16; the current one has a 2 dp blue border. Each: number, title, what is in it, and "Chưa học", "Đang học 7/20" or its stars. |
+| **Levels** | Đọc nốt, Luyện tai and each topic of Nhạc lý, full screen: back ("‹ Trang chủ" or "‹ Nhạc lý") and the title, then a card for each level, four in a row (two in portrait, web), radius 16; the current one has a 2 dp blue border. Each: number, title, what is in it, and "Chưa học", "Đang học 7/20" or its stars. |
 | **Reading** | "‹ Các cấp", level, one progress bar of 20 points, one note on its staff, message, seven name buttons up to 96 dp high with 26 sp text (four and three in portrait, web). From level 6, a row ♭ / Thường / ♯ above them. After a miss the right name turns green with ✓, the pressed one red with ✗. A passed level shows its stars and the mean time per note. |
 | **Topics** | "‹ Trang chủ", "Nhạc lý", then one card as on Home for each topic there is, at most 360 dp wide. |
 | **Theory question** | as Reading, with a round 48 dp "?" at the right of the top row ("Xem lại giải thích"); notes side by side, the lower first; one button per answer, from narrow to wide. Up to 8 answers: one row, 72 dp high; 14: two rows of 52 dp. In portrait (web) 4 answers make two rows and 14 make four of 56 dp. The buttons and the staff stay in place from question to answer. |
+| **Ear question** | Android. As Theory question, but no staff: an 88 dp `blue-500` circle with a white loudspeaker, under it "Nghe lại", or "Đang phát…" while it sounds. It plays by itself; neither the screen nor its labels tell what. After an answer the staff takes its place on a 240 dp card, `green-700` border, "✓ Đúng là: 5 đúng"; after a wrong one a card before it, `red-700`, "✗ Bạn chọn: 4 đúng", from the same first note. A tap on a card plays it. |
+| **No sound** | instead of an ear question: "Máy không phát được tiếng" in `red-700`, a line that the points are kept, and "Thử lại". No answer buttons. |
 | **Explanation page** | "‹ Các cấp" and the level; on the left two labelled examples on a staff and the keyboard for the first, on the right two or three sentences, "Nghe thử" and "Bắt đầu"; one column in portrait (web). Opens by itself the first time and from "?", while the clock stands still. |
 | **Keyboard** | two octaves from C, only to look at: white keys and `ink-900` ones, the two notes' keys `blue-pastel` with a `blue-700` dot, their names underneath, and above it "Sol đến Si: 4 nửa cung" in 14 sp `text-muted`. On the explanation page and after a wrong answer (right of the staff, below it in portrait), never while a question is open. |
 

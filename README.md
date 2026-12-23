@@ -164,7 +164,9 @@ Chỉ build bản phát hành: thêm `-NoServe`. Kết quả nằm ở `web/dist
 
 ## Android
 
-App native, cùng chức năng và giao diện với bản web, chạy ở màn hình ngang. Khác ở cách chạy: khi đang dừng, chạm vào giữa màn hình (dấu ▶) để chạy; dừng bằng nút hoặc cử chỉ Quay lại.
+App native, cùng chức năng và giao diện với bản web và có thêm Luyện tai, chạy ở màn hình ngang. Khác ở cách chạy: khi đang dừng, chạm vào giữa màn hình (dấu ▶) để chạy; dừng bằng nút hoặc cử chỉ Quay lại.
+
+Luyện tai: chọn `Luyện tai` ở trang chủ, rồi chọn cấp. Mỗi câu tự phát hai nốt, bấm tên quãng vừa nghe; `Nghe lại` phát lại bao nhiêu lần cũng được, không mất điểm. Bảy cấp: nốt sau cao hơn, thấp hơn hay bằng; 3 trưởng, 5 đúng và 8 đúng; quãng 3; quãng 2; quãng 4 và 5; quãng 6 và 7; mọi quãng, đi lên, đi xuống hoặc vang cùng lúc. 4 tăng và 5 giảm nghe giống nhau nên chung một đáp án. Trả lời xong mới hiện khuông nhạc; trả lời sai thì nghe quãng đã chọn rồi tới quãng đúng, chạm vào từng khuông để nghe lại. Trang giải thích và điểm như Quãng. Đồng hồ chạy từ lúc phát xong lần đầu: trung bình dưới 5 giây được hai sao, dưới 2,5 giây được ba sao. Máy không phát được tiếng thì app báo và không trừ điểm.
 
 Cần Android Studio (SDK, NDK) và cài một lần:
 

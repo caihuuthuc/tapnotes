@@ -1,12 +1,13 @@
 ---
 id: TASK-6
 title: Train the ear on intervals
-status: To Do
+status: In Progress
 assignee: []
 created_date: '2026-12-23T01:20:34Z'
-updated_date: '2026-12-23T02:34:12Z'
+updated_date: '2026-12-23T10:13:26Z'
 field_updated_at:
-  content: '2026-12-23T02:34:12.456Z'
+  status: '2026-12-23T09:49:00.432Z'
+  content: '2026-12-23T10:13:26.793Z'
 labels: []
 dependencies:
   - TASK-5
@@ -19,6 +20,11 @@ ordinal: 6000
 workflow_history:
   - at: '2026-12-23T01:20:37Z'
     status: To Do
+  - at: '2026-12-23T09:49:00Z'
+    from: To Do
+    status: In Progress
+  - at: '2026-12-23T10:13:26Z'
+    checked: {ac: [1, 2, 3, 4, 5, 6, 7, 8, 9, 10]}
 ---
 
 ## Description
@@ -44,15 +50,21 @@ Easy to miss:
 
 ## Acceptance Criteria
 <!-- AC:BEGIN -->
-- [ ] #1 Home has four cards, Luyện nhịp, Đọc nốt, Nhạc lý and Luyện tai: one row in landscape, two by two in portrait (web)
-- [ ] #2 Luyện tai has seven levels: second note higher, lower or the same; 3 trưởng, 5 đúng, 8 đúng; 3 trưởng or thứ; 2 trưởng or thứ; 4 đúng, `4 tăng / 5 giảm`, 5 đúng; 6 and 7; all of them rising, falling and together
-- [ ] #3 Levels 2–6 only rise, the first note changes at random, and every note stays between A3 and C6
-- [ ] #4 A question plays by itself; `Nghe lại` plays it again any number of times without costing points
-- [ ] #5 The time of an answer counts from the end of the first playing; two stars take a mean under 5 s, three under 2.5 s
-- [ ] #6 Nothing on screen or read by a screen reader gives the interval away before the answer
-- [ ] #7 After an answer the staff shows the two notes and the message names the interval; after a wrong one the chosen interval sounds, then the right one
-- [ ] #8 When sound cannot be played the learner is told so and no points are taken
-- [ ] #9 Each level has its page and `?` button as in Quãng, and progress is kept across restarts
-- [ ] #10 Rules are in core with tests; README.md and docs/design-system.md describe the section
+- [x] #1 Home has four cards, Luyện nhịp, Đọc nốt, Nhạc lý and Luyện tai: one row in landscape, two by two in portrait (web)
+- [x] #2 Luyện tai has seven levels: second note higher, lower or the same; 3 trưởng, 5 đúng, 8 đúng; 3 trưởng or thứ; 2 trưởng or thứ; 4 đúng, `4 tăng / 5 giảm`, 5 đúng; 6 and 7; all of them rising, falling and together
+- [x] #3 Levels 2–6 only rise, the first note changes at random, and every note stays between A3 and C6
+- [x] #4 A question plays by itself; `Nghe lại` plays it again any number of times without costing points
+- [x] #5 The time of an answer counts from the end of the first playing; two stars take a mean under 5 s, three under 2.5 s
+- [x] #6 Nothing on screen or read by a screen reader gives the interval away before the answer
+- [x] #7 After an answer the staff shows the two notes and the message names the interval; after a wrong one the chosen interval sounds, then the right one
+- [x] #8 When sound cannot be played the learner is told so and no points are taken
+- [x] #9 Each level has its page and `?` button as in Quãng, and progress is kept across restarts
+- [x] #10 Rules are in core with tests; README.md and docs/design-system.md describe the section
 - [ ] #11 `scripts/check.ps1 -Android` passes, and a level has been played by ear on web and on Android
 <!-- AC:END -->
+
+## Implementation Notes
+
+<!-- SECTION:NOTES:BEGIN -->
+Android only: AGENTS.md leaves the web app out of every task. Rules in core/src/ear.rs; the course of an exercise (points, levels, missed questions) moved from intervals.rs to level::Exercise, shared with TASK-8. The first note is always one without a sign, chosen so that every answer of the level is possible from it. AC 11 is open: check.ps1 -Android passes and levels were played on the emulator, but nobody has judged the sound by ear on a phone.
+<!-- SECTION:NOTES:END -->
