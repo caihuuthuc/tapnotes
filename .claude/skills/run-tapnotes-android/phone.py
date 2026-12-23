@@ -69,6 +69,7 @@ def walk(path, steps):
     shots = []
     for step in steps:
         if step == "+":
+            nodes()  # waits until the screen is idle, so that it shows what the tap opened
             shots.append(Image.open(io.BytesIO(screenshot())).convert("RGB"))
         else:
             tap(step)
