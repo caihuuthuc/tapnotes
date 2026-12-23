@@ -16,10 +16,12 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Modifier
+import uniffi.tapnotes_ffi.strongCount
 
 class MainActivity : ComponentActivity() {
     private var runner: Runner? = null
@@ -104,7 +106,10 @@ private fun RhythmScreen(state: AppState, run: Runner, menu: Boolean, onMenu: (B
     Box(Modifier.fillMaxSize()) {
         Zones(state, run.tick, run::tap)
         if (!run.running && run.report == null && run.calibration == null) StartTarget(run::start)
-        run.count?.let { CountOverlay(it, run.last?.verdict) }
+        run.count?.let {
+            val beats = remember(state.lesson) { state.shelf.meta(state.lesson).beats }
+            CountOverlay(it, strongCount(beats, it.toUInt()), run.last?.verdict)
+        }
         run.report?.let { ResultsScreen(it, onAgain = run::start) { run.report = null } }
         run.calibration?.let { calibration ->
             CalibrationScreen(
@@ -117,6 +122,7 @@ private fun RhythmScreen(state: AppState, run: Runner, menu: Boolean, onMenu: (B
                 onCancel = run::stop,
             )
         }
+        MeterSign(state)
         MenuButton {
             run.stop()
             onMenu(true)

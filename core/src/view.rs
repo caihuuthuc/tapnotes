@@ -1,7 +1,6 @@
 //! One hand's rhythm as drawing primitives: one row per bar, no staff and no pitch.
 
-use crate::clock::TICKS_PER_QUARTER;
-use crate::lesson::{Hand, Item, Lesson};
+use crate::lesson::{Hand, Lesson, Meter};
 use crate::notation::{beam_groups, elements};
 use crate::practice::{Grade, grade, offset_text};
 
@@ -66,9 +65,10 @@ pub struct Beam {
     pub triplet: Option<f64>,
 }
 
-pub fn beams(items: &[Item], glyphs: &[Glyph]) -> Vec<Beam> {
+pub fn beams(lesson: &Lesson, hand: Hand, glyphs: &[Glyph]) -> Vec<Beam> {
+    let items = lesson.hand(hand);
     let els = elements(items);
-    beam_groups(items)
+    beam_groups(items, lesson.meter())
         .into_iter()
         .map(|g| {
             let notes: Vec<usize> = g.iter().copied().filter(|&i| !glyphs[i].rest).collect();
@@ -103,10 +103,10 @@ pub fn beams(items: &[Item], glyphs: &[Glyph]) -> Vec<Beam> {
 }
 
 /// The bar to show in the middle. `tick` is what is being heard, `None` when nothing is.
-pub fn current_bar(tick: Option<f64>, bpm: f64, bar_ticks: u32, bars: u32) -> u32 {
+pub fn current_bar(tick: Option<f64>, bpm: f64, meter: Meter, bars: u32) -> u32 {
     let Some(tick) = tick else { return 0 };
-    let lead = LEAD_SECS * bpm / 60.0 * TICKS_PER_QUARTER as f64;
-    (((tick + lead) / bar_ticks as f64) as u32).min(bars.saturating_sub(1))
+    let lead = LEAD_SECS * bpm / 60.0 * meter.beat_ticks() as f64;
+    (((tick + lead) / meter.bar_ticks() as f64) as u32).min(bars.saturating_sub(1))
 }
 
 /// How a bar is shown. `y` is its middle, from the middle of the current one.
@@ -269,6 +269,16 @@ fn note_shape(g: Glyph, x: f64, cy: f64, flagged: bool) -> Vec<Shape> {
     out
 }
 
+/// The drawing of `beat_note`.
+pub const BEAT_WIDTH: f64 = 24.0;
+pub const BEAT_HEIGHT: f64 = 42.0;
+
+/// The note BPM counts.
+pub fn beat_note(meter: Meter) -> Vec<Shape> {
+    let g = Glyph { start: 0, ticks: meter.beat_ticks(), rest: false, tied: false, bar: 0, x: 8.0 };
+    note_shape(g, g.x, STEM + 1.0, false)
+}
+
 /// One whole note, `offset` steps above the bottom line, on the staff of `hand` with its clef.
 /// `key` is up to four sharps, or flats when negative; `sign` is what stands before the note.
 pub fn staff(hand: Hand, offset: i32, ledgers: &[i32], key: i8, sign: i8) -> Vec<Shape> {
@@ -311,7 +321,7 @@ fn tie(x1: f64, x2: f64, from_head: bool, to_head: bool) -> Shape {
 /// Everything to draw for one hand, bar by bar.
 pub fn bars(lesson: &Lesson, hand: Hand) -> Vec<Bar> {
     let glyphs = layout(lesson, hand);
-    let beams = beams(lesson.hand(hand), &glyphs);
+    let beams = beams(lesson, hand, &glyphs);
     let mut out = vec![Bar::default(); lesson.bars as usize];
     for (i, &g) in glyphs.iter().enumerate() {
         let shapes = if g.rest {
@@ -466,7 +476,7 @@ mod tests {
             note(Eighth), Item::Single { dur: Eighth, elem: Element::Rest },
         ];
         let glyphs = layout(&lesson, Hand::Right);
-        let g = beams(&lesson.right, &glyphs);
+        let g = beams(&lesson, Hand::Right, &glyphs);
         assert_eq!(g.len(), 2);
         assert_eq!((g[0].notes.clone(), g[0].triplet), (vec![0, 1, 2], None));
         let x = |i: usize| glyphs[i].x + STEM_DX;
@@ -483,7 +493,7 @@ mod tests {
         let mut lesson = builtins::all()[0].clone();
         lesson.right = vec![note(DottedEighth), note(Sixteenth)];
         let glyphs = layout(&lesson, Hand::Right);
-        let g = beams(&lesson.right, &glyphs);
+        let g = beams(&lesson, Hand::Right, &glyphs);
         let x = glyphs[1].x + STEM_DX;
         assert_eq!(g[0].lines[1], (x, x - 10.0, 8.0));
     }
@@ -491,15 +501,15 @@ mod tests {
     #[test]
     fn the_next_bar_moves_in_a_quarter_second_early() {
         // 120 BPM: 24 ticks a second, so 0.25 s is 6 ticks. A 4/4 bar is 48 ticks.
-        assert_eq!(current_bar(None, 120.0, 48, 4), 0);
-        assert_eq!(current_bar(Some(41.9), 120.0, 48, 4), 0);
-        assert_eq!(current_bar(Some(42.0), 120.0, 48, 4), 1);
+        assert_eq!(current_bar(None, 120.0, Meter(4), 4), 0);
+        assert_eq!(current_bar(Some(41.9), 120.0, Meter(4), 4), 0);
+        assert_eq!(current_bar(Some(42.0), 120.0, Meter(4), 4), 1);
     }
 
     #[test]
     fn the_last_bar_stays_in_the_middle() {
-        assert_eq!(current_bar(Some(1000.0), 120.0, 48, 4), 3);
-        assert_eq!(current_bar(Some(47.0), 200.0, 48, 1), 0);
+        assert_eq!(current_bar(Some(1000.0), 120.0, Meter(4), 4), 3);
+        assert_eq!(current_bar(Some(47.0), 200.0, Meter(4), 1), 0);
     }
 
     #[test]

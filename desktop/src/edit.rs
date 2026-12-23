@@ -6,6 +6,7 @@ use std::ops::Range;
 
 use tapnotes_core::clock::TICKS_PER_QUARTER;
 use tapnotes_core::lesson::{Duration, Element, Hand, Item, Lesson, MAX_BARS, Pitch, Step};
+use tapnotes_core::timeline::rests;
 
 use crate::staff::{clamp_to_range, elements};
 
@@ -48,20 +49,6 @@ fn has_note(item: &Item) -> bool {
     item.elements().iter().any(|e| *e != Element::Rest)
 }
 
-/// Rests filling `from..to` of one bar, each starting on a multiple of its own length.
-fn rests(mut from: u32, to: u32) -> Vec<Item> {
-    const SIZES: [Duration; 5] =
-        [Duration::Whole, Duration::Half, Duration::Quarter, Duration::Eighth, Duration::Sixteenth];
-    let mut out = Vec::new();
-    while from < to {
-        // Every tick count here is a multiple of a sixteenth, so one always fits.
-        let Some(dur) = SIZES.into_iter().find(|d| d.ticks() <= to - from && from.is_multiple_of(d.ticks())) else { break };
-        out.push(Item::Single { dur, elem: Element::Rest });
-        from += dur.ticks();
-    }
-    out
-}
-
 /// The items of `bar` as an index range, and its notes with their tick in the bar.
 fn bar_span(l: &Lesson, hand: Hand, bar: u8) -> (Range<usize>, Vec<(u32, Item)>) {
     let bar_ticks = l.bar_ticks();
@@ -93,7 +80,7 @@ fn pad_to(l: &mut Lesson, hand: Hand, target: u32) {
     while used < target {
         let bar_end = (used / bar_ticks + 1) * bar_ticks;
         let to = bar_end.min(target);
-        let filler = rests(used % bar_ticks, used % bar_ticks + (to - used));
+        let filler = rests(l.meter(), used % bar_ticks, used % bar_ticks + (to - used));
         l.hand_mut(hand).extend(filler);
         used = to;
     }
@@ -108,13 +95,13 @@ fn write_bar(l: &mut Lesson, hand: Hand, bar: u8, notes: Vec<(u32, Item)>, writt
     let mut items = Vec::new();
     let mut at = 0;
     for (tick, item) in notes {
-        items.extend(rests(at, tick));
+        items.extend(rests(l.meter(), at, tick));
         at = tick + item.ticks();
         items.push(item);
     }
     // Pad a complete bar only when later music depends on its length.
     let end = if range.end < l.hand(hand).len() { bar_ticks } else { written_end };
-    items.extend(rests(at, end));
+    items.extend(rests(l.meter(), at, end));
     l.hand_mut(hand).splice(range, items);
 }
 
@@ -183,6 +170,10 @@ impl Editor {
     pub fn activate_hand(&mut self, l: &Lesson, hand: Hand, bar: u8) {
         let bar = bar.min(l.bars.saturating_sub(1));
         let (_, notes) = bar_span(l, hand, bar);
+        // The tool may have been chosen in a lesson that has triplets.
+        if l.meter().is_six_eight() && self.tool == Tool::Triplet {
+            self.tool = Tool::Quarter;
+        }
         self.bars[slot(hand)] = bar;
         self.cursor[slot(hand)] = notes.last().map_or(0, |(tick, item)| tick + item.ticks());
         self.selected = None;
@@ -216,7 +207,7 @@ impl Editor {
         if self.bar(hand) >= l.bars || at + len > l.bar_ticks() {
             return false;
         }
-        if self.tool == Tool::Triplet && !at.is_multiple_of(TICKS_PER_QUARTER) {
+        if self.tool == Tool::Triplet && (l.meter().is_six_eight() || !at.is_multiple_of(TICKS_PER_QUARTER)) {
             return false;
         }
         let (_, notes) = bar_span(l, hand, self.bar(hand));
@@ -674,6 +665,26 @@ mod tests {
         assert!(matches!(resize(&empty(4, 2), 4, 1), Resize::Same(_)));
         assert!(matches!(resize(&l, 4, 3), Resize::Same(_)));
         assert!(matches!(resize(&l, 3, 2), Resize::NeedsConfirm(_)));
+    }
+
+    #[test]
+    fn six_eight_has_no_triplets_and_rests_inside_its_beats() {
+        let mut l = empty(6, 2);
+        let mut e = Editor { tool: Tool::Triplet, ..Editor::default() };
+        assert!(!e.can_add(&l, Hand::Right));
+        e.activate(&l, 0);
+        assert_eq!(e.tool, Tool::Quarter);
+        e.add(&mut l, Hand::Right, d(Step::C, 4));
+        e.activate(&l, 1);
+        e.add(&mut l, Hand::Right, d(Step::C, 4));
+        assert_eq!(l.right[1..3], [rest(Duration::Eighth), rest(Duration::DottedQuarter)]);
+    }
+
+    #[test]
+    fn three_four_and_six_eight_do_not_share_notes() {
+        let mut l = empty(3, 1);
+        Editor::default().add(&mut l, Hand::Right, d(Step::C, 4));
+        assert!(matches!(resize(&l, 6, 1), Resize::NeedsConfirm(n) if n.beats == 6 && n.right.is_empty()));
     }
 
     #[test]

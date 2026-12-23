@@ -3,7 +3,7 @@
 use std::collections::BTreeMap;
 
 use crate::clock::TICKS_PER_QUARTER;
-use crate::lesson::{Duration, Element, Hand, Item, Lesson, Pitch};
+use crate::lesson::{Duration, Element, Hand, Item, Lesson, Meter, Pitch};
 use crate::notation::elements;
 
 const TRIPLET_NOTE: u32 = TICKS_PER_QUARTER / 3;
@@ -32,12 +32,42 @@ pub fn remaining_in_bar(lesson: &Lesson, hand: Hand) -> Option<u32> {
     (used < bar * lesson.bars as u32).then(|| bar - used % bar)
 }
 
-/// Fills the empty end of both hands with rests, largest undotted rest first.
+/// Rests filling `from..to` of one bar, each starting on a multiple of its own length. In 6/8 they
+/// stay inside a beat, and a whole beat is one dotted rest.
+pub fn rests(meter: Meter, mut from: u32, to: u32) -> Vec<Item> {
+    use Duration::*;
+    let (sizes, span): (&[Duration], u32) = if meter.is_six_eight() {
+        (&[DottedQuarter, Quarter, Eighth, Sixteenth], meter.beat_ticks())
+    } else {
+        (&[Whole, Half, Quarter, Eighth, Sixteenth], meter.bar_ticks())
+    };
+    let mut out = Vec::new();
+    while from < to {
+        let at = from % span;
+        let room = (to - from).min(span - at);
+        // Every tick count here is a multiple of a sixteenth, so one always fits.
+        let Some(&dur) = sizes.iter().find(|d| d.ticks() <= room && at.is_multiple_of(d.ticks())) else { break };
+        out.push(Item::Single { dur, elem: Element::Rest });
+        from += dur.ticks();
+    }
+    out
+}
+
+/// Fills the empty end of both hands with rests: largest undotted rest first, in 6/8 as `rests`.
 pub fn fill_rests(lesson: &mut Lesson) {
     const SIZES: [Duration; 5] =
         [Duration::Whole, Duration::Half, Duration::Quarter, Duration::Eighth, Duration::Sixteenth];
+    let (meter, bar) = (lesson.meter(), lesson.bar_ticks());
     for hand in [Hand::Left, Hand::Right] {
         while let Some(gap) = remaining_in_bar(lesson, hand) {
+            if meter.is_six_eight() {
+                let filler = rests(meter, bar - gap, bar);
+                if filler.is_empty() {
+                    break;
+                }
+                lesson.hand_mut(hand).extend(filler);
+                continue;
+            }
             let Some(dur) = SIZES.into_iter().find(|d| d.ticks() <= gap) else { break };
             lesson.hand_mut(hand).push(Item::Single { dur, elem: Element::Rest });
         }
@@ -45,10 +75,12 @@ pub fn fill_rests(lesson: &mut Lesson) {
 }
 
 /// Count label of a note starting at `tick_in_bar`: `1`, `e`, `&`, `a`, or `la`/`li` in a triplet.
-pub fn count_label(tick_in_bar: u32, in_triplet: bool) -> String {
-    let beat = tick_in_bar / TICKS_PER_QUARTER + 1;
-    let label = match (tick_in_bar % TICKS_PER_QUARTER, in_triplet) {
-        (0, _) => return beat.to_string(),
+/// 6/8 counts eighths and has only `&` between them.
+pub fn count_label(meter: Meter, tick_in_bar: u32, in_triplet: bool) -> String {
+    let count = meter.count_ticks();
+    let label = match (tick_in_bar % count, in_triplet) {
+        (0, _) => return (tick_in_bar / count + 1).to_string(),
+        (3, _) if meter.is_six_eight() => "&",
         (4, true) => "la",
         (8, true) => "li",
         (3, false) => "e",
@@ -73,7 +105,7 @@ pub fn count_row(lesson: &Lesson) -> Vec<(u32, String)> {
                 vec![tick]
             };
             for t in starts {
-                row.entry(t).or_insert_with(|| count_label(t % bar, triplet));
+                row.entry(t).or_insert_with(|| count_label(lesson.meter(), t % bar, triplet));
             }
             tick += item.ticks();
         }
@@ -122,12 +154,12 @@ mod tests {
 
     #[test]
     fn count_labels() {
-        assert_eq!(count_label(0, false), "1");
-        assert_eq!(count_label(18, false), "&");
-        assert_eq!(count_label(15, false), "e");
-        assert_eq!(count_label(21, false), "a");
-        assert_eq!(count_label(28, true), "la");
-        assert_eq!(count_label(32, true), "li");
+        assert_eq!(count_label(Meter(4), 0, false), "1");
+        assert_eq!(count_label(Meter(4), 18, false), "&");
+        assert_eq!(count_label(Meter(4), 15, false), "e");
+        assert_eq!(count_label(Meter(4), 21, false), "a");
+        assert_eq!(count_label(Meter(4), 28, true), "la");
+        assert_eq!(count_label(Meter(4), 32, true), "li");
     }
 
     #[test]

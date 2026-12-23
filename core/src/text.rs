@@ -2,8 +2,8 @@
 
 use std::fmt;
 
-use crate::clock::TICKS_PER_QUARTER as BEAT;
-use crate::lesson::{Duration, Element, Hand, Item, Lesson, LessonError, Pitch, Step, validate};
+use crate::clock::TICKS_PER_QUARTER;
+use crate::lesson::{Duration, Element, Hand, Item, Lesson, LessonError, Meter, Pitch, Step, validate};
 use crate::timeline::{count_label, fill_rests};
 
 const STEPS: [(char, Step); 7] =
@@ -57,7 +57,7 @@ impl fmt::Display for TextError {
             BadToken(t) => write!(f, "không hiểu \"{t}\""),
             NotStartingAtOne => write!(f, "ô nhịp phải bắt đầu ở số đếm 1"),
             NotIncreasing => write!(f, "số đếm phải tăng dần"),
-            BeatOutOfRange => write!(f, "số đếm vượt quá số phách của nhịp"),
+            BeatOutOfRange => write!(f, "số đếm vượt quá ô nhịp"),
             BadDuration => write!(f, "khoảng cách giữa hai số đếm không phải một trường độ"),
             BadTriplet => write!(f, "chùm ba phải đủ `b la li` và được nối tiếp bằng phách kế"),
             BarCountMismatch => write!(f, "hai tay khác số ô nhịp"),
@@ -72,7 +72,8 @@ impl std::error::Error for TextError {}
 
 pub fn parse(text: &str, name: &str, beats: u8, tempo: u16) -> Result<Lesson, TextError> {
     let whole = |e| TextError { line: 0, bar: 0, kind: ErrorKind::Invalid(e) };
-    if !(2..=4).contains(&beats) {
+    let meter = Meter(beats);
+    if !Meter::ALL.contains(&meter) {
         return Err(whole(LessonError::BadBeats));
     }
     // (line number, bars) of each hand.
@@ -108,7 +109,7 @@ pub fn parse(text: &str, name: &str, beats: u8, tempo: u16) -> Result<Lesson, Te
     for (hand, written) in [Hand::Left, Hand::Right].into_iter().zip(&hands) {
         let Some((line, written)) = written else { continue };
         for (i, bar) in written.iter().enumerate() {
-            parse_bar(bar, hand, beats, lesson.hand_mut(hand))
+            parse_bar(bar, hand, meter, lesson.hand_mut(hand))
                 .map_err(|kind| TextError { line: *line, bar: i + 1, kind })?;
         }
     }
@@ -118,8 +119,8 @@ pub fn parse(text: &str, name: &str, beats: u8, tempo: u16) -> Result<Lesson, Te
     Ok(lesson)
 }
 
-/// (tick of the beat, offset inside it, element) of one token.
-fn token(text: &str, hand: Hand, beats: u8, beat: Option<u32>) -> Result<(u32, u32, Element), ErrorKind> {
+/// (tick of the whole count, offset after it, element) of one token.
+fn token(text: &str, hand: Hand, meter: Meter, beat: Option<u32>) -> Result<(u32, u32, Element), ErrorKind> {
     let bad = || ErrorKind::BadToken(text.into());
     let (count, pitch) = text.split_once('/').map_or((text, None), |(c, p)| (c, Some(p)));
     // `2&` names its beat, for a beat that has no note of its own.
@@ -129,8 +130,9 @@ fn token(text: &str, hand: Hand, beats: u8, beat: Option<u32>) -> Result<(u32, u
         None => (count, None),
     };
     let offset = match count {
+        "e" | "a" | "la" | "li" if meter.is_six_eight() => return Err(bad()),
         "e" => 3,
-        "&" => 6,
+        "&" => meter.count_ticks() / 2,
         "a" => 9,
         "la" => 4,
         "li" => 8,
@@ -142,10 +144,10 @@ fn token(text: &str, hand: Hand, beats: u8, beat: Option<u32>) -> Result<(u32, u
         if n == 0 {
             return Err(bad());
         }
-        if n > beats as u32 {
+        if n > meter.0 as u32 {
             return Err(ErrorKind::BeatOutOfRange);
         }
-        (n - 1) * BEAT
+        (n - 1) * meter.count_ticks()
     } else {
         beat.ok_or(ErrorKind::NotStartingAtOne)?
     };
@@ -174,11 +176,11 @@ fn parse_pitch(text: &str) -> Option<Pitch> {
     chars.next().is_none().then_some(Pitch { step, octave, alter })
 }
 
-fn parse_bar(bar: &str, hand: Hand, beats: u8, items: &mut Vec<Item>) -> Result<(), ErrorKind> {
+fn parse_bar(bar: &str, hand: Hand, meter: Meter, items: &mut Vec<Item>) -> Result<(), ErrorKind> {
     let mut tokens = Vec::new();
     for text in bar.split_whitespace() {
         let beat = tokens.last().map(|t: &(u32, u32, Element)| t.0);
-        let t = token(text, hand, beats, beat)?;
+        let t = token(text, hand, meter, beat)?;
         if let Element::Note(p) = t.2 {
             let (lo, hi) = hand.range();
             if !(lo..=hi).contains(&p.diatonic()) {
@@ -190,7 +192,7 @@ fn parse_bar(bar: &str, hand: Hand, beats: u8, items: &mut Vec<Item>) -> Result<
     if tokens.first().is_none_or(|t| (t.0, t.1) != (0, 0)) {
         return Err(ErrorKind::NotStartingAtOne);
     }
-    // A beat's tokens: its number, then whatever divides it.
+    // A count's tokens: its number, then whatever divides it.
     let groups: Vec<_> = tokens.chunk_by(|a, b| a.0 == b.0).collect();
     let is_triplet = |g: &[(u32, u32, Element)]| g.iter().any(|t| t.1 == 4 || t.1 == 8);
     if groups.iter().any(|g| is_triplet(g) && !g.iter().map(|t| t.1).eq([0, 4, 8])) {
@@ -199,11 +201,11 @@ fn parse_bar(bar: &str, hand: Hand, beats: u8, items: &mut Vec<Item>) -> Result<
     if !tokens.is_sorted_by(|a, b| a.0 + a.1 < b.0 + b.1) {
         return Err(ErrorKind::NotIncreasing);
     }
-    let end = beats as u32 * BEAT;
+    let end = meter.bar_ticks();
     for (i, group) in groups.iter().enumerate() {
         let group_end = groups.get(i + 1).map_or(end, |g| g[0].0 + g[0].1);
         if is_triplet(group) {
-            if group_end != group[0].0 + BEAT {
+            if group_end != group[0].0 + TICKS_PER_QUARTER {
                 return Err(ErrorKind::BadTriplet);
             }
             items.push(Item::Triplet([group[0].2, group[1].2, group[2].2]));
@@ -222,20 +224,21 @@ fn parse_bar(bar: &str, hand: Hand, beats: u8, items: &mut Vec<Item>) -> Result<
 /// The lesson as text that `parse` reads back, with every pitch spelled out.
 pub fn write(lesson: &Lesson) -> String {
     let mut out = format!("# {}, --beats {} --tempo {}\n", lesson.name, lesson.beats, lesson.tempo);
+    let (meter, unit) = (lesson.meter(), lesson.meter().count_ticks());
     for (prefix, hand) in [("R:", Hand::Right), ("L:", Hand::Left)] {
         let mut bars: Vec<Vec<String>> = vec![Vec::new(); lesson.bars as usize];
         let mut tick = 0;
-        // The last beat written by its number.
+        // The last count written by its number.
         let mut numbered = None;
         for item in lesson.hand(hand) {
             let triplet = matches!(item, Item::Triplet(_));
             for (i, elem) in item.elements().into_iter().enumerate() {
-                let at = tick + i as u32 * (BEAT / 3);
-                let mut count = count_label(at % lesson.bar_ticks(), triplet);
-                if at.is_multiple_of(BEAT) {
-                    numbered = Some(at / BEAT);
-                } else if numbered != Some(at / BEAT) {
-                    count = format!("{}{count}", at % lesson.bar_ticks() / BEAT + 1);
+                let at = tick + i as u32 * (TICKS_PER_QUARTER / 3);
+                let mut count = count_label(meter, at % lesson.bar_ticks(), triplet);
+                if at.is_multiple_of(unit) {
+                    numbered = Some(at / unit);
+                } else if numbered != Some(at / unit) {
+                    count = format!("{}{count}", at % lesson.bar_ticks() / unit + 1);
                 }
                 bars[(at / lesson.bar_ticks()) as usize].push(format!("{count}/{}", spell(elem)));
             }

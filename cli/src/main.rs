@@ -11,10 +11,11 @@ use tapnotes_core::text;
 
 const HELP: &str = "tapnotes-cli list
 tapnotes-cli show <tên bài>
-tapnotes-cli check <file.txt> [--name <tên>] [--beats 2|3|4] [--tempo <40..200>]
-tapnotes-cli add   <file.txt> [--name <tên>] [--beats 2|3|4] [--tempo <40..200>]
+tapnotes-cli check <file.txt> [--name <tên>] [--beats 2|3|4|6] [--tempo <40..200>]
+tapnotes-cli add   <file.txt> [--name <tên>] [--beats 2|3|4|6] [--tempo <40..200>]
 
-Mặc định: --name Untitled, --beats 4, --tempo 80.
+Mặc định: --name Untitled, --beats 4, --tempo 80. --beats 6 là nhịp 6/8.
+--tempo đếm phách mỗi phút: nốt đen, ở 6/8 là đen chấm.
 Định dạng file: docs/score-text-format.md";
 
 fn main() -> ExitCode {
@@ -57,7 +58,7 @@ fn names(store: &Store) -> Result<Vec<String>, String> {
 }
 
 fn list(db: &Path) -> Result<String, String> {
-    let row = |l: Lesson, owner: &str| format!("{}\t{}/4\t{}\t{}\t{owner}", l.name, l.beats, l.bars, l.tempo);
+    let row = |l: Lesson, owner: &str| format!("{}\t{}\t{}\t{}\t{owner}", l.name, l.meter(), l.bars, l.tempo);
     let store = open(db)?;
     let mut rows: Vec<String> = builtins::all().into_iter().map(|l| row(l, "có sẵn")).collect();
     for (id, name) in store.list().map_err(|e| e.to_string())? {
@@ -86,7 +87,7 @@ fn add(db: &Path, args: &[&str], save: bool) -> Result<String, String> {
         let mut value = || args.next().copied().ok_or_else(|| format!("{arg} thiếu giá trị"));
         match arg {
             "--name" => name = Some(value()?.trim().to_string()),
-            "--beats" => beats = value()?.parse().map_err(|_| "--beats phải là 2, 3 hoặc 4")?,
+            "--beats" => beats = value()?.parse().map_err(|_| "--beats phải là 2, 3, 4 hoặc 6")?,
             "--tempo" => tempo = value()?.parse().map_err(|_| "--tempo phải là một số")?,
             _ if file.is_none() && !arg.starts_with('-') => file = Some(arg),
             _ => return Err(format!("Không hiểu \"{arg}\"\n\n{HELP}")),

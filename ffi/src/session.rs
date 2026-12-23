@@ -17,7 +17,7 @@ use crate::Shelf;
 #[derive(uniffi::Enum)]
 pub enum Frame {
     Idle,
-    /// `count` is 3, 2, 1 while counting in; `tick` counts from the start of the lesson.
+    /// `count` is 3, 2, 1 while counting in, from 6 in 6/8; `tick` counts from the start of the lesson.
     Playing { count: Option<u32>, tick: Option<f64> },
     Done { report: Report },
     /// `click` counts the clicks heard, warm-up included; `taps` those on the clicks to tap.

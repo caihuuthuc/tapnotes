@@ -66,8 +66,8 @@ pub fn NotesView(
     #[prop(into)] dark: Signal<bool>,
 ) -> impl IntoView {
     let current = Memo::new(move |_| {
-        let (bar_ticks, bars) = lesson.with(|l| (l.bar_ticks(), l.bars as u32));
-        current_bar(tick.get(), bpm.get() as f64, bar_ticks, bars)
+        let (meter, bars) = lesson.with(|l| (l.meter(), l.bars as u32));
+        current_bar(tick.get(), bpm.get() as f64, meter, bars)
     });
     // Rebuilt only for another lesson: a new bar only moves what is there, so that CSS can glide it.
     let rows = move || {

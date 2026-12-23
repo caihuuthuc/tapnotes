@@ -6,9 +6,6 @@ use crate::practice::{CALIBRATION_CLICKS, CALIBRATION_GAP_SECS, CALIBRATION_WARM
 use crate::schedule::{Event, EventKind, Score};
 use crate::synth::{RELEASE_SECS, click, note_sample};
 
-/// Clicks before the lesson, one per beat: the 3 2 1 count-in.
-pub const COUNT_IN_BEATS: u32 = 3;
-
 /// The calibration clicks, evenly spaced, the first at sample 0. The ones to listen to are higher.
 pub fn calibration_clicks(sample_rate: u32) -> Vec<f32> {
     let gap = (CALIBRATION_GAP_SECS * sample_rate as f64) as usize;
@@ -21,18 +18,20 @@ pub fn calibration_clicks(sample_rate: u32) -> Vec<f32> {
     out
 }
 
-/// Mono samples: `COUNT_IN_BEATS` clicks, then `lesson` with a click on every beat.
+/// Mono samples: the count-in, then `lesson` with a click on every whole count.
 /// `clicks_only` leaves its notes out, to be read rather than echoed.
 pub fn render(lesson: &Lesson, bpm: f64, sample_rate: u32, clicks_only: bool) -> Vec<f32> {
-    let beat_secs = Transport::new(bpm, 0.0).secs_at(TICKS_PER_QUARTER as f64);
+    let meter = lesson.meter();
     let mut score = Score::from_lesson(lesson, true);
     if clicks_only {
         score.events.retain(|e| matches!(e.kind, EventKind::Click { .. }));
     }
-    let mut out = render_score(&score, bpm, sample_rate, COUNT_IN_BEATS as f64 * beat_secs);
-    let normal = click(false, sample_rate);
-    for beat in 0..COUNT_IN_BEATS {
-        add(&mut out, (beat as f64 * beat_secs * sample_rate as f64) as usize, normal.iter().copied());
+    let mut out = render_score(&score, &meter.transport(bpm, meter.count_in_secs(bpm)), sample_rate);
+    for i in 0..meter.count_in() {
+        // In 6/8 it sounds like a bar of the lesson; the 3 2 1 of the others has no accent.
+        let accent = meter.is_six_eight() && meter.strong_count(meter.count_in() - i);
+        let at = (i as f64 * meter.click_secs(bpm) * sample_rate as f64) as usize;
+        add(&mut out, at, click(accent, sample_rate).into_iter());
     }
     out
 }
@@ -41,12 +40,11 @@ pub fn render(lesson: &Lesson, bpm: f64, sample_rate: u32, clicks_only: bool) ->
 pub fn render_note(pitch: Pitch, sample_rate: u32) -> Vec<f32> {
     let kind = EventKind::Note { freq: pitch.freq(), ticks: TICKS_PER_QUARTER };
     let score = Score { events: vec![Event { tick: 0, kind }], length_ticks: TICKS_PER_QUARTER };
-    render_score(&score, 150.0, sample_rate, 0.05)
+    render_score(&score, &Transport::new(150.0, TICKS_PER_QUARTER, 0.05), sample_rate)
 }
 
-/// Mono samples of `score`, its tick 0 sounding `lead_secs` in.
-pub fn render_score(score: &Score, bpm: f64, sample_rate: u32, lead_secs: f64) -> Vec<f32> {
-    let transport = Transport::new(bpm, lead_secs);
+/// Mono samples of `score`, timed by `transport`.
+pub fn render_score(score: &Score, transport: &Transport, sample_rate: u32) -> Vec<f32> {
     let sr = sample_rate as f64;
     let end = transport.secs_at(score.length_ticks as f64) + RELEASE_SECS + 0.1;
     let mut out = vec![0.0f32; (end * sr) as usize];
@@ -151,7 +149,7 @@ mod tests {
     #[test]
     fn a_score_alone_has_no_count_in() {
         let score = Score::from_lesson(&silent(), true);
-        let out = render_score(&score, 60.0, SR, 0.2);
+        let out = render_score(&score, &silent().meter().transport(60.0, 0.2), SR);
         let lead = (0.2 * SR as f64) as usize;
         assert!(out[..lead].iter().all(|s| *s == 0.0));
         assert_eq!(&out[lead..][..click(true, SR).len()], &click(true, SR)[..]);

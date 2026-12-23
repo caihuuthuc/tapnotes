@@ -3,12 +3,15 @@
 use leptos::prelude::*;
 use leptos::task::spawn_local;
 use tapnotes_core::lesson::Hand;
+use tapnotes_core::practice::tempo_label;
+use tapnotes_core::view::{BEAT_HEIGHT, BEAT_WIDTH, beat_note};
 use wasm_bindgen_futures::JsFuture;
 use web_sys::HtmlInputElement;
 
 use crate::app::{Page, State};
 use crate::audio;
 use crate::library;
+use crate::notes::element;
 use crate::timing::{Source, choose_latency};
 
 const SAVE_FAILED: &str = "Không lưu được bài trên máy này";
@@ -147,9 +150,17 @@ pub fn Drawer(state: State, on_calibrate: Callback<()>) -> impl IntoView {
                 <button class="step" on:click=move |_| { page.set(Page::Home); drawer_open.set(false); }>"‹ Trang chủ"</button>
             </div>
             <div class="row">
-                <span class="label">"BPM"</span>
+                <span class="label">
+                    "BPM"
+                    <span class="beat" aria-hidden="true">
+                        <svg viewBox=format!("0 0 {BEAT_WIDTH} {BEAT_HEIGHT}")>
+                            {move || beat_note(lesson.with(|l| l.meter())).iter().map(element).collect_view()}
+                        </svg>
+                        "="
+                    </span>
+                </span>
                 <button class="step" aria-label="Giảm nhịp độ" on:click=move |_| step(false)>"−"</button>
-                <input class="value" inputmode="numeric" aria-label="Nhịp độ"
+                <input class="value" inputmode="numeric" aria-label=move || tempo_label(lesson.with(|l| l.meter()))
                     prop:value=move || bpm.get().to_string() on:change=typed />
                 <button class="step" aria-label="Tăng nhịp độ" on:click=move |_| step(true)>"+"</button>
             </div>

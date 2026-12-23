@@ -10,9 +10,11 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawingPadding
+import androidx.compose.foundation.layout.wrapContentHeight
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.rememberScrollState
@@ -30,6 +32,7 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
@@ -76,10 +79,36 @@ fun MenuButton(onClick: () -> Unit) {
     }
 }
 
+/** The time signature, right of the menu button. It takes no touches: a tap on it is a tap on the zone. */
 @Composable
-fun CountOverlay(count: Int, last: String?) {
+fun MeterSign(state: AppState) {
+    val meta = remember(state.lesson) { state.shelf.meta(state.lesson) }
+    // One text of two lines: a line on its own is never drawn lower than the font's height.
+    Text(
+        "${meta.beats}\n${meta.unit}",
+        Modifier
+            .safeDrawingPadding()
+            .padding(start = 68.dp, top = 8.dp)
+            .height(48.dp)
+            .wrapContentHeight(unbounded = true)
+            .clearAndSetSemantics { contentDescription = "Nhịp ${meta.beats}/${meta.unit}" },
+        fontSize = 25.sp,
+        lineHeight = 23.sp,
+        fontWeight = FontWeight.Bold,
+        color = Ink.text,
+    )
+}
+
+/** `strong` is false for the numbers between the beats of 6/8. */
+@Composable
+fun CountOverlay(count: Int, strong: Boolean, last: String?) {
     Box(Modifier.fillMaxSize().background(veil), contentAlignment = Alignment.Center) {
-        Text("$count", fontSize = 160.sp, fontWeight = FontWeight.Black, color = Ink.text)
+        Text(
+            "$count",
+            fontSize = 160.sp,
+            fontWeight = if (strong) FontWeight.Black else FontWeight.Normal,
+            color = if (strong) Ink.text else Ink.muted,
+        )
         last?.let {
             Text(
                 "Lần trước: $it",

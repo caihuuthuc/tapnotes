@@ -103,6 +103,20 @@ fn long() -> Vec<Lesson> {
             ("1 2 3 | 1 3 | 1 2 3 | 1 | 1 2 & 3 | 1 3 | 1 2 3 | 1", "CDE GE FED E CDEF GE FED C"),
         ),
         counted(
+            "Nhịp 6/8, 4 ô",
+            6,
+            60,
+            ("1 4 | 1 4 | 1 4 | 1 4", "CG GC GG CC"),
+            ("1 2 3 4 5 6 | 1 4 5 6 | 1 2 3 4 | 1", "CDEGFE DGFE DEFD C"),
+        ),
+        counted(
+            "Nhịp 6/8, đen và móc đơn, 4 ô",
+            6,
+            60,
+            ("1 4 | 1 4 | 1 4 | 1 4", "CC GG GG CC"),
+            ("1 3 4 6 | 1 3 4 | 1 2 3 4 6 | 1", "CEGE FED DEFGD C"),
+        ),
+        counted(
             "Lặng đen và lặng móc đơn, 4 ô",
             4,
             70,
@@ -288,7 +302,7 @@ mod tests {
     #[test]
     fn builtins_are_valid_and_named_apart() {
         let all = all();
-        assert_eq!(all.len(), 26);
+        assert_eq!(all.len(), 28);
         let names: std::collections::HashSet<_> = all.iter().map(|l| &l.name).collect();
         assert_eq!(names.len(), all.len());
         for l in &all {

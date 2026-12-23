@@ -104,6 +104,10 @@ New-Item -ItemType Junction -Path .claude\worktrees\applog-crate -Target ..\appl
 
 Junction trỏ vào mã nguồn thật: đừng xoá đệ quy `.claude\worktrees` hay chạy `git clean -X` khi nó còn đó. Gỡ riêng junction bằng `cmd /c rmdir .claude\worktrees\applog-crate`.
 
+## Nhịp và tốc độ
+
+Bài viết ở nhịp 2/4, 3/4, 4/4 hoặc 6/8. BPM đếm số phách mỗi phút: nốt đen, còn ở 6/8 là nốt đen chấm, nên 60 BPM ở 6/8 là hai giây mỗi ô. Nhịp 6/8 đếm sáu móc đơn, click cả sáu và nhấn ở 1 và 4, đếm vào từ 6 về 1; nhịp này không dùng chùm ba. File `.tapnotes` của bài 6/8 cần bản app có nhịp 6/8.
+
 ## Dữ liệu của app
 
 Tất cả nằm trong `%APPDATA%\TapNotes`:

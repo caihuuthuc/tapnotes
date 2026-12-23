@@ -1,7 +1,6 @@
 //! What to play and when: a score of clicks and notes.
 
-use crate::clock::TICKS_PER_QUARTER;
-use crate::lesson::{Hand, Lesson};
+use crate::lesson::{Hand, Lesson, Meter};
 use crate::timeline::onsets;
 
 #[derive(Clone, Copy, Debug, PartialEq)]
@@ -23,21 +22,21 @@ pub struct Score {
     pub length_ticks: u32,
 }
 
-fn clicks(beats_per_bar: u32, bars: u32) -> Vec<Event> {
-    (0..beats_per_bar * bars)
-        .map(|b| Event {
-            tick: b * TICKS_PER_QUARTER,
-            kind: EventKind::Click { accent: b % beats_per_bar == 0 },
-        })
+fn clicks(meter: Meter, bars: u32) -> Vec<Event> {
+    // Both beats of 6/8 are accented, else only the first of the bar.
+    let accents = if meter.is_six_eight() { meter.beat_ticks() } else { meter.bar_ticks() };
+    (0..meter.bar_ticks() * bars)
+        .step_by(meter.count_ticks() as usize)
+        .map(|tick| Event { tick, kind: EventKind::Click { accent: tick % accents == 0 } })
         .collect()
 }
 
 impl Score {
-    /// The notes of both hands, played once, with a click on every beat when `metronome`.
+    /// The notes of both hands, played once, with a click on every whole count when `metronome`.
     pub fn from_lesson(lesson: &Lesson, metronome: bool) -> Score {
         let mut events = Vec::new();
         if metronome {
-            events = clicks(lesson.beats as u32, lesson.bars as u32);
+            events = clicks(lesson.meter(), lesson.bars as u32);
         }
         for hand in [Hand::Left, Hand::Right] {
             for (tick, pitch, ticks) in onsets(lesson.hand(hand)) {

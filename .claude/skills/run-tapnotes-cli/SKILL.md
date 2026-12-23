@@ -52,6 +52,7 @@ $env:APPDATA = "$env:TEMP\tapnotes-try"
 ## Gotchas
 
 - `--beats` không nằm trong file. Quên cờ thì nhịp là 4/4.
+- `--beats 6` là nhịp 6/8: số đếm `1`..`6` là móc đơn, `&` là móc kép ở giữa, không có `e`, `a`, `la`, `li`. `--tempo` ở 6/8 đếm nốt đen chấm.
 - Ở 4/4, `1 2 &` bị lỗi: `&` kéo dài 30 tick. Viết `1 2 & 3`.
 - Nốt rơi vào giữa phách mà phách đó không có nốt đầu: viết `2&`, không viết `&`.
 - Sai thì thoát mã 1, lỗi ở `stderr`, có số dòng và số ô.

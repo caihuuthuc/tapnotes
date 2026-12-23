@@ -124,7 +124,7 @@ struct Runner {
     /// Set while the calibration clicks play, and afterwards until it is dismissed.
     calibration: RwSignal<Option<CalibrationDialog>>,
     running: RwSignal<bool>,
-    /// 3, 2, 1 while counting in.
+    /// 3, 2, 1 while counting in, from 6 in 6/8.
     count: RwSignal<Option<u32>>,
     /// Ticks from the start of the lesson of what is being heard.
     tick: RwSignal<Option<f64>>,
@@ -392,9 +392,18 @@ pub fn App() -> impl IntoView {
             <button class="run" class:running=move || run.running.get() on:click=toggle>
                 {move || if run.running.get() { "■ Dừng" } else { "▶ Chạy" }}
             </button>
+            {move || {
+                let meter = state.lesson.with(|l| l.meter());
+                view! {
+                    <div class="meter" role="img" aria-label=format!("Nhịp {meter}")>
+                        <span>{meter.0}</span>
+                        <span>{meter.unit()}</span>
+                    </div>
+                }
+            }}
         </header>
         {move || run.count.get().map(|n| view! { 
-            <div class="count">
+            <div class="count" class:weak=!state.lesson.with(|l| l.meter().strong_count(n))>
                 {n}
                 {move || run.last.get().and_then(|r| r.verdict).map(|v| view! { <p>"Lần trước: " {v}</p> })}
             </div>

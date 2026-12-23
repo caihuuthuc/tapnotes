@@ -1,7 +1,7 @@
 //! What both apps draw: the notes of a hand one by one, and which of them share a beam.
 
 use crate::clock::TICKS_PER_QUARTER;
-use crate::lesson::{Duration, Element, Hand, Item, Pitch, Step};
+use crate::lesson::{Duration, Element, Hand, Item, Meter, Pitch, Step};
 
 /// Diatonic position of the bottom line: E4 for the treble staff, G2 for the bass staff.
 pub fn bottom_line(hand: Hand) -> i32 {
@@ -81,7 +81,8 @@ pub fn elements(items: &[Item]) -> Vec<El> {
 
 /// Element indices joined by a beam: notes shorter than a quarter, next to each other in the
 /// same beat, two or more; and every triplet.
-pub fn beam_groups(items: &[Item]) -> Vec<Vec<usize>> {
+pub fn beam_groups(items: &[Item], meter: Meter) -> Vec<Vec<usize>> {
+    let beat = meter.beat_ticks();
     let els = elements(items);
     let mut groups = Vec::new();
     let mut run: Vec<usize> = Vec::new();
@@ -95,7 +96,7 @@ pub fn beam_groups(items: &[Item]) -> Vec<Vec<usize>> {
         let beamable = el.dur.is_some() && el.pitch.is_some() && el.ticks < TICKS_PER_QUARTER;
         let same_beat = run
             .last()
-            .is_some_and(|&j| els[j].tick / TICKS_PER_QUARTER == el.tick / TICKS_PER_QUARTER);
+            .is_some_and(|&j| els[j].tick / beat == el.tick / beat);
         if !(beamable && same_beat) {
             flush(&mut run, &mut groups);
         }
@@ -145,6 +146,6 @@ mod tests {
             note(Quarter, Step::C, 4, 0),
             Item::Triplet([Element::Rest; 3]),
         ];
-        assert_eq!(beam_groups(&items), vec![vec![0, 1], vec![6, 7, 8]]);
+        assert_eq!(beam_groups(&items, Meter(4)), vec![vec![0, 1], vec![6, 7, 8]]);
     }
 }
