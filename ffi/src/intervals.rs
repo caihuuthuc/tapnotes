@@ -12,7 +12,7 @@ use tapnotes_core::view::Drawing;
 use crate::reading::{Level, Pass};
 
 /// The pairs of a page sound for 2.1 s; the rest is for the delay of the device.
-pub(crate) const GUIDE_MS: u32 = 2600;
+const GUIDE_MS: u32 = 2600;
 
 /// The piano with the two notes marked.
 #[derive(uniffi::Record)]

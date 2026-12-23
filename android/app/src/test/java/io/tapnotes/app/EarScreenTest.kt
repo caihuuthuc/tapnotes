@@ -7,6 +7,11 @@ import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import java.time.Duration
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.lifecycle.Lifecycle.State
+import androidx.lifecycle.LifecycleOwner
+import androidx.lifecycle.LifecycleRegistry
+import androidx.lifecycle.compose.LocalLifecycleOwner
 import org.junit.Assert.assertEquals
 import org.junit.Rule
 import org.junit.Test
@@ -40,7 +45,14 @@ private class SilentTrainer : EarTrainer(null, 0.0) {
     override fun playGuide() = sound("guide")
     override fun lost() = broken
 
+    var stops = 0
+    override fun stop() {
+        stops++
+        super.stop()
+    }
+
     override fun answer(choice: UInt, ms: Double): Boolean {
+        if (broken) return false
         answeredAfter += ms
         return super.answer(choice, ms)
     }
@@ -53,6 +65,9 @@ class EarScreenTest {
 
     private val state = AppState(RuntimeEnvironment.getApplication())
     private val trainer = SilentTrainer()
+    private val app = object : LifecycleOwner {
+        override val lifecycle = LifecycleRegistry.createUnsafe(this).apply { currentState = State.RESUMED }
+    }
 
     /** Lets time pass, for the timers and for the clock that times answers. */
     private fun pass(ms: Long) {
@@ -71,7 +86,9 @@ class EarScreenTest {
 
     /** Opens "Quãng 3" for the first time, which shows its page, and goes on to the question. */
     private fun open() {
-        rule.setContent { EarScreen(state, trainer) {} }
+        rule.setContent {
+            CompositionLocalProvider(LocalLifecycleOwner provides app) { EarScreen(state, trainer) {} }
+        }
         press("Quãng 3")
         press("Bắt đầu")
     }
@@ -176,5 +193,46 @@ class EarScreenTest {
         press("‹ Các cấp")
         pass(5_000)
         assertEquals(2, trainer.played.size)
+    }
+
+    @Test
+    fun aComparisonThatCannotBeHeardIsToldAndTheAnswerStays() {
+        open()
+        trainer.device = false
+        press(names[1 - right])
+        shows(SILENT)
+        press("Thử lại")
+        shows("Chưa đúng, đây là ${names[right]}. Bấm ${names[right]} để tiếp")
+    }
+
+    @Test
+    fun theEndOfASoundDoesNotStopTheNextOne() {
+        open()
+        pass(PLAY_MS + 300)
+        press("Nghe lại")
+        val before = trainer.stops
+        pass(1_000)
+        assertEquals("the end of the first sound", before, trainer.stops)
+        pass(1_000)
+        assertEquals("its own end", before + 1, trainer.stops)
+    }
+
+    @Test
+    fun nothingPlaysOrCountsOutOfTheApp() {
+        open()
+        pass(PLAY_MS + 1_000)
+        rule.runOnIdle { app.lifecycle.currentState = State.CREATED }
+        pass(60_000)
+        assertEquals(1, trainer.played.size)
+        rule.runOnIdle { app.lifecycle.currentState = State.RESUMED }
+        pass(PLAY_MS + 1_000)
+        press(names[right])
+        assertEquals(2_000.0, trainer.answeredAfter.single(), 200.0)
+        rule.runOnIdle { app.lifecycle.currentState = State.CREATED }
+        pass(5_000)
+        assertEquals("the next question waits", 2, trainer.played.size)
+        rule.runOnIdle { app.lifecycle.currentState = State.RESUMED }
+        rule.waitForIdle()
+        assertEquals(3, trainer.played.size)
     }
 }

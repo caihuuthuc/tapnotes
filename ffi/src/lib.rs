@@ -18,7 +18,7 @@ mod intervals;
 mod reading;
 mod session;
 
-pub use ear::{EarCard, EarTrainer, Heard};
+pub use ear::{AnswerStaff, EarCard, EarTrainer};
 pub use intervals::{Guide, IntervalCard, IntervalTrainer, Keyboard};
 pub use reading::{Card, Level, Pass, Reader};
 pub use session::{Column, Frame, Report, Session};

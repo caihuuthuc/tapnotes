@@ -9,21 +9,21 @@ use tapnotes_core::level::GOAL;
 use tapnotes_core::render::{render_notes, render_pairs};
 use tapnotes_core::view::Drawing;
 
-use crate::intervals::{GUIDE_MS, Guide};
+use crate::intervals::Guide;
 use crate::reading::{Level, Pass};
 
 /// One of the staves after an answer.
 #[derive(uniffi::Record)]
-pub struct Heard {
+pub struct AnswerStaff {
     pub staff: Drawing,
     pub label: String,
     /// What was asked, not what was chosen wrongly.
     pub right: bool,
 }
 
-impl From<ear::Heard> for Heard {
-    fn from(h: ear::Heard) -> Heard {
-        Heard { staff: h.staff, label: h.label, right: h.right }
+impl From<ear::AnswerStaff> for AnswerStaff {
+    fn from(h: ear::AnswerStaff) -> AnswerStaff {
+        AnswerStaff { staff: h.staff, label: h.label, right: h.right }
     }
 }
 
@@ -31,7 +31,7 @@ impl From<ear::Heard> for Heard {
 #[derive(uniffi::Record)]
 pub struct EarCard {
     /// Empty while the question is open.
-    pub staves: Vec<Heard>,
+    pub staves: Vec<AnswerStaff>,
     pub message: String,
     pub level: u32,
     pub title: String,
@@ -81,7 +81,7 @@ impl EarTrainer {
     pub fn card(&self) -> EarCard {
         let x = self.ear.lock().unwrap();
         EarCard {
-            staves: x.staves().into_iter().map(Heard::from).collect(),
+            staves: x.staves().into_iter().map(AnswerStaff::from).collect(),
             message: x.message(),
             level: x.level() as u32,
             title: x.title(),
@@ -103,7 +103,7 @@ impl EarTrainer {
     /// Plays the pairs on that page.
     pub fn play_guide(&self) -> Option<u32> {
         let pairs = self.ear.lock().unwrap().guide().sound;
-        self.sound(|sample_rate| render_pairs(&pairs, sample_rate)).map(|_| GUIDE_MS)
+        self.sound(|sample_rate| render_pairs(&pairs, sample_rate))
     }
 
     /// Plays the question.
@@ -153,11 +153,11 @@ impl EarTrainer {
         self.ear.lock().unwrap().start(level as usize, random)
     }
 
-    /// Takes the answer `ms` after the first playing ended, negative before that. `false` when it
-    /// was already right: nothing changed.
+    /// Takes the answer `ms` after the first playing ended, negative before that. `false` when
+    /// nothing changed: it was already right, or the question broke off before it was heard.
     pub fn answer(&self, choice: u32, ms: f64) -> bool {
         let mut x = self.ear.lock().unwrap();
-        if x.is_right() {
+        if x.is_right() || (x.solution().is_none() && self.lost()) {
             return false;
         }
         x.answer(choice, ms);

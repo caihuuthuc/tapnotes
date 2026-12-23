@@ -35,7 +35,7 @@ const FARTHEST: i32 = 7;
 
 /// The notes are from A3 to C6, as `Pitch::diatonic` and `Pitch::midi`.
 const NOTES: std::ops::RangeInclusive<i32> = 26..=42;
-const HEARD: std::ops::RangeInclusive<i32> = 57..=84;
+const MIDI: std::ops::RangeInclusive<i32> = 57..=84;
 
 /// The intervals a level offers, in semitones.
 fn intervals(level: usize) -> &'static [i32] {
@@ -82,7 +82,7 @@ struct Question {
 }
 
 impl Question {
-    /// The second note as it is written, if it can be without a rare sign and lies in `HEARD`.
+    /// The second note as it is written, if it can be without a rare sign and lies in `MIDI`.
     fn second(&self) -> Option<Note> {
         let turn = if self.way == Way::Falling { -1 } else { 1 };
         let midi = Pitch::from_diatonic(self.first, 0).midi() + turn * self.semitones;
@@ -92,7 +92,7 @@ impl Question {
             let plain = sign.abs() <= 1 && !rare(d.rem_euclid(7) as usize, sign as i8);
             plain.then_some((d, sign as i8))
         };
-        INTERVALS.iter().filter(|i| i.1 == self.semitones).find_map(written).filter(|_| HEARD.contains(&midi))
+        INTERVALS.iter().filter(|i| i.1 == self.semitones).find_map(written).filter(|_| MIDI.contains(&midi))
     }
 
     fn notes(&self) -> [Note; 2] {
@@ -176,7 +176,7 @@ fn guide(level: usize) -> Guide {
         2 => (
             [([(C, 0), (E, 0)], "3 trưởng"), ([(C, 0), (E, -1)], "3 thứ")],
             "Quãng 3 trưởng nghe tươi sáng, 3 thứ nghe trầm buồn hơn. \
-             3 thứ hẹp hơn nửa cung.",
+             3 thứ hẹp hơn 3 trưởng nửa cung.",
         ),
         3 => (
             [([(C, 0), (C + 1, 0)], "2 trưởng"), ([(C, 0), (C + 1, -1)], "2 thứ")],
@@ -216,7 +216,7 @@ pub fn picture() -> Drawing {
 }
 
 /// One of the staves after an answer.
-pub struct Heard {
+pub struct AnswerStaff {
     pub staff: Drawing,
     /// "✓ Đúng là: 5 đúng".
     pub label: String,
@@ -354,16 +354,16 @@ impl Ear {
     }
 
     /// The notes, the wrong answer first. Nothing before an answer: it would give the interval away.
-    pub fn staves(&self) -> Vec<Heard> {
+    pub fn staves(&self) -> Vec<AnswerStaff> {
         let Some(solution) = self.solution() else { return Vec::new() };
         let names = names(self.level());
         let staff = |q: Question| draw(Hand::Right, &[(q.notes(), "")]);
-        let wrong = self.chosen.zip(self.mistaken()).map(|(choice, q)| Heard {
+        let wrong = self.chosen.zip(self.mistaken()).map(|(choice, q)| AnswerStaff {
             staff: staff(q),
             label: format!("✗ Bạn chọn: {}", names[choice]),
             right: false,
         });
-        let right = Heard {
+        let right = AnswerStaff {
             staff: staff(self.exercise.question()),
             label: format!("✓ Đúng là: {}", names[solution as usize]),
             right: true,

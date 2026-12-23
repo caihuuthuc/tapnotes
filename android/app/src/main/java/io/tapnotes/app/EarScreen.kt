@@ -33,6 +33,7 @@ import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -47,10 +48,13 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.lifecycle.compose.LifecycleStartEffect
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.launch
+import uniffi.tapnotes_ffi.AnswerStaff
 import uniffi.tapnotes_ffi.EarCard
 import uniffi.tapnotes_ffi.EarTrainer
-import uniffi.tapnotes_ffi.Heard
 import uniffi.tapnotes_ffi.earPicture
 
 /** `Guide` is the page that explains the level. */
@@ -69,50 +73,67 @@ fun EarScreen(
     DisposableEffect(Unit) { onDispose { trainer.stop(); trainer.close() } }
     var shown by remember { mutableStateOf(Ear.Levels) }
     var card by remember { mutableStateOf(trainer.card()) }
-    // When the first playing of the question ends: the clock starts then.
-    var heardAt by remember { mutableLongStateOf(0L) }
-    // How long the clock had run when something covered the question.
+    // When the first playing of the question ends: the clock starts then. `null` while it stands still.
+    var clockFrom by remember { mutableStateOf<Long?>(null) }
+    // How long the clock had run when it was stopped.
     var spent by remember { mutableLongStateOf(0L) }
     var answers by remember { mutableIntStateOf(0) }
     var saved by remember { mutableStateOf(true) }
-    // The question cannot be heard.
+    // The last sound could not be played.
     var silent by remember { mutableStateOf(false) }
-    // The last sound started, and how long it takes. Another one takes its place.
-    var sound by remember { mutableStateOf(0 to 0u) }
     var playing by remember { mutableStateOf(false) }
+    // The app is not on screen.
+    var away by remember { mutableStateOf(false) }
+    // Ends the last sound started.
+    var ending by remember { mutableStateOf<Job?>(null) }
+    val scope = rememberCoroutineScope()
     fun keep() {
         saved = state.saveEar(trainer.stored())
         card = trainer.card()
     }
     fun stop() {
+        ending?.cancel()
         trainer.stop()
         playing = false
     }
     fun pause() {
-        if (!silent) spent = maxOf(0, SystemClock.uptimeMillis() - heardAt)
-    }
-    fun heard(ms: UInt?) {
-        playing = ms != null
-        if (ms != null) sound = sound.first + 1 to ms
+        clockFrom?.let { spent = maxOf(0, SystemClock.uptimeMillis() - it) }
+        clockFrom = null
     }
     fun mute() {
         pause()
         stop()
         silent = true
     }
+    /** Plays in place of the sound before, whose end must not stop this one. */
+    fun sound(play: () -> UInt?): UInt? {
+        ending?.cancel()
+        val ms = play()
+        if (ms == null) {
+            mute()
+            return null
+        }
+        playing = true
+        ending = scope.launch {
+            delay(ms.toLong())
+            playing = false
+            if (trainer.lost()) mute()
+            delay(TAIL_MS)
+            trainer.stop()
+        }
+        return ms
+    }
     /** Shows the question and plays it, unless it is answered already. */
     fun ask() {
         stop()
+        silent = false
         shown = Ear.Question
         if (card.solution != null || card.pass != null) return
-        val ms = trainer.play()
-        heard(ms)
-        silent = ms == null
-        if (ms != null) heardAt = SystemClock.uptimeMillis() + ms.toLong() - spent
+        val ms = sound(trainer::play) ?: return
+        clockFrom = SystemClock.uptimeMillis() + ms.toLong() - spent
     }
     fun again() {
-        val ms = trainer.play()
-        if (ms == null) mute() else heard(ms)
+        if (trainer.lost()) mute() else sound(trainer::play)
     }
     fun start(level: UInt) {
         val first = trainer.start(level, Math.random())
@@ -125,21 +146,21 @@ fun EarScreen(
         stop()
         shown = Ear.Levels
     }
-    fun answer(choice: UInt) {
-        val asked = card.solution == null
-        // The sound broke off: no points for what was not heard.
-        if (asked && trainer.lost()) return mute()
-        if (!trainer.answer(choice, (SystemClock.uptimeMillis() - heardAt).toDouble())) return
-        keep()
-        if (card.wrong != null) heard(trainer.playBoth())
-        answers++
+    fun toGuide() {
+        pause()
+        stop()
+        silent = false
+        shown = Ear.Guide
     }
-    LaunchedEffect(sound) {
-        delay(sound.second.toLong())
-        playing = false
-        if (shown == Ear.Question && card.solution == null && trainer.lost()) return@LaunchedEffect mute()
-        delay(TAIL_MS)
-        trainer.stop()
+    fun answer(choice: UInt) {
+        val ms = clockFrom?.let { SystemClock.uptimeMillis() - it } ?: 0
+        if (!trainer.answer(choice, ms.toDouble())) {
+            if (card.solution == null) mute()
+            return
+        }
+        keep()
+        if (card.wrong != null) sound(trainer::playBoth)
+        answers++
     }
     // After each answer: leave time to look, then go on if it was right.
     LaunchedEffect(answers) {
@@ -147,8 +168,19 @@ fun EarScreen(
         delay(card.showMs.toLong())
         if (trainer.next(Math.random())) {
             card = trainer.card()
+            clockFrom = null
             spent = 0
-            if (shown == Ear.Question) ask()
+            if (shown == Ear.Question && !away) ask()
+        }
+    }
+    // Out of the app nothing sounds and no time counts.
+    LifecycleStartEffect(Unit) {
+        away = false
+        if (shown == Ear.Question) ask()
+        onStopOrDispose {
+            away = true
+            pause()
+            stop()
         }
     }
     BackHandler(shown != Ear.Levels) { toLevels() }
@@ -164,27 +196,23 @@ fun EarScreen(
                     Heading("‹ Trang chủ", "Luyện tai", onHome)
                     Levels(trainer.levels(), trainer.current().toInt()) { start(it.toUInt()) }
                 }
-                shown == Ear.Guide -> {
+                shown == Ear.Guide && !silent -> {
                     Heading("‹ Các cấp", card.title, ::toLevels)
-                    GuidePage(remember(card.level) { trainer.guide() }, { heard(trainer.playGuide()) }, ::ask)
+                    GuidePage(remember(card.level) { trainer.guide() }, { sound(trainer::playGuide) }, ::ask)
                 }
-                pass != null -> Passed(
+                pass != null && !silent -> Passed(
                     pass,
                     onNext = { start(card.level + 1u) },
                     onAgain = { start(card.level) },
                     onLevels = ::toLevels,
                 )
                 else -> {
-                    LevelBar(card.title, card.points, card.goal, ::toLevels) {
-                        pause()
-                        stop()
-                        shown = Ear.Guide
-                    }
+                    LevelBar(card.title, card.points, card.goal, ::toLevels, ::toGuide)
                     if (silent) {
                         NoSound(::ask)
                     } else {
                         Question(card, playing, ::again, ::answer) { right ->
-                            heard(if (right) trainer.play() else trainer.playWrong())
+                            sound(if (right) trainer::play else trainer::playWrong)
                         }
                     }
                 }
@@ -245,8 +273,8 @@ private fun Listen(playing: Boolean, onClick: () -> Unit) {
 
 /** The notes of one answer. A tap plays them. */
 @Composable
-private fun Staff(heard: Heard, onClick: () -> Unit) {
-    val color = if (heard.right) Ink.good else Ink.error
+private fun Staff(answer: AnswerStaff, onClick: () -> Unit) {
+    val color = if (answer.right) Ink.good else Ink.error
     Surface(
         onClick,
         Modifier.width(240.dp).fillMaxHeight(),
@@ -255,8 +283,8 @@ private fun Staff(heard: Heard, onClick: () -> Unit) {
         border = BorderStroke(2.dp, color),
     ) {
         Column(Modifier.padding(6.dp), horizontalAlignment = Alignment.CenterHorizontally) {
-            Picture(heard.staff, Modifier.weight(1f).fillMaxWidth())
-            Text(heard.label, fontSize = 15.sp, fontWeight = FontWeight.SemiBold, color = color, maxLines = 1)
+            Picture(answer.staff, Modifier.weight(1f).fillMaxWidth())
+            Text(answer.label, fontSize = 15.sp, fontWeight = FontWeight.SemiBold, color = color, maxLines = 1)
         }
     }
 }
