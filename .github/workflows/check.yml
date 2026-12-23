@@ -13,7 +13,8 @@ jobs:
     runs-on: windows-latest
     timeout-minutes: 45
     steps:
-      - uses: actions/checkout@v4
+      # v4 cannot fetch from a SHA-256 repo such as this one
+      - uses: actions/checkout@v7
       # desktop/Cargo.toml reads this crate from beside the repo; checkout cannot write there
       - run: git clone --depth 1 https://github.com/caihuuthuc/applog-crate ../applog-crate
       - uses: Swatinem/rust-cache@v2
