@@ -49,9 +49,7 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.LifecycleStartEffect
-import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
-import kotlinx.coroutines.launch
 import uniffi.tapnotes_ffi.AnswerStaff
 import uniffi.tapnotes_ffi.EarCard
 import uniffi.tapnotes_ffi.EarTrainer
@@ -59,9 +57,6 @@ import uniffi.tapnotes_ffi.earPicture
 
 /** `Guide` is the page that explains the level. */
 private enum class Ear { Levels, Guide, Question }
-
-/** What the device may still have to play when the sound should be over. */
-private const val TAIL_MS = 500L
 
 /** Training the ear: pick a level, then name the interval of two notes that are only heard. */
 @Composable
@@ -81,20 +76,13 @@ fun EarScreen(
     var saved by remember { mutableStateOf(true) }
     // The last sound could not be played.
     var silent by remember { mutableStateOf(false) }
-    var playing by remember { mutableStateOf(false) }
     // The app is not on screen.
     var away by remember { mutableStateOf(false) }
-    // Ends the last sound started.
-    var ending by remember { mutableStateOf<Job?>(null) }
     val scope = rememberCoroutineScope()
+    val sounds = remember { Sounds(scope, trainer::stop) }
     fun keep() {
         saved = state.saveEar(trainer.stored())
         card = trainer.card()
-    }
-    fun stop() {
-        ending?.cancel()
-        trainer.stop()
-        playing = false
     }
     fun pause() {
         clockFrom?.let { spent = maxOf(0, SystemClock.uptimeMillis() - it) }
@@ -102,30 +90,17 @@ fun EarScreen(
     }
     fun mute() {
         pause()
-        stop()
+        sounds.stop()
         silent = true
     }
-    /** Plays in place of the sound before, whose end must not stop this one. */
-    fun sound(play: () -> UInt?): UInt? {
-        ending?.cancel()
-        val ms = play()
-        if (ms == null) {
-            mute()
-            return null
-        }
-        playing = true
-        ending = scope.launch {
-            delay(ms.toLong())
-            playing = false
-            if (trainer.lost()) mute()
-            delay(TAIL_MS)
-            trainer.stop()
-        }
+    fun sound(start: () -> UInt?): UInt? {
+        val ms = sounds.play(start) { if (trainer.lost()) mute() }
+        if (ms == null) mute()
         return ms
     }
     /** Shows the question and plays it, unless it is answered already. */
     fun ask() {
-        stop()
+        sounds.stop()
         silent = false
         shown = Ear.Question
         if (card.solution != null || card.pass != null) return
@@ -143,12 +118,12 @@ fun EarScreen(
         if (first) shown = Ear.Guide else ask()
     }
     fun toLevels() {
-        stop()
+        sounds.stop()
         shown = Ear.Levels
     }
     fun toGuide() {
         pause()
-        stop()
+        sounds.stop()
         silent = false
         shown = Ear.Guide
     }
@@ -180,7 +155,7 @@ fun EarScreen(
         onStopOrDispose {
             away = true
             pause()
-            stop()
+            sounds.stop()
         }
     }
     BackHandler(shown != Ear.Levels) { toLevels() }
@@ -211,7 +186,7 @@ fun EarScreen(
                     if (silent) {
                         NoSound(::ask)
                     } else {
-                        Question(card, playing, ::again, ::answer) { right ->
+                        Question(card, sounds.playing, ::again, ::answer) { right ->
                             sound(if (right) trainer::play else trainer::playWrong)
                         }
                     }

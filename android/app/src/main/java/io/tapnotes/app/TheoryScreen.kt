@@ -34,6 +34,7 @@ import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -74,12 +75,14 @@ fun TheoryScreen(
     var spent by remember { mutableLongStateOf(0L) }
     var answers by remember { mutableIntStateOf(0) }
     var saved by remember { mutableStateOf(true) }
+    val scope = rememberCoroutineScope()
+    val sounds = remember { Sounds(scope, trainer::stop) }
     fun keep() {
         saved = state.saveIntervals(trainer.stored())
         card = trainer.card()
     }
     fun ask() {
-        trainer.stop()
+        sounds.stop()
         askedAt = SystemClock.uptimeMillis() - spent
         shown = Theory.Question
     }
@@ -90,14 +93,8 @@ fun TheoryScreen(
         if (first) shown = Theory.Guide else ask()
     }
     fun toLevels() {
-        trainer.stop()
+        sounds.stop()
         shown = Theory.Levels
-    }
-    // The last sound started, and how long it takes. Another one takes its place.
-    var sound by remember { mutableStateOf(0 to 0u) }
-    LaunchedEffect(sound) {
-        delay(sound.second.toLong())
-        trainer.stop()
     }
     // After each answer: let the notes sound, then go on if it was right.
     LaunchedEffect(answers) {
@@ -137,7 +134,7 @@ fun TheoryScreen(
                 }
                 shown == Theory.Guide -> {
                     Heading("‹ Các cấp", card.title, ::toLevels)
-                    GuidePage(remember(card.level) { trainer.guide() }, { sound = sound.first + 1 to trainer.playGuide() }, ::ask)
+                    GuidePage(remember(card.level) { trainer.guide() }, { sounds.play(trainer::playGuide) }, ::ask)
                 }
                 pass != null -> Passed(
                     pass,
@@ -151,9 +148,11 @@ fun TheoryScreen(
                         shown = Theory.Guide
                     }
                     Question(card) { choice ->
-                        if (trainer.answer(choice, (SystemClock.uptimeMillis() - askedAt).toDouble())) {
+                        val ms = (SystemClock.uptimeMillis() - askedAt).toDouble()
+                        // It plays the notes, for as long as they are shown.
+                        val taken = sounds.play({ if (trainer.answer(choice, ms)) card.showMs else null })
+                        if (taken != null) {
                             keep()
-                            sound = sound.first + 1 to card.showMs
                             answers++
                         }
                     }

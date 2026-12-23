@@ -1,12 +1,10 @@
 package io.tapnotes.app
 
-import android.os.SystemClock
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
-import java.time.Duration
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.lifecycle.Lifecycle.State
 import androidx.lifecycle.LifecycleOwner
@@ -18,7 +16,6 @@ import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.RuntimeEnvironment
-import org.robolectric.shadows.ShadowSystemClock
 import uniffi.tapnotes_ffi.EarTrainer
 
 private const val ASKED = "Bạn nghe thấy quãng nào?"
@@ -69,17 +66,6 @@ class EarScreenTest {
         override val lifecycle = LifecycleRegistry.createUnsafe(this).apply { currentState = State.RESUMED }
     }
 
-    /** Lets time pass, for the timers and for the clock that times answers. */
-    private fun pass(ms: Long) {
-        val end = SystemClock.uptimeMillis() + ms
-        // In steps, as one timer here starts the next. Waiting moves the clock a little by itself.
-        repeat((ms / 100).toInt()) {
-            rule.mainClock.advanceTimeBy(100, ignoreFrameDuration = true)
-            rule.waitForIdle()
-        }
-        ShadowSystemClock.advanceBy(Duration.ofMillis(maxOf(0, end - SystemClock.uptimeMillis())))
-    }
-
     private fun press(text: String) = rule.onNodeWithText(text).performClick()
 
     private fun shows(text: String) = rule.onNodeWithText(text).assertIsDisplayed()
@@ -107,9 +93,9 @@ class EarScreenTest {
         open()
         assertEquals(listOf("question"), trainer.played)
         shows("Đang phát…")
-        pass(PLAY_MS + 300)
+        rule.pass(PLAY_MS + 300)
         press("Nghe lại")
-        pass(PLAY_MS + 300)
+        rule.pass(PLAY_MS + 300)
         press("Nghe lại")
         assertEquals(3, trainer.played.size)
         shows("0/20")
@@ -119,14 +105,14 @@ class EarScreenTest {
     @Test
     fun theClockStartsWhenTheFirstPlayingEnds() {
         open()
-        pass(PLAY_MS + 1_000)
+        rule.pass(PLAY_MS + 1_000)
         press("Nghe lại")
-        pass(1_000)
+        rule.pass(1_000)
         press(names[right])
         assertEquals(2_000.0, trainer.answeredAfter.single(), 200.0)
         shows("Đúng, ${names[right]}")
         assertEquals(trainer.stored(), AppState(RuntimeEnvironment.getApplication()).ear())
-        pass(1_500)
+        rule.pass(1_500)
         shows(ASKED)
         assertEquals(listOf("question", "question", "question"), trainer.played)
     }
@@ -139,9 +125,9 @@ class EarScreenTest {
         press("✗ Bạn chọn: ${names[1 - right]}")
         press("✓ Đúng là: ${names[right]}")
         assertEquals(listOf("question", "both", "wrong", "question"), trainer.played)
-        pass(10_000)
+        rule.pass(10_000)
         press("✓ ${names[right]}")
-        pass(1_500)
+        rule.pass(1_500)
         shows(ASKED)
     }
 
@@ -151,10 +137,10 @@ class EarScreenTest {
         open()
         shows(SILENT)
         rule.onNodeWithText(names[0]).assertDoesNotExist()
-        pass(60_000)
+        rule.pass(60_000)
         trainer.device = true
         press("Thử lại")
-        pass(PLAY_MS + 1_000)
+        rule.pass(PLAY_MS + 1_000)
         press(names[right])
         assertEquals(1_000.0, trainer.answeredAfter.single(), 200.0)
     }
@@ -171,12 +157,12 @@ class EarScreenTest {
     @Test
     fun thePageStopsTheClockAndTheQuestionPlaysAfterIt() {
         open()
-        pass(PLAY_MS + 3_000)
+        rule.pass(PLAY_MS + 3_000)
         rule.onNodeWithContentDescription("Xem lại giải thích").performClick()
-        pass(60_000)
+        rule.pass(60_000)
         press("Bắt đầu")
         assertEquals(listOf("question", "question"), trainer.played)
-        pass(PLAY_MS + 1_000)
+        rule.pass(PLAY_MS + 1_000)
         press(names[right])
         assertEquals(4_000.0, trainer.answeredAfter.single(), 200.0)
     }
@@ -186,12 +172,12 @@ class EarScreenTest {
         open()
         press(names[right])
         rule.onNodeWithContentDescription("Xem lại giải thích").performClick()
-        pass(5_000)
+        rule.pass(5_000)
         assertEquals(listOf("question"), trainer.played)
         press("Bắt đầu")
         assertEquals(listOf("question", "question"), trainer.played)
         press("‹ Các cấp")
-        pass(5_000)
+        rule.pass(5_000)
         assertEquals(2, trainer.played.size)
     }
 
@@ -208,28 +194,28 @@ class EarScreenTest {
     @Test
     fun theEndOfASoundDoesNotStopTheNextOne() {
         open()
-        pass(PLAY_MS + 300)
+        rule.pass(PLAY_MS + 300)
         press("Nghe lại")
         val before = trainer.stops
-        pass(1_000)
+        rule.pass(1_000)
         assertEquals("the end of the first sound", before, trainer.stops)
-        pass(1_000)
+        rule.pass(1_000)
         assertEquals("its own end", before + 1, trainer.stops)
     }
 
     @Test
     fun nothingPlaysOrCountsOutOfTheApp() {
         open()
-        pass(PLAY_MS + 1_000)
+        rule.pass(PLAY_MS + 1_000)
         rule.runOnIdle { app.lifecycle.currentState = State.CREATED }
-        pass(60_000)
+        rule.pass(60_000)
         assertEquals(1, trainer.played.size)
         rule.runOnIdle { app.lifecycle.currentState = State.RESUMED }
-        pass(PLAY_MS + 1_000)
+        rule.pass(PLAY_MS + 1_000)
         press(names[right])
         assertEquals(2_000.0, trainer.answeredAfter.single(), 200.0)
         rule.runOnIdle { app.lifecycle.currentState = State.CREATED }
-        pass(5_000)
+        rule.pass(5_000)
         assertEquals("the next question waits", 2, trainer.played.size)
         rule.runOnIdle { app.lifecycle.currentState = State.RESUMED }
         rule.waitForIdle()

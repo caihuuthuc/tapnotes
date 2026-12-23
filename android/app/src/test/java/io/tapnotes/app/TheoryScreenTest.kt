@@ -5,14 +5,12 @@ import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
-import java.time.Duration
 import org.junit.Assert.assertEquals
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.RuntimeEnvironment
-import org.robolectric.shadows.ShadowSystemClock
 import uniffi.tapnotes_ffi.IntervalTrainer
 
 private const val ASKED = "Quãng này là quãng gì?"
@@ -43,13 +41,6 @@ class TheoryScreenTest {
     private val state = AppState(RuntimeEnvironment.getApplication())
     private val trainer = Trainer()
     private val showMs = trainer.card().showMs.toLong()
-
-    /** Lets time pass, for the timers and for the clock that times answers. */
-    private fun pass(ms: Long) {
-        ShadowSystemClock.advanceBy(Duration.ofMillis(ms))
-        rule.mainClock.advanceTimeBy(ms)
-        rule.waitForIdle()
-    }
 
     private fun press(text: String) = rule.onNodeWithText(text).performClick()
 
@@ -85,9 +76,9 @@ class TheoryScreenTest {
         answer(2u)
         rule.onNodeWithText("1/20").assertIsDisplayed()
         assertEquals(trainer.stored(), AppState(RuntimeEnvironment.getApplication()).intervals())
-        pass(showMs - 100)
+        rule.pass(showMs - 100)
         rule.onNodeWithText(ASKED).assertDoesNotExist()
-        pass(200)
+        rule.pass(200)
         rule.onNodeWithText(ASKED).assertIsDisplayed()
     }
 
@@ -100,9 +91,9 @@ class TheoryScreenTest {
         press("Nghe thử")
         rule.waitForIdle()
         val before = trainer.stops
-        pass(showMs + 100)
+        rule.pass(showMs + 100)
         assertEquals(before, trainer.stops)
-        pass(60_000)
+        rule.pass(60_000)
         assertEquals("the device is closed after the sound", before + 1, trainer.stops)
     }
 
@@ -110,11 +101,11 @@ class TheoryScreenTest {
     fun readingThePageAgainDoesNotCountAsThinking() {
         toLevels()
         open("Quãng 2 và 3")
-        pass(3_000)
+        rule.pass(3_000)
         rule.onNodeWithContentDescription("Xem lại giải thích").performClick()
-        pass(60_000)
+        rule.pass(60_000)
         press("Bắt đầu")
-        pass(2_000)
+        rule.pass(2_000)
         answer(2u)
         assertEquals(5_000.0, trainer.answeredAfter.single(), 200.0)
     }
@@ -126,7 +117,7 @@ class TheoryScreenTest {
         answer(2u)
         press("‹ Các cấp")
         open("Quãng 6 và 7")
-        pass(5_000)
+        rule.pass(5_000)
         rule.onNodeWithText("0/20").assertIsDisplayed()
         answer(4u)
         assertEquals(5_000.0, trainer.answeredAfter.last(), 200.0)
