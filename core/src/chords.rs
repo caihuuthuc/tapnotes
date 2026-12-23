@@ -2,7 +2,7 @@
 //! on degrees I, IV and V are in a key. Seven levels.
 
 use crate::intervals::{Keyboard, Note};
-use crate::keys::{Guide, Key, SIGNATURES, Sound, letter};
+use crate::keys::{Guide, Key, SIGNATURES, Sound, letter, pitch};
 use crate::lesson::{Hand, Pitch};
 use crate::level::{self, Exercise, LevelRow, Limits, Pass};
 use crate::notation::{bottom_line, step_offset};
@@ -151,10 +151,6 @@ impl Chord {
     }
 }
 
-fn pitch((d, sign): Note) -> Pitch {
-    Pitch::from_diatonic(d, sign)
-}
-
 /// Chords on the staff under a key signature, each with a label under it. A note has a sign before
 /// it where the signature does not give it, as the raised third of V in a minor key.
 pub(crate) fn draw(hand: Hand, signature: i8, list: &[(Chord, &str)]) -> Drawing {
@@ -194,7 +190,8 @@ impl Question {
     }
 }
 
-/// Every chord of a level with its answer and the key it is in, wherever its root may be.
+/// Every chord of a level with its answer and the key it is in. `d` is where its root is, or the
+/// tonic of the key.
 fn questions(level: usize, d: i32) -> Vec<(Chord, Option<Key>, usize)> {
     let of = |kinds: &'static [Kind], signs: &'static [i8]| {
         let chords = kinds.iter().flat_map(move |&kind| signs.iter().filter_map(move |&sign| Chord::new((d, sign), kind)));
@@ -253,10 +250,10 @@ pub(crate) fn page(signature: i8, list: &[(Chord, &str)], text: &'static str, so
 }
 
 /// Each chord spread out, with a rest before the next.
-pub(crate) fn spread(list: &[(Chord, &str)]) -> Sound {
+pub(crate) fn spread(chords: impl IntoIterator<Item = Chord>) -> Sound {
     let mut place = 0;
     let mut notes = Vec::new();
-    for (chord, _) in list {
+    for chord in chords {
         notes.extend(chord.spread(place));
         place = notes.last().map_or(0, |n: &(u32, Pitch)| n.0 + 2);
     }
@@ -324,7 +321,7 @@ fn guide(level: usize) -> Guide {
         let at = |(i, (chord, _)): (u32, &(Chord, &str))| chord.pitches().into_iter().map(move |p| (i, p));
         Sound { notes: (0..).zip(&list).flat_map(at).collect(), secs: 2.0 * NOTE_SECS }
     } else {
-        spread(&list)
+        spread(list.iter().map(|c| c.0))
     };
     page(0, &list, text, sound)
 }
@@ -478,7 +475,7 @@ impl Chords {
 
     /// What to hear after an answer: the notes one by one, then together.
     pub fn sound(&self) -> Sound {
-        spread(&[(self.exercise.question().chord, "")])
+        spread([self.exercise.question().chord])
     }
 
     /// The staff with the chord on it.

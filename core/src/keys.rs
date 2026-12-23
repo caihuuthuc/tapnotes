@@ -143,7 +143,7 @@ impl Scale {
     }
 }
 
-fn pitch((d, alter): Note) -> Pitch {
+pub(crate) fn pitch((d, alter): Note) -> Pitch {
     Pitch::from_diatonic(d, alter)
 }
 
@@ -276,7 +276,7 @@ impl Sound {
 /// The page that explains a level.
 pub struct Guide {
     pub staff: Drawing,
-    /// A scale with the size of each step, or the first chord on the staff.
+    /// A scale with the size of each step, or the first example on the staff.
     pub keyboard: Keyboard,
     pub text: &'static str,
     pub sound: Sound,

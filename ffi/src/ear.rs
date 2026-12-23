@@ -141,7 +141,7 @@ impl EarTrainer {
         self.ear.lock().unwrap().current() as u32
     }
 
-    /// Where the learner is: "cấp 3/7".
+    /// Where the learner is: "cấp 3/10".
     pub fn place(&self) -> String {
         self.ear.lock().unwrap().place()
     }

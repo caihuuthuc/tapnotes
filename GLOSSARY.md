@@ -52,7 +52,7 @@ The place of a note or **Chord** in a **Scale**, written I to VII.
 _Avoid_: Using it for a **Level**
 
 **Chord** (hợp âm):
-Three or more notes sounding together, built in thirds on a root (nốt gốc). Three make a triad (hợp âm ba): major, minor, diminished or augmented (trưởng, thứ, giảm, tăng). The dominant seventh (bảy át) is a major triad with a minor seventh; a chord's name says only "bảy", as in Sol bảy (G7).
+Three or more notes sounding together, built in thirds on a root (nốt gốc). Three make a triad (hợp âm ba; "ba nốt" beside "bảy át"): major, minor, diminished or augmented (trưởng, thứ, giảm, tăng). The dominant seventh (bảy át) is a major triad with a minor seventh; a chord's name says only "bảy", as in Sol bảy (G7).
 
 **Inversion** (thể đảo):
 A **Chord** whose root is not its lowest note: first (đảo 1) with the third lowest, second (đảo 2) with the fifth lowest. With the root lowest it is in root position (thể gốc).

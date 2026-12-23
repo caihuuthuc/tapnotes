@@ -302,7 +302,7 @@ fn chord_guide(level: usize) -> Guide {
              Bảy át có thêm quãng 7 thứ, nghe dày hơn và muốn đi tiếp.",
         ),
     };
-    chords::page(0, &list, text, chords::spread(&list))
+    chords::page(0, &list, text, chords::spread(list.map(|c| c.0)))
 }
 
 /// A loudspeaker, for the section and for the button that plays.
@@ -357,7 +357,7 @@ impl Ear {
         self.exercise.current()
     }
 
-    /// Where the learner is: "cấp 3/7".
+    /// Where the learner is: "cấp 3/10".
     pub fn place(&self) -> String {
         self.exercise.place()
     }
@@ -434,6 +434,7 @@ impl Ear {
     pub fn message(&self) -> String {
         let (choice, direction) = (self.exercise.choice(), self.level() == DIRECTION);
         let name = names(self.level())[choice];
+        let chord = matches!(self.exercise.question(), Question::Chord(_));
         let said = match self.exercise.question() {
             Question::Chord(chord) => format!("đây là {}", chord.full_name()),
             _ if direction => DIRECTIONS[choice].1.into(),
@@ -441,9 +442,9 @@ impl Ear {
         };
         match (self.solution(), self.wrong()) {
             (None, _) if direction => "Nốt sau cao hơn, thấp hơn hay bằng nốt trước?".into(),
-            (None, _) if self.resounds() => "Bạn nghe thấy hợp âm nào?".into(),
+            (None, _) if chord => "Bạn nghe thấy hợp âm nào?".into(),
             (None, _) => "Bạn nghe thấy quãng nào?".into(),
-            (_, Some(_)) if direction || self.resounds() => format!("Chưa đúng, {said}. Bấm {name} để tiếp"),
+            (_, Some(_)) if direction || chord => format!("Chưa đúng, {said}. Bấm {name} để tiếp"),
             (_, Some(_)) => format!("Chưa đúng, đây là {said}. Bấm {name} để tiếp"),
             _ => format!("Đúng, {said}"),
         }
