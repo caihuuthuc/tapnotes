@@ -47,6 +47,6 @@ python .claude/skills/run-tapnotes-android/phone.py readme
 
 ## Gotchas
 
-- `… isn't responding` che màn hình khi máy đang bận build: chạy `phone.py tap Wait`. Chạy `check.ps1` sau khi thử app xong.
+- `phone.py up` ẩn các hộp thoại báo lỗi của Android, kể cả khi TapNotes bị crash. App biến mất khỏi màn hình thì xem `adb -e logcat -d -s AndroidRuntime:E`. Chạy `check.ps1` sau khi thử app xong.
 - Tiến độ nằm trong `shared_prefs/tapnotes.xml` của app. Xem bằng `adb -e shell run-as io.tapnotes.app cat shared_prefs/tapnotes.xml`.
 - Máy ảo không cho biết độ trễ và âm thanh thật. Hai thứ đó cần điện thoại thật.

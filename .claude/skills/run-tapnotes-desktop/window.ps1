@@ -4,7 +4,8 @@
 #   window.ps1 tap "text" "text"       press in order, then show
 #   window.ps1 shot out.png            picture of the window alone
 #   window.ps1 down                    app closed
-param([Parameter(Mandatory)][ValidateSet('up', 'show', 'tap', 'shot', 'down')][string]$Command,
+#   window.ps1 readme                  the desktop picture of README.md taken again, from empty data
+param([Parameter(Mandatory)][ValidateSet('up', 'show', 'tap', 'shot', 'down', 'readme')][string]$Command,
     [Parameter(ValueFromRemainingArguments)][string[]]$Rest)
 
 $ErrorActionPreference = 'Stop'
@@ -70,42 +71,62 @@ function Get-Items {
     throw 'cannot read the window'
 }
 
+function Open-App([string]$Data) {
+    if (Get-App) { throw 'Already open: run window.ps1 down first' }
+    Push-Location $root
+    try { cargo build -q -p tapnotes-desktop } finally { Pop-Location }
+    if ($LASTEXITCODE -ne 0) { throw 'build failed' }
+    New-Item -ItemType Directory -Force $test, $Data | Out-Null
+    $env:APPDATA = $Data
+    (Start-Process $exe -PassThru).Id | Set-Content $pidFile
+}
+
+function Close-App {
+    $app = Get-App
+    if ($app) { Stop-Process $app; $app.WaitForExit() }
+    Remove-Item $pidFile -ErrorAction SilentlyContinue
+}
+
+function Invoke-Button([string]$Text) {
+    $items = Get-Items
+    $hit = @($items | Where-Object { $_.Current.Name -eq $Text }) + @($items | Where-Object { $_.Current.Name.Contains($Text) }) |
+        Where-Object { $_.GetSupportedPatterns() -contains [Windows.Automation.InvokePattern]::Pattern } | Select-Object -First 1
+    if (-not $hit) { Write-Host "No button '$Text' in:"; Show-Items | Write-Host; throw "No button '$Text'" }
+    $hit.GetCurrentPattern([Windows.Automation.InvokePattern]::Pattern).Invoke()
+    Start-Sleep -Milliseconds 500
+}
+
+function Save-Picture([string]$Path) {
+    $handle = [IntPtr](Get-Window).Current.NativeWindowHandle
+    $box = New-Object Win+Box
+    [void][Win]::GetClientRect($handle, [ref]$box)
+    $picture = New-Object Drawing.Bitmap $box.Right, $box.Bottom
+    $canvas = [Drawing.Graphics]::FromImage($picture)
+    $target = $canvas.GetHdc()
+    $ok = [Win]::PrintWindow($handle, $target, 3) # the client area, drawn by the GPU
+    $canvas.ReleaseHdc($target)
+    if (-not $ok) { throw 'no picture' }
+    $picture.Save($Path)
+}
+
 function Show-Items { Get-Items | ForEach-Object { $_.Current.Name } }
 
 switch ($Command) {
-    'up' {
-        if (Get-App) { throw 'Already open: run window.ps1 down first' }
-        Push-Location $root
-        try { cargo build -q -p tapnotes-desktop } finally { Pop-Location }
-        if ($LASTEXITCODE -ne 0) { throw 'build failed' }
-        New-Item -ItemType Directory -Force $test | Out-Null
-        $env:APPDATA = $test
-        (Start-Process $exe -PassThru).Id | Set-Content $pidFile
-        Show-Items
-    }
+    'up' { Open-App $test; Show-Items }
     'show' { Show-Items }
-    'tap' {
-        foreach ($text in $Rest) {
-            $items = Get-Items
-            $hit = @($items | Where-Object { $_.Current.Name -eq $text }) + @($items | Where-Object { $_.Current.Name.Contains($text) }) |
-                Where-Object { $_.GetSupportedPatterns() -contains [Windows.Automation.InvokePattern]::Pattern } | Select-Object -First 1
-            if (-not $hit) { Write-Host "No button '$text' in:"; Show-Items; exit 1 }
-            $hit.GetCurrentPattern([Windows.Automation.InvokePattern]::Pattern).Invoke()
-            Start-Sleep -Milliseconds 500
-        }
-        Show-Items
+    'tap' { $Rest | ForEach-Object { Invoke-Button $_ }; Show-Items }
+    'shot' { Save-Picture $ExecutionContext.SessionState.Path.GetUnresolvedProviderPathFromPSPath($Rest[0]) }
+    'down' { Close-App }
+    'readme' {
+        $data = Join-Path $test 'readme'
+        Remove-Item -Recurse -Force $data -ErrorAction SilentlyContinue
+        Open-App $data
+        try {
+            # Off the screen, where the mouse cannot highlight anything.
+            [void][Win]::SetWindowPos([IntPtr](Get-Window).Current.NativeWindowHandle, [IntPtr]1, -5000, 0, 0, 0, 0x11)
+            # The button that makes a copy to edit. By its number: Windows PowerShell reads this file as ANSI.
+            Invoke-Button "Sao ch$([char]0xE9)p"
+            Save-Picture (Join-Path $root 'docs\images\desktop-app.png')
+        } finally { Close-App }
     }
-    'shot' {
-        $handle = [IntPtr](Get-Window).Current.NativeWindowHandle
-        $box = New-Object Win+Box
-        [void][Win]::GetClientRect($handle, [ref]$box)
-        $picture = New-Object Drawing.Bitmap $box.Right, $box.Bottom
-        $canvas = [Drawing.Graphics]::FromImage($picture)
-        $target = $canvas.GetHdc()
-        $ok = [Win]::PrintWindow($handle, $target, 3) # the client area, drawn by the GPU
-        $canvas.ReleaseHdc($target)
-        if (-not $ok) { throw 'no picture' }
-        $picture.Save($ExecutionContext.SessionState.Path.GetUnresolvedProviderPathFromPSPath($Rest[0]))
-    }
-    'down' { $app = Get-App; if ($app) { Stop-Process $app; $app.WaitForExit() }; Remove-Item $pidFile -ErrorAction SilentlyContinue }
 }
