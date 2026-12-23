@@ -55,7 +55,7 @@ fn counts_are_eighths_with_and_for_the_sixteenths() {
     assert_eq!(lengths("1 2& 3"), [9, 3, 24]);
     // Held across the middle of the bar.
     assert_eq!(lengths("1 3 5"), [12, 12, 12]);
-    assert_eq!(error("1 7"), ErrorKind::BeatOutOfRange);
+    assert_eq!(error("1 7"), ErrorKind::CountOutOfRange);
     for sub in ["e", "a", "la", "li", "2e", "2a"] {
         assert_eq!(error(&format!("1 {sub} 4")), ErrorKind::BadToken(sub.into()));
     }

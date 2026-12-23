@@ -53,7 +53,8 @@ pub fn rests(meter: Meter, mut from: u32, to: u32) -> Vec<Item> {
     out
 }
 
-/// Fills the empty end of both hands with rests: largest undotted rest first, in 6/8 as `rests`.
+/// Fills the empty end of both hands with rests: in 6/8 as `rests`, else largest rest first (the order
+/// x/4 lessons have always been saved with).
 pub fn fill_rests(lesson: &mut Lesson) {
     const SIZES: [Duration; 5] =
         [Duration::Whole, Duration::Half, Duration::Quarter, Duration::Eighth, Duration::Sixteenth];

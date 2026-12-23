@@ -25,7 +25,7 @@ pub enum ErrorKind {
     BadToken(String),
     NotStartingAtOne,
     NotIncreasing,
-    BeatOutOfRange,
+    CountOutOfRange,
     BadDuration,
     BadTriplet,
     BarCountMismatch,
@@ -57,7 +57,7 @@ impl fmt::Display for TextError {
             BadToken(t) => write!(f, "không hiểu \"{t}\""),
             NotStartingAtOne => write!(f, "ô nhịp phải bắt đầu ở số đếm 1"),
             NotIncreasing => write!(f, "số đếm phải tăng dần"),
-            BeatOutOfRange => write!(f, "số đếm vượt quá ô nhịp"),
+            CountOutOfRange => write!(f, "số đếm vượt quá ô nhịp"),
             BadDuration => write!(f, "khoảng cách giữa hai số đếm không phải một trường độ"),
             BadTriplet => write!(f, "chùm ba phải đủ `b la li` và được nối tiếp bằng phách kế"),
             BarCountMismatch => write!(f, "hai tay khác số ô nhịp"),
@@ -120,10 +120,10 @@ pub fn parse(text: &str, name: &str, beats: u8, tempo: u16) -> Result<Lesson, Te
 }
 
 /// (tick of the whole count, offset after it, element) of one token.
-fn token(text: &str, hand: Hand, meter: Meter, beat: Option<u32>) -> Result<(u32, u32, Element), ErrorKind> {
+fn token(text: &str, hand: Hand, meter: Meter, last_count: Option<u32>) -> Result<(u32, u32, Element), ErrorKind> {
     let bad = || ErrorKind::BadToken(text.into());
     let (count, pitch) = text.split_once('/').map_or((text, None), |(c, p)| (c, Some(p)));
-    // `2&` names its beat, for a beat that has no note of its own.
+    // `2&` names its count, for a count that has no note of its own.
     let named = count.strip_suffix(['e', '&', 'a']).filter(|n| !n.is_empty() && *n != "l");
     let (count, named) = match named {
         Some(n) => (&count[n.len()..], Some(n)),
@@ -139,17 +139,17 @@ fn token(text: &str, hand: Hand, meter: Meter, beat: Option<u32>) -> Result<(u32
         _ => 0,
     };
     let number = named.or((offset == 0).then_some(count));
-    let beat = if let Some(number) = number {
+    let count_tick = if let Some(number) = number {
         let n: u32 = number.parse().map_err(|_| bad())?;
         if n == 0 {
             return Err(bad());
         }
         if n > meter.0 as u32 {
-            return Err(ErrorKind::BeatOutOfRange);
+            return Err(ErrorKind::CountOutOfRange);
         }
         (n - 1) * meter.count_ticks()
     } else {
-        beat.ok_or(ErrorKind::NotStartingAtOne)?
+        last_count.ok_or(ErrorKind::NotStartingAtOne)?
     };
     let element = match pitch {
         Some("r") => Element::Rest,
@@ -160,7 +160,7 @@ fn token(text: &str, hand: Hand, meter: Meter, beat: Option<u32>) -> Result<(u32
             Element::Note(Pitch { step: Step::C, octave, alter: 0 })
         }
     };
-    Ok((beat, offset, element))
+    Ok((count_tick, offset, element))
 }
 
 fn parse_pitch(text: &str) -> Option<Pitch> {
@@ -179,8 +179,8 @@ fn parse_pitch(text: &str) -> Option<Pitch> {
 fn parse_bar(bar: &str, hand: Hand, meter: Meter, items: &mut Vec<Item>) -> Result<(), ErrorKind> {
     let mut tokens = Vec::new();
     for text in bar.split_whitespace() {
-        let beat = tokens.last().map(|t: &(u32, u32, Element)| t.0);
-        let t = token(text, hand, meter, beat)?;
+        let last_count = tokens.last().map(|t: &(u32, u32, Element)| t.0);
+        let t = token(text, hand, meter, last_count)?;
         if let Element::Note(p) = t.2 {
             let (lo, hi) = hand.range();
             if !(lo..=hi).contains(&p.diatonic()) {
@@ -211,9 +211,9 @@ fn parse_bar(bar: &str, hand: Hand, meter: Meter, items: &mut Vec<Item>) -> Resu
             items.push(Item::Triplet([group[0].2, group[1].2, group[2].2]));
             continue;
         }
-        for (j, &(beat, offset, elem)) in group.iter().enumerate() {
+        for (j, &(count_tick, offset, elem)) in group.iter().enumerate() {
             let next = group.get(j + 1).map_or(group_end, |t| t.0 + t.1);
-            let ticks = next - (beat + offset);
+            let ticks = next - (count_tick + offset);
             let dur = DURATIONS.into_iter().find(|d| d.ticks() == ticks).ok_or(ErrorKind::BadDuration)?;
             items.push(Item::Single { dur, elem });
         }

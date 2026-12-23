@@ -57,7 +57,7 @@ button:focus-visible, input:focus-visible, .add:focus-within { outline: 2px soli
 }
 /* In 6/8, the numbers between the beats. */
 .count.weak { font-weight: 400; color: var(--muted); }
-.count p { margin: 0; font-size: 24px; font-weight: 600; }
+.count p { margin: 0; font-size: 24px; font-weight: 600; color: var(--text); }
 
 .overlay {
   position: fixed; inset: 0; z-index: 1; overflow-y: auto;

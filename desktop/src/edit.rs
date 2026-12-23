@@ -307,14 +307,21 @@ pub fn toggle_tie(l: &mut Lesson, at: (Hand, usize)) {
     }
 }
 
-/// Turns the ties whose note is gone into rests.
+/// Turns the ties whose note is gone into rests, in 6/8 none across the middle of a bar.
 pub fn drop_loose_ties(l: &mut Lesson) {
+    let (meter, bar) = (l.meter(), l.bar_ticks());
     for hand in [Hand::Left, Hand::Right] {
-        for (i, el) in elements(l.hand(hand)).iter().enumerate() {
+        // From the end: one tie may become two rests.
+        for (i, el) in elements(l.hand(hand)).iter().enumerate().rev() {
             if el.pitch.is_none()
-                && let Some(e) = element_mut(l, (hand, i))
+                && let Some(e @ Element::Tie) = element_mut(l, (hand, i))
             {
                 *e = Element::Rest;
+                if meter.is_six_eight() {
+                    // No triplets in 6/8, so element `i` is item `i`.
+                    let from = el.tick % bar;
+                    l.hand_mut(hand).splice(i..=i, rests(meter, from, from + el.ticks));
+                }
             }
         }
     }
@@ -678,6 +685,20 @@ mod tests {
         e.activate(&l, 1);
         e.add(&mut l, Hand::Right, d(Step::C, 4));
         assert_eq!(l.right[1..3], [rest(Duration::Eighth), rest(Duration::DottedQuarter)]);
+    }
+
+    #[test]
+    fn a_loose_tie_in_six_eight_leaves_no_rest_across_the_middle() {
+        let mut l = empty(6, 1);
+        let mut e = Editor::default();
+        for _ in 0..3 {
+            e.add(&mut l, Hand::Right, d(Step::C, 4));
+        }
+        toggle_tie(&mut l, (Hand::Right, 1));
+        toggle_rest(&mut l, (Hand::Right, 0));
+        drop_loose_ties(&mut l);
+        assert_eq!(l.right[..3], [rest(Duration::Quarter), rest(Duration::Eighth), rest(Duration::Eighth)]);
+        assert_eq!(l.right.len(), 4);
     }
 
     #[test]

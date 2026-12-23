@@ -76,7 +76,7 @@ Khuông cho phép: tay phải `A3`..`C6`, tay trái `C2`..`E4`.
 
 **Không viết trường độ.** Trường độ của một token là khoảng từ nó tới token kế tiếp trong ô. Token cuối ô kéo tới hết ô.
 
-Trường độ tính ra chỉ được là: nốt tròn, trắng chấm, trắng, đen chấm, đen, móc đơn chấm, móc đơn, móc kép (1 phách = 12 tick, tương ứng 48, 36, 24, 18, 12, 9, 6, 3 tick). Khoảng cách khác là lỗi.
+Trường độ tính ra chỉ được là: nốt tròn, trắng chấm, trắng, đen chấm, đen, móc đơn chấm, móc đơn, móc kép (1 nốt đen = 12 tick, tương ứng 48, 36, 24, 18, 12, 9, 6, 3 tick). Khoảng cách khác là lỗi.
 
 Ví dụ trong ô 4/4:
 
