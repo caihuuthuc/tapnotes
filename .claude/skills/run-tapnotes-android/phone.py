@@ -3,15 +3,24 @@
 python phone.py show                  text on screen, one item per line
 python phone.py tap "Nhạc lý" "Quãng"  tap in order, then show
 python phone.py shot out.png          screenshot
+python phone.py up                    emulator started, app built, installed and opened
+python phone.py pass ear 3            level 3 played from 19 points to its pass, by guessing;
+                                      also "intervals" and "reading". Overwrites its progress
 """
+import json
 import os
 import re
 import subprocess
 import sys
 import time
-from html import unescape
+from html import escape, unescape
 
-ADB = os.path.expandvars(r"%LOCALAPPDATA%\Android\Sdk\platform-tools\adb.exe")
+SDK = os.path.expandvars(r"%LOCALAPPDATA%\Android\Sdk")
+ADB = SDK + r"\platform-tools\adb.exe"
+ROOT = os.path.abspath(os.path.join(os.path.dirname(__file__), *[".."] * 3))
+APP = "io.tapnotes.app"
+# Where the levels of each exercise are, by the name its progress is stored under.
+WAYS = {"ear": ["Luyện tai"], "intervals": ["Nhạc lý", "Quãng"], "reading": ["Đọc nốt"]}
 DUMP = "/sdcard/tapnotes-ui.xml"
 
 
@@ -47,6 +56,71 @@ def tap(text):
     time.sleep(0.5)
 
 
+def open_app():
+    adb("shell", "am", "force-stop", APP)
+    adb("shell", "am", "start", "-W", "-n", f"{APP}/.MainActivity")
+    time.sleep(1)
+
+
+def up():
+    if b"emulator-" not in subprocess.run([ADB, "devices"], capture_output=True).stdout:
+        # Without its own console and output it does not hold this script.
+        subprocess.Popen(
+            [SDK + r"\emulator\emulator.exe", "-avd", "tapnotes_test", "-no-window", "-no-snapshot-save", "-no-boot-anim"],
+            stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL,
+            creationflags=subprocess.DETACHED_PROCESS | subprocess.CREATE_NEW_PROCESS_GROUP,
+        )
+    subprocess.run(["powershell", "-ExecutionPolicy", "Bypass", "-File", "scripts/build-android.ps1", "-Emulator"], cwd=ROOT, check=True)
+    for _ in range(90):
+        booted = subprocess.run([ADB, "-e", "shell", "getprop", "sys.boot_completed"], capture_output=True).stdout
+        if booted.strip() == b"1":
+            break
+        time.sleep(2)
+    else:
+        sys.exit("the emulator did not start")
+    env = {"JAVA_HOME": r"C:\Program Files\Android\Android Studio\jbr", "ANDROID_HOME": SDK, **os.environ}
+    subprocess.run([ROOT + r"\android\gradlew.bat", "-p", "android", "-q", "installDebug"], cwd=ROOT, env=env, check=True)
+    open_app()
+
+
+def almost(key, level):
+    """Stores 19 points for the level."""
+    path = "shared_prefs/tapnotes.xml"
+    adb("shell", "am", "force-stop", APP)
+    xml = adb("shell", "run-as", APP, "cat", path).decode("utf8")
+    entry = re.search(rf'(<string name="tapnotes\.{key}">)(.*?)(</string>)', xml, re.S)
+    stored = json.loads(unescape(entry[2]))
+    stored["levels"][level].update(points=19, answers=19, ms=19000.0)
+    xml = xml[: entry.start(2)] + escape(json.dumps(stored)) + xml[entry.end(2) :]
+    subprocess.run([ADB, "-e", "shell", f"run-as {APP} sh -c 'cat > {path}'"], input=xml.encode("utf8"), check=True)
+
+
+def play(key, level):
+    """Guesses one question from 19 points, again and again until the guess is right."""
+    def go():
+        open_app()
+        for text in [*WAYS[key], str(level)]:
+            tap(text)
+        if any(n[0] == "Bắt đầu" for n in nodes()):
+            tap("Bắt đầu")
+
+    go()  # stores the level, if nothing was
+    for tries in range(1, 60):
+        almost(key, level - 1)
+        go()
+        screen = [n[0] for n in nodes()]
+        # The answers come after the question; "?" alone is the button for the page.
+        asked = max(i for i, text in enumerate(screen) if text.endswith("?") and text != "?")
+        tap(screen[asked + 1 + tries % (len(screen) - asked - 1)])
+        for _ in range(4):
+            if any(n[0].startswith("Qua cấp") for n in nodes()):
+                print(f"passed at guess {tries}")
+                return
+            if any("Chưa đúng" in n[0] for n in nodes()):
+                break
+    sys.exit("not passed")
+
+
 if __name__ == "__main__":
     sys.stdout.reconfigure(encoding="utf8")
     match sys.argv[1:]:
@@ -56,6 +130,12 @@ if __name__ == "__main__":
         case ["tap", *texts] if texts:
             for text in texts:
                 tap(text)
+            print(*(n[0] for n in nodes()), sep="\n")
+        case ["up"]:
+            up()
+            print(*(n[0] for n in nodes()), sep="\n")
+        case ["pass", key, level] if key in WAYS:
+            play(key, int(level))
             print(*(n[0] for n in nodes()), sep="\n")
         case ["show"]:
             print(*(n[0] for n in nodes()), sep="\n")
