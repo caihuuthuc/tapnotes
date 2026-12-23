@@ -13,3 +13,6 @@ android/app/src/main/java/uniffi/
 *.jks
 *.keystore
 .env
+/.claude/worktrees/
+/.claude/settings.local.json
+/.zed/

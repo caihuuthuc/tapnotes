@@ -39,6 +39,8 @@ cargo run -q -p tapnotes-cli -- check "$env:TEMP\bai.txt" --beats 4 --name "Đ�
 cargo run -q -p tapnotes-cli -- add "$env:TEMP\bai.txt" --beats 4 --tempo 80 --name "Đảo phách thử"
 ```
 
+**Trong app Claude (desktop), chạy `add` và `list` bằng công cụ `run_in_terminal`, và để file bài trong Documents.** Bash và PowerShell của agent ghi vào một bản `%APPDATA%` riêng: `list` ở đó vẫn thấy bài, nhưng app của người dùng thì không. Xong khi `list` trong terminal in ra tên bài mới.
+
 `add` ghi vào dữ liệu thật (`%APPDATA%\TapNotes\tapnotes.db`) và CLI **không sửa, không xóa được**. Chỉ `add` khi người dùng muốn có bài đó.
 
 ## Thử mà không đụng dữ liệu thật
@@ -52,6 +54,7 @@ $env:APPDATA = "$env:TEMP\tapnotes-try"
 ## Gotchas
 
 - `--beats` không nằm trong file. Quên cờ thì nhịp là 4/4.
+- `--beats 6` là nhịp 6/8: số đếm `1`..`6` là móc đơn, `&` là móc kép ở giữa, không có `e`, `a`, `la`, `li`. `--tempo` ở 6/8 đếm nốt đen chấm.
 - Ở 4/4, `1 2 &` bị lỗi: `&` kéo dài 30 tick. Viết `1 2 & 3`.
 - Nốt rơi vào giữa phách mà phách đó không có nốt đầu: viết `2&`, không viết `&`.
 - Sai thì thoát mã 1, lỗi ở `stderr`, có số dòng và số ô.

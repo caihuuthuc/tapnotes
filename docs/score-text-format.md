@@ -27,6 +27,8 @@ cargo run -q -p tapnotes-cli -- add bai.txt --beats 4 --tempo 80 --name "Tên b�
 - `check`: kiểm tra file, không thêm bài.
 - `add`: thêm bài vào app desktop. App đang mở thì mở lại để thấy.
 
+`--beats` là `2`, `3`, `4` (nhịp 2/4, 3/4, 4/4) hoặc `6` (nhịp 6/8, xem mục [Nhịp 6/8](#nhịp-68)). `--tempo` từ 40 đến 200, đếm số phách mỗi phút: nốt đen, còn ở 6/8 là nốt đen chấm.
+
 Mặc định: `--beats 4`, `--tempo 80`, `--name Untitled`. Nhịp **không** viết trong file text. CLI không sửa và không xóa bài.
 
 ## Cấu trúc file
@@ -49,9 +51,10 @@ Mỗi nốt hoặc dấu lặng là một token, ngăn bằng khoảng trắng:
 số_đếm            nốt mặc định (tay phải Đô4, tay trái Đô3)
 số_đếm/cao_độ     nốt có cao độ, ví dụ 2/E4
 số_đếm/r          dấu lặng, ví dụ 4/r
+số_đếm/t          nối với nốt liền trước, ví dụ 1/t
 ```
 
-**Số đếm** là thời điểm nốt bắt đầu trong ô:
+**Số đếm** là thời điểm nốt bắt đầu trong ô. Bảng này cho 2/4, 3/4 và 4/4; nhịp 6/8 đếm khác, xem [Nhịp 6/8](#nhịp-68):
 
 | Số đếm | Nghĩa |
 |---|---|
@@ -73,7 +76,7 @@ Khuông cho phép: tay phải `A3`..`C6`, tay trái `C2`..`E4`.
 
 **Không viết trường độ.** Trường độ của một token là khoảng từ nó tới token kế tiếp trong ô. Token cuối ô kéo tới hết ô.
 
-Trường độ tính ra chỉ được là: nốt tròn, trắng chấm, trắng, đen chấm, đen, móc đơn chấm, móc đơn, móc kép (1 phách = 12 tick, tương ứng 48, 36, 24, 18, 12, 9, 6, 3 tick). Khoảng cách khác là lỗi.
+Trường độ tính ra chỉ được là: nốt tròn, trắng chấm, trắng, đen chấm, đen, móc đơn chấm, móc đơn, móc kép (1 nốt đen = 12 tick, tương ứng 48, 36, 24, 18, 12, 9, 6, 3 tick). Khoảng cách khác là lỗi.
 
 Ví dụ trong ô 4/4:
 
@@ -89,11 +92,45 @@ Ví dụ trong ô 4/4:
 | `1/C4 2/r 3 4` | đen, lặng đen, hai đen |
 | `1 2& 3 4` | đen chấm, móc đơn, hai đen |
 
+## Nhịp 6/8
+
+Với `--beats 6`, số đếm là **móc đơn**, từ `1` tới `6`. Ô nhịp dài 36 tick, có hai phách, mỗi phách một nốt đen chấm: phách 1 ở số đếm `1`, phách 2 ở số đếm `4`.
+
+| Số đếm | Nghĩa |
+|---|---|
+| `1`..`6` | đầu móc đơn đó |
+| `&` | móc kép ở giữa số đếm đứng trước và số đếm kế tiếp; `2&` khi số đếm 2 không có nốt |
+
+Không dùng `e`, `a`, `la`, `li` và không có chùm ba: một phách đã có ba móc đơn. Nốt được ngân qua giữa ô.
+
+| Ô | Kết quả |
+|---|---|
+| `1 2 3 4 5 6` | sáu móc đơn, nối đuôi 3+3 |
+| `1 4` | hai nốt đen chấm |
+| `1 3 4 6` | đen, móc đơn, đen, móc đơn |
+| `1` | một nốt trắng chấm |
+| `1 2 3 & 4 6` | hai móc đơn, hai móc kép, đen, móc đơn |
+
+```
+R: 1/C4 2/D4 3/E4 4/G4 6/E4 | 1/D4 3/E4 4/C4
+L: 1/C3 4/G2 | 1/G2 4/C3
+```
+
+## Dấu nối
+
+`/t` kéo dài nốt liền trước: vẽ thành một nốt riêng có dấu nối, cùng cao độ, và **không gõ lại**. Nốt liền trước có thể ở ô trước, nên đây là cách viết nốt ngân qua vạch nhịp. Nối nhiều nốt liên tiếp được. Ngay trước `/t` phải là một nốt, không phải dấu lặng.
+
+```
+R: 1 2 3 4 | 1/t 2 3
+```
+
+Phách 1 của ô 2 không gõ, chỉ giữ nốt của phách 4 ô 1.
+
 ## Quy tắc
 
 1. Mỗi ô bắt đầu ở số đếm `1`. Muốn im lặng từ đầu ô thì viết `1/r`.
-2. Trong một ô, số đếm tăng dần và không lặp. Số nguyên không vượt `beats`. Ở 2/4 không có `3`, `4`. Ở 3/4 không có `4`.
-3. Chùm ba luôn đủ ba token liền nhau `b la li`. Phách đó không được có `e`, `&`, `a`. Sau `li` phải là số của phách kế tiếp, trừ khi chùm ba ở phách cuối ô. Mỗi nốt trong chùm có thể có cao độ hoặc `r` riêng.
+2. Trong một ô, số đếm tăng dần và không lặp. Số nguyên không vượt `beats` (ở 6/8 là 6). Ở 2/4 không có `3`, `4`. Ở 3/4 không có `4`.
+3. Chùm ba (không có ở 6/8) luôn đủ ba token liền nhau `b la li`. Phách đó không được có `e`, `&`, `a`. Sau `li` phải là số của phách kế tiếp, trừ khi chùm ba ở phách cuối ô. Mỗi nốt trong chùm có thể có cao độ hoặc `r` riêng.
 4. Mỗi tay một giọng đơn. Không viết hai nốt cùng số đếm trong một tay.
 5. Hai nốt của hai tay bắt đầu cùng số đếm sẽ thẳng hàng trên hai khuông.
 
@@ -120,10 +157,12 @@ R: 1 2 3 4 | 1 & 2 & 3 4 | 1 la li 2 3 4
 | Thông báo | Nguyên nhân | Cách sửa |
 |---|---|---|
 | ô nhịp phải bắt đầu ở số đếm 1 | ô mở đầu bằng `2`, `&`… | thêm `1/r` ở đầu |
-| số đếm vượt quá số phách của nhịp | số nguyên lớn hơn `beats` | bỏ token hoặc đổi `--beats` |
+| số đếm vượt quá ô nhịp | số nguyên lớn hơn `beats` | bỏ token hoặc đổi `--beats` |
 | khoảng cách giữa hai số đếm không phải một trường độ | khoảng cách là 15, 30… tick | đổi chỗ đặt token |
 | chùm ba phải đủ `b la li` và được nối tiếp bằng phách kế | không đủ ba token | viết đủ `b la li` |
 | nốt "3/G3" nằm ngoài khuông (phải A3–C6, trái C2–E4) | cao độ ngoài giới hạn mỗi tay | đổi quãng tám |
+| dấu nối … không có nốt liền trước | trước `/t` là dấu lặng hoặc đầu bài | viết một nốt trước nó, hoặc bỏ `/t` |
+| không hiểu "la" (hoặc `li`, `e`, `a`) ở nhịp 6/8 | 6/8 chỉ có `1`..`6` và `&` | viết bằng số đếm móc đơn |
 | hai tay khác số ô nhịp | số `|` hai dòng không bằng nhau | thêm hoặc bớt ô |
 
 ## Gợi ý cho AI

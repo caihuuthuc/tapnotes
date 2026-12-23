@@ -1,0 +1,32 @@
+name: check
+on:
+  pull_request:
+    branches: [develop]
+  # PRs can only reuse a cache saved on develop, not one from another PR
+  push:
+    branches: [develop]
+permissions:
+  contents: read
+concurrency:
+  group: check-${{ github.ref }}
+  cancel-in-progress: true
+jobs:
+  # The ruleset of develop requires this job name
+  check:
+    # desktop is a Windows app
+    runs-on: windows-latest
+    timeout-minutes: 45
+    steps:
+      # v4 cannot fetch from a SHA-256 repo such as this one
+      - uses: actions/checkout@v7
+      # desktop/Cargo.toml reads this crate from beside the repo; checkout cannot write there
+      - run: git clone --depth 1 https://github.com/caihuuthuc/applog-crate ../applog-crate
+      - uses: Swatinem/rust-cache@v2
+      - uses: actions/setup-java@v6
+        with:
+          distribution: temurin
+          java-version: 25
+          cache: gradle
+      - run: rustup target add aarch64-linux-android
+      - run: cargo install cargo-ndk --version 4.1.2 --locked
+      - run: powershell -ExecutionPolicy Bypass -File scripts/check.ps1 -Android

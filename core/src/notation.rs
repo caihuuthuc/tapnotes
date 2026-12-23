@@ -1,14 +1,42 @@
 //! What both apps draw: the notes of a hand one by one, and which of them share a beam.
 
 use crate::clock::TICKS_PER_QUARTER;
-use crate::lesson::{Duration, Element, Item, Pitch};
+use crate::lesson::{Duration, Element, Hand, Item, Meter, Pitch, Step};
+
+/// Diatonic position of the bottom line: E4 for the treble staff, G2 for the bass staff.
+pub fn bottom_line(hand: Hand) -> i32 {
+    let (step, octave) = match hand {
+        Hand::Right => (Step::E, 4),
+        Hand::Left => (Step::G, 2),
+    };
+    Pitch { step, octave, alter: 0 }.diatonic()
+}
+
+/// Steps above the bottom line.
+pub fn step_offset(hand: Hand, diatonic: i32) -> i32 {
+    diatonic - bottom_line(hand)
+}
+
+/// Offsets of the ledger lines a note at `offset` needs.
+pub fn ledger_lines(offset: i32) -> Vec<i32> {
+    if offset <= -2 {
+        (offset..=-2).rev().filter(|o| o % 2 == 0).collect()
+    } else if offset >= 10 {
+        (10..=offset).filter(|o| o % 2 == 0).collect()
+    } else {
+        Vec::new()
+    }
+}
 
 /// One note or rest as drawn: a triplet gives three.
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub struct El {
     pub tick: u32,
     pub ticks: u32,
+    /// Of the note it holds on, for a tie; `None` for a rest.
     pub pitch: Option<Pitch>,
+    /// Joined to the element before it: not struck again.
+    pub tied: bool,
     /// `None` inside a triplet, where each element is a triplet eighth.
     pub dur: Option<Duration>,
 }
@@ -23,19 +51,26 @@ impl El {
 pub fn elements(items: &[Item]) -> Vec<El> {
     let mut out = Vec::new();
     let mut tick = 0;
-    let pitch = |e: &Element| match e {
-        Element::Note(p) => Some(*p),
-        Element::Rest => None,
+    let mut held = None;
+    let mut el = |tick, ticks, e: &Element, dur| {
+        // A tie after a rest holds nothing, so it is a rest.
+        let tied = *e == Element::Tie && held.is_some();
+        held = match e {
+            Element::Note(p) => Some(*p),
+            Element::Rest => None,
+            Element::Tie => held,
+        };
+        El { tick, ticks, pitch: held, tied, dur }
     };
     for item in items {
         match item {
             Item::Single { dur, elem } => {
-                out.push(El { tick, ticks: dur.ticks(), pitch: pitch(elem), dur: Some(*dur) })
+                out.push(el(tick, dur.ticks(), elem, Some(*dur)))
             }
             Item::Triplet(elems) => {
                 for (i, e) in elems.iter().enumerate() {
                     let ticks = TICKS_PER_QUARTER / 3;
-                    out.push(El { tick: tick + i as u32 * ticks, ticks, pitch: pitch(e), dur: None });
+                    out.push(el(tick + i as u32 * ticks, ticks, e, None));
                 }
             }
         }
@@ -46,7 +81,8 @@ pub fn elements(items: &[Item]) -> Vec<El> {
 
 /// Element indices joined by a beam: notes shorter than a quarter, next to each other in the
 /// same beat, two or more; and every triplet.
-pub fn beam_groups(items: &[Item]) -> Vec<Vec<usize>> {
+pub fn beam_groups(items: &[Item], meter: Meter) -> Vec<Vec<usize>> {
+    let beat = meter.beat_ticks();
     let els = elements(items);
     let mut groups = Vec::new();
     let mut run: Vec<usize> = Vec::new();
@@ -60,7 +96,7 @@ pub fn beam_groups(items: &[Item]) -> Vec<Vec<usize>> {
         let beamable = el.dur.is_some() && el.pitch.is_some() && el.ticks < TICKS_PER_QUARTER;
         let same_beat = run
             .last()
-            .is_some_and(|&j| els[j].tick / TICKS_PER_QUARTER == el.tick / TICKS_PER_QUARTER);
+            .is_some_and(|&j| els[j].tick / beat == el.tick / beat);
         if !(beamable && same_beat) {
             flush(&mut run, &mut groups);
         }
@@ -89,7 +125,6 @@ pub fn beam_groups(items: &[Item]) -> Vec<Vec<usize>> {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::lesson::Step;
 
     fn note(dur: Duration, step: Step, octave: i8, alter: i8) -> Item {
         Item::Single { dur, elem: Element::Note(Pitch { step, octave, alter }) }
@@ -111,6 +146,6 @@ mod tests {
             note(Quarter, Step::C, 4, 0),
             Item::Triplet([Element::Rest; 3]),
         ];
-        assert_eq!(beam_groups(&items), vec![vec![0, 1], vec![6, 7, 8]]);
+        assert_eq!(beam_groups(&items, Meter(4)), vec![vec![0, 1], vec![6, 7, 8]]);
     }
 }

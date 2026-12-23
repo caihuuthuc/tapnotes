@@ -123,7 +123,7 @@ fn errors_name_line_and_bar() {
     assert_eq!(err("# x\nR: 1 | ", 4), (2, 2, NotStartingAtOne));
     assert_eq!(err("1 3 2", 4), (1, 1, NotIncreasing));
     assert_eq!(err("1 2 2", 4), (1, 1, NotIncreasing));
-    assert_eq!(err("1 2 3", 2), (1, 1, BeatOutOfRange));
+    assert_eq!(err("1 2 3", 2), (1, 1, CountOutOfRange));
     // `&` of beat 2 lasts to the end of a 4/4 bar: 30 ticks, no such note.
     assert_eq!(err("1 2 &", 4), (1, 1, BadDuration));
     assert_eq!(err("R: 1\nL: 1 | 1", 4).2, BarCountMismatch);

@@ -1,5 +1,22 @@
 # TapNotes
 
 - Thêm, xem, kiểm tra bài nhạc: dùng `tapnotes-cli`, hướng dẫn ở `.claude/skills/run-tapnotes-cli/SKILL.md`.
+- Chạy thử app Android trên máy ảo: `.claude/skills/run-tapnotes-android/SKILL.md`.
+- Chạy thử app desktop: `.claude/skills/run-tapnotes-desktop/SKILL.md`.
+- `web/` ngừng phát triển: bỏ qua phần web trong mọi task, kể cả khi tiêu chí của task có nhắc web.
+- Review theo `CODING_STANDARDS.md`.
 - Định dạng file text của bài: `docs/score-text-format.md`.
 - Tổng quan repo, build và test: `README.md`.
+- Cách tập, cách chấm và từng cấp của mỗi bài tập: `docs/exercises.md`.
+- Nhánh: `main` chỉ nhận PR từ `develop` (check `from-develop`), `develop` chỉ nhận PR từ nhánh làm việc. Quy trình: skill `git-flow`.
+- Thay đổi nhỏ (vài file): làm trực tiếp, không tạo ticket hay subagent, review nhiều nhất một lần.
+
+<!-- BACKLOG.MD GUIDELINES START -->
+<!-- backlog.md-instructions-version: 2.0.0 -->
+<h2>Backlog.md</h2>
+<p>This project uses Backlog.md for tasks (plans, acceptance criteria, Q&amp;A), drafts, milestones, docs and project decisions.</p>
+<ul>
+<li><code>backlog agent-instructions</code> — Start here for Backlog work.</li>
+<li><code>backlog &lt;command&gt; --help</code> — Commands and options (record changes via CLI only).</li>
+</ul>
+<!-- BACKLOG.MD GUIDELINES END -->

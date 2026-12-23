@@ -1,9 +1,13 @@
 mod app;
 mod audio;
 mod drawer;
+mod home;
+mod levels;
 mod library;
 mod notes;
+mod reading;
 mod results;
+mod theory;
 mod timing;
 
 fn main() {

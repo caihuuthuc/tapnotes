@@ -1,5 +1,6 @@
 //! Paints the grand staff: right hand on the treble staff, left hand on the bass staff.
 
+use eframe::egui::epaint::QuadraticBezierShape;
 use eframe::egui::{Align2, Color32, FontFamily, FontId, Painter, Pos2, Rect, Stroke, pos2};
 use tapnotes_core::lesson::{Duration, Hand, Lesson};
 use tapnotes_core::timeline::count_row;
@@ -13,6 +14,7 @@ mod glyph;
 use glyph::Glyph;
 
 const G: f32 = LINE_GAP;
+const STEM_WIDTH: f32 = 0.14 * G;
 pub const INK: Color32 = Color32::from_rgb(25, 29, 38);
 pub const ACCENT: Color32 = Color32::from_rgb(109, 74, 255);
 pub const TINT: Color32 = Color32::from_rgb(240, 235, 255);
@@ -127,7 +129,7 @@ pub fn draw(p: &Painter, lesson: &Lesson, lay: &Layout, marks: &Marks) {
             let x = x_start + 52.0;
             let digits = FontId::proportional(2.6 * G);
             for hand in [Hand::Right, Hand::Left] {
-                for (o, n) in [(6, lesson.beats), (2, 4)] {
+                for (o, n) in [(6, lesson.beats), (2, lesson.meter().unit())] {
                     p.text(pos2(x, lay.y_of(0, hand, o)), Align2::CENTER_CENTER, n.to_string(), digits.clone(), INK);
                 }
             }
@@ -148,7 +150,17 @@ pub fn draw(p: &Painter, lesson: &Lesson, lay: &Layout, marks: &Marks) {
 
     for (tick, label) in count_row(lesson) {
         let (row, x) = lay.x_of(tick, bar_ticks);
-        p.text(pos2(x, lay.count_y(row)), Align2::CENTER_CENTER, label, FontId::proportional(1.4 * G), LIGHT);
+        let text = |dx: f32, color| {
+            let at = pos2(x + dx, lay.count_y(row));
+            p.text(at, Align2::CENTER_CENTER, &label, FontId::proportional(1.4 * G), color);
+        };
+        // In 6/8 the counts on a beat stand out. Written twice: there is no bold font.
+        if lesson.meter().is_six_eight() && (tick % bar_ticks).is_multiple_of(lesson.meter().beat_ticks()) {
+            text(0.0, INK);
+            text(0.7, INK);
+        } else {
+            text(0.0, LIGHT);
+        }
     }
 
     if let Some(g) = marks.ghost {
@@ -195,7 +207,7 @@ fn draw_hand(p: &Painter, lesson: &Lesson, lay: &Layout, hand: Hand, marks: &Mar
     let items = lesson.hand(hand);
     let els = elements(items);
     let accidentals = shown_accidentals(items, lesson.bar_ticks());
-    let groups = beam_groups(items);
+    let groups = beam_groups(items, lesson.meter());
     let bar_ticks = lesson.bar_ticks();
     let pos = |el: &El| -> (u8, f32, i32) {
         let (row, x) = lay.x_of(el.tick, bar_ticks);
@@ -235,8 +247,12 @@ fn draw_hand(p: &Painter, lesson: &Lesson, lay: &Layout, hand: Hand, marks: &Mar
         };
         if notes.len() >= 2 {
             let stem_x = |i: usize| pos(&els[i]).1 + stem_offset(up);
-            let (a, b) = (stem_x(notes[0]), stem_x(*notes.last().unwrap()));
-            p.line_segment([pos2(a, beam_y), pos2(b, beam_y)], Stroke::new(0.5 * G, INK));
+            // From the middle of the stems to their outer edges.
+            let beam = |a: f32, b: f32, y: f32| {
+                let edge = (STEM_WIDTH / 2.0).copysign(b - a);
+                p.line_segment([pos2(a - edge, y), pos2(b + edge, y)], Stroke::new(0.5 * G, INK));
+            };
+            beam(stem_x(notes[0]), stem_x(*notes.last().unwrap()), beam_y);
             // Second beam between sixteenths, a stub for a sixteenth next to a longer note.
             let y2 = beam_y + if up { 0.8 * G } else { -0.8 * G };
             for (k, &i) in notes.iter().enumerate() {
@@ -247,12 +263,12 @@ fn draw_hand(p: &Painter, lesson: &Lesson, lay: &Layout, hand: Hand, marks: &Mar
                 let prev = k.checked_sub(1).map(|k| notes[k]).filter(|&j| els[j].ticks <= 3);
                 match (prev, next) {
                     (_, Some(&j)) => {
-                        p.line_segment([pos2(stem_x(i), y2), pos2(stem_x(j), y2)], Stroke::new(0.5 * G, INK));
+                        beam(stem_x(i), stem_x(j), y2);
                     }
                     (None, None) => {
                         let dir = if k == 0 { 1.0 } else { -1.0 };
                         let x = stem_x(i);
-                        p.line_segment([pos2(x, y2), pos2(x + dir * G, y2)], Stroke::new(0.5 * G, INK));
+                        beam(x, x + dir * G, y2);
                     }
                     _ => {}
                 }
@@ -294,7 +310,31 @@ fn draw_hand(p: &Painter, lesson: &Lesson, lay: &Layout, hand: Hand, marks: &Mar
             };
             p.text(pos2(x - 1.6 * G, y), Align2::CENTER_CENTER, glyph, music(2.4 * G), c);
         }
+        if el.tied {
+            // On the side of the heads away from the stem.
+            let dir = if stem.0 { 1.0 } else { -1.0 };
+            let (from_row, from_x, _) = pos(&els[i - 1]);
+            let arc = |row: u8, x1: f32, x2: f32| {
+                let y = lay.y_of(row, hand, offset) + dir * 0.8 * G;
+                let points = [pos2(x1, y), pos2((x1 + x2) / 2.0, y + dir * 1.4 * G), pos2(x2, y)];
+                let stroke = Stroke::new(1.5, c);
+                p.add(QuadraticBezierShape::from_points_stroke(points, false, Color32::TRANSPARENT, stroke));
+            };
+            if from_row == row {
+                arc(row, from_x + 0.4 * G, x - 0.4 * G);
+            } else {
+                arc(from_row, from_x + 0.4 * G, lay.barline_x(lay.bars_per_row));
+                arc(row, lay.barline_x(0), x - 0.4 * G);
+            }
+        }
     }
+}
+
+/// The note BPM counts, small enough for a line of text.
+pub fn beat_note(p: &Painter, center: Pos2, d: Duration) {
+    let (x, y) = (center.x - 3.0, center.y + 9.0);
+    // On a space, so that the dot stands level with the head.
+    draw_note(p, x, y, 1, d, INK, (true, y - 21.0), false);
 }
 
 /// Head, dot, stem and (when `flag`) the flag of one note; `stem` is its direction and tip.
@@ -322,7 +362,7 @@ fn draw_note(p: &Painter, x: f32, y: f32, offset: i32, d: Duration, c: Color32, 
     let (up, tip) = stem;
     let sx = x + stem_offset(up);
     let dir = if up { 1.0 } else { -1.0 };
-    p.line_segment([pos2(sx, y - dir * 0.16 * G), pos2(sx, tip)], Stroke::new(0.14 * G, c));
+    p.line_segment([pos2(sx, y - dir * 0.16 * G), pos2(sx, tip)], Stroke::new(STEM_WIDTH, c));
     if flag {
         let glyph = match d {
             Duration::Eighth | Duration::DottedEighth => Glyph::Flag,

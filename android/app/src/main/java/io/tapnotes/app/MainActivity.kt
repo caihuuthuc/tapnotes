@@ -16,10 +16,12 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Modifier
+import uniffi.tapnotes_ffi.strongCount
 
 class MainActivity : ComponentActivity() {
     private var runner: Runner? = null
@@ -62,28 +64,61 @@ class MainActivity : ComponentActivity() {
     }
 }
 
+private enum class Page { Home, Rhythm, Reading, Theory, Ear }
+
 @Composable
 private fun App(state: AppState, run: Runner) {
     LaunchedEffect(run.running) {
         while (run.running) withFrameNanos { run.frame() }
     }
-    // A result belongs to the lesson and tempo it was scored on.
-    LaunchedEffect(state.lesson, state.bpm) { run.report = null }
+    // A result belongs to the lesson, tempo and hands it was scored on.
+    LaunchedEffect(state.lesson, state.bpm, state.only) { run.report = null }
 
     var menu by rememberSaveable { mutableStateOf(false) }
+    var page by rememberSaveable { mutableStateOf(Page.Home) }
 
+    BackHandler(page != Page.Home) { page = Page.Home }
     BackHandler(run.running || run.report != null || run.calibration != null) {
-        run.stop()
-        run.report = null
+        // The first press ends a run, the next one closes what it left to look at.
+        if (run.running) {
+            run.halt()
+        } else {
+            run.stop()
+            run.report = null
+        }
     }
     // Declared last, so it wins while the menu is open.
     BackHandler(menu) { menu = false }
 
     Box(Modifier.fillMaxSize()) {
+        when (page) {
+            Page.Home -> HomeScreen(
+                state,
+                onRhythm = { page = Page.Rhythm },
+                onRead = { page = Page.Reading },
+                onTheory = { page = Page.Theory },
+                onEar = { page = Page.Ear },
+            )
+            Page.Reading -> ReadingScreen(state) { page = Page.Home }
+            Page.Theory -> TheoryScreen(state) { page = Page.Home }
+            Page.Ear -> EarScreen(state) { page = Page.Home }
+            Page.Rhythm -> RhythmScreen(state, run, menu, { menu = it }) { page = Page.Home }
+        }
+        run.error?.let { ErrorDialog(it) { run.error = null } }
+    }
+}
+
+/** The lesson to tap along to, and what a run leads to. */
+@Composable
+private fun RhythmScreen(state: AppState, run: Runner, menu: Boolean, onMenu: (Boolean) -> Unit, onHome: () -> Unit) {
+    Box(Modifier.fillMaxSize()) {
         Zones(state, run.tick, run::tap)
         if (!run.running && run.report == null && run.calibration == null) StartTarget(run::start)
-        run.count?.let { CountOverlay(it) }
-        run.report?.let { ResultsScreen(it) { run.report = null } }
+        run.count?.let {
+            val beats = remember(state.lesson) { state.shelf.meta(state.lesson).beats }
+            CountOverlay(it, strongCount(beats, it.toUInt()), run.last?.verdict)
+        }
+        run.report?.let { ResultsScreen(it, onAgain = run::start) { run.report = null } }
         run.calibration?.let { calibration ->
             CalibrationScreen(
                 calibration,
@@ -95,19 +130,25 @@ private fun App(state: AppState, run: Runner) {
                 onCancel = run::stop,
             )
         }
+        MeterSign(state)
         MenuButton {
             run.stop()
-            menu = true
+            onMenu(true)
         }
         Drawer(
             menu,
             state,
-            onClose = { menu = false },
+            onClose = { onMenu(false) },
+            onPicked = { onMenu(false) },
             onCalibrate = {
-                menu = false
+                onMenu(false)
                 run.calibrate()
             },
+            onHome = {
+                onMenu(false)
+                run.report = null
+                onHome()
+            },
         )
-        run.error?.let { ErrorDialog(it) { run.error = null } }
     }
 }

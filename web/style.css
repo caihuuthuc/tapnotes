@@ -4,6 +4,7 @@
   --bg: #fff; --bar: #F1F2F4; --text: #111; --muted: #5F6368;
   --blue: #1677FF; --blue-flash: #0A64E0; --downbeat: #7C3AED;
   --zone-left: #E3EFFF; --zone-right: #FFE5EF; --pip-off: #C4C7CC; --danger: #D93A3A; --error: #C62828;
+  --good: #1B7F3B; --early: #B85000; --late: #B0216B; --missed: #70757A; --staff: #8A8F94;
 }
 * { box-sizing: border-box; }
 html, body { height: 100%; margin: 0; overflow: hidden; }
@@ -21,7 +22,10 @@ button:focus-visible, input:focus-visible, .add:focus-within { outline: 2px soli
 }
 .zone.left { padding-left: calc(12px + env(safe-area-inset-left)); background: var(--zone-left); }
 .zone.right { padding-right: calc(12px + env(safe-area-inset-right)); background: var(--zone-right); }
+.staff-line { stroke: var(--staff); }
 .notes { display: block; width: 100%; height: 100%; }
+/* The hand that is not practised. */
+.zone.off .notes { opacity: 0.3; }
 .note { color: var(--text); }
 /* Sounding note: flash color; the downbeat is violet. */
 .note.on { color: var(--blue-flash); }
@@ -31,19 +35,29 @@ button:focus-visible, input:focus-visible, .add:focus-within { outline: 2px soli
 @media (prefers-reduced-motion: reduce) { .bar-row { transition: none; } }
 
 .bar {
-  position: fixed; z-index: 2; display: flex; gap: 8px;
+  position: fixed; z-index: 2; display: flex; gap: 8px; pointer-events: none;
   top: calc(8px + env(safe-area-inset-top)); left: calc(8px + env(safe-area-inset-left));
 }
 .menu, .run { height: 48px; border: 0; border-radius: 24px; }
 .menu { width: 48px; background: var(--bg); font-size: 24px; }
 .run { min-width: 120px; background: var(--blue); color: #fff; }
 .run.running { background: var(--danger); }
+.bar button { pointer-events: auto; }
+/* As on a staff. A tap on it is a tap on the zone underneath. */
+.meter {
+  display: flex; flex-direction: column; justify-content: center; margin-left: 4px;
+  font-size: 25px; line-height: 23px; font-weight: 700; text-align: center;
+  user-select: none; -webkit-user-select: none;
+}
 
 .count {
   position: fixed; inset: 0; z-index: 1; pointer-events: none;
-  display: flex; align-items: center; justify-content: center;
-  font-size: 160px; font-weight: 900; background: rgb(255 255 255 / 70%);
+  display: flex; flex-direction: column; align-items: center; justify-content: center;
+  font-size: 160px; line-height: 1.1; font-weight: 900; background: rgb(255 255 255 / 70%);
 }
+/* In 6/8, the numbers between the beats. */
+.count.weak { font-weight: 400; color: var(--muted); }
+.count p { margin: 0; font-size: 24px; font-weight: 600; color: var(--text); }
 
 .overlay {
   position: fixed; inset: 0; z-index: 1; overflow-y: auto;
@@ -54,11 +68,126 @@ button:focus-visible, input:focus-visible, .add:focus-within { outline: 2px soli
 /* Taps must reach the zones underneath. */
 .overlay.calibrating { pointer-events: none; background: rgb(255 255 255 / 70%); }
 .overlay.calibrating button { pointer-events: auto; background: var(--bg); }
-.columns { display: flex; gap: 16px; width: 100%; }
-.columns section { flex: 1; min-width: 0; text-align: center; }
+.overlay.reading { padding: 8px 8px calc(8px + env(safe-area-inset-bottom)); gap: 8px; }
+.overlay.reading {
+  padding-top: calc(8px + env(safe-area-inset-top));
+  padding-left: calc(8px + env(safe-area-inset-left)); padding-right: calc(8px + env(safe-area-inset-right));
+}
+.reading svg { flex: 1; min-height: 100px; max-height: 360px; width: 100%; }
+/* What does not fit next to the back button goes below it. */
+.row.top { flex-wrap: wrap; width: 100%; max-width: 720px; gap: 8px 16px; }
+.top h1 { margin: 0; font-size: 20px; }
+.row.climb { flex: 1 1 340px; }
+.climb .title { flex: 1 0 auto; font-size: 17px; font-weight: 600; }
+.climb progress { flex: 0 1 170px; min-width: 60px; height: 8px; accent-color: var(--blue); }
+.climb .points { min-width: 44px; text-align: right; font-size: 14px; color: var(--muted); }
+.levels {
+  flex: 1; display: grid; grid-template-columns: repeat(4, 1fr); grid-auto-rows: 1fr; gap: 10px;
+  width: 100%; max-width: 720px; max-height: 400px;
+}
+.level {
+  display: flex; flex-direction: column; gap: 2px; min-width: 0; padding: 8px 12px; text-align: left;
+  background: var(--bg); border: 1px solid var(--pip-off); border-radius: 16px;
+}
+.level.on { border: 2px solid var(--blue); }
+.level .number { font-size: 20px; font-weight: 700; }
+.level .title { font-size: 15px; font-weight: 600; }
+.level .about { font-size: 13px; color: var(--muted); }
+.level .state { margin-top: auto; font-size: 14px; color: var(--muted); }
+.row.signs { width: 100%; max-width: 412px; gap: 8px; }
+.signs .step { flex: 1; min-width: 0; padding: 0; }
+.row.names { width: 100%; max-width: 720px; gap: 6px; }
+.names .step {
+  flex: 1; min-width: 0; padding: 0; height: clamp(56px, 25dvh, 96px); font-size: 26px; font-weight: 600;
+  white-space: nowrap;
+}
+.signs + .names .step { height: clamp(56px, 22dvh, 96px); }
+/* The keyboard has its place kept, so that nothing moves when it comes. */
+.asked { flex: 1; min-height: 100px; width: 100%; max-width: 720px; display: grid; grid-template-columns: 1fr 1.3fr 1fr; }
+.asked > svg { grid-column: 2; height: 100%; min-height: 0; max-height: none; }
+.keyboard { display: flex; flex-direction: column; justify-content: center; min-width: 0; min-height: 0; }
+.keyboard p { margin: 0; font-size: 14px; color: var(--muted); text-align: center; }
+.reading .keyboard svg { flex: 0 1 auto; min-height: 0; max-height: 150px; }
+.key { fill: var(--bg); stroke: var(--text); stroke-width: 0.8; }
+.key.black { fill: var(--text); }
+.key.on { fill: var(--zone-left); }
+.mark { fill: var(--blue-flash); }
+.theory .cards { justify-content: center; }
+.theory .card { max-width: 360px; }
+.theory .help { min-width: 48px; padding: 0; }
+.choices { display: flex; flex-wrap: wrap; justify-content: center; gap: 6px; width: 100%; max-width: 720px; }
+.choices .step {
+  --n: var(--wide);
+  /* A hair less, so that rounding does not break the row. */
+  flex: 0 0 calc((100% - (var(--n) - 1) * 6px) / var(--n) - 0.1px);
+  min-width: 0; padding: 0; height: 72px; font-size: 18px; font-weight: 600; white-space: nowrap;
+}
+.choices.many .step { height: 52px; font-size: 15px; }
+.choices.digits .step { font-size: 24px; }
+.guide { flex: 1; min-height: 0; display: flex; gap: 24px; width: 100%; max-width: 720px; }
+.guide > div { flex: 1; min-width: 0; display: flex; flex-direction: column; justify-content: center; gap: 8px; }
+.guide .pictures { min-height: 0; }
+.guide .pictures > svg { flex: 0 1 170px; min-height: 0; }
+.words p { margin: auto 0; line-height: 1.5; }
+.words .row > * { flex: 1; min-width: 0; }
+@media (max-width: 600px) and (orientation: portrait) {
+  .levels { grid-template-columns: repeat(2, 1fr); max-height: none; }
+  /* The longest message stays on one line. */
+  .reading .said { font-size: 17px; }
+  /* Four names, then three. */
+  .row.names { flex-wrap: wrap; gap: 8px; }
+  .names .step, .signs + .names .step { flex: 1 1 22%; height: clamp(56px, 14dvh, 96px); }
+  /* Next to the back button, the climb below them. */
+  .theory .help { margin-left: auto; }
+  .theory .climb { order: 1; }
+  .choices .step { --n: var(--narrow); }
+  .choices.many .step { height: 56px; }
+  /* Room for the longest message, so that the staff keeps its place. */
+  .theory .said { min-height: 2.6em; display: flex; align-items: end; justify-content: center; }
+  .asked { grid-template: 1.5fr 1fr / 1fr; }
+  .asked > svg { grid-column: 1; }
+  .guide { flex-direction: column; }
+  .guide .words { flex: 0 0 auto; }
+  .words .row { flex-direction: column; align-items: stretch; margin-top: 12px; }
+}
+.names .solution, .choices .solution { background: var(--good); border-color: var(--good); color: #fff; }
+.names .wrong, .choices .wrong { background: var(--danger); border-color: var(--danger); color: #fff; }
+.pass { margin: auto; display: flex; flex-direction: column; align-items: center; gap: 12px; }
+.pass p { margin: 0; }
+.stars { font-size: 48px; line-height: 1; }
+.pass .primary { padding: 0 20px; }
+.pass .row { flex-wrap: wrap; justify-content: center; }
+.said { margin: 0; font-size: 20px; font-weight: 600; text-align: center; }
+.home { justify-content: center; padding-top: calc(16px + env(safe-area-inset-top)); }
+.home h1 { margin: 0; font-size: 28px; }
+.cards { flex: 1; display: flex; gap: 16px; width: 100%; max-width: 720px; max-height: 360px; }
+@media (orientation: portrait) {
+  .cards { display: grid; grid-template-columns: 1fr 1fr; grid-auto-rows: 1fr; max-height: 640px; }
+}
+.card {
+  flex: 1; min-width: 0; min-height: 0; padding: 16px; border: 2px solid var(--blue); border-radius: 20px;
+  display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 4px;
+  background: var(--bg); font-size: 16px;
+}
+.card:active { background: var(--zone-left); }
+.picture { flex: 1; min-height: 56px; max-height: 120px; width: 100%; }
+.picture svg { display: block; width: 100%; height: 100%; }
+.title { font-size: 24px; font-weight: 700; }
+.next { font-size: 14px; color: var(--muted); }
+.reads { margin-bottom: 12px; }
+.reads .step { flex: 1; }
+.verdict { margin: 0; font-size: 24px; font-weight: 600; }
+.verdict.passed { color: var(--good); }
+.columns { display: flex; justify-content: center; gap: 16px; width: 100%; }
+.columns section { flex: 1; min-width: 0; max-width: 600px; text-align: center; }
 .columns h2 { font-size: 20px; margin: 0 0 8px; }
-.columns p { margin: 4px 0; }
-.columns ol { display: flex; flex-wrap: wrap; justify-content: center; gap: 4px 12px; margin: 8px 0; padding: 0; list-style: none; color: var(--muted); }
+.columns p { margin: 4px 0; color: var(--muted); }
+.columns h2 + p { color: inherit; font-weight: 600; }
+.columns svg { display: block; width: 100%; }
+.note.good { color: var(--good); }
+.note.early { color: var(--early); }
+.note.late { color: var(--late); }
+.note.missed { color: var(--missed); }
 .latency { color: var(--muted); margin: 0; text-align: center; }
 .primary { min-width: 200px; min-height: 48px; border: 0; border-radius: 24px; background: var(--blue); color: #fff; }
 
@@ -74,11 +203,16 @@ button:focus-visible, input:focus-visible, .add:focus-within { outline: 2px soli
 
 .row { display: flex; align-items: center; gap: 12px; }
 .label { flex: 1; }
+.beat { display: flex; align-items: center; gap: 4px; font-size: 16px; }
+.beat svg { height: 26px; }
 .step, .add, .delete {
   min-height: 48px; border-radius: 24px; background: transparent; border: 1px solid var(--pip-off);
 }
 .step { min-width: 56px; padding: 0 16px; }
 .row .step[aria-label] { font-size: 22px; }
+.hands { margin-top: 12px; }
+.hands .step { flex: 1; }
+.step[aria-pressed="true"] { background: var(--blue); border-color: var(--blue); color: #fff; }
 .value {
   width: 72px; height: 48px; text-align: center; font: inherit; color: var(--text);
   background: var(--bar); border: 1px solid var(--pip-off); border-radius: 12px;
@@ -87,6 +221,7 @@ button:focus-visible, input:focus-visible, .add:focus-within { outline: 2px soli
 .lessons li { display: flex; align-items: center; gap: 8px; border-bottom: 1px solid var(--bar); }
 .lessons li.on { color: var(--blue-flash); font-weight: 600; }
 .pick { flex: 1; min-height: 48px; padding: 8px 4px; text-align: left; background: none; border: 0; }
+.badge { font-size: 14px; font-weight: 400; color: var(--muted); white-space: nowrap; }
 .delete { padding: 0 14px; font-size: 14px; color: var(--error); }
 .add { display: flex; align-items: center; justify-content: center; position: relative; cursor: pointer; }
 .add input { position: absolute; inset: 0; opacity: 0; cursor: pointer; }

@@ -2,8 +2,8 @@
 
 use std::cell::RefCell;
 
-use tapnotes_core::lesson::Lesson;
-use tapnotes_core::render::{calibration_clicks, render};
+use tapnotes_core::lesson::{Lesson, Pitch};
+use tapnotes_core::render::{calibration_clicks, render, render_note, render_pairs};
 use wasm_bindgen::JsValue;
 use web_sys::{AudioBufferSourceNode, AudioContext};
 
@@ -43,10 +43,10 @@ pub struct Player {
 
 impl Player {
     /// Must be called straight from a tap handler: iOS only unlocks audio there.
-    pub fn start(lesson: &Lesson, bpm: f64) -> Result<Player, JsValue> {
+    pub fn start(lesson: &Lesson, bpm: f64, clicks_only: bool) -> Result<Player, JsValue> {
         let ctx = context()?;
         let _ = ctx.resume()?;
-        let samples = render(lesson, bpm, ctx.sample_rate() as u32);
+        let samples = render(lesson, bpm, ctx.sample_rate() as u32, clicks_only);
         Player::play(ctx, &samples)
     }
 
@@ -91,6 +91,22 @@ impl Player {
     pub fn reported_latency(&self) -> (Option<f64>, Option<f64>) {
         latency_of(&self.ctx)
     }
+}
+
+/// One note by itself. Same rule as `Player::start`.
+pub fn play_note(pitch: Pitch) -> Result<(), JsValue> {
+    let ctx = context()?;
+    let _ = ctx.resume()?;
+    let samples = render_note(pitch, ctx.sample_rate() as u32);
+    Player::play(ctx, &samples).map(|_| ())
+}
+
+/// Pairs of notes, each note after the other. Same rule as `Player::start`.
+pub fn play_pairs(pairs: &[[Pitch; 2]]) -> Result<Player, JsValue> {
+    let ctx = context()?;
+    let _ = ctx.resume()?;
+    let samples = render_pairs(pairs, ctx.sample_rate() as u32);
+    Player::play(ctx, &samples)
 }
 
 /// `(outputLatency, baseLatency)` in seconds, where the browser reports them.

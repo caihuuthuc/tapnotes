@@ -1,20 +1,24 @@
-//! The slide-out panel: tempo and lessons.
+//! The slide-out panel: tempo, hands, loop and lessons.
 
 use leptos::prelude::*;
 use leptos::task::spawn_local;
+use tapnotes_core::lesson::Hand;
+use tapnotes_core::practice::tempo_label;
+use tapnotes_core::view::{BEAT_HEIGHT, BEAT_WIDTH, beat_note};
 use wasm_bindgen_futures::JsFuture;
 use web_sys::HtmlInputElement;
 
-use crate::app::State;
+use crate::app::{Page, State};
 use crate::audio;
 use crate::library;
+use crate::notes::element;
 use crate::timing::{Source, choose_latency};
 
 const SAVE_FAILED: &str = "Không lưu được bài trên máy này";
 
 #[component]
 pub fn Drawer(state: State, on_calibrate: Callback<()>) -> impl IntoView {
-    let State { library, lesson_name, lesson, bpm, drawer_open, manual_ms } = state;
+    let State { library, lesson_name, lesson, bpm, only, looping, clicks_only, progress, drawer_open, page, manual_ms } = state;
     let error = RwSignal::new(None::<String>);
 
     let save = move || {
@@ -54,6 +58,7 @@ pub fn Drawer(state: State, on_calibrate: Callback<()>) -> impl IntoView {
             reload();
             library.update(|l| l.remove(&name));
             save();
+            library::change_progress(progress, |p| p.remove(&name));
         }
     };
     let add = move |ev| {
@@ -97,11 +102,33 @@ pub fn Drawer(state: State, on_calibrate: Callback<()>) -> impl IntoView {
         manual_ms.set(None);
     };
 
+    let hand = move |label: &'static str, value: Option<Hand>| {
+        view! {
+            <button class="step" aria-pressed=move || (only.get() == value).to_string()
+                on:click=move |_| only.set(value)>{label}</button>
+        }
+    };
+
+    let switch = |label: &'static str, on: RwSignal<bool>| {
+        view! {
+            <button class="step" aria-pressed=move || on.get().to_string()
+                on:click=move |_| on.update(|on| *on = !*on)>{label}</button>
+        }
+    };
+
     let row = move |name: String, deletable: bool| {
         let (current, picked, deleted) = (name.clone(), name.clone(), name.clone());
+        let badged = name.clone();
+        let badge = move || {
+            let badge = |p: &library::Progress| {
+                library.with(|l| l.find(&badged).and_then(|l| p.badge(l, only.get())))
+            };
+            progress.with(badge).map(|b| view! { <span class="badge">{b}</span> })
+        };
         view! {
             <li class:on=move || lesson.with(|l| l.name == current)>
                 <button class="pick" on:click=move |_| pick(picked.clone())>{name}</button>
+                {badge}
                 {deletable.then(|| view! {
                     <button class="delete" on:click=move |_| delete(deleted.clone())>"Xoá"</button>
                 })}
@@ -119,12 +146,32 @@ pub fn Drawer(state: State, on_calibrate: Callback<()>) -> impl IntoView {
     view! {
         <div class="scrim" hidden=move || !drawer_open.get() on:click=move |_| drawer_open.set(false)></div>
         <aside class="drawer" class:open=move || drawer_open.get() inert=move || !drawer_open.get()>
+            <div class="row reads">
+                <button class="step" on:click=move |_| { page.set(Page::Home); drawer_open.set(false); }>"‹ Trang chủ"</button>
+            </div>
             <div class="row">
-                <span class="label">"BPM"</span>
+                <span class="label">
+                    "BPM"
+                    <span class="beat" aria-hidden="true">
+                        <svg viewBox=format!("0 0 {BEAT_WIDTH} {BEAT_HEIGHT}")>
+                            {move || beat_note(lesson.with(|l| l.meter())).iter().map(element).collect_view()}
+                        </svg>
+                        "="
+                    </span>
+                </span>
                 <button class="step" aria-label="Giảm nhịp độ" on:click=move |_| step(false)>"−"</button>
-                <input class="value" inputmode="numeric" aria-label="Nhịp độ"
+                <input class="value" inputmode="numeric" aria-label=move || tempo_label(lesson.with(|l| l.meter()))
                     prop:value=move || bpm.get().to_string() on:change=typed />
                 <button class="step" aria-label="Tăng nhịp độ" on:click=move |_| step(true)>"+"</button>
+            </div>
+            <div class="row hands" role="group" aria-label="Tay tập">
+                {hand("Trái", Some(Hand::Left))}
+                {hand("Phải", Some(Hand::Right))}
+                {hand("Hai tay", None)}
+            </div>
+            <div class="row hands">
+                {switch("Lặp bài", looping)}
+                {switch("Chỉ có click", clicks_only)}
             </div>
             <p>"Độ trễ: " {delay}</p>
             <div class="row">
