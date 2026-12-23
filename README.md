@@ -84,6 +84,12 @@ cargo run -q -p tapnotes-cli -- --help
 cargo test --workspace --exclude tapnotes-web
 ```
 
+Chạy riêng một lớp test Kotlin khi đang sửa màn hình (bỏ `-Only` để chạy hết):
+
+```powershell
+powershell -ExecutionPolicy Bypass -File scripts/test-kotlin.ps1 -Only TheoryScreenTest
+```
+
 Kiểm tra trước khi push (chạy test và clippy; thêm `-Android` để build và test cả app Android):
 
 ```powershell
@@ -92,7 +98,7 @@ powershell -ExecutionPolicy Bypass -File scripts/check.ps1
 
 Chỗ đặt test, đã thống nhất cho mọi thay đổi:
 
-- `core`: luật của bài tập và âm thanh, gọi qua hàm `pub` của module. Không thấy được màn hình.
+- `core`: luật của bài tập và âm thanh, gọi qua hàm `pub` của module. Test của bài tập được dùng thêm `ask_for` để đặt sẵn câu hỏi và `choice` để biết đáp án. Không thấy được màn hình.
 - `ffi`: những gì chỉ có ở cầu nối, gọi qua các object mà Kotlin dùng.
 - `android/app/src/test`: màn hình Compose với trainer giả. Bắt lỗi về đồng hồ, bộ hẹn giờ và chuyển trang; cho thời gian trôi bằng `rule.pass(ms)`. Không nghe được âm thanh thật.
 
