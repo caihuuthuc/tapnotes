@@ -377,9 +377,11 @@ pub fn row(hand: Hand, key: i8, notes: &[(i32, Option<i8>)], labels: &[&str]) ->
     for (i, &(offset, sign)) in notes.iter().enumerate() {
         shapes.extend(whole_note(x(i), offset, &ledger_lines(offset), sign));
     }
-    let label = |(i, text): (usize, &&str)| Shape::Text { x: x(i), y: 98.0, size: 11.0, text: text.to_string() };
+    let label = |(i, text): (usize, &&str)| Shape::Text { x: x(i), y: 102.0, size: 11.0, text: text.to_string() };
     shapes.extend(labels.iter().enumerate().map(label));
-    Drawing { shapes, width, height: STAFF_HEIGHT }
+    // A scale may start on a low B: its label needs more room than the staff has.
+    let height = if labels.is_empty() { STAFF_HEIGHT } else { STAFF_HEIGHT + 4.0 };
+    Drawing { shapes, width, height }
 }
 
 /// From one pair to the next.
@@ -739,6 +741,42 @@ mod tests {
         assert_eq!(g[0].lines, vec![(x(0), x(2), 0.0), (x(1), x(2), 8.0)]);
         assert_eq!((g[1].notes.clone(), g[1].lines.clone()), (vec![3, 5], vec![(x(3), x(5), 0.0)]));
         assert_eq!(g[1].triplet, Some((glyphs[3].x + glyphs[5].x) / 2.0));
+    }
+
+    #[test]
+    fn labels_are_clear_of_the_notes_on_every_page() {
+        use crate::{chords::Chords, ear::Ear, intervals::Intervals, keys::Keys, level};
+        fn check<Q: level::Question>(name: &str, page: impl Fn(&level::Exercise<Q>) -> Drawing) {
+            let mut x = level::Exercise::<Q>::load(None, 0.0);
+            for level in 0..Q::LEVELS.len() {
+                x.start(level, 0.0);
+                let shapes = page(&x).shapes;
+                for label in &shapes {
+                    let Shape::Text { x: at, y: baseline, size, text } = label else { continue };
+                    let half = text.chars().count() as f64 * size * 0.3;
+                    for s in &shapes {
+                        let Shape::Fill { d, x, y } = s else { continue };
+                        // From the middle of the glyph to its side, its top and its bottom.
+                        let (side, up, down) = match d.as_str() {
+                            WHOLE | CHORD_WHOLE => (8.5, 5.2, 5.2),
+                            SHARP => (3.6, 8.3, 8.3),
+                            FLAT => (2.9, 13.2, 5.0),
+                            NATURAL => (2.7, 9.0, 9.0),
+                            _ => continue,
+                        };
+                        let beside = (x - at).abs() >= half + side;
+                        assert!(
+                            beside || y + down <= baseline - size || y - up >= *baseline,
+                            "{name}, level {}: a note or sign runs into {text:?}", level + 1,
+                        );
+                    }
+                }
+            }
+        }
+        check("Intervals", |x: &Intervals| x.guide().staff);
+        check("Keys", |x: &Keys| x.guide().staff);
+        check("Chords", |x: &Chords| x.guide().staff);
+        check("Ear", |x: &Ear| x.guide().staff);
     }
 
     #[test]

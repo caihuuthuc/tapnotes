@@ -3,7 +3,7 @@
 
 use crate::intervals::{Keyboard, Note};
 use crate::lesson::{Hand, Pitch};
-use crate::level::{self, Exercise, LevelRow, Limits, Pass};
+use crate::level::{self, Exercise, Limits};
 use crate::notation::{bottom_line, step_offset};
 use crate::reading::{key_alter, rare, signed};
 use crate::view::{Drawing, pairs, row, step_text, steps_keyboard};
@@ -165,7 +165,7 @@ enum Asked {
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord)]
-struct Question {
+pub struct Question {
     bass: bool,
     asked: Asked,
 }
@@ -380,85 +380,11 @@ fn answers(level: usize) -> Vec<Answer> {
     }
 }
 
-pub struct Keys {
-    exercise: Exercise<Question>,
-}
+pub type Keys = Exercise<Question>;
 
 impl Keys {
-    /// `stored` is what `to_stored` returned earlier; anything else is a fresh start. Every
-    /// `random` here is in `0.0..1.0`.
-    pub fn load(stored: Option<&str>, random: f64) -> Keys {
-        Keys { exercise: Exercise::load(stored, random) }
-    }
-
-    pub fn to_stored(&self) -> String {
-        self.exercise.to_stored()
-    }
-
-    /// Opens a level, where it was left. `true` the first time: its page comes before the question.
-    pub fn start(&mut self, level: usize, random: f64) -> bool {
-        self.exercise.start(level, random)
-    }
-
-    pub fn level(&self) -> usize {
-        self.exercise.level()
-    }
-
-    /// The level to go on with: the one after a level just passed.
-    pub fn current(&self) -> usize {
-        self.exercise.current()
-    }
-
-    /// Where the learner is: "cấp 3/7".
-    pub fn place(&self) -> String {
-        self.exercise.place()
-    }
-
-    pub fn rows(&self) -> Vec<LevelRow> {
-        self.exercise.rows()
-    }
-
-    pub fn title(&self) -> String {
-        self.exercise.title()
-    }
-
-    pub fn points(&self) -> u32 {
-        self.exercise.points()
-    }
-
     pub fn guide(&self) -> Guide {
         guide(self.level())
-    }
-
-    /// `choice` counts the buttons of `options`; `ms` is how long the question has been on screen.
-    /// Whether the answer is right now. After that, answers do nothing until `next`.
-    pub fn answer(&mut self, choice: u32, ms: f64) -> bool {
-        self.exercise.answer(choice, ms)
-    }
-
-    /// The next question once this one is right, or `passed`.
-    pub fn next(&mut self, random: f64) {
-        self.exercise.next(random);
-    }
-
-    /// Whether the answer was given right, so that it is time for `next`.
-    pub fn is_right(&self) -> bool {
-        self.exercise.is_right()
-    }
-
-    /// The level was passed: there is no question until `start`.
-    pub fn passed(&self) -> Option<Pass> {
-        self.exercise.passed()
-    }
-
-    /// The button to point out, once there was an answer.
-    pub fn solution(&self) -> Option<u32> {
-        self.exercise.solution()
-    }
-
-    /// The wrong button pressed last.
-    pub fn wrong(&self) -> Option<u32> {
-        self.exercise.wrong()
     }
 
     /// Whether the answers are numbers alone: degrees.
@@ -474,7 +400,7 @@ impl Keys {
     /// What the buttons say.
     pub fn options(&self) -> Vec<String> {
         let answers = answers(self.level());
-        self.exercise.options(&answers.iter().map(|a| a.name.as_str()).collect::<Vec<_>>())
+        self.labels(&answers.iter().map(|a| a.name.as_str()).collect::<Vec<_>>())
     }
 
     /// The international symbol under each of `options`; empty where the answers are not keys.
@@ -483,9 +409,9 @@ impl Keys {
     }
 
     pub fn message(&self) -> String {
-        let name = &answers(self.level())[self.exercise.choice()].name;
+        let name = &answers(self.level())[self.choice()].name;
         let major = |signature| Key { signature, minor: false }.full_name();
-        let (ask, fact) = match self.exercise.question().asked {
+        let (ask, fact) = match self.question().asked {
             Asked::Step([low, high]) => (
                 "Hai nốt cách nhau nửa cung hay một cung?".into(),
                 format!("{} đến {} là {}", note_name(low), note_name(high), name.to_lowercase()),
@@ -513,7 +439,7 @@ impl Keys {
 
     /// What to hear after an answer: the two notes, or the scale of the key.
     pub fn sound(&self) -> Sound {
-        let q = self.exercise.question();
+        let q = self.question();
         match (q.asked, q.scale()) {
             (Asked::Step(notes), _) => Sound::pair(notes),
             (_, scale) => Sound::scales(&scale.map(|s| s.pitches(q.hand())).into_iter().collect::<Vec<_>>()),
@@ -522,7 +448,7 @@ impl Keys {
 
     /// The staff with what is asked about.
     pub fn staff(&self) -> Drawing {
-        let q = self.exercise.question();
+        let q = self.question();
         let hand = q.hand();
         match q.asked {
             Asked::Step(notes) => pairs(hand, &[(notes.map(|(d, sign)| (step_offset(hand, d), sign)), "")]),
@@ -534,8 +460,8 @@ impl Keys {
 
     /// The two notes on the piano, only after a wrong answer: before, it would give the step away.
     pub fn keyboard(&self) -> Option<Keyboard> {
-        match self.exercise.question().asked {
-            Asked::Step(notes) if self.exercise.was_missed() => Some(Keyboard::new(notes)),
+        match self.question().asked {
+            Asked::Step(notes) if self.was_missed() => Some(Keyboard::new(notes)),
             _ => None,
         }
     }
@@ -544,7 +470,7 @@ impl Keys {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::level::{GOAL, Question as _};
+    use crate::level::{GOAL, Pass, Question as _, randoms};
     use crate::view::{STAFF_HEIGHT, Shape};
 
     /// Signature, major key and its scale, relative minor and its scale, the raised seventh of the
@@ -562,15 +488,6 @@ mod tests {
         (-4, "La♭ trưởng (A♭)", "La♭ Si♭ Đô Rê♭ Mi♭ Fa Sol La♭", "Fa thứ (Fm)", "Fa Sol La♭ Si♭ Đô Rê♭ Mi♭ Fa", "Mi", "♮"),
     ];
 
-    /// Evenly spread and the same every time.
-    fn randoms() -> impl Iterator<Item = f64> {
-        let mut seed = 1u64;
-        std::iter::repeat_with(move || {
-            seed = seed.wrapping_mul(6364136223846793005).wrapping_add(1442695040888963407);
-            (seed >> 11) as f64 / (1u64 << 53) as f64
-        })
-    }
-
     fn at(level: usize) -> Keys {
         let mut x = Keys::load(None, 0.0);
         x.start(level, 0.0);
@@ -581,7 +498,7 @@ mod tests {
     fn all(level: usize) -> impl Iterator<Item = (Question, Keys)> {
         Question::all(level).into_iter().map(move |(q, choice)| {
             let mut x = at(level);
-            x.exercise.ask_for(q, choice);
+            x.ask_for(q, choice);
             (q, x)
         })
     }
@@ -593,7 +510,7 @@ mod tests {
 
     /// Answers right and returns the message without "Đúng, ".
     fn solve(x: &mut Keys) -> String {
-        assert!(x.answer(x.exercise.choice() as u32, 0.0));
+        assert!(x.answer(x.choice() as u32, 0.0));
         x.message().strip_prefix("Đúng, ").unwrap().to_string()
     }
 
@@ -610,7 +527,7 @@ mod tests {
     fn pass(x: &mut Keys, ms: f64) -> Pass {
         for i in 0..GOAL {
             assert_eq!((x.points(), x.passed()), (i, None));
-            assert!(x.answer(x.exercise.choice() as u32, ms));
+            assert!(x.answer(x.choice() as u32, ms));
             x.next((i as f64 * 0.618) % 1.0);
         }
         x.passed().unwrap()
@@ -745,8 +662,8 @@ mod tests {
             let n = x.options().len();
             let mut hits = vec![0; n];
             for random in randoms().take(1000 * n) {
-                hits[x.exercise.choice()] += 1;
-                x.answer(x.exercise.choice() as u32, 0.0);
+                hits[x.choice()] += 1;
+                x.answer(x.choice() as u32, 0.0);
                 x.next(random);
                 if x.passed().is_some() {
                     x.start(level, random);
@@ -812,7 +729,7 @@ mod tests {
     #[test]
     fn progress_survives_storing_and_junk() {
         let mut x = at(3);
-        x.answer(x.exercise.choice() as u32, 100.0);
+        x.answer(x.choice() as u32, 100.0);
         let back = Keys::load(Some(&x.to_stored()), 0.0);
         assert_eq!((back.level(), back.points(), back.place().as_str()), (3, 1, "cấp 4/7"));
         assert_eq!(back.title(), "Cấp 4 · Hoá biểu 3–4 dấu");

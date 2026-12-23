@@ -4,7 +4,7 @@
 use crate::intervals::{Keyboard, Note};
 use crate::keys::{Guide, Key, SIGNATURES, Sound, letter, pitch};
 use crate::lesson::{Hand, Pitch};
-use crate::level::{self, Exercise, LevelRow, Limits, Pass};
+use crate::level::{self, Exercise, Limits};
 use crate::notation::{bottom_line, step_offset};
 use crate::reading::{key_alter, rare, signed};
 use crate::view::{Drawing, chords, keyboard};
@@ -37,7 +37,7 @@ pub(crate) const SEVENTH_NAMES: [&str; 2] = ["Ba nốt", "Bảy át"];
 const DEGREES: [(&str, i32); 3] = [("I", 0), ("IV", 3), ("V", 4)];
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord)]
-pub(crate) enum Kind {
+pub enum Kind {
     Major,
     Minor,
     Diminished,
@@ -83,7 +83,7 @@ impl Kind {
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord)]
-pub(crate) struct Chord {
+pub struct Chord {
     /// Where the root is in root position.
     pub root: Note,
     pub kind: Kind,
@@ -172,7 +172,7 @@ fn on_degree(key: Key, tonic: i32, up: i32) -> Chord {
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord)]
-struct Question {
+pub struct Question {
     bass: bool,
     chord: Chord,
     /// Whose degree is asked for.
@@ -353,85 +353,11 @@ fn answers(level: usize) -> (Vec<String>, Vec<String>) {
     }
 }
 
-pub struct Chords {
-    exercise: Exercise<Question>,
-}
+pub type Chords = Exercise<Question>;
 
 impl Chords {
-    /// `stored` is what `to_stored` returned earlier; anything else is a fresh start. Every
-    /// `random` here is in `0.0..1.0`.
-    pub fn load(stored: Option<&str>, random: f64) -> Chords {
-        Chords { exercise: Exercise::load(stored, random) }
-    }
-
-    pub fn to_stored(&self) -> String {
-        self.exercise.to_stored()
-    }
-
-    /// Opens a level, where it was left. `true` the first time: its page comes before the question.
-    pub fn start(&mut self, level: usize, random: f64) -> bool {
-        self.exercise.start(level, random)
-    }
-
-    pub fn level(&self) -> usize {
-        self.exercise.level()
-    }
-
-    /// The level to go on with: the one after a level just passed.
-    pub fn current(&self) -> usize {
-        self.exercise.current()
-    }
-
-    /// Where the learner is: "cấp 3/7".
-    pub fn place(&self) -> String {
-        self.exercise.place()
-    }
-
-    pub fn rows(&self) -> Vec<LevelRow> {
-        self.exercise.rows()
-    }
-
-    pub fn title(&self) -> String {
-        self.exercise.title()
-    }
-
-    pub fn points(&self) -> u32 {
-        self.exercise.points()
-    }
-
     pub fn guide(&self) -> Guide {
         guide(self.level())
-    }
-
-    /// `choice` counts the buttons of `options`; `ms` is how long the question has been on screen.
-    /// Whether the answer is right now. After that, answers do nothing until `next`.
-    pub fn answer(&mut self, choice: u32, ms: f64) -> bool {
-        self.exercise.answer(choice, ms)
-    }
-
-    /// The next question once this one is right, or `passed`.
-    pub fn next(&mut self, random: f64) {
-        self.exercise.next(random);
-    }
-
-    /// Whether the answer was given right, so that it is time for `next`.
-    pub fn is_right(&self) -> bool {
-        self.exercise.is_right()
-    }
-
-    /// The level was passed: there is no question until `start`.
-    pub fn passed(&self) -> Option<Pass> {
-        self.exercise.passed()
-    }
-
-    /// The button to point out, once there was an answer.
-    pub fn solution(&self) -> Option<u32> {
-        self.exercise.solution()
-    }
-
-    /// The wrong button pressed last.
-    pub fn wrong(&self) -> Option<u32> {
-        self.exercise.wrong()
     }
 
     /// Whether the answers are numbers alone: degrees.
@@ -442,7 +368,7 @@ impl Chords {
     /// What the buttons say.
     pub fn options(&self) -> Vec<String> {
         let names = answers(self.level()).0;
-        self.exercise.options(&names.iter().map(String::as_str).collect::<Vec<_>>())
+        self.labels(&names.iter().map(String::as_str).collect::<Vec<_>>())
     }
 
     /// The international symbol under each of `options`; empty where the answers are not chords.
@@ -451,8 +377,8 @@ impl Chords {
     }
 
     pub fn message(&self) -> String {
-        let Question { chord, key, .. } = self.exercise.question();
-        let name = &answers(self.level()).0[self.exercise.choice()];
+        let Question { chord, key, .. } = self.question();
+        let name = &answers(self.level()).0[self.choice()];
         let full = chord.full_name();
         let this = format!("đây là {full}");
         let (ask, fact) = match (self.level(), key) {
@@ -475,25 +401,25 @@ impl Chords {
 
     /// What to hear after an answer: the notes one by one, then together.
     pub fn sound(&self) -> Sound {
-        spread([self.exercise.question().chord])
+        spread([self.question().chord])
     }
 
     /// The staff with the chord on it.
     pub fn staff(&self) -> Drawing {
-        let q = self.exercise.question();
+        let q = self.question();
         draw(q.hand(), q.key.map_or(0, |key| key.signature), &[(q.chord, "")])
     }
 
     /// Only after a wrong answer: before, it would give the chord away.
     pub fn keyboard(&self) -> Option<Keyboard> {
-        self.exercise.was_missed().then(|| self.exercise.question().chord.keyboard())
+        self.was_missed().then(|| self.question().chord.keyboard())
     }
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::level::{GOAL, Question as _};
+    use crate::level::{GOAL, Question as _, randoms};
     use crate::view::{STAFF_HEIGHT, Shape};
     use std::collections::BTreeSet;
 
@@ -534,15 +460,6 @@ mod tests {
         (-4, true, "Fa thứ (Fm)", ["Fa thứ (Fm)", "Si♭ thứ (B♭m)", "Đô trưởng (C)"], "Mi"),
     ];
 
-    /// Evenly spread and the same every time.
-    fn randoms() -> impl Iterator<Item = f64> {
-        let mut seed = 1u64;
-        std::iter::repeat_with(move || {
-            seed = seed.wrapping_mul(6364136223846793005).wrapping_add(1442695040888963407);
-            (seed >> 11) as f64 / (1u64 << 53) as f64
-        })
-    }
-
     fn at(level: usize) -> Chords {
         let mut x = Chords::load(None, 0.0);
         x.start(level, 0.0);
@@ -553,7 +470,7 @@ mod tests {
     fn all(level: usize) -> impl Iterator<Item = (Question, Chords)> {
         Question::all(level).into_iter().map(move |(q, choice)| {
             let mut x = at(level);
-            x.exercise.ask_for(q, choice);
+            x.ask_for(q, choice);
             (q, x)
         })
     }
@@ -563,7 +480,7 @@ mod tests {
         let found = all(level).find(|(q, _)| {
             let mut x = at(level);
             let choice = Question::all(level).iter().find(|a| a.0 == *q).unwrap().1;
-            x.exercise.ask_for(*q, choice);
+            x.ask_for(*q, choice);
             solve(&mut x) == fact
         });
         found.unwrap_or_else(|| panic!("{fact:?} is not asked at {level}")).1
@@ -571,7 +488,7 @@ mod tests {
 
     /// Answers right and returns the message without "Đúng, ".
     fn solve(x: &mut Chords) -> String {
-        assert!(x.answer(x.exercise.choice() as u32, 0.0));
+        assert!(x.answer(x.choice() as u32, 0.0));
         x.message().strip_prefix("Đúng, ").unwrap().to_string()
     }
 
@@ -594,7 +511,7 @@ mod tests {
             for (q, mut x) in all(level) {
                 let said = solve(&mut x);
                 let name = said.strip_prefix("đây là ").unwrap();
-                let answer = x.options()[x.exercise.choice()].replace("✓ ", "").to_lowercase();
+                let answer = x.options()[x.choice()].replace("✓ ", "").to_lowercase();
                 match level {
                     0 | 1 => assert!(name.contains(&format!(" {answer} (")), "{name}: {answer}"),
                     2 => assert!(name.to_lowercase().starts_with(&answer), "{name}: {answer}"),
@@ -718,8 +635,8 @@ mod tests {
             let n = x.options().len();
             let mut hits = vec![0; n];
             for random in randoms().take(1000 * n) {
-                hits[x.exercise.choice()] += 1;
-                x.answer(x.exercise.choice() as u32, 0.0);
+                hits[x.choice()] += 1;
+                x.answer(x.choice() as u32, 0.0);
                 x.next(random);
                 if x.passed().is_some() {
                     x.start(level, random);
@@ -735,7 +652,7 @@ mod tests {
         let pass = |level, ms| {
             let mut x = at(level);
             for i in 0..GOAL {
-                assert!(x.answer(x.exercise.choice() as u32, ms));
+                assert!(x.answer(x.choice() as u32, ms));
                 x.next((i as f64 * 0.618) % 1.0);
             }
             x.passed().unwrap().stars
@@ -767,9 +684,6 @@ mod tests {
             }).collect();
             assert_eq!(shown, labels);
             inside(&guide.staff);
-            // A label is 11 high with its baseline at 98.
-            let clear = |s: &Shape| !matches!(s, Shape::Fill { y, .. } if y + 4.9 > 87.0);
-            assert!(guide.staff.shapes.iter().all(clear), "{level}: a note runs into its label");
         }
     }
 
@@ -787,7 +701,7 @@ mod tests {
     #[test]
     fn progress_survives_storing_and_junk() {
         let mut x = at(3);
-        x.answer(x.exercise.choice() as u32, 100.0);
+        x.answer(x.choice() as u32, 100.0);
         let back = Chords::load(Some(&x.to_stored()), 0.0);
         assert_eq!((back.level(), back.points(), back.place().as_str()), (3, 1, "cấp 4/7"));
         assert_eq!(back.title(), "Cấp 4 · Thể đảo");

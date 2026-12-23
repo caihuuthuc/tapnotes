@@ -4,7 +4,7 @@
 use std::ops::Range;
 
 use crate::lesson::{Hand, Pitch};
-use crate::level::{self, Exercise, LevelRow, Limits, Pass};
+use crate::level::{self, Exercise, Limits};
 use crate::notation::{bottom_line, step_offset};
 use crate::reading::{rare, signed};
 use crate::view::{Drawing, keyboard, pairs};
@@ -71,7 +71,7 @@ fn pitches(notes: [Note; 2]) -> [Pitch; 2] {
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord)]
-struct Question {
+pub struct Question {
     bass: bool,
     /// The lower one first.
     notes: [Note; 2],
@@ -248,85 +248,11 @@ pub fn picture() -> Drawing {
     draw(Hand::Right, &[([(32, 0), (36, 0)], "")])
 }
 
-pub struct Intervals {
-    exercise: Exercise<Question>,
-}
+pub type Intervals = Exercise<Question>;
 
 impl Intervals {
-    /// `stored` is what `to_stored` returned earlier; anything else is a fresh start. Every
-    /// `random` here is in `0.0..1.0`.
-    pub fn load(stored: Option<&str>, random: f64) -> Intervals {
-        Intervals { exercise: Exercise::load(stored, random) }
-    }
-
-    pub fn to_stored(&self) -> String {
-        self.exercise.to_stored()
-    }
-
-    /// Opens a level, where it was left. `true` the first time: its page comes before the question.
-    pub fn start(&mut self, level: usize, random: f64) -> bool {
-        self.exercise.start(level, random)
-    }
-
-    pub fn level(&self) -> usize {
-        self.exercise.level()
-    }
-
-    /// The level to go on with: the one after a level just passed.
-    pub fn current(&self) -> usize {
-        self.exercise.current()
-    }
-
-    /// Where the learner is: "cấp 3/7".
-    pub fn place(&self) -> String {
-        self.exercise.place()
-    }
-
-    pub fn rows(&self) -> Vec<LevelRow> {
-        self.exercise.rows()
-    }
-
-    pub fn title(&self) -> String {
-        self.exercise.title()
-    }
-
-    pub fn points(&self) -> u32 {
-        self.exercise.points()
-    }
-
     pub fn guide(&self) -> Guide {
         guide(self.level())
-    }
-
-    /// `choice` counts the buttons of `options`; `ms` is how long the question has been on screen.
-    /// Whether the interval is right now. After that, answers do nothing until `next`.
-    pub fn answer(&mut self, choice: u32, ms: f64) -> bool {
-        self.exercise.answer(choice, ms)
-    }
-
-    /// The next question once this one is right, or `passed`.
-    pub fn next(&mut self, random: f64) {
-        self.exercise.next(random);
-    }
-
-    /// Whether the interval was named right, so that it is time for `next`.
-    pub fn is_right(&self) -> bool {
-        self.exercise.is_right()
-    }
-
-    /// The level was passed: there is no question until `start`.
-    pub fn passed(&self) -> Option<Pass> {
-        self.exercise.passed()
-    }
-
-    /// The button to point out, once there was an answer.
-    pub fn solution(&self) -> Option<u32> {
-        self.exercise.solution()
-    }
-
-    /// The wrong button pressed last.
-    pub fn wrong(&self) -> Option<u32> {
-        self.exercise.wrong()
     }
 
     /// Whether the level asks for the number alone.
@@ -336,11 +262,11 @@ impl Intervals {
 
     /// What the buttons say, from narrow to wide.
     pub fn options(&self) -> Vec<String> {
-        self.exercise.options(&names(self.level()))
+        self.labels(&names(self.level()))
     }
 
     pub fn message(&self) -> String {
-        let name = names(self.level())[self.exercise.choice()];
+        let name = names(self.level())[self.choice()];
         let (ask, full) = match answers(self.level()) {
             Answers::Numbers(_) => ("Hai nốt cách nhau quãng mấy?", format!("quãng {name}")),
             Answers::Names(_) => ("Quãng này là quãng gì?", name.to_string()),
@@ -354,18 +280,18 @@ impl Intervals {
 
     /// The two notes, the lower one first.
     pub fn pitches(&self) -> [Pitch; 2] {
-        self.exercise.question().pitches()
+        self.question().pitches()
     }
 
     /// The staff with the two notes on it.
     pub fn staff(&self) -> Drawing {
-        let q = self.exercise.question();
+        let q = self.question();
         draw(q.hand(), &[(q.notes, "")])
     }
 
     /// Only after a wrong answer: before, it would give the interval away.
     pub fn keyboard(&self) -> Option<Keyboard> {
-        self.exercise.was_missed().then(|| Keyboard::new(self.exercise.question().notes))
+        self.was_missed().then(|| Keyboard::new(self.question().notes))
     }
 }
 
@@ -381,7 +307,7 @@ fn names(level: usize) -> Vec<&'static str> {
 mod tests {
     use super::*;
     use crate::lesson::Step;
-    use crate::level::GOAL;
+    use crate::level::{GOAL, Pass, randoms};
     use crate::view::{STAFF_HEIGHT, Shape};
 
     const COUNTED: [&str; 8] = ["1", "2", "3", "4", "5", "6", "7", "8"];
@@ -389,15 +315,6 @@ mod tests {
         "1 đúng", "2 thứ", "2 trưởng", "3 thứ", "3 trưởng", "4 đúng", "4 tăng", "5 giảm", "5 đúng", "6 thứ",
         "6 trưởng", "7 thứ", "7 trưởng", "8 đúng",
     ];
-
-    /// Evenly spread and the same every time.
-    fn randoms() -> impl Iterator<Item = f64> {
-        let mut seed = 1u64;
-        std::iter::repeat_with(move || {
-            seed = seed.wrapping_mul(6364136223846793005).wrapping_add(1442695040888963407);
-            (seed >> 11) as f64 / (1u64 << 53) as f64
-        })
-    }
 
     fn at(level: usize) -> Intervals {
         let mut x = Intervals::load(None, 0.0);
@@ -413,7 +330,7 @@ mod tests {
             (natural.diatonic(), alter)
         });
         let q = Question { bass, notes };
-        x.exercise.ask_for(q, q.choice(level).unwrap());
+        x.ask_for(q, q.choice(level).unwrap());
         x
     }
 
@@ -430,7 +347,7 @@ mod tests {
     fn pass(x: &mut Intervals, ms: f64) -> Pass {
         for i in 0..GOAL {
             assert_eq!((x.points(), x.passed()), (i, None));
-            assert!(x.answer(x.exercise.choice() as u32, ms));
+            assert!(x.answer(x.choice() as u32, ms));
             x.next((i as f64 * 0.618) % 1.0);
         }
         x.passed().unwrap()
@@ -483,8 +400,8 @@ mod tests {
             let n = x.options().len();
             let mut hits = vec![0; n];
             for random in randoms().take(1000 * n) {
-                hits[x.exercise.choice()] += 1;
-                x.answer(x.exercise.choice() as u32, 0.0);
+                hits[x.choice()] += 1;
+                x.answer(x.choice() as u32, 0.0);
                 x.next(random);
                 if x.passed().is_some() {
                     x.start(level, random);
@@ -543,7 +460,7 @@ mod tests {
         x.next(0.5);
         assert_eq!(x.keyboard(), None);
         // Right at once: no need for it.
-        assert!(x.answer(x.exercise.choice() as u32, 0.0));
+        assert!(x.answer(x.choice() as u32, 0.0));
         assert_eq!((x.keyboard(), x.points()), (None, 1));
 
         let mut x = ask(0, false, [(Step::G, 4, 0), (Step::B, 4, 0)]);
@@ -593,7 +510,7 @@ mod tests {
     #[test]
     fn progress_survives_storing_growing_and_junk() {
         let mut x = at(3);
-        x.answer(x.exercise.choice() as u32, 100.0);
+        x.answer(x.choice() as u32, 100.0);
         let back = Intervals::load(Some(&x.to_stored()), 0.0);
         assert_eq!((back.level(), back.points(), back.place().as_str()), (3, 1, "cấp 4/7"));
         // Stored when there were only two levels.
@@ -611,7 +528,7 @@ mod tests {
         for level in 0..LEVELS.len() {
             x.start(level, 0.0);
             for q in questions(level) {
-                x.exercise.ask_for(q, q.choice(level).unwrap());
+                x.ask_for(q, q.choice(level).unwrap());
                 for s in x.staff().shapes {
                     if let Shape::Fill { y, .. } | Shape::Line { y1: y, .. } = s {
                         assert!((6.0..=STAFF_HEIGHT - 6.0).contains(&y), "{q:?}");

@@ -5,7 +5,7 @@ use crate::chords::{self, Chord, Kind, SEVENTH_NAMES};
 use crate::intervals::{self, INTERVALS, Note, draw};
 use crate::keys::{Guide, Sound};
 use crate::lesson::{Hand, Pitch};
-use crate::level::{self, Exercise, LevelRow, Limits, Pass};
+use crate::level::{self, Exercise, Limits};
 use crate::reading::rare;
 use crate::view::{Drawing, Shape};
 
@@ -96,7 +96,7 @@ enum Way {
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord)]
-struct Pair {
+pub struct Pair {
     /// `Pitch::diatonic` of the first note, which has no sign.
     first: i32,
     semitones: i32,
@@ -143,7 +143,7 @@ impl Pair {
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord)]
-enum Question {
+pub enum Question {
     Interval(Pair),
     Chord(Chord),
 }
@@ -325,100 +325,16 @@ pub struct AnswerStaff {
     pub right: bool,
 }
 
-pub struct Ear {
-    exercise: Exercise<Question>,
-    /// The last wrong answer to this question.
-    chosen: Option<usize>,
-}
+/// The `ms` of an answer is the time since the end of the first playing, negative before that.
+pub type Ear = Exercise<Question>;
 
 impl Ear {
-    /// `stored` is what `to_stored` returned earlier; anything else is a fresh start. Every
-    /// `random` here is in `0.0..1.0`.
-    pub fn load(stored: Option<&str>, random: f64) -> Ear {
-        Ear { exercise: Exercise::load(stored, random), chosen: None }
-    }
-
-    pub fn to_stored(&self) -> String {
-        self.exercise.to_stored()
-    }
-
-    /// Opens a level, where it was left. `true` the first time: its page comes before the question.
-    pub fn start(&mut self, level: usize, random: f64) -> bool {
-        self.chosen = None;
-        self.exercise.start(level, random)
-    }
-
-    pub fn level(&self) -> usize {
-        self.exercise.level()
-    }
-
-    /// The level to go on with: the one after a level just passed.
-    pub fn current(&self) -> usize {
-        self.exercise.current()
-    }
-
-    /// Where the learner is: "cấp 3/10".
-    pub fn place(&self) -> String {
-        self.exercise.place()
-    }
-
-    pub fn rows(&self) -> Vec<LevelRow> {
-        self.exercise.rows()
-    }
-
-    pub fn title(&self) -> String {
-        self.exercise.title()
-    }
-
-    pub fn points(&self) -> u32 {
-        self.exercise.points()
-    }
-
     pub fn guide(&self) -> Guide {
         guide(self.level())
     }
 
-    /// `choice` counts the buttons of `options`; `ms` is the time since the end of the first
-    /// playing, negative before that. Whether the answer is right now. After that, answers do
-    /// nothing until `next`.
-    pub fn answer(&mut self, choice: u32, ms: f64) -> bool {
-        let right = self.exercise.answer(choice, ms);
-        if let Some(wrong) = self.exercise.wrong() {
-            self.chosen = Some(wrong as usize);
-        }
-        right
-    }
-
-    /// The next question once this one is right, or `passed`.
-    pub fn next(&mut self, random: f64) {
-        self.exercise.next(random);
-        if self.solution().is_none() {
-            self.chosen = None;
-        }
-    }
-
-    /// Whether the right answer was given, so that it is time for `next`.
-    pub fn is_right(&self) -> bool {
-        self.exercise.is_right()
-    }
-
-    /// The level was passed: there is no question until `start`.
-    pub fn passed(&self) -> Option<Pass> {
-        self.exercise.passed()
-    }
-
-    /// The button to point out, once there was an answer.
-    pub fn solution(&self) -> Option<u32> {
-        self.exercise.solution()
-    }
-
-    /// The wrong button pressed last.
-    pub fn wrong(&self) -> Option<u32> {
-        self.exercise.wrong()
-    }
-
     pub fn options(&self) -> Vec<String> {
-        self.exercise.options(&names(self.level()))
+        self.labels(&names(self.level()))
     }
 
     /// How long to leave an answer on screen before `next`, in ms: a chord is heard once more.
@@ -428,14 +344,14 @@ impl Ear {
 
     /// Whether `sound` is to be heard after a right answer too.
     pub fn resounds(&self) -> bool {
-        matches!(self.exercise.question(), Question::Chord(_))
+        matches!(self.question(), Question::Chord(_))
     }
 
     pub fn message(&self) -> String {
-        let (choice, direction) = (self.exercise.choice(), self.level() == DIRECTION);
+        let (choice, direction) = (self.choice(), self.level() == DIRECTION);
         let name = names(self.level())[choice];
-        let chord = matches!(self.exercise.question(), Question::Chord(_));
-        let said = match self.exercise.question() {
+        let chord = matches!(self.question(), Question::Chord(_));
+        let said = match self.question() {
             Question::Chord(chord) => format!("đây là {}", chord.full_name()),
             _ if direction => DIRECTIONS[choice].1.into(),
             _ => name.to_string(),
@@ -452,12 +368,12 @@ impl Ear {
 
     /// The question as `render_notes` takes it. After an answer a chord comes note by note first.
     pub fn sound(&self) -> Vec<(u32, Pitch)> {
-        self.exercise.question().sound(self.solution().is_some(), 0)
+        self.question().sound(self.solution().is_some(), 0)
     }
 
     /// The question as it would be if the wrong answer were right.
     fn mistaken(&self) -> Option<Question> {
-        Some(self.exercise.question().with(self.level(), self.chosen?))
+        Some(self.question().with(self.level(), self.chosen()?))
     }
 
     /// The wrong answer alone.
@@ -470,20 +386,20 @@ impl Ear {
         let wrong = self.mistaken()?.sound(true, 0);
         // The same for every interval, those heard together too.
         let next = wrong.last().map_or(0, |n| n.0 + 2).max(3);
-        Some([wrong, self.exercise.question().sound(true, next)].concat())
+        Some([wrong, self.question().sound(true, next)].concat())
     }
 
     /// The notes, the wrong answer first. Nothing before an answer: it would give the answer away.
     pub fn staves(&self) -> Vec<AnswerStaff> {
         let Some(solution) = self.solution() else { return Vec::new() };
         let names = names(self.level());
-        let wrong = self.chosen.zip(self.mistaken()).map(|(choice, q)| AnswerStaff {
+        let wrong = self.chosen().zip(self.mistaken()).map(|(choice, q)| AnswerStaff {
             staff: q.staff(),
             label: format!("✗ Bạn chọn: {}", names[choice]),
             right: false,
         });
         let right = AnswerStaff {
-            staff: self.exercise.question().staff(),
+            staff: self.question().staff(),
             label: format!("✓ Đúng là: {}", names[solution as usize]),
             right: true,
         };
@@ -494,7 +410,7 @@ impl Ear {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::level::{GOAL, Question as _};
+    use crate::level::{GOAL, Pass, Question as _};
     use crate::lesson::Step;
     use crate::view::STAFF_HEIGHT;
 
@@ -512,7 +428,7 @@ mod tests {
     /// The question from E4, its answer counted among the options.
     fn from_e(level: usize, semitones: i32, way: Way, choice: usize) -> Ear {
         let mut x = at(level);
-        x.exercise.ask_for(Question::Interval(Pair { first: 30, semitones, way }), choice);
+        x.ask_for(Question::Interval(Pair { first: 30, semitones, way }), choice);
         x
     }
 
@@ -529,7 +445,7 @@ mod tests {
     fn chords(level: usize) -> impl Iterator<Item = Ear> {
         Question::all(level).into_iter().map(move |(q, choice)| {
             let mut x = at(level);
-            x.exercise.ask_for(q, choice);
+            x.ask_for(q, choice);
             x
         })
     }
@@ -541,7 +457,7 @@ mod tests {
     fn pass(level: usize, ms: f64) -> Pass {
         let mut x = at(level);
         for i in 0..GOAL {
-            assert!(x.answer(x.exercise.choice() as u32, ms));
+            assert!(x.answer(x.choice() as u32, ms));
             x.next((i as f64 * 0.618) % 1.0);
         }
         x.passed().unwrap()
@@ -625,7 +541,7 @@ mod tests {
         assert_eq!((x.message().as_str(), labels(&x)), ("Đúng, 5 đúng", two.to_vec())); // nothing jumps away
         x.next(0.5);
         assert_eq!((x.staves().len(), x.wrong_sound()), (0, None));
-        x.answer(x.exercise.choice() as u32, 0.0);
+        x.answer(x.choice() as u32, 0.0);
         assert_eq!(x.staves().len(), 1);
     }
 
@@ -713,7 +629,7 @@ mod tests {
                 let heard = midi(&x.sound());
                 assert!(heard.iter().all(|n| n.0 == 0 && (57..=84).contains(&n.1)), "together: {heard:?}");
                 let above: Vec<_> = heard.iter().map(|n| n.1 - heard[0].1).collect();
-                let answer = &x.options()[x.exercise.choice()];
+                let answer = &x.options()[x.choice()];
                 let expected: &[&[i32]] = match answer.as_str() {
                     "Trưởng" => &[&[0, 4, 7]],
                     "Thứ" => &[&[0, 3, 7]],
@@ -773,7 +689,7 @@ mod tests {
     #[test]
     fn progress_survives_a_restart() {
         let mut x = at(3);
-        x.answer(x.exercise.choice() as u32, 100.0);
+        x.answer(x.choice() as u32, 100.0);
         let mut back = Ear::load(Some(&x.to_stored()), 0.0);
         assert_eq!((back.level(), back.points(), back.place().as_str()), (3, 1, "cấp 4/10"));
         assert!(!back.start(3, 0.0) && back.start(0, 0.0));
