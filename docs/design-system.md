@@ -92,7 +92,7 @@ The web and Android apps share these.
 | **Rows** | one row per bar, all the same size: the one before (opacity .55), current (1), then two more (.75, .39). Geometry in `core/src/view.rs`. |
 | **Menu button** | 48 dp white circle, top left. |
 | **Start** | Android: faint ▶ in a 128 dp circle at the centre, Back stops. Web: a "Chạy" / "Dừng" button next to the menu button. |
-| **Results** | the verdict (green when passed), then the bars of each practised hand, notes coloured by grade, the offset in ms (or "bỏ") under those not on time; then "Chạy lại" and "Đóng". Column at most 600 dp. |
+| **Results** | the verdict (green when passed), then the bars of each practised hand, notes coloured by grade (a beam or tie too when its notes share one, else `ink-900`), the offset in ms (or "bỏ") under those not on time; then "Chạy lại" and "Đóng". Column at most 600 dp. |
 | **Time signature** | two digits, 25 bold, line height 23, `ink-900`, no background; right of the run button (web) or the menu button (Android), on every lesson, also while it runs. Takes no taps. Read out as "Nhịp 6/8". |
 | **Count-in** | 3, 2, 1 at 160 sp on a 70% white veil; in 6/8 6 to 1, with 5, 4, 2 and 1 in regular weight, `grey-700`; while looping, the last verdict with it. |
 | **Drawer** | at most 360 dp: "‹ Trang chủ", tempo stepper with the note BPM counts (quarter, or dotted quarter in 6/8), hand choice (Trái / Phải / Hai tay), loop, clicks only, latency, lessons with the best tempo passed, "Thêm bài". |

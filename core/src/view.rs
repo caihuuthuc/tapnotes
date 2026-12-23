@@ -193,7 +193,7 @@ pub struct Note {
 #[derive(Clone, Debug, Default, PartialEq)]
 pub struct Bar {
     pub notes: Vec<Note>,
-    /// Beams and triplet numbers.
+    /// Beams, triplet numbers and ties, but for those drawn with a note by `marked_bars`.
     pub beams: Vec<Shape>,
 }
 
@@ -318,6 +318,32 @@ fn tie(x1: f64, x2: f64, from_head: bool, to_head: bool) -> Shape {
     stroke(&d, x1, HEAD_Y + 6.5, 1.4)
 }
 
+/// Beams, triplet numbers and ties, each with its bar and the notes of that bar it joins.
+fn joins(glyphs: &[Glyph], beams: &[Beam]) -> Vec<(u32, Vec<usize>, Shape)> {
+    let mut out = Vec::new();
+    for beam in beams {
+        let tip = HEAD_Y - STEM;
+        for &(x1, x2, below) in &beam.lines {
+            out.push((beam.bar, beam.notes.clone(), line(x1, tip + below, x2, tip + below, 5.0)));
+        }
+        if let Some(x) = beam.triplet {
+            let three = Shape::Text { x, y: tip - 5.0, size: 14.0, text: "3".to_string() };
+            out.push((beam.bar, beam.notes.clone(), three));
+        }
+    }
+    for (i, pair) in glyphs.windows(2).enumerate().filter(|(_, pair)| pair[1].tied) {
+        let (from, to) = (pair[0], pair[1]);
+        let (x1, x2) = (from.x + 3.0, to.x - 3.0);
+        if from.bar == to.bar {
+            out.push((to.bar, vec![i, i + 1], tie(x1, x2, true, true)));
+        } else {
+            out.push((from.bar, vec![i], tie(x1, WIDTH - 2.0, true, false)));
+            out.push((to.bar, vec![i + 1], tie(0.0, x2, false, true)));
+        }
+    }
+    out
+}
+
 /// Everything to draw for one hand, bar by bar.
 pub fn bars(lesson: &Lesson, hand: Hand) -> Vec<Bar> {
     let glyphs = layout(lesson, hand);
@@ -339,39 +365,24 @@ pub fn bars(lesson: &Lesson, hand: Hand) -> Vec<Bar> {
             shapes,
         });
     }
-    for beam in beams {
-        let bar = &mut out[beam.bar as usize];
-        let tip = HEAD_Y - STEM;
-        for (x1, x2, below) in beam.lines {
-            bar.beams.push(line(x1, tip + below, x2, tip + below, 5.0));
-        }
-        if let Some(x) = beam.triplet {
-            bar.beams.push(Shape::Text { x, y: tip - 5.0, size: 14.0, text: "3".to_string() });
-        }
-    }
-    for pair in glyphs.windows(2).filter(|pair| pair[1].tied) {
-        let (from, to) = (pair[0], pair[1]);
-        let (x1, x2) = (from.x + 3.0, to.x - 3.0);
-        if from.bar == to.bar {
-            out[to.bar as usize].beams.push(tie(x1, x2, true, true));
-        } else {
-            out[from.bar as usize].beams.push(tie(x1, WIDTH - 2.0, true, false));
-            out[to.bar as usize].beams.push(tie(0.0, x2, false, true));
-        }
+    for (bar, _, shape) in joins(&glyphs, &beams) {
+        out[bar as usize].beams.push(shape);
     }
     out
 }
 
 /// The bars of a hand that was played: each note graded, with its offset under it unless it was
 /// on time. `offsets_ms` holds one entry per note struck; a tied note has the grade of its own.
+/// What joins notes of one grade is drawn with the first of them, so in its colour.
 pub fn marked_bars(lesson: &Lesson, hand: Hand, offsets_ms: &[Option<f64>]) -> Vec<Bar> {
     let mut out = bars(lesson, hand);
+    let glyphs = layout(lesson, hand);
     let mut offsets = offsets_ms.iter();
     let mut struck = None;
     let mut last = f64::INFINITY;
     let mut upper = true;
     let notes = out.iter_mut().flat_map(|b| &mut b.notes);
-    for (note, Glyph { x, tied, .. }) in notes.zip(layout(lesson, hand)).filter(|(n, _)| !n.rest) {
+    for (note, Glyph { x, tied, .. }) in notes.zip(glyphs.iter().copied()).filter(|(n, _)| !n.rest) {
         if tied {
             note.grade = struck;
             continue;
@@ -388,6 +399,15 @@ pub fn marked_bars(lesson: &Lesson, hand: Hand, offsets_ms: &[Option<f64>]) -> V
         last = x;
         let y = MARK_YS[if upper { 0 } else { 1 }];
         note.shapes.push(Shape::Text { x, y, size: MARK_SIZE, text: offset_text(offset) });
+    }
+    let grades: Vec<_> = out.iter().flat_map(|b| &b.notes).map(|n| n.grade).collect();
+    out.iter_mut().for_each(|b| b.beams.clear());
+    for (bar, joined, shape) in joins(&glyphs, &beams(lesson, hand, &glyphs)) {
+        let shared = joined.first().filter(|&&i| grades[i].is_some() && joined.iter().all(|&j| grades[j] == grades[i]));
+        match shared.and_then(|&i| out.iter_mut().flat_map(|b| &mut b.notes).nth(i)) {
+            Some(note) => note.shapes.insert(0, shape),
+            None => out[bar as usize].beams.push(shape),
+        }
     }
     out
 }
@@ -425,10 +445,26 @@ mod tests {
     }
 
     #[test]
+    fn a_beam_has_the_color_of_its_notes_when_they_share_one() {
+        use crate::text::parse;
+        let lesson = parse("1 & 2 & 3 4", "T", 4, 80).unwrap();
+        let beams = |shapes: &[Shape]| {
+            shapes.iter().filter(|s| matches!(s, Shape::Line { y1, y2, .. } if y1 == y2)).count()
+        };
+        let out = marked_bars(&lesson, Hand::Right, &[Some(0.0), Some(0.0), Some(0.0), Some(90.0), None, None]);
+        let on_notes: Vec<_> = out[0].notes.iter().map(|n| beams(&n.shapes)).collect();
+        // The first pair is on time; the second has one note on time and one late.
+        assert_eq!((on_notes, beams(&out[0].beams)), (vec![1, 0, 0, 0, 0, 0], 1));
+    }
+
+    #[test]
     fn a_tied_note_has_an_arc_and_the_grade_of_the_note_it_holds() {
         use crate::text::parse;
         let lesson = parse("1 2/t 3 4 | 1/t 2 3 4", "T", 4, 80).unwrap();
-        let arcs = |b: &Bar| b.beams.iter().filter(|s| matches!(s, Shape::Stroke { .. })).count();
+        let arcs = |b: &Bar| {
+            let shapes = b.notes.iter().flat_map(|n| &n.shapes);
+            shapes.filter(|s| matches!(s, Shape::Stroke { .. })).count()
+        };
         let out = marked_bars(&lesson, Hand::Right, &[None, Some(0.0), Some(90.0), Some(0.0), None, None]);
         // One inside the first bar, and one shared by both.
         assert_eq!([arcs(&out[0]), arcs(&out[1])], [2, 1]);
