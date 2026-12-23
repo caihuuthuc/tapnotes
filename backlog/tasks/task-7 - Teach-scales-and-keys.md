@@ -1,19 +1,38 @@
 ---
 id: TASK-7
 title: Teach scales and keys
-status: In Progress
+status: Done
 assignee: []
 created_date: '2026-12-23T01:20:38Z'
-updated_date: '2026-12-23T12:20:59Z'
+updated_date: '2026-12-23T12:41:24Z'
 field_updated_at:
-  content: '2026-12-23T12:20:59.253Z'
-  status: '2026-12-23T12:20:59.251Z'
+  status: '2026-12-23T12:41:24.396Z'
+  content: '2026-12-23T12:41:22.403Z'
 labels: []
 dependencies:
   - TASK-5
 documentation:
   - GLOSSARY.md
   - docs/design/mobile-theory.png
+modified_files:
+  - .claude/skills/run-tapnotes-android/SKILL.md
+  - .claude/skills/run-tapnotes-android/phone.py
+  - GLOSSARY.md
+  - README.md
+  - android/app/src/main/java/io/tapnotes/app/AppState.kt
+  - android/app/src/main/java/io/tapnotes/app/HomeScreen.kt
+  - android/app/src/main/java/io/tapnotes/app/TheoryScreen.kt
+  - android/app/src/test/java/io/tapnotes/app/TheoryScreenTest.kt
+  - core/src/intervals.rs
+  - core/src/keys.rs
+  - core/src/lib.rs
+  - core/src/reading.rs
+  - core/src/view.rs
+  - docs/design-system.md
+  - ffi/src/ear.rs
+  - ffi/src/intervals.rs
+  - ffi/src/lib.rs
+  - ffi/src/theory.rs
 type: feature
 ordinal: 7000
 workflow_history:
@@ -22,6 +41,11 @@ workflow_history:
   - at: '2026-12-23T12:20:59Z'
     from: To Do
     status: In Progress
+  - at: '2026-12-23T12:41:22Z'
+    checked: {ac: [1, 2, 3, 4, 5, 6, 7, 8, 9]}
+  - at: '2026-12-23T12:41:24Z'
+    from: In Progress
+    status: Done
 ---
 
 ## Description
@@ -47,15 +71,15 @@ Easy to miss:
 
 ## Acceptance Criteria
 <!-- AC:BEGIN -->
-- [ ] #1 Nhạc lý lists Gam và giọng with seven levels: cung or nửa cung between neighbouring notes; the degree of a note in a major key; the major key of 0–2 signs; the major key of 3–4 signs; the relative minor of a major key; the minor key of 0–4 signs; whether a scale is major, natural minor or harmonic minor
-- [ ] #2 Degrees are written I to VII and never called by the word used for levels
-- [ ] #3 Keys are written with their symbol, as in Mi♭ trưởng (E♭) and Đô thứ (Cm)
-- [ ] #4 A scale is drawn as eight notes on one staff, with ♯, ♭ and ♮ where needed, and is readable on a 375 px wide screen
-- [ ] #5 After an answer the interval or scale asked about sounds, and the message names it
-- [ ] #6 Star limits are set per level and written down in docs/design-system.md
-- [ ] #7 Each level has its page with a keyboard showing whole and half steps, its `?` button, and progress kept across restarts
-- [ ] #8 Rules are in core with tests covering every key of up to four signs, major and minor; README.md describes the topic
-- [ ] #9 `scripts/check.ps1 -Android` passes, and a level has been played on Android
+- [x] #1 Nhạc lý lists Gam và giọng with seven levels: cung or nửa cung between neighbouring notes; the degree of a note in a major key; the major key of 0–2 signs; the major key of 3–4 signs; the relative minor of a major key; the minor key of 0–4 signs; whether a scale is major, natural minor or harmonic minor
+- [x] #2 Degrees are written I to VII and never called by the word used for levels
+- [x] #3 Keys are written with their symbol, as in Mi♭ trưởng (E♭) and Đô thứ (Cm)
+- [x] #4 A scale is drawn as eight notes on one staff, with ♯, ♭ and ♮ where needed, and is readable on a 375 px wide screen
+- [x] #5 After an answer the interval or scale asked about sounds, and the message names it
+- [x] #6 Star limits are set per level and written down in docs/design-system.md
+- [x] #7 Each level has its page with a keyboard showing whole and half steps, its `?` button, and progress kept across restarts
+- [x] #8 Rules are in core with tests covering every key of up to four signs, major and minor; README.md describes the topic
+- [x] #9 `scripts/check.ps1 -Android` passes, and a level has been played on Android
 <!-- AC:END -->
 
 ## Implementation Plan
@@ -68,3 +92,15 @@ Easy to miss:
 5. README, design-system, GLOSSARY; scripts/check.ps1 -Android; play a level on Android
 Tests at the seams README.md names: core, ffi, Compose screens with a fake trainer.
 <!-- SECTION:PLAN:END -->
+
+## Final Summary
+
+<!-- SECTION:FINAL_SUMMARY:BEGIN -->
+Nhạc lý has a second topic, Gam và giọng, in seven levels. Rules, questions, pages and texts are in core/src/keys.rs; view.rs draws the natural sign, a scale under a key signature and a keyboard with whole and half steps. The bridge has one TheoryTrainer for every topic instead of IntervalTrainer, and TheoryScreen.kt one screen for all, so chords only add a case. Progress has its own entry, tapnotes.keys.
+
+Chosen here: every level asks in both clefs; degrees use all nine major keys; after an answer about a key its whole scale sounds, 0.3 s a note, so the next question comes after about 2.7 s; stars need 5 s (levels 1-4), 8 s (5-6) and 10 s (7), and half of that for three.
+
+Checked: scripts/check.ps1 -Android; core tests hold every key of up to four signs against a table written by hand; level 3 played from 19 points to its pass on the emulator, its stars still there after a restart.
+
+Not checked: a real phone, listening by ear, a natural sign seen on the device (its outline was looked at alone), and whether the star limits feel right.
+<!-- SECTION:FINAL_SUMMARY:END -->
