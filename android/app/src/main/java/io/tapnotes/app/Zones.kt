@@ -224,6 +224,17 @@ private fun DrawScope.draw(shape: Shape, color: Color, paths: HashMap<String, Pa
             shape.r.toFloat(),
             Offset(shape.cx.toFloat(), shape.cy.toFloat()),
         )
+        is Shape.Key -> {
+            val at = Offset(shape.x.toFloat(), shape.y.toFloat())
+            val area = Size(shape.w.toFloat(), shape.h.toFloat())
+            drawRect(if (shape.on) Ink.left else if (shape.black) Ink.text else Ink.bg, at, area)
+            drawRect(Ink.text, at, area, style = Stroke(0.8f))
+        }
+        is Shape.Mark -> drawCircle(
+            Ink.sounding,
+            shape.r.toFloat(),
+            Offset(shape.cx.toFloat(), shape.cy.toFloat()),
+        )
         is Shape.Text -> drawIntoCanvas {
             val paint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
                 this.color = color.toArgb()

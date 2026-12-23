@@ -3,7 +3,8 @@
 use std::sync::{Arc, Mutex};
 
 use tapnotes_core::audio::Playback;
-use tapnotes_core::reading::{GOAL, Reading, SHOW_MS};
+use tapnotes_core::level::{self, GOAL, LevelRow};
+use tapnotes_core::reading::{Reading, SHOW_MS};
 use tapnotes_core::render::render_note;
 use tapnotes_core::view::{STAFF_HEIGHT, STAFF_WIDTH, Shape};
 
@@ -24,6 +25,18 @@ pub struct Pass {
     pub hint: Option<String>,
     /// The title of the level after this one.
     pub next: Option<String>,
+}
+
+impl From<LevelRow> for Level {
+    fn from(l: LevelRow) -> Level {
+        Level { title: l.title.into(), about: l.about.into(), state: l.state }
+    }
+}
+
+impl From<level::Pass> for Pass {
+    fn from(p: level::Pass) -> Pass {
+        Pass { title: p.title, stars: p.stars, mean: p.mean, hint: p.hint, next: p.next }
+    }
 }
 
 /// What to show now.
@@ -84,24 +97,13 @@ impl Reader {
             wrong: r.wrong(),
             missed: r.solution().is_some() && !r.is_right(),
             sign: r.sign().map(i32::from),
-            pass: r.passed().map(|p| Pass {
-                title: p.title,
-                stars: p.stars,
-                mean: p.mean,
-                hint: p.hint,
-                next: p.next,
-            }),
+            pass: r.passed().map(Pass::from),
             show_ms: SHOW_MS,
         }
     }
 
     pub fn levels(&self) -> Vec<Level> {
-        let row = |l: tapnotes_core::reading::LevelRow| Level {
-            title: l.title.into(),
-            about: l.about.into(),
-            state: l.state,
-        };
-        self.reading.lock().unwrap().rows().into_iter().map(row).collect()
+        self.reading.lock().unwrap().rows().into_iter().map(Level::from).collect()
     }
 
     /// The level to go on with.

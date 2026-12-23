@@ -13,6 +13,7 @@ use crate::notes::NotesView;
 use crate::home::HomeView;
 use crate::reading::ReadingView;
 use crate::results::{Results, ResultsView};
+use crate::theory::TheoryView;
 use crate::timing::{self, ClockSync, Latency};
 
 #[derive(Clone, Copy, PartialEq)]
@@ -20,6 +21,7 @@ pub enum Page {
     Home,
     Rhythm,
     Reading,
+    Theory,
 }
 
 #[derive(Clone, Copy)]
@@ -441,6 +443,9 @@ pub fn App() -> impl IntoView {
             Page::Home => view! { <HomeView state=state /> }.into_any(),
             Page::Reading => view! {
                 <ReadingView on_home=Callback::new(move |()| state.page.set(Page::Home)) />
+            }.into_any(),
+            Page::Theory => view! {
+                <TheoryView on_home=Callback::new(move |()| state.page.set(Page::Home)) />
             }.into_any(),
             Page::Rhythm => ().into_any(),
         }}

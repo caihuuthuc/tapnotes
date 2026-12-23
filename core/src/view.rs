@@ -1,7 +1,7 @@
 //! One hand's rhythm as drawing primitives: one row per bar, no staff and no pitch.
 
-use crate::lesson::{Hand, Lesson, Meter};
-use crate::notation::{beam_groups, elements};
+use crate::lesson::{Hand, Lesson, Meter, Pitch};
+use crate::notation::{beam_groups, elements, ledger_lines};
 use crate::practice::{Grade, grade, offset_text};
 
 pub const WIDTH: f64 = 300.0;
@@ -172,8 +172,20 @@ pub enum Shape {
     StaffLine { x1: f64, x2: f64, y: f64, width: f64 },
     Rect { x: f64, y: f64, w: f64, h: f64 },
     Dot { cx: f64, cy: f64, r: f64 },
+    /// A key of the piano, ink outlined; `on` tints it.
+    Key { x: f64, y: f64, w: f64, h: f64, black: bool, on: bool },
+    /// A blue dot on a key.
+    Mark { cx: f64, cy: f64, r: f64 },
     /// `size` units high, centred on `x`, its baseline at `y`.
     Text { x: f64, y: f64, size: f64, text: String },
+}
+
+/// Shapes with the space they are drawn in.
+#[derive(Clone, Debug, PartialEq)]
+pub struct Drawing {
+    pub shapes: Vec<Shape>,
+    pub width: f64,
+    pub height: f64,
 }
 
 /// A note or rest of a bar.
@@ -279,11 +291,18 @@ pub fn beat_note(meter: Meter) -> Vec<Shape> {
     note_shape(g, g.x, STEM + 1.0, false)
 }
 
-/// One whole note, `offset` steps above the bottom line, on the staff of `hand` with its clef.
-/// `key` is up to four sharps, or flats when negative; `sign` is what stands before the note.
-pub fn staff(hand: Hand, offset: i32, ledgers: &[i32], key: i8, sign: i8) -> Vec<Shape> {
-    let y = |offset: i32| STAFF_Y - offset as f64 * 5.0;
-    let staff_line = |o| Shape::StaffLine { x1: 4.0, x2: STAFF_WIDTH - 4.0, y: y(o), width: 0.8 };
+fn offset_y(offset: i32) -> f64 {
+    STAFF_Y - offset as f64 * 5.0
+}
+
+fn sign_glyph(sign: i8) -> String {
+    if sign > 0 { SHARP } else { FLAT }.to_string()
+}
+
+/// The five lines and the clef.
+fn empty_staff(hand: Hand, width: f64) -> Vec<Shape> {
+    let y = offset_y;
+    let staff_line = |o| Shape::StaffLine { x1: 4.0, x2: width - 4.0, y: y(o), width: 0.8 };
     let mut out: Vec<Shape> = (0..=8).step_by(2).map(staff_line).collect();
     // The treble clef curls round the G line, the dots of the bass clef sit round the F line.
     match hand {
@@ -293,20 +312,98 @@ pub fn staff(hand: Hand, offset: i32, ledgers: &[i32], key: i8, sign: i8) -> Vec
             out.extend([-5.0, 5.0].map(|dy| dot(37.0, y(6) + dy, 1.9)));
         }
     }
-    let glyph = |sign: i8| if sign > 0 { SHARP } else { FLAT }.to_string();
-    let places = if key > 0 { KEY_SHARPS } else { KEY_FLATS };
-    // The bass staff has every name two steps lower.
-    let down = if hand == Hand::Left { 2 } else { 0 };
-    for (i, place) in places.into_iter().take(key.unsigned_abs() as usize).enumerate() {
-        out.push(fill(glyph(key), 46.0 + i as f64 * 7.0, y(place - down)));
-    }
-    let x = 82.0;
+    out
+}
+
+fn whole_note(x: f64, offset: i32, ledgers: &[i32], sign: i8) -> Vec<Shape> {
+    let y = offset_y;
+    let mut out = Vec::new();
     if sign != 0 {
-        out.push(fill(glyph(sign), x - 15.0, y(offset)));
+        out.push(fill(sign_glyph(sign), x - 15.0, y(offset)));
     }
     out.extend(ledgers.iter().map(|&o| line(x - 13.0, y(o), x + 13.0, y(o), 0.8)));
     out.push(fill(WHOLE.to_string(), x, y(offset)));
     out
+}
+
+/// One whole note, `offset` steps above the bottom line, on the staff of `hand` with its clef.
+/// `key` is up to four sharps, or flats when negative; `sign` is what stands before the note.
+pub fn staff(hand: Hand, offset: i32, ledgers: &[i32], key: i8, sign: i8) -> Vec<Shape> {
+    let mut out = empty_staff(hand, STAFF_WIDTH);
+    let places = if key > 0 { KEY_SHARPS } else { KEY_FLATS };
+    // The bass staff has every name two steps lower.
+    let down = if hand == Hand::Left { 2 } else { 0 };
+    for (i, place) in places.into_iter().take(key.unsigned_abs() as usize).enumerate() {
+        out.push(fill(sign_glyph(key), 46.0 + i as f64 * 7.0, offset_y(place - down)));
+    }
+    out.extend(whole_note(82.0, offset, ledgers, sign));
+    out
+}
+
+/// From one pair to the next.
+const PAIR_GAP: f64 = 74.0;
+
+/// Pairs of whole notes, each note `(offset, sign)` as in `staff`, with a label under each pair.
+pub fn pairs(hand: Hand, pairs: &[([(i32, i8); 2], &str)]) -> Drawing {
+    let width = STAFF_WIDTH + (pairs.len() - 1) as f64 * PAIR_GAP;
+    let mut shapes = empty_staff(hand, width);
+    for (i, (notes, label)) in pairs.iter().enumerate() {
+        let x = 64.0 + i as f64 * PAIR_GAP;
+        for (x, (offset, sign)) in [x, x + 34.0].into_iter().zip(*notes) {
+            shapes.extend(whole_note(x, offset, &ledger_lines(offset), sign));
+        }
+        if !label.is_empty() {
+            shapes.push(Shape::Text { x: x + 17.0, y: 97.0, size: 11.0, text: label.to_string() });
+        }
+    }
+    Drawing { shapes, width, height: STAFF_HEIGHT }
+}
+
+/// Room beside the keyboard for a name under an outer key.
+const KEYS_X: f64 = 12.0;
+const KEY_WIDTH: f64 = 14.0;
+const NAME_SIZE: f64 = 10.0;
+/// Room for the widest name, "Sol♯".
+const NAME_WIDTH: f64 = 25.0;
+
+/// Two octaves of piano keys from the C at or below `low`, both notes marked and named underneath.
+/// `high` is at most an octave above `low`.
+pub fn keyboard(low: Pitch, high: Pitch) -> Drawing {
+    /// Semitones above C of the white keys.
+    const WHITE: [i32; 7] = [0, 2, 4, 5, 7, 9, 11];
+    let first = (low.octave as i32 + 1) * 12;
+    let marked = [low, high].map(|p| p.midi() - first);
+    let black = |key: i32| !WHITE.contains(&(key % 12));
+    // The middle of a key; a black one stands over the gap between its neighbours.
+    let middle = |key: i32| {
+        let whites = key / 12 * 7 + WHITE.iter().filter(|&&w| w < key % 12).count() as i32;
+        KEYS_X + KEY_WIDTH * (whites as f64 + if black(key) { 0.0 } else { 0.5 })
+    };
+    let mut shapes = Vec::new();
+    for is_black in [false, true] {
+        let (w, h) = if is_black { (9.0, 37.0) } else { (KEY_WIDTH, 60.0) };
+        for key in (0..24).filter(|&k| black(k) == is_black) {
+            let on = marked.contains(&key);
+            shapes.push(Shape::Key { x: middle(key) - w / 2.0, y: 1.0, w, h, black: is_black, on });
+            if on {
+                shapes.push(Shape::Mark { cx: middle(key), cy: h - 6.0, r: 2.8 });
+            }
+        }
+    }
+    let [a, b] = marked.map(middle);
+    let mut name = |x, p: Pitch| {
+        let text = p.name_vi().trim_end_matches(|c: char| c.is_ascii_digit()).to_string();
+        shapes.push(Shape::Text { x, y: 73.0, size: NAME_SIZE, text });
+    };
+    if marked[0] == marked[1] {
+        name(a, low);
+    } else {
+        // Names of keys close together move apart.
+        let push = ((NAME_WIDTH - (b - a)) / 2.0).max(0.0);
+        name(a - push, low);
+        name(b + push, high);
+    }
+    Drawing { shapes, width: 2.0 * KEYS_X + 14.0 * KEY_WIDTH, height: 77.0 }
 }
 
 /// A tie under the heads from `x1` to `x2`. The ends across a barline stay low: the bars are
@@ -520,6 +617,35 @@ mod tests {
         assert_eq!(g[0].lines, vec![(x(0), x(2), 0.0), (x(1), x(2), 8.0)]);
         assert_eq!((g[1].notes.clone(), g[1].lines.clone()), (vec![3, 5], vec![(x(3), x(5), 0.0)]));
         assert_eq!(g[1].triplet, Some((glyphs[3].x + glyphs[5].x) / 2.0));
+    }
+
+    #[test]
+    fn the_keyboard_marks_the_two_keys_and_their_names_stay_apart() {
+        use crate::lesson::Step::*;
+        let at = |step, octave, alter| Pitch { step, octave, alter };
+        let marks = |low, high| {
+            let d = keyboard(low, high);
+            let blacks = d.shapes.iter().filter(|s| matches!(s, Shape::Key { black: true, .. })).count();
+            assert_eq!((d.shapes.iter().filter(|s| matches!(s, Shape::Key { .. })).count(), blacks), (24, 10));
+            let mut on: Vec<(i32, bool)> = d.shapes.iter().filter_map(|s| match *s {
+                // Which half of which white key its middle is at.
+                Shape::Key { x, w, black, on: true, .. } => Some((((x + w / 2.0 - 12.0) / 7.0).round() as i32, black)),
+                _ => None,
+            }).collect();
+            on.sort();
+            let names: Vec<(f64, String)> = d.shapes.iter().filter_map(|s| match s {
+                Shape::Text { x, text, .. } => Some((*x, text.clone())),
+                _ => None,
+            }).collect();
+            assert!(names.iter().all(|n| n.0 >= 8.0 && n.0 <= d.width - 12.0), "{names:?}");
+            assert!(names.windows(2).all(|n| n[1].0 - n[0].0 >= 25.0), "{names:?}");
+            (on, names.into_iter().map(|n| n.1).collect::<Vec<_>>())
+        };
+        assert_eq!(marks(at(C, 4, 0), at(E, 4, 0)), (vec![(1, false), (5, false)], vec!["Đô".into(), "Mi".into()]));
+        assert_eq!(marks(at(C, 4, 0), at(D, 4, -1)), (vec![(1, false), (2, true)], vec!["Đô".into(), "Rê♭".into()]));
+        assert_eq!(marks(at(F, 3, 1), at(F, 4, 1)), (vec![(8, true), (22, true)], vec!["Fa♯".into(), "Fa♯".into()]));
+        assert_eq!(marks(at(B, 4, 0), at(B, 5, 0)), (vec![(13, false), (27, false)], vec!["Si".into(), "Si".into()]));
+        assert_eq!(marks(at(G, 4, 0), at(G, 4, 0)), (vec![(9, false)], vec!["Sol".into()]));
     }
 
     #[test]

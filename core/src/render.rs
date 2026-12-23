@@ -38,9 +38,22 @@ pub fn render(lesson: &Lesson, bpm: f64, sample_rate: u32, clicks_only: bool) ->
 
 /// Mono samples of one note, 0.4 s long.
 pub fn render_note(pitch: Pitch, sample_rate: u32) -> Vec<f32> {
-    let kind = EventKind::Note { freq: pitch.freq(), ticks: TICKS_PER_QUARTER };
-    let score = Score { events: vec![Event { tick: 0, kind }], length_ticks: TICKS_PER_QUARTER };
-    render_score(&score, &Transport::new(150.0, TICKS_PER_QUARTER, 0.05), sample_rate)
+    render_notes(&[(0, pitch)], sample_rate)
+}
+
+/// Each pair one note after the other, 0.4 s each, and as long a rest before the next pair.
+pub fn render_pairs(pairs: &[[Pitch; 2]], sample_rate: u32) -> Vec<f32> {
+    let at = |i: usize, [low, high]: [Pitch; 2]| [(3 * i as u32, low), (3 * i as u32 + 1, high)];
+    let notes: Vec<_> = pairs.iter().enumerate().flat_map(|(i, &pair)| at(i, pair)).collect();
+    render_notes(&notes, sample_rate)
+}
+
+/// Notes of 0.4 s, each with the place it starts at, counted in such notes.
+fn render_notes(notes: &[(u32, Pitch)], sample_rate: u32) -> Vec<f32> {
+    let kind = |pitch: Pitch| EventKind::Note { freq: pitch.freq(), ticks: TICKS_PER_QUARTER };
+    let events = notes.iter().map(|&(at, p)| Event { tick: at * TICKS_PER_QUARTER, kind: kind(p) }).collect();
+    let length_ticks = notes.last().map_or(0, |n| (n.0 + 1) * TICKS_PER_QUARTER);
+    render_score(&Score { events, length_ticks }, &Transport::new(150.0, TICKS_PER_QUARTER, 0.05), sample_rate)
 }
 
 /// Mono samples of `score`, timed by `transport`.
@@ -76,7 +89,7 @@ fn add(out: &mut [f32], frame: usize, samples: impl Iterator<Item = f32>) {
 mod tests {
     use super::*;
     use crate::builtins;
-    use crate::lesson::{Duration, Element, Item, Lesson};
+    use crate::lesson::{Duration, Element, Item, Lesson, Step};
 
     const SR: u32 = 48_000;
 
@@ -84,6 +97,19 @@ mod tests {
     fn silent() -> Lesson {
         let rest = vec![Item::Single { dur: Duration::Whole, elem: Element::Rest }];
         Lesson { name: "R".into(), beats: 4, bars: 1, tempo: 60, left: rest.clone(), right: rest }
+    }
+
+    #[test]
+    fn a_pair_sounds_one_note_after_the_other_then_a_rest() {
+        let [c, e] = [Step::C, Step::E].map(|step| Pitch { step, octave: 4, alter: 0 });
+        let out = render_pairs(&[[c, e], [e, c]], SR);
+        // The first starts after 0.05 s; every place is 0.4 s long.
+        let place = |i: usize| &out[(0.05 * SR as f64) as usize + i * 2 * SR as usize / 5..][..SR as usize / 5];
+        let alone = |p| render_note(p, SR)[(0.05 * SR as f64) as usize..][..SR as usize / 5].to_vec();
+        let near = |a: &[f32], b: &[f32]| a.iter().zip(b).map(|(a, b)| (a - b).powi(2)).sum::<f32>() < 0.05 * b.iter().map(|b| b * b).sum::<f32>();
+        assert!(near(place(0), &alone(c)) && near(place(1), &alone(e)));
+        assert!(place(2)[SR as usize / 10..].iter().all(|s| *s == 0.0));
+        assert!(near(place(3), &alone(e)) && near(place(4), &alone(c)));
     }
 
     #[test]

@@ -64,7 +64,7 @@ class MainActivity : ComponentActivity() {
     }
 }
 
-private enum class Page { Home, Rhythm, Reading }
+private enum class Page { Home, Rhythm, Reading, Theory }
 
 @Composable
 private fun App(state: AppState, run: Runner) {
@@ -92,8 +92,14 @@ private fun App(state: AppState, run: Runner) {
 
     Box(Modifier.fillMaxSize()) {
         when (page) {
-            Page.Home -> HomeScreen(state, onRhythm = { page = Page.Rhythm }, onRead = { page = Page.Reading })
+            Page.Home -> HomeScreen(
+                state,
+                onRhythm = { page = Page.Rhythm },
+                onRead = { page = Page.Reading },
+                onTheory = { page = Page.Theory },
+            )
             Page.Reading -> ReadingScreen(state) { page = Page.Home }
+            Page.Theory -> TheoryScreen(state) { page = Page.Home }
             Page.Rhythm -> RhythmScreen(state, run, menu, { menu = it }) { page = Page.Home }
         }
         run.error?.let { ErrorDialog(it) { run.error = null } }

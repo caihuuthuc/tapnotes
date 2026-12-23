@@ -9,13 +9,15 @@ use tapnotes_core::lesson::{Hand, Lesson, Meter};
 use tapnotes_core::library::Library;
 use tapnotes_core::practice::{self, Grade};
 use tapnotes_core::progress::Progress;
-use tapnotes_core::view::{self, Bar, Look, Note, Shape};
+use tapnotes_core::view::{self, Bar, Drawing, Look, Note, Shape};
 
 #[cfg(target_os = "android")]
 mod android;
+mod intervals;
 mod reading;
 mod session;
 
+pub use intervals::{Guide, IntervalCard, IntervalTrainer, Keyboard};
 pub use reading::{Card, Level, Pass, Reader};
 pub use session::{Column, Frame, Report, Session};
 
@@ -29,7 +31,16 @@ pub enum Shape {
     StaffLine { x1: f64, x2: f64, y: f64, width: f64 },
     Rect { x: f64, y: f64, w: f64, h: f64 },
     Dot { cx: f64, cy: f64, r: f64 },
+    Key { x: f64, y: f64, w: f64, h: f64, black: bool, on: bool },
+    Mark { cx: f64, cy: f64, r: f64 },
     Text { x: f64, y: f64, size: f64, text: String },
+}
+
+#[uniffi::remote(Record)]
+pub struct Drawing {
+    pub shapes: Vec<Shape>,
+    pub width: f64,
+    pub height: f64,
 }
 
 #[uniffi::remote(Enum)]
@@ -260,6 +271,12 @@ pub fn parse_bpm(text: String) -> Option<u32> {
 #[uniffi::export]
 pub fn latency_label(manual_ms: Option<f64>) -> String {
     practice::latency_label(manual_ms)
+}
+
+/// A picture for the topic of intervals.
+#[uniffi::export]
+pub fn interval_picture() -> Drawing {
+    tapnotes_core::intervals::picture()
 }
 
 #[cfg(test)]
