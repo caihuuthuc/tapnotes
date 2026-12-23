@@ -5,17 +5,19 @@ use std::fmt;
 use std::sync::{Arc, Mutex};
 
 use tapnotes_core::file::FileError;
-use tapnotes_core::lesson::{Hand, Lesson};
+use tapnotes_core::lesson::{Hand, Lesson, Meter};
 use tapnotes_core::library::Library;
 use tapnotes_core::practice::{self, Grade};
 use tapnotes_core::progress::Progress;
-use tapnotes_core::view::{self, Bar, Look, Note, Shape};
+use tapnotes_core::view::{self, Bar, Drawing, Look, Note, Shape};
 
 #[cfg(target_os = "android")]
 mod android;
+mod intervals;
 mod reading;
 mod session;
 
+pub use intervals::{Guide, IntervalCard, IntervalTrainer, Keyboard};
 pub use reading::{Card, Level, Pass, Reader};
 pub use session::{Column, Frame, Report, Session};
 
@@ -29,7 +31,16 @@ pub enum Shape {
     StaffLine { x1: f64, x2: f64, y: f64, width: f64 },
     Rect { x: f64, y: f64, w: f64, h: f64 },
     Dot { cx: f64, cy: f64, r: f64 },
+    PianoKey { x: f64, y: f64, w: f64, h: f64, black: bool, on: bool },
+    Mark { cx: f64, cy: f64, r: f64 },
     Text { x: f64, y: f64, size: f64, text: String },
+}
+
+#[uniffi::remote(Record)]
+pub struct Drawing {
+    pub shapes: Vec<Shape>,
+    pub width: f64,
+    pub height: f64,
 }
 
 #[uniffi::remote(Enum)]
@@ -96,7 +107,9 @@ pub struct Row {
 pub struct Meta {
     pub name: String,
     pub tempo: u32,
-    pub bar_ticks: u32,
+    /// The time signature: `beats` over `unit`.
+    pub beats: u8,
+    pub unit: u8,
     pub bars: u32,
 }
 
@@ -166,7 +179,7 @@ impl Shelf {
 
     pub fn meta(&self, name: String) -> Meta {
         let l = self.lesson(&name);
-        Meta { bar_ticks: l.bar_ticks(), bars: l.bars as u32, tempo: l.tempo as u32, name: l.name }
+        Meta { beats: l.beats, unit: l.meter().unit(), bars: l.bars as u32, tempo: l.tempo as u32, name: l.name }
     }
 
     /// What to draw for hand 0 (left) or 1 (right).
@@ -184,6 +197,9 @@ pub struct Geometry {
     pub view: f64,
     pub marked_top: f64,
     pub marked_row: f64,
+    /// Of `beat_note`.
+    pub beat_width: f64,
+    pub beat_height: f64,
 }
 
 #[uniffi::export]
@@ -195,6 +211,8 @@ pub fn geometry() -> Geometry {
         view: view::VIEW,
         marked_top: view::MARKED_TOP,
         marked_row: view::MARKED_ROW,
+        beat_width: view::BEAT_WIDTH,
+        beat_height: view::BEAT_HEIGHT,
     }
 }
 
@@ -214,8 +232,25 @@ pub fn click_counts() -> ClickCounts {
 }
 
 #[uniffi::export]
-pub fn current_bar(tick: Option<f64>, bpm: u32, bar_ticks: u32, bars: u32) -> u32 {
-    view::current_bar(tick, bpm as f64, bar_ticks, bars)
+pub fn current_bar(tick: Option<f64>, bpm: u32, beats: u8, bars: u32) -> u32 {
+    view::current_bar(tick, bpm as f64, Meter(beats), bars)
+}
+
+/// The note BPM counts in the meter `beats`.
+#[uniffi::export]
+pub fn beat_note(beats: u8) -> Vec<Shape> {
+    view::beat_note(Meter(beats))
+}
+
+#[uniffi::export]
+pub fn tempo_label(beats: u8) -> String {
+    practice::tempo_label(Meter(beats))
+}
+
+/// Whether the count-in number `count` stands out.
+#[uniffi::export]
+pub fn strong_count(beats: u8, count: u32) -> bool {
+    Meter(beats).strong_count(count)
 }
 
 #[uniffi::export]
@@ -236,6 +271,12 @@ pub fn parse_bpm(text: String) -> Option<u32> {
 #[uniffi::export]
 pub fn latency_label(manual_ms: Option<f64>) -> String {
     practice::latency_label(manual_ms)
+}
+
+/// A picture for the topic of intervals.
+#[uniffi::export]
+pub fn interval_picture() -> Drawing {
+    tapnotes_core::intervals::picture()
 }
 
 #[cfg(test)]

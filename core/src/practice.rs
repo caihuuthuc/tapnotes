@@ -1,7 +1,7 @@
 //! Practice rules shared by every front end: scoring, calibration, tempo and result texts.
 
-use crate::clock::{MAX_BPM, MIN_BPM, Transport};
-use crate::lesson::{Hand, Lesson};
+use crate::clock::{MAX_BPM, MIN_BPM};
+use crate::lesson::{Hand, Lesson, Meter};
 use crate::tap::{HandResult, match_taps, median};
 use crate::timeline::onsets;
 
@@ -58,7 +58,7 @@ pub fn choose_latency(
 
 /// When each note of `hand` is due, in ms from the start of the lesson.
 pub fn note_times_ms(lesson: &Lesson, hand: Hand, bpm: f64) -> Vec<f64> {
-    let transport = Transport::new(bpm, 0.0);
+    let transport = lesson.meter().transport(bpm, 0.0);
     onsets(lesson.hand(hand))
         .into_iter()
         .filter(|(_, pitch, _)| pitch.is_some())
@@ -67,9 +67,9 @@ pub fn note_times_ms(lesson: &Lesson, hand: Hand, bpm: f64) -> Vec<f64> {
 }
 
 /// Scores one hand. Taps before the lesson belong to the count-in and are ignored: nearer
-/// to its last click (one beat early) than to the first beat, or more than a window early.
-pub fn score(notes_ms: &[f64], taps_ms: &[f64], bpm: f64) -> HandResult {
-    let from = -MAX_WINDOW_MS.min(30_000.0 / bpm);
+/// to its last click (`click_ms` early) than to the first beat, or more than a window early.
+pub fn score(notes_ms: &[f64], taps_ms: &[f64], click_ms: f64) -> HandResult {
+    let from = -MAX_WINDOW_MS.min(click_ms / 2.0);
     let taps: Vec<f64> = taps_ms.iter().copied().filter(|t| *t >= from).collect();
     match_taps(notes_ms, &taps, MAX_WINDOW_MS)
 }
@@ -105,6 +105,12 @@ pub fn step_bpm(bpm: u32, up: bool) -> u32 {
 pub fn parse_bpm(text: &str) -> Option<u32> {
     let n: u32 = text.trim().parse().ok()?;
     Some(n.clamp(MIN_BPM as u32, MAX_BPM as u32))
+}
+
+/// What the BPM control is called for a screen reader.
+pub fn tempo_label(meter: Meter) -> String {
+    let beat = if meter.is_six_eight() { "nốt đen chấm" } else { "nốt đen" };
+    format!("Nhịp độ, số {beat} mỗi phút")
 }
 
 /// How a note was played.
@@ -275,7 +281,7 @@ mod tests {
 
     #[test]
     fn count_in_taps_are_not_extra() {
-        let r = score(&[0.0, 1000.0], &[-2000.0, -1000.0, 5.0, 995.0], 60.0);
+        let r = score(&[0.0, 1000.0], &[-2000.0, -1000.0, 5.0, 995.0], 1000.0);
         assert_eq!((r.extra, r.missed()), (0, 0));
     }
 
@@ -302,13 +308,13 @@ mod tests {
     #[test]
     fn late_count_in_taps_are_not_extra_at_a_fast_tempo() {
         // 200 BPM: the last count-in click is at -300 ms.
-        let r = score(&[0.0, 300.0], &[-200.0, 0.0, 300.0], 200.0);
+        let r = score(&[0.0, 300.0], &[-200.0, 0.0, 300.0], 300.0);
         assert_eq!((r.extra, r.offsets_ms), (0, vec![Some(0.0), Some(0.0)]));
     }
 
     #[test]
     fn taps_during_leading_rests_are_extra() {
-        let r = score(&[2000.0], &[0.0, 2000.0], 60.0);
+        let r = score(&[2000.0], &[0.0, 2000.0], 1000.0);
         assert_eq!(r.extra, 1);
     }
 

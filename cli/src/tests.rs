@@ -41,7 +41,7 @@ impl Sandbox {
 #[test]
 fn list_shows_builtins() {
     let out = Sandbox::new().run(&["list"]).unwrap();
-    assert_eq!(out.lines().count(), 26);
+    assert_eq!(out.lines().count(), 28);
     assert!(out.lines().any(|l| l == "Chùm ba\t4/4\t2\t60\tcó sẵn"), "{out}");
 }
 
@@ -56,6 +56,16 @@ fn add_then_list_and_show() {
         s.run(&["show", "Bài mới"]).unwrap(),
         "# Bài mới, --beats 2 --tempo 90\nR: 1/E4 2/C4\nL: 1/C3\n"
     );
+}
+
+#[test]
+fn beats_6_is_six_eight() {
+    let s = Sandbox::new();
+    let file = s.file("1 2 3 & 4 6");
+    s.run(&["add", &file, "--beats", "6", "--tempo", "60", "--name", "Đu đưa"]).unwrap();
+    assert_eq!(s.mine(), ["Đu đưa\t6/8\t1\t60\tcủa bạn"]);
+    assert!(s.run(&["show", "Đu đưa"]).unwrap().starts_with("# Đu đưa, --beats 6 --tempo 60\n"));
+    assert!(s.run(&["check", &file, "--beats", "5"]).is_err());
 }
 
 #[test]

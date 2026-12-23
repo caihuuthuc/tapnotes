@@ -4,7 +4,7 @@ use std::fmt;
 
 use serde::{Deserialize, Serialize};
 
-use crate::clock::{MAX_BPM, MIN_BPM, TICKS_PER_QUARTER};
+use crate::clock::{MAX_BPM, MIN_BPM, TICKS_PER_QUARTER, Transport};
 
 pub const MAX_BARS: u8 = 8;
 
@@ -149,9 +149,74 @@ impl Hand {
     }
 }
 
+/// The top number of a time signature: 2, 3 and 4 are over 4, and 6 is over 8.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct Meter(pub u8);
+
+impl Meter {
+    pub const ALL: [Meter; 4] = [Meter(2), Meter(3), Meter(4), Meter(6)];
+
+    pub fn is_six_eight(self) -> bool {
+        self.0 == 6
+    }
+
+    /// The bottom number.
+    pub fn unit(self) -> u8 {
+        if self.is_six_eight() { 8 } else { 4 }
+    }
+
+    /// From one count to the next, and from one click to the next.
+    pub fn count_ticks(self) -> u32 {
+        TICKS_PER_QUARTER * 4 / self.unit() as u32
+    }
+
+    /// The note BPM counts, as a length and as it is written.
+    pub fn beat(self) -> Duration {
+        if self.is_six_eight() { Duration::DottedQuarter } else { Duration::Quarter }
+    }
+
+    pub fn beat_ticks(self) -> u32 {
+        self.beat().ticks()
+    }
+
+    pub fn bar_ticks(self) -> u32 {
+        self.0 as u32 * self.count_ticks()
+    }
+
+    /// Clicks before the lesson.
+    pub fn count_in(self) -> u32 {
+        if self.is_six_eight() { 6 } else { 3 }
+    }
+
+    /// Whether the count-in number `n` stands out: in 6/8 the two that fall on a beat.
+    pub fn strong_count(self, n: u32) -> bool {
+        !self.is_six_eight() || n.is_multiple_of(3)
+    }
+
+    /// Tick 0 falls at `start_secs`.
+    pub fn transport(self, bpm: f64, start_secs: f64) -> Transport {
+        Transport::new(bpm, self.beat_ticks(), start_secs)
+    }
+
+    pub fn click_secs(self, bpm: f64) -> f64 {
+        self.transport(bpm, 0.0).secs_at(self.count_ticks() as f64)
+    }
+
+    pub fn count_in_secs(self, bpm: f64) -> f64 {
+        self.count_in() as f64 * self.click_secs(bpm)
+    }
+}
+
+impl fmt::Display for Meter {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        write!(f, "{}/{}", self.0, self.unit())
+    }
+}
+
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
 pub struct Lesson {
     pub name: String,
+    /// The number in `Meter`.
     pub beats: u8,
     pub bars: u8,
     pub tempo: u16,
@@ -160,8 +225,12 @@ pub struct Lesson {
 }
 
 impl Lesson {
+    pub fn meter(&self) -> Meter {
+        Meter(self.beats)
+    }
+
     pub fn bar_ticks(&self) -> u32 {
-        self.beats as u32 * TICKS_PER_QUARTER
+        self.meter().bar_ticks()
     }
 
     pub fn hand(&self, h: Hand) -> &Vec<Item> {
@@ -188,6 +257,7 @@ pub enum LessonError {
     BarNotFull { hand: Hand, bar: u8 },
     CrossesBar { hand: Hand, index: usize },
     TripletOffBeat { hand: Hand, index: usize },
+    TripletInSixEight { hand: Hand, index: usize },
     PitchOutOfRange { hand: Hand, index: usize },
     BadAlter { hand: Hand, index: usize },
     /// A tie with no note right before it.
@@ -207,7 +277,7 @@ impl fmt::Display for LessonError {
         use LessonError::*;
         match self {
             EmptyName => write!(f, "Tên bài không được để trống"),
-            BadBeats => write!(f, "Loại nhịp phải là 2/4, 3/4 hoặc 4/4"),
+            BadBeats => write!(f, "Loại nhịp phải là 2/4, 3/4, 4/4 hoặc 6/8"),
             BadBars => write!(f, "Số ô nhịp phải từ 1 đến {MAX_BARS}"),
             BadTempo => write!(f, "Tempo phải từ {MIN_BPM} đến {MAX_BPM}"),
             BarNotFull { hand, bar } => write!(f, "Ô nhịp {bar} của {} chưa đủ", hand_vi(*hand)),
@@ -216,6 +286,9 @@ impl fmt::Display for LessonError {
             }
             TripletOffBeat { hand, index } => {
                 write!(f, "Chùm ba thứ {} của {} không ở đầu phách", index + 1, hand_vi(*hand))
+            }
+            TripletInSixEight { hand, index } => {
+                write!(f, "Nhịp 6/8 không dùng chùm ba (phần tử {} của {})", index + 1, hand_vi(*hand))
             }
             PitchOutOfRange { hand, index } => {
                 write!(f, "Nốt {} của {} nằm ngoài khuông", index + 1, hand_vi(*hand))
@@ -237,7 +310,7 @@ pub fn validate(lesson: &Lesson) -> Result<(), LessonError> {
     if lesson.name.trim().is_empty() {
         return Err(LessonError::EmptyName);
     }
-    if !(2..=4).contains(&lesson.beats) {
+    if !Meter::ALL.contains(&lesson.meter()) {
         return Err(LessonError::BadBeats);
     }
     if !(1..=MAX_BARS).contains(&lesson.bars) {
@@ -261,6 +334,9 @@ fn validate_hand(lesson: &Lesson, hand: Hand) -> Result<(), LessonError> {
     for (index, item) in lesson.hand(hand).iter().enumerate() {
         if tick >= total {
             return Err(LessonError::TooLong { hand });
+        }
+        if lesson.meter().is_six_eight() && matches!(item, Item::Triplet(_)) {
+            return Err(LessonError::TripletInSixEight { hand, index });
         }
         let end = tick + item.ticks();
         if tick / bar != (end - 1) / bar {
@@ -384,7 +460,8 @@ pub(crate) mod tests {
 
     #[test]
     fn header_limits() {
-        let cases: [(fn(&mut Lesson), LessonError); 4] = [
+        type Case = (fn(&mut Lesson), LessonError);
+        let cases: [Case; 4] = [
             (|l| l.name = "  ".into(), LessonError::EmptyName),
             (|l| l.beats = 5, LessonError::BadBeats),
             (|l| l.bars = 9, LessonError::BadBars),

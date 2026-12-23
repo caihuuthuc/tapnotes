@@ -81,7 +81,7 @@ fun Zones(
 ) {
     val tap by rememberUpdatedState(onTap)
     val meta = remember(state.lesson) { state.shelf.meta(state.lesson) }
-    val current = currentBar(tick, state.bpm.toUInt(), meta.barTicks, meta.bars).toInt()
+    val current = currentBar(tick, state.bpm.toUInt(), meta.beats, meta.bars).toInt()
     Row(modifier.fillMaxSize()) {
         for (hand in 0..1) {
             val bars = remember(state.lesson) { state.shelf.bars(state.lesson, hand.toUInt()) }
@@ -221,6 +221,17 @@ private fun DrawScope.draw(shape: Shape, color: Color, paths: HashMap<String, Pa
         )
         is Shape.Dot -> drawCircle(
             color,
+            shape.r.toFloat(),
+            Offset(shape.cx.toFloat(), shape.cy.toFloat()),
+        )
+        is Shape.PianoKey -> {
+            val at = Offset(shape.x.toFloat(), shape.y.toFloat())
+            val area = Size(shape.w.toFloat(), shape.h.toFloat())
+            drawRect(if (shape.on) Ink.left else if (shape.black) Ink.text else Ink.bg, at, area)
+            drawRect(Ink.text, at, area, style = Stroke(0.8f))
+        }
+        is Shape.Mark -> drawCircle(
+            Ink.sounding,
             shape.r.toFloat(),
             Offset(shape.cx.toFloat(), shape.cy.toFloat()),
         )

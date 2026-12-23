@@ -1,13 +1,11 @@
 //! One play-through of a lesson, and the calibration that measures the delay it takes off.
 //! All `secs` count from the start of the sound buffer, by the adapter's clock.
 
-use crate::clock::TICKS_PER_QUARTER;
 use crate::lesson::{Hand, Lesson};
 use crate::practice::{
     CALIBRATION_CLICKS, CALIBRATION_GAP_SECS, CALIBRATION_LEAD_SECS, CALIBRATION_WARMUP, calibrate,
     note_times_ms, score,
 };
-use crate::render::COUNT_IN_BEATS;
 use crate::tap::HandResult;
 
 /// The sound is followed by this much more, for a late tap on the last note.
@@ -15,7 +13,7 @@ const TAIL_SECS: f64 = 0.5;
 
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub enum RunFrame {
-    /// `count` is 3, 2, 1 while counting in; `tick` counts from the start of the lesson.
+    /// `count` is 3, 2, 1 while counting in, from 6 in 6/8; `tick` counts from the start of the lesson.
     Playing { count: Option<u32>, tick: Option<f64> },
     Over,
 }
@@ -54,9 +52,10 @@ impl Run {
         if heard > self.sound_secs + TAIL_SECS {
             return RunFrame::Over;
         }
-        let beats = heard * self.bpm / 60.0 - COUNT_IN_BEATS as f64;
-        let tick = beats * TICKS_PER_QUARTER as f64;
-        let count = (tick < 0.0).then(|| ((-beats).ceil() as u32).min(COUNT_IN_BEATS));
+        let meter = self.lesson.meter();
+        let tick = meter.transport(self.bpm, meter.count_in_secs(self.bpm)).tick_at(heard);
+        let left = -tick / meter.count_ticks() as f64;
+        let count = (tick < 0.0).then(|| (left.ceil() as u32).min(meter.count_in()));
         RunFrame::Playing { count, tick: (tick >= 0.0).then_some(tick) }
     }
 
@@ -67,14 +66,16 @@ impl Run {
 
     /// The results, left then right; `None` for a hand that is not practised.
     pub fn finish(&self, delay_ms: f64) -> [Option<HandResult>; 2] {
-        let start = COUNT_IN_BEATS as f64 * 60.0 / self.bpm;
+        let meter = self.lesson.meter();
+        let start = meter.count_in_secs(self.bpm);
+        let click_ms = meter.click_secs(self.bpm) * 1000.0;
         [(Hand::Left, 0), (Hand::Right, 1)].map(|(hand, i)| {
             if self.only.is_some_and(|only| only != hand) {
                 return None;
             }
             let taps: Vec<f64> =
                 self.taps[i].iter().map(|t| (t - start) * 1000.0 - delay_ms).collect();
-            Some(score(&note_times_ms(&self.lesson, hand, self.bpm), &taps, self.bpm))
+            Some(score(&note_times_ms(&self.lesson, hand, self.bpm), &taps, click_ms))
         })
     }
 }
@@ -127,6 +128,7 @@ impl Calibration {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::clock::TICKS_PER_QUARTER;
     use crate::builtins;
 
     fn run() -> Run {

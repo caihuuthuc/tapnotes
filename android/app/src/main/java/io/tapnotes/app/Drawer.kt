@@ -49,6 +49,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalFocusManager
+import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
@@ -59,9 +60,12 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import uniffi.tapnotes_ffi.FfiException
+import uniffi.tapnotes_ffi.beatNote
+import uniffi.tapnotes_ffi.geometry
 import uniffi.tapnotes_ffi.latencyLabel
 import uniffi.tapnotes_ffi.parseBpm
 import uniffi.tapnotes_ffi.stepBpm
+import uniffi.tapnotes_ffi.tempoLabel
 
 private const val SAVE_FAILED = "Không lưu được bài trên máy này"
 private const val MAX_FILE = 1 shl 20
@@ -119,6 +123,9 @@ private fun Panel(state: AppState, onPicked: () -> Unit, onCalibrate: () -> Unit
     var version by remember { mutableIntStateOf(0) }
     val rows = remember(version, state.only) { state.shelf.rows(state.only?.toUInt()) }
     var typed by remember(state.bpm) { mutableStateOf(state.bpm.toString()) }
+    val beats = remember(state.lesson) { state.shelf.meta(state.lesson).beats }
+    val beat = remember(beats) { beatNote(beats) }
+    val geometry = remember { geometry() }
     fun commit() {
         parseBpm(typed)?.let { state.tempo(it.toInt()) }
         typed = state.bpm.toString()
@@ -160,7 +167,13 @@ private fun Panel(state: AppState, onPicked: () -> Unit, onCalibrate: () -> Unit
     ) {
         OutlinedButton(onHome, Modifier.fillMaxWidth()) { Text("‹ Trang chủ") }
         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-            Text("BPM")
+            Column {
+                Text("BPM")
+                Row(Modifier.clearAndSetSemantics { }, verticalAlignment = Alignment.CenterVertically) {
+                    Shapes(beat, geometry.beatWidth, geometry.beatHeight, Modifier.size(15.dp, 26.dp))
+                    Text(" =")
+                }
+            }
             OutlinedButton(
                 { commit(); state.tempo(stepBpm(state.bpm.toUInt(), false).toInt()) },
                 Modifier.size(48.dp).semantics { contentDescription = "Giảm nhịp độ" },
@@ -172,7 +185,7 @@ private fun Panel(state: AppState, onPicked: () -> Unit, onCalibrate: () -> Unit
                 Modifier
                     .width(80.dp)
                     .onFocusChanged { if (!it.isFocused) commit() }
-                    .semantics { contentDescription = "Nhịp độ" },
+                    .semantics { contentDescription = tempoLabel(beats) },
                 singleLine = true,
                 keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number, imeAction = ImeAction.Done),
                 keyboardActions = KeyboardActions(onDone = { commit(); focus.clearFocus() }),

@@ -3,18 +3,15 @@
 use leptos::ev;
 use leptos::prelude::*;
 use std::time::Duration;
-use tapnotes_core::reading::{GOAL, Pass, Reading, SHOW_MS};
+use tapnotes_core::reading::{Reading, SHOW_MS};
 use tapnotes_core::view::{STAFF_HEIGHT, STAFF_WIDTH};
 
 use crate::audio;
+use crate::levels::{climb, heading, level_cards, now, pass_view};
 use crate::library;
 use crate::notes::element;
 
 pub const KEY: &str = "tapnotes.reading";
-
-fn now() -> f64 {
-    window().performance().map_or(0.0, |p| p.now())
-}
 
 #[component]
 pub fn ReadingView(on_home: Callback<()>) -> impl IntoView {
@@ -72,41 +69,10 @@ pub fn ReadingView(on_home: Callback<()>) -> impl IntoView {
     on_cleanup(move || keys.remove());
 
     let list = move || {
-        let current = reading.with_untracked(Reading::current);
-        let cards = reading.with_untracked(Reading::rows).into_iter().enumerate().map(|(i, row)| {
-            view! {
-                <button class="level" class:on=i == current on:click=move |_| start(i)>
-                    <span class="number">{i + 1}</span>
-                    <span class="title">{row.title}</span>
-                    <span class="about">{row.about}</span>
-                    <span class="state">{row.state}</span>
-                </button>
-            }
-        });
+        let (rows, current) = reading.with_untracked(|r| (r.rows(), r.current()));
         view! {
-            <div class="row top">
-                <button class="step" on:click=move |_| on_home.run(())>"‹ Trang chủ"</button>
-                <h1>"Đọc nốt"</h1>
-            </div>
-            <div class="levels">{cards.collect_view()}</div>
-        }
-    };
-    let result = move |pass: Pass| {
-        let level = reading.with_untracked(Reading::level);
-        view! {
-            <div class="pass">
-                <p class="verdict passed" role="status">{pass.title}</p>
-                <p class="stars">{pass.stars}</p>
-                <p>{pass.mean}</p>
-                <p class="latency">{pass.hint}</p>
-                <div class="row">
-                    {pass.next.map(|next| view! {
-                        <button class="primary" on:click=move |_| start(level + 1)>{next}</button>
-                    })}
-                    <button class="step" on:click=move |_| start(level)>"Làm lại"</button>
-                    <button class="step" on:click=move |_| open.set(false)>"Các bậc"</button>
-                </div>
-            </div>
+            {heading("‹ Trang chủ", "Đọc nốt", move || on_home.run(()))}
+            {level_cards(rows, current, start)}
         }
     };
     let sign = move |label: &'static str, value: i8| {
@@ -128,12 +94,8 @@ pub fn ReadingView(on_home: Callback<()>) -> impl IntoView {
         });
         view! {
             <div class="row top">
-                <button class="step" on:click=move |_| open.set(false)>"‹ Các bậc"</button>
-                <div class="row climb">
-                    <span class="title">{move || reading.with(Reading::title)}</span>
-                    <progress max=GOAL value=move || reading.with(Reading::points) aria-label="Tiến độ"></progress>
-                    <span class="points">{move || format!("{}/{GOAL}", reading.with(Reading::points))}</span>
-                </div>
+                <button class="step" on:click=move |_| open.set(false)>"‹ Các cấp"</button>
+                {climb(move || reading.with(Reading::title), move || reading.with(Reading::points))}
             </div>
             <svg viewBox=format!("0 0 {STAFF_WIDTH} {STAFF_HEIGHT}") aria-hidden="true">
                 {move || reading.with(|r| r.shapes().iter().map(element).collect_view())}
@@ -154,7 +116,10 @@ pub fn ReadingView(on_home: Callback<()>) -> impl IntoView {
         <div class="overlay reading" role="dialog" aria-label="Đọc nốt">
             {move || match (open.get(), passed.get()) {
                 (false, _) => list().into_any(),
-                (true, Some(pass)) => result(pass).into_any(),
+                (true, Some(pass)) => {
+                    let level = reading.with_untracked(Reading::level);
+                    pass_view(pass, level, start, move || open.set(false)).into_any()
+                }
                 (true, None) => question().into_any(),
             }}
             {move || (!saved.get()).then(|| view! { <p class="error" role="alert">"Không lưu được tiến độ trên máy này"</p> })}

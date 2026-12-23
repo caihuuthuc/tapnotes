@@ -1,5 +1,5 @@
-//! The `.tapnotes` file: one lesson as JSON. Version 2 has ties; a lesson without one is still
-//! written as version 1, which older apps read.
+//! The `.tapnotes` file: one lesson as JSON. Version 2 has ties and version 3 is in 6/8; a lesson
+//! is written as the lowest version it fits, which older apps read.
 
 use std::fmt;
 
@@ -9,7 +9,7 @@ use serde_json::Value;
 use crate::lesson::{Element, Hand, Lesson, LessonError, validate};
 
 const FORMAT: &str = "tapnotes";
-const VERSION: u64 = 2;
+const VERSION: u64 = 3;
 
 #[derive(Debug)]
 pub enum FileError {
@@ -46,7 +46,14 @@ pub fn to_json(lesson: &Lesson) -> String {
         .into_iter()
         .flat_map(|h| lesson.hand(h))
         .any(|item| item.elements().contains(&Element::Tie));
-    let doc = Doc { format: FORMAT, version: if has_tie { VERSION } else { 1 }, lesson };
+    let version = if lesson.meter().is_six_eight() {
+        3
+    } else if has_tie {
+        2
+    } else {
+        1
+    };
+    let doc = Doc { format: FORMAT, version, lesson };
     serde_json::to_string_pretty(&doc).expect("a lesson always serializes")
 }
 
@@ -106,8 +113,8 @@ mod tests {
         let good = to_json(&builtins::all()[0]);
         assert!(matches!(from_json("not json"), Err(FileError::Json(_))));
         assert!(matches!(from_json(r#"{"format":"x","version":1}"#), Err(FileError::NotTapnotes)));
-        let v3 = good.replace("\"version\": 1", "\"version\": 3");
-        assert!(matches!(from_json(&v3), Err(FileError::NewerVersion(3))));
+        let v4 = good.replace("\"version\": 1", "\"version\": 4");
+        assert!(matches!(from_json(&v4), Err(FileError::NewerVersion(4))));
         let bad_pitch = good.replacen("\"octave\": 4", "\"octave\": 9", 1);
         assert!(matches!(from_json(&bad_pitch), Err(FileError::Invalid(_))));
         let missing = good.replacen("\"step\": \"C\",", "", 1);

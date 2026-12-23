@@ -6,20 +6,14 @@ use std::collections::BTreeSet;
 use serde::{Deserialize, Serialize};
 
 use crate::lesson::{Hand, NAMES_VI, Pitch, Step};
+use crate::level::{self, GOAL, LevelRow, Limits, MISSED_WEIGHT, Pass, Progress, pick, title};
 use crate::notation::{bottom_line, ledger_lines, step_offset};
 use crate::view::{Shape, staff};
 
-/// Points to pass a level: a right answer gives one, a wrong one takes one.
-pub const GOAL: u32 = 20;
 /// How long to leave a right answer on screen before `next`, in ms.
 pub const SHOW_MS: u32 = 700;
-/// Mean time per note for two and for three stars, in ms.
-const TWO_STARS: f64 = 3000.0;
-const THREE_STARS: f64 = 1500.0;
-/// A longer answer counts as this, so that one break does not spoil the mean.
-const SLOWEST: f64 = 10_000.0;
-/// A note named wrongly comes up this much more until it is named right.
-const MISSED_WEIGHT: f64 = 3.0;
+/// For the mean time per note.
+const LIMITS: Limits = Limits { two: 3000.0, three: 1500.0, slowest: 10_000.0 };
 
 /// Title and what is in it.
 const LEVELS: [(&str, &str); 8] = [
@@ -83,6 +77,11 @@ fn key_name(key: i8) -> &'static str {
     }
 }
 
+/// Mi♯, Si♯, Đô♭ and Fa♭ would only confuse here.
+pub(crate) fn rare(name: usize, sign: i8) -> bool {
+    matches!((name, sign), (2 | 6, 1) | (0 | 3, -1))
+}
+
 /// Every question of a level.
 fn questions(level: usize) -> Vec<Question> {
     let at = |hand: Hand, d| Question { bass: hand == Hand::Left, d, sign: 0, key: 0 };
@@ -107,22 +106,11 @@ fn questions(level: usize) -> Vec<Question> {
             .collect(),
         5 => both()
             .flat_map(|q| [-1, 0, 1].map(|sign| Question { sign, ..q }))
-            // Mi♯, Si♯, Đô♭ and Fa♭ are rare and only confuse here.
-            .filter(|q| !matches!((q.name(), q.sign), (2 | 6, 1) | (0 | 3, -1)))
+            .filter(|q| !rare(q.name(), q.sign))
             .collect(),
         6 => keyed([1, 2, -1, -2]),
         _ => keyed([3, 4, -3, -4]),
     }
-}
-
-#[derive(Clone, Copy, Debug, Default, PartialEq, Serialize, Deserialize)]
-struct Progress {
-    points: u32,
-    /// The best so far; 0 until the level is passed.
-    stars: u32,
-    /// Right answers since the last pass and the time they took.
-    answers: u32,
-    ms: f64,
 }
 
 #[derive(Serialize, Deserialize)]
@@ -141,25 +129,6 @@ enum State {
     Passed,
 }
 
-/// A level in the list.
-pub struct LevelRow {
-    pub title: &'static str,
-    pub about: &'static str,
-    pub state: String,
-}
-
-/// What to show for a level just passed.
-#[derive(Clone, Debug, PartialEq)]
-pub struct Pass {
-    pub title: String,
-    pub stars: String,
-    pub mean: String,
-    /// How to get one more star.
-    pub hint: Option<String>,
-    /// The title of the level after this one.
-    pub next: Option<String>,
-}
-
 pub struct Reading {
     level: usize,
     levels: [Progress; LEVELS.len()],
@@ -173,15 +142,8 @@ pub struct Reading {
     pass: Option<(u32, f64)>,
 }
 
-fn title(level: usize) -> String {
-    format!("Bậc {} · {}", level + 1, LEVELS[level].0)
-}
-
-fn stars(n: u32) -> String {
-    (0..3).map(|i| if i < n { '★' } else { '☆' }).collect()
-}
-
-fn signed(name: usize, alter: i8) -> String {
+/// `name` counts from C = 0.
+pub(crate) fn signed(name: usize, alter: i8) -> String {
     let sign = match alter {
         1 => "♯",
         -1 => "♭",
@@ -196,10 +158,7 @@ impl Reading {
     pub fn load(stored: Option<&str>, random: f64) -> Reading {
         let stored = stored.and_then(|s| serde_json::from_str(s).ok());
         let Stored { level, mut levels } = stored.unwrap_or(Stored { level: 0, levels: Default::default() });
-        for p in &mut levels {
-            p.points = p.points.min(GOAL - 1);
-            p.stars = p.stars.min(3);
-        }
+        levels = levels.map(Progress::checked);
         let mut out = Reading {
             level: 0,
             levels,
@@ -232,28 +191,19 @@ impl Reading {
 
     /// The level to go on with: the one after a level just passed.
     pub fn current(&self) -> usize {
-        let p = self.levels[self.level];
-        let done = p.stars > 0 && p.points == 0;
-        if done { (self.level + 1).min(LEVELS.len() - 1) } else { self.level }
+        level::current(self.level, &self.levels)
     }
 
     pub fn summary(&self) -> String {
-        format!("Đang ở bậc {}/{}", self.current() + 1, LEVELS.len())
+        format!("Đang ở cấp {}/{}", self.current() + 1, LEVELS.len())
     }
 
     pub fn rows(&self) -> Vec<LevelRow> {
-        let state = |p: &Progress| match (p.stars, p.points) {
-            (0, 0) => "Chưa học".into(),
-            (0, n) => format!("Đang học {n}/{GOAL}"),
-            (s, 0) => stars(s),
-            (s, n) => format!("{} {n}/{GOAL}", stars(s)),
-        };
-        let row = |(&(title, about), p)| LevelRow { title, about, state: state(p) };
-        LEVELS.iter().zip(&self.levels).map(row).collect()
+        level::rows(&LEVELS, &self.levels)
     }
 
     pub fn title(&self) -> String {
-        title(self.level)
+        title(self.level, LEVELS[self.level].0)
     }
 
     pub fn points(&self) -> u32 {
@@ -277,12 +227,7 @@ impl Reading {
         };
         let weighted: Vec<_> =
             all.iter().filter(|q| Some(**q) != self.note).map(|q| (*q, weigh(q))).collect();
-        let mut left = random * weighted.iter().map(|(_, w)| w).sum::<f64>();
-        let picked = weighted.iter().find(|(_, w)| {
-            left -= w;
-            left < 0.0
-        });
-        self.note = picked.or(weighted.last()).map(|&(q, _)| q);
+        self.note = pick(&weighted, random);
         self.sign = 0;
         self.state = State::Asked;
     }
@@ -312,20 +257,12 @@ impl Reading {
             State::Asked if right => {
                 self.state = State::Right;
                 self.missed.remove(&q);
-                p.points += 1;
-                p.answers += 1;
-                p.ms += ms.clamp(0.0, SLOWEST);
-                if p.points >= GOAL {
-                    let mean = p.ms / p.answers as f64;
-                    let stars = 1 + (mean < TWO_STARS) as u32 + (mean < THREE_STARS) as u32;
-                    self.pass = Some((stars, mean));
-                    *p = Progress { stars: stars.max(p.stars), ..Default::default() };
-                }
+                self.pass = p.right(ms, &LIMITS);
             }
             State::Asked => {
                 self.state = State::Missed { pressed: name };
                 self.missed.insert(q);
-                p.points = p.points.saturating_sub(1);
+                p.wrong();
                 self.sign = q.alter();
             }
         }
@@ -350,18 +287,8 @@ impl Reading {
 
     /// The level was passed: there is no question until `start`.
     pub fn passed(&self) -> Option<Pass> {
-        let (n, mean) = self.pass.filter(|_| self.state == State::Passed)?;
-        Some(Pass {
-            title: format!("Qua {}", title(self.level).replacen('B', "b", 1)),
-            stars: stars(n),
-            mean: format!("Trung bình {:.1} giây mỗi nốt", mean / 1000.0).replace('.', ","),
-            hint: match n {
-                1 => Some(format!("Dưới 3 giây được {}", "★★")),
-                2 => Some(format!("Dưới 1,5 giây được {}", "★★★")),
-                _ => None,
-            },
-            next: (self.level + 1 < LEVELS.len()).then(|| title(self.level + 1)),
-        })
+        let pass = self.pass.filter(|_| self.state == State::Passed)?;
+        Some(Pass::new(self.level, &LEVELS.map(|l| l.0), pass, &LIMITS, "nốt"))
     }
 
     /// The name to point out, once there was an answer.
@@ -436,13 +363,13 @@ mod tests {
     #[test]
     fn twenty_points_pass_a_level() {
         let mut r = Reading::load(None, 0.0);
-        assert_eq!(r.summary(), "Đang ở bậc 1/8");
+        assert_eq!(r.summary(), "Đang ở cấp 1/8");
         let p = pass(&mut r, 2400.0);
-        assert_eq!((p.title.as_str(), p.stars.as_str()), ("Qua bậc 1 · Khoá Sol", "★★☆"));
+        assert_eq!((p.title.as_str(), p.stars.as_str()), ("Qua cấp 1 · Khoá Sol", "★★☆"));
         assert_eq!(p.mean, "Trung bình 2,4 giây mỗi nốt");
         assert_eq!(p.hint.as_deref(), Some("Dưới 1,5 giây được ★★★"));
-        assert_eq!(p.next.as_deref(), Some("Bậc 2 · Khoá Fa"));
-        assert_eq!((r.summary().as_str(), r.rows()[0].state.as_str()), ("Đang ở bậc 2/8", "★★☆"));
+        assert_eq!(p.next.as_deref(), Some("Cấp 2 · Khoá Fa"));
+        assert_eq!((r.summary().as_str(), r.rows()[0].state.as_str()), ("Đang ở cấp 2/8", "★★☆"));
         // A slower pass does not take a star away.
         r.start(0, 0.0);
         assert_eq!(pass(&mut r, 60_000.0).stars, "★☆☆");
@@ -540,6 +467,19 @@ mod tests {
             assert!(r.level < 8 && r.points() < GOAL && r.rows().len() == 8, "{junk}");
             name(&mut r, 100.0);
         }
+    }
+
+    #[test]
+    fn progress_from_before_the_theory_section_still_loads() {
+        let zero = r#"{"points":0,"stars":0,"answers":0,"ms":0.0}"#;
+        let stored = format!(
+            r#"{{"level":1,"levels":[{{"points":0,"stars":2,"answers":0,"ms":0.0}},{{"points":7,"stars":0,"answers":9,"ms":21000.5}},{}]}}"#,
+            [zero; 6].join(","),
+        );
+        let r = Reading::load(Some(&stored), 0.0);
+        let states: Vec<_> = r.rows().into_iter().map(|l| l.state).collect();
+        assert_eq!(states[..3], ["★★☆", "Đang học 7/20", "Chưa học"]);
+        assert_eq!((r.summary().as_str(), r.to_stored()), ("Đang ở cấp 2/8", stored));
     }
 
     #[test]

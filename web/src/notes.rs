@@ -24,6 +24,10 @@ pub fn element(shape: &Shape) -> AnyView {
         }
         &Shape::Rect { x, y, w, h } => view! { <rect x=x y=y width=w height=h fill="currentColor" /> }.into_any(),
         &Shape::Dot { cx, cy, r } => view! { <circle cx=cx cy=cy r=r fill="currentColor" /> }.into_any(),
+        &Shape::PianoKey { x, y, w, h, black, on } => {
+            view! { <rect class="key" class:black=black class:on=on x=x y=y width=w height=h /> }.into_any()
+        }
+        &Shape::Mark { cx, cy, r } => view! { <circle class="mark" cx=cx cy=cy r=r /> }.into_any(),
         Shape::Text { x, y, size, text } => view! {
             <text x=*x y=*y font-size=*size text-anchor="middle" fill="currentColor">{text.clone()}</text>
         }
@@ -66,8 +70,8 @@ pub fn NotesView(
     #[prop(into)] dark: Signal<bool>,
 ) -> impl IntoView {
     let current = Memo::new(move |_| {
-        let (bar_ticks, bars) = lesson.with(|l| (l.bar_ticks(), l.bars as u32));
-        current_bar(tick.get(), bpm.get() as f64, bar_ticks, bars)
+        let (meter, bars) = lesson.with(|l| (l.meter(), l.bars as u32));
+        current_bar(tick.get(), bpm.get() as f64, meter, bars)
     });
     // Rebuilt only for another lesson: a new bar only moves what is there, so that CSS can glide it.
     let rows = move || {

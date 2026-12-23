@@ -3,8 +3,8 @@
 App học nhịp nốt nhạc bằng hai tay: tay phải theo khuông khoá sol, tay trái theo khuông khoá fa.
 
 - **Desktop (Windows)**: soạn bài. Viết nốt, nghe thử, lưu bài, xuất file `.tapnotes` để chia sẻ.
-- **Web** (điện thoại và máy tính): tập luyện, gõ theo bài.
-- **Android**: như bản web, viết bằng Kotlin.
+- **Android**: tập luyện, gõ theo bài.
+- **Web**: ngừng phát triển (deprecated), dùng bản Android.
 
 ## Cấu trúc thư mục
 
@@ -13,7 +13,7 @@ App học nhịp nốt nhạc bằng hai tay: tay phải theo khuông khoá sol,
 | `core/` | Phần Rust dùng chung: mô hình bài, định dạng file, lưu SQLite, âm thanh |
 | `cli/` | `tapnotes-cli`: xem, kiểm tra và thêm bài từ file text |
 | `desktop/` | App soạn bài (egui), file chạy `tapnotes` |
-| `web/` | App web (Leptos) |
+| `web/` | App web (Leptos), ngừng phát triển |
 | `ffi/` | Cầu nối Rust cho app Android (UniFFI) |
 | `android/` | App Android (Kotlin, Compose) |
 | `scripts/` | Script build |
@@ -81,14 +81,16 @@ cargo run -q -p tapnotes-cli -- --help
 ## Test
 
 ```powershell
-cargo test --workspace
+cargo test --workspace --exclude tapnotes-web
 ```
 
-Kiểm tra trước khi push (test và build web; thêm `-Android` để biên dịch cả Kotlin):
+Kiểm tra trước khi push (chạy test và clippy; thêm `-Android` để build và test cả app Android):
 
 ```powershell
 powershell -ExecutionPolicy Bypass -File scripts/check.ps1
 ```
+
+GitHub chạy cùng lệnh này (không có `-Android`) cho mỗi PR vào `develop`.
 
 Để git tự chạy lệnh trên mỗi lần push, bật một lần cho mỗi bản clone:
 
@@ -104,6 +106,10 @@ New-Item -ItemType Junction -Path .claude\worktrees\applog-crate -Target ..\appl
 
 Junction trỏ vào mã nguồn thật: đừng xoá đệ quy `.claude\worktrees` hay chạy `git clean -X` khi nó còn đó. Gỡ riêng junction bằng `cmd /c rmdir .claude\worktrees\applog-crate`.
 
+## Nhịp và tốc độ
+
+Bài viết ở nhịp 2/4, 3/4, 4/4 hoặc 6/8. BPM đếm số phách mỗi phút: nốt đen, còn ở 6/8 là nốt đen chấm, nên 60 BPM ở 6/8 là hai giây mỗi ô. Nhịp 6/8 đếm sáu móc đơn, click cả sáu và nhấn ở 1 và 4, đếm vào từ 6 về 1; nhịp này không dùng chùm ba. File `.tapnotes` của bài 6/8 cần bản app có nhịp 6/8.
+
 ## Dữ liệu của app
 
 Tất cả nằm trong `%APPDATA%\TapNotes`:
@@ -112,7 +118,9 @@ Tất cả nằm trong `%APPDATA%\TapNotes`:
 - `logs\app.<ngày>.log`: log.
 - `applog.conf`: tự tạo nếu muốn log chi tiết hơn. Ghi một dòng `level=debug`. Khoảng 1 giây sau là có hiệu lực, không cần mở lại app.
 
-## Web
+## Web (ngừng phát triển)
+
+Không thêm tính năng, và `scripts/check.ps1` không còn kiểm tra bản này. Cách tập và cách chấm dưới đây cũng là của bản Android.
 
 App web tĩnh (Leptos, chạy trong trình duyệt): chọn bài có sẵn hoặc nhập file `.tapnotes` xuất từ app desktop, chỉnh BPM, bấm Chạy rồi gõ theo. Nửa trái màn hình là tay trái, nửa phải là tay phải; trên máy tính dùng phím `F` và `J`. Mỗi lượt xong hiện lại bản nhạc, tô màu từng nốt: xanh lá là đúng (lệch tối đa 40 ms), cam là sớm, đỏ tía là trễ, xám là bỏ. Nốt không đúng có số ms lệch ở dưới (âm là sớm). Bài nhập lưu trên máy đang dùng.
 
@@ -124,7 +132,9 @@ Chỉ có click: bật `Chỉ có click` trong ngăn điều hướng thì nốt
 
 Dấu nối: nốt được nối không gõ lại, chỉ đếm qua. Gõ vào đó tính là gõ thừa. Trong app desktop, chọn nốt rồi bấm `Dấu nối` để nối nó với nốt liền trước.
 
-Đọc nốt: chọn `Đọc nốt` ở trang chủ, rồi chọn một trong tám bậc: năm nốt đầu, cả khuông (khoá Sol, khoá Fa), dòng kẻ phụ, dấu thăng và giáng, hoá biểu tới bốn dấu. Bậc nào cũng vào được ngay. Mỗi lần hiện một nốt, bấm tên của nó; app phát âm nốt đó và báo đúng hay sai ngay. Từ bậc 6, chọn `♭ Giáng`, `Thường` hoặc `♯ Thăng` trước khi bấm tên. Đúng thêm một điểm, sai bớt một điểm, đủ 20 điểm là qua bậc. Trung bình dưới 3 giây mỗi nốt được hai sao, dưới 1,5 giây được ba sao. Nốt vừa sai hiện lại nhiều hơn. Trên máy tính: phím `1` đến `7` cho Đô đến Si, mũi tên lên và xuống để đổi dấu.
+Đọc nốt: chọn `Đọc nốt` ở trang chủ, rồi chọn một trong tám cấp: năm nốt đầu, cả khuông (khoá Sol, khoá Fa), dòng kẻ phụ, dấu thăng và giáng, hoá biểu tới bốn dấu. Cấp nào cũng vào được ngay. Mỗi lần hiện một nốt, bấm tên của nó; app phát âm nốt đó và báo đúng hay sai ngay. Từ cấp 6, chọn `♭ Giáng`, `Thường` hoặc `♯ Thăng` trước khi bấm tên. Đúng thêm một điểm, sai bớt một điểm, đủ 20 điểm là qua cấp. Trung bình dưới 3 giây mỗi nốt được hai sao, dưới 1,5 giây được ba sao. Nốt vừa sai hiện lại nhiều hơn. Trên máy tính: phím `1` đến `7` cho Đô đến Si, mũi tên lên và xuống để đổi dấu.
+
+Nhạc lý: chọn `Nhạc lý` ở trang chủ, rồi chọn chủ đề; hiện có `Quãng`. Mỗi câu hiện hai nốt cạnh nhau, nốt thấp trước, bấm tên quãng. Bảy cấp: đếm tới 5 ở khoá Sol, đếm tới 8 ở hai khoá, quãng 2 và 3, quãng 4 và 5, quãng 6 và 7, tất cả với nốt không dấu, tất cả với ♯ và ♭. Mỗi cấp có một trang giải thích, tự mở lần đầu, xem lại bằng nút `?` (đồng hồ dừng trong lúc xem). Trả lời xong, hai nốt phát lần lượt; trả lời sai thì hiện thêm bàn phím đàn đánh dấu hai nốt. Điểm tính như Đọc nốt. Hai sao cần trung bình dưới 5 giây mỗi câu ở cấp 1–2 và dưới 8 giây từ cấp 3; ba sao cần dưới 2,5 và 4 giây. Trên máy tính: phím số bấm đáp án theo thứ tự, trừ hai cấp có 14 đáp án.
 
 Lặp bài: bật `Lặp bài` trong ngăn điều hướng, bài tự chạy lại tới khi dừng. Lúc đếm vào hiện kết quả lần trước; khi dừng hiện kết quả của lần trọn vẹn gần nhất.
 

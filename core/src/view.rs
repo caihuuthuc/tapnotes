@@ -1,8 +1,8 @@
-//! One hand's rhythm as drawing primitives: one row per bar, no staff and no pitch.
+//! Drawing primitives: one hand's rhythm, one row per bar without staff or pitch; and notes on a staff
+//! and a piano for the exercises.
 
-use crate::clock::TICKS_PER_QUARTER;
-use crate::lesson::{Hand, Item, Lesson};
-use crate::notation::{beam_groups, elements};
+use crate::lesson::{Hand, Lesson, Meter, Pitch};
+use crate::notation::{beam_groups, elements, ledger_lines};
 use crate::practice::{Grade, grade, offset_text};
 
 pub const WIDTH: f64 = 300.0;
@@ -66,9 +66,10 @@ pub struct Beam {
     pub triplet: Option<f64>,
 }
 
-pub fn beams(items: &[Item], glyphs: &[Glyph]) -> Vec<Beam> {
+pub fn beams(lesson: &Lesson, hand: Hand, glyphs: &[Glyph]) -> Vec<Beam> {
+    let items = lesson.hand(hand);
     let els = elements(items);
-    beam_groups(items)
+    beam_groups(items, lesson.meter())
         .into_iter()
         .map(|g| {
             let notes: Vec<usize> = g.iter().copied().filter(|&i| !glyphs[i].rest).collect();
@@ -103,10 +104,10 @@ pub fn beams(items: &[Item], glyphs: &[Glyph]) -> Vec<Beam> {
 }
 
 /// The bar to show in the middle. `tick` is what is being heard, `None` when nothing is.
-pub fn current_bar(tick: Option<f64>, bpm: f64, bar_ticks: u32, bars: u32) -> u32 {
+pub fn current_bar(tick: Option<f64>, bpm: f64, meter: Meter, bars: u32) -> u32 {
     let Some(tick) = tick else { return 0 };
-    let lead = LEAD_SECS * bpm / 60.0 * TICKS_PER_QUARTER as f64;
-    (((tick + lead) / bar_ticks as f64) as u32).min(bars.saturating_sub(1))
+    let lead = LEAD_SECS * bpm / 60.0 * meter.beat_ticks() as f64;
+    (((tick + lead) / meter.bar_ticks() as f64) as u32).min(bars.saturating_sub(1))
 }
 
 /// How a bar is shown. `y` is its middle, from the middle of the current one.
@@ -172,8 +173,20 @@ pub enum Shape {
     StaffLine { x1: f64, x2: f64, y: f64, width: f64 },
     Rect { x: f64, y: f64, w: f64, h: f64 },
     Dot { cx: f64, cy: f64, r: f64 },
+    /// A key of the piano, ink outlined; `on` tints it.
+    PianoKey { x: f64, y: f64, w: f64, h: f64, black: bool, on: bool },
+    /// A blue dot on a key.
+    Mark { cx: f64, cy: f64, r: f64 },
     /// `size` units high, centred on `x`, its baseline at `y`.
     Text { x: f64, y: f64, size: f64, text: String },
+}
+
+/// Shapes with the space they are drawn in.
+#[derive(Clone, Debug, PartialEq)]
+pub struct Drawing {
+    pub shapes: Vec<Shape>,
+    pub width: f64,
+    pub height: f64,
 }
 
 /// A note or rest of a bar.
@@ -193,7 +206,7 @@ pub struct Note {
 #[derive(Clone, Debug, Default, PartialEq)]
 pub struct Bar {
     pub notes: Vec<Note>,
-    /// Beams and triplet numbers.
+    /// Beams, triplet numbers and ties, but for those drawn with a note by `marked_bars`.
     pub beams: Vec<Shape>,
 }
 
@@ -269,34 +282,128 @@ fn note_shape(g: Glyph, x: f64, cy: f64, flagged: bool) -> Vec<Shape> {
     out
 }
 
-/// One whole note, `offset` steps above the bottom line, on the staff of `hand` with its clef.
-/// `key` is up to four sharps, or flats when negative; `sign` is what stands before the note.
-pub fn staff(hand: Hand, offset: i32, ledgers: &[i32], key: i8, sign: i8) -> Vec<Shape> {
-    let y = |offset: i32| STAFF_Y - offset as f64 * 5.0;
-    let staff_line = |o| Shape::StaffLine { x1: 4.0, x2: STAFF_WIDTH - 4.0, y: y(o), width: 0.8 };
+/// The drawing of `beat_note`.
+pub const BEAT_WIDTH: f64 = 24.0;
+pub const BEAT_HEIGHT: f64 = 42.0;
+
+/// The note BPM counts.
+pub fn beat_note(meter: Meter) -> Vec<Shape> {
+    let g = Glyph { start: 0, ticks: meter.beat_ticks(), rest: false, tied: false, bar: 0, x: 8.0 };
+    note_shape(g, g.x, STEM + 1.0, false)
+}
+
+fn offset_y(offset: i32) -> f64 {
+    STAFF_Y - offset as f64 * 5.0
+}
+
+fn sign_glyph(sign: i8) -> String {
+    if sign > 0 { SHARP } else { FLAT }.to_string()
+}
+
+/// The five lines and the clef.
+fn empty_staff(hand: Hand, width: f64) -> Vec<Shape> {
+    let staff_line = |o| Shape::StaffLine { x1: 4.0, x2: width - 4.0, y: offset_y(o), width: 0.8 };
     let mut out: Vec<Shape> = (0..=8).step_by(2).map(staff_line).collect();
     // The treble clef curls round the G line, the dots of the bass clef sit round the F line.
     match hand {
-        Hand::Right => out.push(fill(TREBLE.to_string(), 24.0, y(2))),
+        Hand::Right => out.push(fill(TREBLE.to_string(), 24.0, offset_y(2))),
         Hand::Left => {
-            out.push(fill(BASS.to_string(), 24.0, y(6)));
-            out.extend([-5.0, 5.0].map(|dy| dot(37.0, y(6) + dy, 1.9)));
+            out.push(fill(BASS.to_string(), 24.0, offset_y(6)));
+            out.extend([-5.0, 5.0].map(|dy| dot(37.0, offset_y(6) + dy, 1.9)));
         }
     }
-    let glyph = |sign: i8| if sign > 0 { SHARP } else { FLAT }.to_string();
+    out
+}
+
+fn whole_note(x: f64, offset: i32, ledgers: &[i32], sign: i8) -> Vec<Shape> {
+    let y = offset_y(offset);
+    let mut out = Vec::new();
+    if sign != 0 {
+        out.push(fill(sign_glyph(sign), x - 15.0, y));
+    }
+    out.extend(ledgers.iter().map(|&o| line(x - 13.0, offset_y(o), x + 13.0, offset_y(o), 0.8)));
+    out.push(fill(WHOLE.to_string(), x, y));
+    out
+}
+
+/// One whole note, `offset` steps above the bottom line, on the staff of `hand` with its clef.
+/// `key` is up to four sharps, or flats when negative; `sign` is what stands before the note.
+pub fn staff(hand: Hand, offset: i32, ledgers: &[i32], key: i8, sign: i8) -> Vec<Shape> {
+    let mut out = empty_staff(hand, STAFF_WIDTH);
     let places = if key > 0 { KEY_SHARPS } else { KEY_FLATS };
     // The bass staff has every name two steps lower.
     let down = if hand == Hand::Left { 2 } else { 0 };
     for (i, place) in places.into_iter().take(key.unsigned_abs() as usize).enumerate() {
-        out.push(fill(glyph(key), 46.0 + i as f64 * 7.0, y(place - down)));
+        out.push(fill(sign_glyph(key), 46.0 + i as f64 * 7.0, offset_y(place - down)));
     }
-    let x = 82.0;
-    if sign != 0 {
-        out.push(fill(glyph(sign), x - 15.0, y(offset)));
-    }
-    out.extend(ledgers.iter().map(|&o| line(x - 13.0, y(o), x + 13.0, y(o), 0.8)));
-    out.push(fill(WHOLE.to_string(), x, y(offset)));
+    out.extend(whole_note(82.0, offset, ledgers, sign));
     out
+}
+
+/// From one pair to the next.
+const PAIR_GAP: f64 = 74.0;
+
+/// Pairs of whole notes, each note `(offset, sign)` as in `staff`, with a label under each pair.
+pub fn pairs(hand: Hand, pairs: &[([(i32, i8); 2], &str)]) -> Drawing {
+    let width = STAFF_WIDTH + (pairs.len() - 1) as f64 * PAIR_GAP;
+    let mut shapes = empty_staff(hand, width);
+    for (i, (notes, label)) in pairs.iter().enumerate() {
+        let x = 64.0 + i as f64 * PAIR_GAP;
+        for (x, (offset, sign)) in [x, x + 34.0].into_iter().zip(*notes) {
+            shapes.extend(whole_note(x, offset, &ledger_lines(offset), sign));
+        }
+        if !label.is_empty() {
+            shapes.push(Shape::Text { x: x + 17.0, y: 97.0, size: 11.0, text: label.to_string() });
+        }
+    }
+    Drawing { shapes, width, height: STAFF_HEIGHT }
+}
+
+/// Room beside the keyboard for a name under an outer key.
+const KEYS_X: f64 = 12.0;
+const PIANO_KEY_WIDTH: f64 = 14.0;
+const NAME_SIZE: f64 = 10.0;
+/// Room for the widest name, "Sol♯".
+const NAME_WIDTH: f64 = 25.0;
+
+/// Two octaves of piano keys from the C at or below `low`, both notes marked and named underneath.
+/// `high` is at most an octave above `low`.
+pub fn keyboard(low: Pitch, high: Pitch) -> Drawing {
+    /// Semitones above C of the white keys.
+    const WHITE: [i32; 7] = [0, 2, 4, 5, 7, 9, 11];
+    let first = (low.octave as i32 + 1) * 12;
+    let marked = [low, high].map(|p| p.midi() - first);
+    let black = |key: i32| !WHITE.contains(&(key % 12));
+    // The middle of a key; a black one stands over the gap between its neighbours.
+    let middle = |key: i32| {
+        let whites = key / 12 * 7 + WHITE.iter().filter(|&&w| w < key % 12).count() as i32;
+        KEYS_X + PIANO_KEY_WIDTH * (whites as f64 + if black(key) { 0.0 } else { 0.5 })
+    };
+    let mut shapes = Vec::new();
+    for is_black in [false, true] {
+        let (w, h) = if is_black { (9.0, 37.0) } else { (PIANO_KEY_WIDTH, 60.0) };
+        for key in (0..24).filter(|&k| black(k) == is_black) {
+            let on = marked.contains(&key);
+            shapes.push(Shape::PianoKey { x: middle(key) - w / 2.0, y: 1.0, w, h, black: is_black, on });
+            if on {
+                shapes.push(Shape::Mark { cx: middle(key), cy: h - 6.0, r: 2.8 });
+            }
+        }
+    }
+    let [a, b] = marked.map(middle);
+    let mut name = |x, p: Pitch| {
+        let text = p.name_vi().trim_end_matches(|c: char| c.is_ascii_digit()).to_string();
+        shapes.push(Shape::Text { x, y: 73.0, size: NAME_SIZE, text });
+    };
+    if marked[0] == marked[1] {
+        name(a, low);
+    } else {
+        // Names of keys close together move apart.
+        let push = ((NAME_WIDTH - (b - a)) / 2.0).max(0.0);
+        name(a - push, low);
+        name(b + push, high);
+    }
+    Drawing { shapes, width: 2.0 * KEYS_X + 14.0 * PIANO_KEY_WIDTH, height: 77.0 }
 }
 
 /// A tie under the heads from `x1` to `x2`. The ends across a barline stay low: the bars are
@@ -308,10 +415,36 @@ fn tie(x1: f64, x2: f64, from_head: bool, to_head: bool) -> Shape {
     stroke(&d, x1, HEAD_Y + 6.5, 1.4)
 }
 
+/// Beams, triplet numbers and ties, each with its bar and the notes of that bar it joins.
+fn joins(glyphs: &[Glyph], beams: &[Beam]) -> Vec<(u32, Vec<usize>, Shape)> {
+    let mut out = Vec::new();
+    for beam in beams {
+        let tip = HEAD_Y - STEM;
+        for &(x1, x2, below) in &beam.lines {
+            out.push((beam.bar, beam.notes.clone(), line(x1, tip + below, x2, tip + below, 5.0)));
+        }
+        if let Some(x) = beam.triplet {
+            let three = Shape::Text { x, y: tip - 5.0, size: 14.0, text: "3".to_string() };
+            out.push((beam.bar, beam.notes.clone(), three));
+        }
+    }
+    for (i, pair) in glyphs.windows(2).enumerate().filter(|(_, pair)| pair[1].tied) {
+        let (from, to) = (pair[0], pair[1]);
+        let (x1, x2) = (from.x + 3.0, to.x - 3.0);
+        if from.bar == to.bar {
+            out.push((to.bar, vec![i, i + 1], tie(x1, x2, true, true)));
+        } else {
+            out.push((from.bar, vec![i], tie(x1, WIDTH - 2.0, true, false)));
+            out.push((to.bar, vec![i + 1], tie(0.0, x2, false, true)));
+        }
+    }
+    out
+}
+
 /// Everything to draw for one hand, bar by bar.
 pub fn bars(lesson: &Lesson, hand: Hand) -> Vec<Bar> {
     let glyphs = layout(lesson, hand);
-    let beams = beams(lesson.hand(hand), &glyphs);
+    let beams = beams(lesson, hand, &glyphs);
     let mut out = vec![Bar::default(); lesson.bars as usize];
     for (i, &g) in glyphs.iter().enumerate() {
         let shapes = if g.rest {
@@ -329,39 +462,24 @@ pub fn bars(lesson: &Lesson, hand: Hand) -> Vec<Bar> {
             shapes,
         });
     }
-    for beam in beams {
-        let bar = &mut out[beam.bar as usize];
-        let tip = HEAD_Y - STEM;
-        for (x1, x2, below) in beam.lines {
-            bar.beams.push(line(x1, tip + below, x2, tip + below, 5.0));
-        }
-        if let Some(x) = beam.triplet {
-            bar.beams.push(Shape::Text { x, y: tip - 5.0, size: 14.0, text: "3".to_string() });
-        }
-    }
-    for pair in glyphs.windows(2).filter(|pair| pair[1].tied) {
-        let (from, to) = (pair[0], pair[1]);
-        let (x1, x2) = (from.x + 3.0, to.x - 3.0);
-        if from.bar == to.bar {
-            out[to.bar as usize].beams.push(tie(x1, x2, true, true));
-        } else {
-            out[from.bar as usize].beams.push(tie(x1, WIDTH - 2.0, true, false));
-            out[to.bar as usize].beams.push(tie(0.0, x2, false, true));
-        }
+    for (bar, _, shape) in joins(&glyphs, &beams) {
+        out[bar as usize].beams.push(shape);
     }
     out
 }
 
 /// The bars of a hand that was played: each note graded, with its offset under it unless it was
 /// on time. `offsets_ms` holds one entry per note struck; a tied note has the grade of its own.
+/// What joins notes of one grade is drawn with the first of them, so in its colour.
 pub fn marked_bars(lesson: &Lesson, hand: Hand, offsets_ms: &[Option<f64>]) -> Vec<Bar> {
     let mut out = bars(lesson, hand);
+    let glyphs = layout(lesson, hand);
     let mut offsets = offsets_ms.iter();
     let mut struck = None;
     let mut last = f64::INFINITY;
     let mut upper = true;
     let notes = out.iter_mut().flat_map(|b| &mut b.notes);
-    for (note, Glyph { x, tied, .. }) in notes.zip(layout(lesson, hand)).filter(|(n, _)| !n.rest) {
+    for (note, Glyph { x, tied, .. }) in notes.zip(glyphs.iter().copied()).filter(|(n, _)| !n.rest) {
         if tied {
             note.grade = struck;
             continue;
@@ -378,6 +496,15 @@ pub fn marked_bars(lesson: &Lesson, hand: Hand, offsets_ms: &[Option<f64>]) -> V
         last = x;
         let y = MARK_YS[if upper { 0 } else { 1 }];
         note.shapes.push(Shape::Text { x, y, size: MARK_SIZE, text: offset_text(offset) });
+    }
+    let grades: Vec<_> = out.iter().flat_map(|b| &b.notes).map(|n| n.grade).collect();
+    out.iter_mut().for_each(|b| b.beams.clear());
+    for (bar, joined, shape) in joins(&glyphs, &beams(lesson, hand, &glyphs)) {
+        let shared = joined.first().filter(|&&i| grades[i].is_some() && joined.iter().all(|&j| grades[j] == grades[i]));
+        match shared.and_then(|&i| out.iter_mut().flat_map(|b| &mut b.notes).nth(i)) {
+            Some(note) => note.shapes.insert(0, shape),
+            None => out[bar as usize].beams.push(shape),
+        }
     }
     out
 }
@@ -415,10 +542,26 @@ mod tests {
     }
 
     #[test]
+    fn a_beam_has_the_color_of_its_notes_when_they_share_one() {
+        use crate::text::parse;
+        let lesson = parse("1 & 2 & 3 4", "T", 4, 80).unwrap();
+        let beams = |shapes: &[Shape]| {
+            shapes.iter().filter(|s| matches!(s, Shape::Line { y1, y2, .. } if y1 == y2)).count()
+        };
+        let out = marked_bars(&lesson, Hand::Right, &[Some(0.0), Some(0.0), Some(0.0), Some(90.0), None, None]);
+        let on_notes: Vec<_> = out[0].notes.iter().map(|n| beams(&n.shapes)).collect();
+        // The first pair is on time; the second has one note on time and one late.
+        assert_eq!((on_notes, beams(&out[0].beams)), (vec![1, 0, 0, 0, 0, 0], 1));
+    }
+
+    #[test]
     fn a_tied_note_has_an_arc_and_the_grade_of_the_note_it_holds() {
         use crate::text::parse;
         let lesson = parse("1 2/t 3 4 | 1/t 2 3 4", "T", 4, 80).unwrap();
-        let arcs = |b: &Bar| b.beams.iter().filter(|s| matches!(s, Shape::Stroke { .. })).count();
+        let arcs = |b: &Bar| {
+            let shapes = b.notes.iter().flat_map(|n| &n.shapes);
+            shapes.filter(|s| matches!(s, Shape::Stroke { .. })).count()
+        };
         let out = marked_bars(&lesson, Hand::Right, &[None, Some(0.0), Some(90.0), Some(0.0), None, None]);
         // One inside the first bar, and one shared by both.
         assert_eq!([arcs(&out[0]), arcs(&out[1])], [2, 1]);
@@ -466,7 +609,7 @@ mod tests {
             note(Eighth), Item::Single { dur: Eighth, elem: Element::Rest },
         ];
         let glyphs = layout(&lesson, Hand::Right);
-        let g = beams(&lesson.right, &glyphs);
+        let g = beams(&lesson, Hand::Right, &glyphs);
         assert_eq!(g.len(), 2);
         assert_eq!((g[0].notes.clone(), g[0].triplet), (vec![0, 1, 2], None));
         let x = |i: usize| glyphs[i].x + STEM_DX;
@@ -477,13 +620,42 @@ mod tests {
     }
 
     #[test]
+    fn the_keyboard_marks_the_two_keys_and_their_names_stay_apart() {
+        use crate::lesson::Step::*;
+        let at = |step, octave, alter| Pitch { step, octave, alter };
+        let marks = |low, high| {
+            let d = keyboard(low, high);
+            let blacks = d.shapes.iter().filter(|s| matches!(s, Shape::PianoKey { black: true, .. })).count();
+            assert_eq!((d.shapes.iter().filter(|s| matches!(s, Shape::PianoKey { .. })).count(), blacks), (24, 10));
+            let mut on: Vec<(i32, bool)> = d.shapes.iter().filter_map(|s| match *s {
+                // Which half of which white key its middle is at.
+                Shape::PianoKey { x, w, black, on: true, .. } => Some((((x + w / 2.0 - 12.0) / 7.0).round() as i32, black)),
+                _ => None,
+            }).collect();
+            on.sort();
+            let names: Vec<(f64, String)> = d.shapes.iter().filter_map(|s| match s {
+                Shape::Text { x, text, .. } => Some((*x, text.clone())),
+                _ => None,
+            }).collect();
+            assert!(names.iter().all(|n| n.0 >= 8.0 && n.0 <= d.width - 12.0), "{names:?}");
+            assert!(names.windows(2).all(|n| n[1].0 - n[0].0 >= 25.0), "{names:?}");
+            (on, names.into_iter().map(|n| n.1).collect::<Vec<_>>())
+        };
+        assert_eq!(marks(at(C, 4, 0), at(E, 4, 0)), (vec![(1, false), (5, false)], vec!["Đô".into(), "Mi".into()]));
+        assert_eq!(marks(at(C, 4, 0), at(D, 4, -1)), (vec![(1, false), (2, true)], vec!["Đô".into(), "Rê♭".into()]));
+        assert_eq!(marks(at(F, 3, 1), at(F, 4, 1)), (vec![(8, true), (22, true)], vec!["Fa♯".into(), "Fa♯".into()]));
+        assert_eq!(marks(at(B, 4, 0), at(B, 5, 0)), (vec![(13, false), (27, false)], vec!["Si".into(), "Si".into()]));
+        assert_eq!(marks(at(G, 4, 0), at(G, 4, 0)), (vec![(9, false)], vec!["Sol".into()]));
+    }
+
+    #[test]
     fn a_lone_sixteenth_beside_a_longer_note_gets_a_stub() {
         use crate::lesson::{Duration::*, Element, Item, Pitch, Step};
         let note = |dur| Item::Single { dur, elem: Element::Note(Pitch { step: Step::C, octave: 4, alter: 0 }) };
         let mut lesson = builtins::all()[0].clone();
         lesson.right = vec![note(DottedEighth), note(Sixteenth)];
         let glyphs = layout(&lesson, Hand::Right);
-        let g = beams(&lesson.right, &glyphs);
+        let g = beams(&lesson, Hand::Right, &glyphs);
         let x = glyphs[1].x + STEM_DX;
         assert_eq!(g[0].lines[1], (x, x - 10.0, 8.0));
     }
@@ -491,15 +663,15 @@ mod tests {
     #[test]
     fn the_next_bar_moves_in_a_quarter_second_early() {
         // 120 BPM: 24 ticks a second, so 0.25 s is 6 ticks. A 4/4 bar is 48 ticks.
-        assert_eq!(current_bar(None, 120.0, 48, 4), 0);
-        assert_eq!(current_bar(Some(41.9), 120.0, 48, 4), 0);
-        assert_eq!(current_bar(Some(42.0), 120.0, 48, 4), 1);
+        assert_eq!(current_bar(None, 120.0, Meter(4), 4), 0);
+        assert_eq!(current_bar(Some(41.9), 120.0, Meter(4), 4), 0);
+        assert_eq!(current_bar(Some(42.0), 120.0, Meter(4), 4), 1);
     }
 
     #[test]
     fn the_last_bar_stays_in_the_middle() {
-        assert_eq!(current_bar(Some(1000.0), 120.0, 48, 4), 3);
-        assert_eq!(current_bar(Some(47.0), 200.0, 48, 1), 0);
+        assert_eq!(current_bar(Some(1000.0), 120.0, Meter(4), 4), 3);
+        assert_eq!(current_bar(Some(47.0), 200.0, Meter(4), 1), 0);
     }
 
     #[test]

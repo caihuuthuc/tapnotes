@@ -10,14 +10,16 @@ pub const MAX_BPM: f64 = 200.0;
 #[derive(Clone, Debug)]
 pub struct Transport {
     bpm: f64,
+    beat_ticks: u32,
     anchor_secs: f64,
 }
 
 impl Transport {
-    /// Tick 0 falls at `start_secs`.
-    pub fn new(bpm: f64, start_secs: f64) -> Transport {
+    /// `bpm` counts beats of `beat_ticks`. Tick 0 falls at `start_secs`.
+    pub fn new(bpm: f64, beat_ticks: u32, start_secs: f64) -> Transport {
         Transport {
             bpm: clamp_bpm(bpm),
+            beat_ticks,
             anchor_secs: start_secs,
         }
     }
@@ -35,7 +37,7 @@ impl Transport {
     }
 
     fn ticks_per_sec(&self) -> f64 {
-        self.bpm / 60.0 * TICKS_PER_QUARTER as f64
+        self.bpm / 60.0 * self.beat_ticks as f64
     }
 }
 
@@ -50,19 +52,19 @@ mod tests {
 
     #[test]
     fn tick_zero_at_start() {
-        assert!((Transport::new(120.0, 2.0).tick_at(2.0)).abs() < E);
+        assert!((Transport::new(120.0, TICKS_PER_QUARTER, 2.0).tick_at(2.0)).abs() < E);
     }
 
     #[test]
     fn quarter_is_twelve_ticks() {
-        let t = Transport::new(120.0, 0.0);
+        let t = Transport::new(120.0, TICKS_PER_QUARTER, 0.0);
         assert!((t.tick_at(0.5) - 12.0).abs() < E);
         assert!((t.secs_at(24.0) - 1.0).abs() < E);
     }
 
     #[test]
     fn bpm_is_clamped() {
-        assert_eq!(Transport::new(300.0, 0.0).bpm(), 200.0);
-        assert_eq!(Transport::new(10.0, 0.0).bpm(), 40.0);
+        assert_eq!(Transport::new(300.0, TICKS_PER_QUARTER, 0.0).bpm(), 200.0);
+        assert_eq!(Transport::new(10.0, TICKS_PER_QUARTER, 0.0).bpm(), 40.0);
     }
 }

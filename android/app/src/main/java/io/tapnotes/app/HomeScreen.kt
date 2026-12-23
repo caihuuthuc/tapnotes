@@ -29,13 +29,16 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import uniffi.tapnotes_ffi.IntervalTrainer
 import uniffi.tapnotes_ffi.Reader
+import uniffi.tapnotes_ffi.intervalPicture
 
 /** The first page: what to practise. */
 @Composable
-fun HomeScreen(state: AppState, onRhythm: () -> Unit, onRead: () -> Unit) {
+fun HomeScreen(state: AppState, onRhythm: () -> Unit, onRead: () -> Unit, onTheory: () -> Unit) {
     val bar = remember(state.lesson) { state.shelf.bars(state.lesson, 1u).firstOrNull() }
     val (card, summary) = remember { Reader(state.reading(), 0.0).use { it.card() to it.summary() } }
+    val place = remember { IntervalTrainer(state.intervals(), 0.0).use { it.place() } }
     Column(
         Modifier.fillMaxSize().background(Ink.bg).safeDrawingPadding().padding(16.dp),
         horizontalAlignment = Alignment.CenterHorizontally,
@@ -59,13 +62,22 @@ fun HomeScreen(state: AppState, onRhythm: () -> Unit, onRead: () -> Unit) {
                 Card("Đọc nốt", "Nhìn khuông, gọi tên nốt", summary, onRead, Modifier.weight(1f)) {
                     Shapes(card.shapes, card.width, card.height, Modifier.fillMaxSize())
                 }
+                Card("Nhạc lý", "Hai nốt cách nhau bao xa", "Quãng: $place", onTheory, Modifier.weight(1f)) {
+                    IntervalPicture()
+                }
             }
         }
     }
 }
 
 @Composable
-private fun Card(
+fun IntervalPicture() {
+    val drawing = remember { intervalPicture() }
+    Shapes(drawing.shapes, drawing.width, drawing.height, Modifier.fillMaxSize())
+}
+
+@Composable
+fun Card(
     title: String,
     about: String,
     next: String,

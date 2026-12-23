@@ -11,6 +11,7 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.RowScope
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
@@ -97,7 +98,10 @@ fun ReadingScreen(state: AppState, onHome: () -> Unit) {
         ) {
             val pass = card.pass
             when {
-                !open -> Levels(reader.levels(), reader.current().toInt(), onHome) { start(it.toUInt()) }
+                !open -> {
+                    Heading("‹ Trang chủ", "Đọc nốt", onHome)
+                    Levels(reader.levels(), reader.current().toInt()) { start(it.toUInt()) }
+                }
                 pass != null -> Passed(
                     pass,
                     onNext = { start(card.level + 1u) },
@@ -110,16 +114,8 @@ fun ReadingScreen(state: AppState, onHome: () -> Unit) {
                         verticalAlignment = Alignment.CenterVertically,
                         horizontalArrangement = Arrangement.spacedBy(16.dp),
                     ) {
-                        OutlinedButton({ open = false }) { Text("‹ Các bậc") }
-                        Text(card.title, Modifier.weight(1f), fontSize = 17.sp, fontWeight = FontWeight.SemiBold)
-                        LinearProgressIndicator(
-                            { card.points.toFloat() / card.goal.toFloat() },
-                            Modifier.width(170.dp),
-                            color = Ink.blue,
-                            trackColor = Ink.bar,
-                            drawStopIndicator = {},
-                        )
-                        Text("${card.points}/${card.goal}", color = Ink.muted, fontSize = 14.sp)
+                        OutlinedButton({ open = false }) { Text("‹ Các cấp") }
+                        Climb(card.title, card.points, card.goal)
                     }
                     Shapes(card.shapes, card.width, card.height, Modifier.weight(1f).fillMaxWidth())
                     Text(
@@ -177,21 +173,39 @@ fun ReadingScreen(state: AppState, onHome: () -> Unit) {
 }
 
 @Composable
-private fun filled(color: Color) = ButtonDefaults.outlinedButtonColors(color, Color.White)
+fun filled(color: Color) = ButtonDefaults.outlinedButtonColors(color, Color.White)
 
 @Composable
-private fun plain() = ButtonDefaults.outlinedButtonColors(contentColor = Ink.text)
+fun plain() = ButtonDefaults.outlinedButtonColors(contentColor = Ink.text)
 
 @Composable
-private fun ColumnScope.Levels(levels: List<Level>, current: Int, onHome: () -> Unit, onPick: (Int) -> Unit) {
+fun RowScope.Climb(title: String, points: UInt, goal: UInt) {
+    Text(title, Modifier.weight(1f), fontSize = 17.sp, fontWeight = FontWeight.SemiBold)
+    LinearProgressIndicator(
+        { points.toFloat() / goal.toFloat() },
+        Modifier.width(170.dp),
+        color = Ink.blue,
+        trackColor = Ink.bar,
+        drawStopIndicator = {},
+    )
+    Text("$points/$goal", color = Ink.muted, fontSize = 14.sp)
+}
+
+/** A page's back button and title. */
+@Composable
+fun Heading(back: String, title: String, onBack: () -> Unit) {
     Row(
         Modifier.widthIn(max = 720.dp).fillMaxWidth(),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(16.dp),
     ) {
-        OutlinedButton(onHome) { Text("‹ Trang chủ") }
-        Text("Đọc nốt", Modifier.semantics { heading() }, fontSize = 20.sp, fontWeight = FontWeight.Bold)
+        OutlinedButton(onBack) { Text(back) }
+        Text(title, Modifier.semantics { heading() }, fontSize = 20.sp, fontWeight = FontWeight.Bold)
     }
+}
+
+@Composable
+fun ColumnScope.Levels(levels: List<Level>, current: Int, onPick: (Int) -> Unit) {
     Column(
         Modifier.weight(1f, fill = false).heightIn(max = 400.dp).widthIn(max = 720.dp),
         verticalArrangement = Arrangement.spacedBy(10.dp),
@@ -216,13 +230,15 @@ private fun ColumnScope.Levels(levels: List<Level>, current: Int, onHome: () -> 
                         }
                     }
                 }
+                // Cards of a short row stay as wide as the others.
+                repeat(4 - row.size) { Spacer(Modifier.weight(1f)) }
             }
         }
     }
 }
 
 @Composable
-private fun ColumnScope.Passed(pass: Pass, onNext: () -> Unit, onAgain: () -> Unit, onLevels: () -> Unit) {
+fun ColumnScope.Passed(pass: Pass, onNext: () -> Unit, onAgain: () -> Unit, onLevels: () -> Unit) {
     Column(
         Modifier.weight(1f).verticalScroll(rememberScrollState()),
         horizontalAlignment = Alignment.CenterHorizontally,
@@ -241,7 +257,7 @@ private fun ColumnScope.Passed(pass: Pass, onNext: () -> Unit, onAgain: () -> Un
         Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
             pass.next?.let { Button(onNext, Modifier.widthIn(min = 200.dp)) { Text(it) } }
             OutlinedButton(onAgain) { Text("Làm lại") }
-            OutlinedButton(onLevels) { Text("Các bậc") }
+            OutlinedButton(onLevels) { Text("Các cấp") }
         }
     }
 }
