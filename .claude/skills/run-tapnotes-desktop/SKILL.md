@@ -31,6 +31,12 @@ powershell -ExecutionPolicy Bypass -File .claude/skills/run-tapnotes-desktop/win
 powershell -ExecutionPolicy Bypass -File .claude/skills/run-tapnotes-desktop/window.ps1 down
 ```
 
+5. App desktop trong ảnh của `README.md` đã đổi: chụp lại `docs/images/desktop-app.png` với dữ liệu trống, rồi xem lại ảnh. App tự mở và tự đóng; chạy bước 4 trước nếu app đang mở:
+
+```powershell
+powershell -ExecutionPolicy Bypass -File .claude/skills/run-tapnotes-desktop/window.ps1 readme
+```
+
 ## Gotchas
 
 - Khuông nhạc là hình vẽ, không có nút: `tap` không chọn được ô hay nốt. Cần một bài cụ thể thì thêm bằng `tapnotes-cli` với `$env:APPDATA = "$env:TEMP\tapnotes-desktop-test"`, rồi mở lại app.
