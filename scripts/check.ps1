@@ -1,15 +1,12 @@
-# Runs the tests and the web (wasm) build; -Android also compiles the Kotlin app.
+# Runs the tests; -Android also compiles the Kotlin app. The web app is deprecated and left out.
 # Run from anywhere: powershell -ExecutionPolicy Bypass -File scripts/check.ps1 [-Android]
 param([switch]$Android)
 
 $ErrorActionPreference = 'Stop'
 Set-Location (Split-Path -Parent $PSScriptRoot)
 
-cargo test --workspace -q
+cargo test --workspace --exclude tapnotes-web -q
 if ($LASTEXITCODE -ne 0) { throw 'cargo test failed' }
-
-cargo build -q -p tapnotes-web --target wasm32-unknown-unknown
-if ($LASTEXITCODE -ne 0) { throw 'web build failed' }
 
 if ($Android) {
     & (Join-Path $PSScriptRoot 'build-android.ps1')

@@ -3,8 +3,8 @@
 App học nhịp nốt nhạc bằng hai tay: tay phải theo khuông khoá sol, tay trái theo khuông khoá fa.
 
 - **Desktop (Windows)**: soạn bài. Viết nốt, nghe thử, lưu bài, xuất file `.tapnotes` để chia sẻ.
-- **Web** (điện thoại và máy tính): tập luyện, gõ theo bài.
-- **Android**: như bản web, viết bằng Kotlin.
+- **Android**: tập luyện, gõ theo bài.
+- **Web**: ngừng phát triển (deprecated), dùng bản Android.
 
 ## Cấu trúc thư mục
 
@@ -13,7 +13,7 @@ App học nhịp nốt nhạc bằng hai tay: tay phải theo khuông khoá sol,
 | `core/` | Phần Rust dùng chung: mô hình bài, định dạng file, lưu SQLite, âm thanh |
 | `cli/` | `tapnotes-cli`: xem, kiểm tra và thêm bài từ file text |
 | `desktop/` | App soạn bài (egui), file chạy `tapnotes` |
-| `web/` | App web (Leptos) |
+| `web/` | App web (Leptos), ngừng phát triển |
 | `ffi/` | Cầu nối Rust cho app Android (UniFFI) |
 | `android/` | App Android (Kotlin, Compose) |
 | `scripts/` | Script build |
@@ -81,14 +81,16 @@ cargo run -q -p tapnotes-cli -- --help
 ## Test
 
 ```powershell
-cargo test --workspace
+cargo test --workspace --exclude tapnotes-web
 ```
 
-Kiểm tra trước khi push (test và build web; thêm `-Android` để biên dịch cả Kotlin):
+Kiểm tra trước khi push (chạy test; thêm `-Android` để biên dịch cả Kotlin):
 
 ```powershell
 powershell -ExecutionPolicy Bypass -File scripts/check.ps1
 ```
+
+GitHub chạy cùng lệnh này (không có `-Android`) cho mỗi PR vào `develop`.
 
 Để git tự chạy lệnh trên mỗi lần push, bật một lần cho mỗi bản clone:
 
@@ -116,7 +118,9 @@ Tất cả nằm trong `%APPDATA%\TapNotes`:
 - `logs\app.<ngày>.log`: log.
 - `applog.conf`: tự tạo nếu muốn log chi tiết hơn. Ghi một dòng `level=debug`. Khoảng 1 giây sau là có hiệu lực, không cần mở lại app.
 
-## Web
+## Web (ngừng phát triển)
+
+Không thêm tính năng, và `scripts/check.ps1` không còn kiểm tra bản này. Cách tập và cách chấm dưới đây cũng là của bản Android.
 
 App web tĩnh (Leptos, chạy trong trình duyệt): chọn bài có sẵn hoặc nhập file `.tapnotes` xuất từ app desktop, chỉnh BPM, bấm Chạy rồi gõ theo. Nửa trái màn hình là tay trái, nửa phải là tay phải; trên máy tính dùng phím `F` và `J`. Mỗi lượt xong hiện lại bản nhạc, tô màu từng nốt: xanh lá là đúng (lệch tối đa 40 ms), cam là sớm, đỏ tía là trễ, xám là bỏ. Nốt không đúng có số ms lệch ở dưới (âm là sớm). Bài nhập lưu trên máy đang dùng.
 

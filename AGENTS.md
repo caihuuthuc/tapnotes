@@ -1,6 +1,9 @@
 # TapNotes
 
 - Thêm, xem, kiểm tra bài nhạc: dùng `tapnotes-cli`, hướng dẫn ở `.claude/skills/run-tapnotes-cli/SKILL.md`.
+- Chạy thử app Android trên máy ảo: `.claude/skills/run-tapnotes-android/SKILL.md`.
+- `web/` ngừng phát triển: bỏ qua phần web trong mọi task, kể cả khi tiêu chí của task có nhắc web.
+- Review theo `CODING_STANDARDS.md`.
 - Định dạng file text của bài: `docs/score-text-format.md`.
 - Tổng quan repo, build và test: `README.md`.
 - Nhánh: `main` chỉ nhận PR từ `develop` (check `from-develop`), `develop` chỉ nhận PR từ nhánh làm việc. Quy trình: skill `git-flow`.

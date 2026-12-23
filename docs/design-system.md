@@ -1,6 +1,6 @@
 # TapNotes Design System (mobile)
 
-Source of truth for the web app: the tokens in `web/style.css`.
+Source of truth for the Android app; its colours are in `Zones.kt`. The web app is deprecated, so its notes below are history.
 
 ## Principles
 
