@@ -90,7 +90,7 @@ Kiểm tra trước khi push (chạy test và clippy; thêm `-Android` để bui
 powershell -ExecutionPolicy Bypass -File scripts/check.ps1
 ```
 
-GitHub chạy cùng lệnh này (không có `-Android`) cho mỗi PR vào `develop`.
+GitHub chạy lệnh này với `-Android` cho mỗi PR vào `develop`, và lại một lần sau khi merge.
 
 Để git tự chạy lệnh trên mỗi lần push, bật một lần cho mỗi bản clone:
 
