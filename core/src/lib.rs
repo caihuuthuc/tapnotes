@@ -1,9 +1,12 @@
 #[cfg(feature = "audio")]
 pub mod audio;
 pub mod builtins;
+pub mod chords;
 pub mod clock;
+pub mod ear;
 pub mod file;
 pub mod intervals;
+pub mod keys;
 pub mod lesson;
 pub mod level;
 pub mod library;

@@ -31,12 +31,20 @@ _Avoid_: Bậc, which is a **Degree**
 The distance between two notes: a number counted in note names, both ends included, and a quality (đúng, trưởng, thứ, tăng, giảm).
 _Avoid_: Khoảng cách
 
+**Ear training** (luyện tai):
+Naming what is heard, an **Interval** or a **Chord**, with nothing on the staff until the answer is given.
+_Avoid_: Calling it a topic of music theory (nhạc lý), which trains the eye
+
+**Half step** and **whole step** (nửa cung, cung):
+The smallest distance between two notes, from one piano key to the very next, and two of them.
+_Avoid_: Bán cung
+
 **Scale** (gam):
-The notes of a **Key** in order, from its tonic up to the next one.
+The notes of a **Key** in order, from its tonic up to the next one. A minor key has two: natural minor (thứ tự nhiên) and harmonic minor (thứ hoà thanh), which raises **Degree** VII by a **Half step**.
 _Avoid_: Using it for the key itself
 
 **Key** (giọng):
-The tonic and mode, major or minor, a piece is in. A major key and its relative minor share a key signature.
+The tonic and mode, major or minor, a piece is in. A major key and its relative minor (giọng song song) share a key signature (hoá biểu).
 _Avoid_: Gam, tông
 
 **Degree** (bậc):
@@ -44,4 +52,7 @@ The place of a note or **Chord** in a **Scale**, written I to VII.
 _Avoid_: Using it for a **Level**
 
 **Chord** (hợp âm):
-Three or more notes sounding together, built in thirds on a root.
+Three or more notes sounding together, built in thirds on a root (nốt gốc). Three make a triad (hợp âm ba; "ba nốt" beside "bảy át"): major, minor, diminished or augmented (trưởng, thứ, giảm, tăng). The dominant seventh (bảy át) is a major triad with a minor seventh; a chord's name says only "bảy", as in Sol bảy (G7).
+
+**Inversion** (thể đảo):
+A **Chord** whose root is not its lowest note: first (đảo 1) with the third lowest, second (đảo 2) with the fifth lowest. With the root lowest it is in root position (thể gốc).

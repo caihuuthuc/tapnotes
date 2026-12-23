@@ -7,6 +7,7 @@ import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import uniffi.tapnotes_ffi.Shelf
+import uniffi.tapnotes_ffi.TheoryTopic
 import uniffi.tapnotes_ffi.parseBpm
 
 /** What the app remembers, under the same keys as the web app's `localStorage`. */
@@ -96,9 +97,19 @@ class AppState(context: Context) {
 
     fun saveReading(stored: String): Boolean = put("tapnotes.reading", stored)
 
-    fun intervals(): String? = prefs.getString("tapnotes.intervals", null)
+    fun theory(topic: TheoryTopic): String? = prefs.getString(key(topic), null)
 
-    fun saveIntervals(stored: String): Boolean = put("tapnotes.intervals", stored)
+    fun saveTheory(topic: TheoryTopic, stored: String): Boolean = put(key(topic), stored)
+
+    private fun key(topic: TheoryTopic) = when (topic) {
+        TheoryTopic.INTERVALS -> "tapnotes.intervals"
+        TheoryTopic.KEYS -> "tapnotes.keys"
+        TheoryTopic.CHORDS -> "tapnotes.chords"
+    }
+
+    fun ear(): String? = prefs.getString("tapnotes.ear", null)
+
+    fun saveEar(stored: String): Boolean = put("tapnotes.ear", stored)
 
     fun setLatency(ms: Double?): Boolean {
         if (!device.edit().putString("tapnotes.latency_ms", ms?.toString() ?: "").commit()) return false

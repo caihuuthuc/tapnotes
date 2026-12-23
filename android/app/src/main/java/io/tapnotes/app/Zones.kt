@@ -170,12 +170,12 @@ fun MarkedBar(bar: Bar) {
 
 /** Shapes of a drawing `width` by `height`, fitted into the space there is. */
 @Composable
-fun Shapes(shapes: List<Shape>, width: Double, height: Double, modifier: Modifier) {
+fun Shapes(shapes: List<Shape>, width: Double, height: Double, modifier: Modifier, color: Color = Ink.text) {
     val paths = remember { HashMap<String, Path>() }
     Canvas(modifier) {
         val k = minOf(size.width / width.toFloat(), size.height / height.toFloat())
         translate((size.width - width.toFloat() * k) / 2, (size.height - height.toFloat() * k) / 2) {
-            scale(k, k, pivot = Offset.Zero) { shapes.forEach { draw(it, Ink.text, paths) } }
+            scale(k, k, pivot = Offset.Zero) { shapes.forEach { draw(it, color, paths) } }
         }
     }
 }

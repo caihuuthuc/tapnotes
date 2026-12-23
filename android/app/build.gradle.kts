@@ -13,16 +13,23 @@ android {
         applicationId = "io.tapnotes.app"
         minSdk = 26
         targetSdk = 37
-        versionCode = 1
+        // The number of commits, so that every release can update the one before it.
+        versionCode = providers.exec { commandLine("git", "rev-list", "--count", "HEAD") }
+            .standardOutput.asText.get().trim().toInt()
         versionName = "1.0"
-
-        ndk {
-            abiFilters += listOf("arm64-v8a", "x86_64")
-        }
     }
 
     buildTypes {
+        debug {
+            // x86_64 is the emulator.
+            ndk {
+                abiFilters += listOf("arm64-v8a", "x86_64")
+            }
+        }
         release {
+            ndk {
+                abiFilters += "arm64-v8a"
+            }
             // Off: shrinking only the library packages crashed at launch (IllegalAccessError),
             // and shrinking everything needs keep rules for JNA and the UniFFI bindings.
             optimization {

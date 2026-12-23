@@ -1,5 +1,7 @@
 //! What the exercises made of levels share: points, stars, and which question comes next.
 
+use std::collections::BTreeSet;
+
 use serde::{Deserialize, Serialize};
 
 /// Points to pass a level: a right answer gives one, a wrong one takes one.
@@ -8,7 +10,7 @@ pub const GOAL: u32 = 20;
 pub(crate) const MISSED_WEIGHT: f64 = 3.0;
 
 /// Times in ms.
-pub(crate) struct Limits {
+pub struct Limits {
     /// The mean must be under these for two and for three stars.
     pub two: f64,
     pub three: f64,
@@ -125,4 +127,253 @@ pub(crate) fn pick<Q: Copy>(weighted: &[(Q, f64)], random: f64) -> Option<Q> {
         left < 0.0
     });
     picked.or(weighted.last()).map(|&(q, _)| q)
+}
+
+/// What an exercise with one button per answer asks.
+pub trait Question: Copy + Ord {
+    /// Title of each level and what is in it.
+    const LEVELS: &'static [(&'static str, &'static str)];
+
+    /// For the mean time per question.
+    fn limits(level: usize) -> Limits;
+
+    /// Every question of a level with its answer. Each answer has at least one.
+    fn all(level: usize) -> Vec<(Self, usize)>;
+}
+
+#[derive(Default, Serialize, Deserialize)]
+struct Stored {
+    level: usize,
+    /// As many as there were levels when it was stored.
+    levels: Vec<Progress>,
+    /// Whether the page of the level was opened.
+    seen: Vec<bool>,
+}
+
+#[derive(Clone, Copy, PartialEq)]
+enum State {
+    Asked,
+    /// Answered wrongly: the answer is given away, and has to be pressed to go on.
+    Missed,
+    Right,
+    /// The level is passed.
+    Passed,
+}
+
+/// The course of such an exercise: the questions asked, the answers and the levels passed. Each kind
+/// of question has a module that names its exercise and adds what to show and to hear.
+pub struct Exercise<Q> {
+    level: usize,
+    levels: Vec<Progress>,
+    seen: Vec<bool>,
+    /// Every question of the level with its answer.
+    all: Vec<(Q, usize)>,
+    /// Answered wrongly since the level was opened.
+    missed: BTreeSet<Q>,
+    asked: Option<(Q, usize)>,
+    state: State,
+    /// The last wrong answer to this question.
+    chosen: Option<usize>,
+    /// Stars and mean time of the pass to show after this answer.
+    pass: Option<(u32, f64)>,
+}
+
+impl<Q: Question> Exercise<Q> {
+    /// `stored` is what `to_stored` returned earlier; anything else is a fresh start. Every
+    /// `random` here is in `0.0..1.0`.
+    pub fn load(stored: Option<&str>, random: f64) -> Exercise<Q> {
+        let mut stored: Stored = stored.and_then(|s| serde_json::from_str(s).ok()).unwrap_or_default();
+        stored.levels.resize(Q::LEVELS.len(), Progress::default());
+        stored.seen.resize(Q::LEVELS.len(), false);
+        let mut out = Exercise {
+            level: 0,
+            levels: stored.levels.into_iter().map(Progress::checked).collect(),
+            seen: stored.seen,
+            all: Vec::new(),
+            missed: BTreeSet::new(),
+            asked: None,
+            state: State::Asked,
+            chosen: None,
+            pass: None,
+        };
+        out.open(stored.level, random);
+        out
+    }
+
+    pub fn to_stored(&self) -> String {
+        let stored = Stored { level: self.level, levels: self.levels.clone(), seen: self.seen.clone() };
+        serde_json::to_string(&stored).expect("numbers always serialize")
+    }
+
+    fn open(&mut self, level: usize, random: f64) {
+        self.level = level.min(Q::LEVELS.len() - 1);
+        self.all = Q::all(self.level);
+        self.missed.clear();
+        self.pass = None;
+        self.ask(random);
+    }
+
+    /// Opens a level, where it was left. `true` the first time: its page comes before the question.
+    pub fn start(&mut self, level: usize, random: f64) -> bool {
+        self.open(level, random);
+        !std::mem::replace(&mut self.seen[self.level], true)
+    }
+
+    pub fn level(&self) -> usize {
+        self.level
+    }
+
+    /// The level to go on with: the one after a level just passed.
+    pub fn current(&self) -> usize {
+        current(self.level, &self.levels)
+    }
+
+    /// Where the learner is: "cấp 3/7".
+    pub fn place(&self) -> String {
+        format!("cấp {}/{}", self.current() + 1, Q::LEVELS.len())
+    }
+
+    pub fn rows(&self) -> Vec<LevelRow> {
+        rows(Q::LEVELS, &self.levels)
+    }
+
+    pub fn title(&self) -> String {
+        title(self.level, Q::LEVELS[self.level].0)
+    }
+
+    pub fn points(&self) -> u32 {
+        // A full bar while the answer that passed the level is on screen.
+        if self.pass.is_some() { GOAL } else { self.levels[self.level].points }
+    }
+
+    pub(crate) fn question(&self) -> Q {
+        self.asked.expect("asked on load").0
+    }
+
+    /// The right answer.
+    pub(crate) fn choice(&self) -> usize {
+        self.asked.expect("asked on load").1
+    }
+
+    /// Any question but the last one.
+    fn ask(&mut self, random: f64) {
+        let others = || self.all.iter().filter(|(q, _)| self.asked.is_none_or(|(last, _)| *q != last));
+        let mut counts = vec![0; self.answers()];
+        others().for_each(|&(_, c)| counts[c] += 1);
+        // Some answers have few questions: all answers together get the same share each.
+        let weigh = |&(q, c): &(Q, usize)| {
+            ((q, c), if self.missed.contains(&q) { MISSED_WEIGHT } else { 1.0 } / counts[c] as f64)
+        };
+        let weighted: Vec<_> = others().map(weigh).collect();
+        self.asked = pick(&weighted, random);
+        self.state = State::Asked;
+        self.chosen = None;
+    }
+
+    /// How many answers the level offers.
+    fn answers(&self) -> usize {
+        self.all.iter().map(|a| a.1 + 1).max().unwrap_or(0)
+    }
+
+    /// `choice` counts the buttons; `ms` is how long the learner took. Whether the answer is right
+    /// now. After that, answers do nothing until `next`.
+    pub fn answer(&mut self, choice: u32, ms: f64) -> bool {
+        let (question, right) = (self.question(), choice as usize == self.choice());
+        let offered = (choice as usize) < self.answers();
+        let p = &mut self.levels[self.level];
+        match self.state {
+            State::Right | State::Passed => return true,
+            _ if !offered => {}
+            State::Missed if right => self.state = State::Right,
+            State::Missed => self.chosen = Some(choice as usize),
+            State::Asked if right => {
+                self.state = State::Right;
+                self.pass = p.right(ms, &Q::limits(self.level));
+                self.missed.remove(&question);
+            }
+            State::Asked => {
+                self.state = State::Missed;
+                self.chosen = Some(choice as usize);
+                p.wrong();
+                self.missed.insert(question);
+            }
+        }
+        right
+    }
+
+    /// The next question once this one is right, or `passed`.
+    pub fn next(&mut self, random: f64) {
+        if self.is_right() {
+            if self.pass.is_some() {
+                self.state = State::Passed;
+            } else {
+                self.ask(random);
+            }
+        }
+    }
+
+    /// Whether the answer was given right, so that it is time for `next`.
+    pub fn is_right(&self) -> bool {
+        self.state == State::Right
+    }
+
+    /// The level was passed: there is no question until `start`.
+    pub fn passed(&self) -> Option<Pass> {
+        let pass = self.pass.filter(|_| self.state == State::Passed)?;
+        let names: Vec<_> = Q::LEVELS.iter().map(|l| l.0).collect();
+        Some(Pass::new(self.level, &names, pass, &Q::limits(self.level), "câu"))
+    }
+
+    /// The button to point out, once there was an answer.
+    pub fn solution(&self) -> Option<u32> {
+        (self.state != State::Asked).then(|| self.choice() as u32)
+    }
+
+    /// The wrong button pressed last.
+    pub fn wrong(&self) -> Option<u32> {
+        self.chosen.filter(|_| self.state == State::Missed).map(|c| c as u32)
+    }
+
+    /// The last wrong answer to this question, also once the right one was given.
+    pub(crate) fn chosen(&self) -> Option<usize> {
+        self.chosen
+    }
+
+    /// There was an answer, and the first one was wrong.
+    pub(crate) fn was_missed(&self) -> bool {
+        self.state != State::Asked && self.missed.contains(&self.question())
+    }
+
+    /// What the buttons called `names` say.
+    pub(crate) fn labels(&self, names: &[&str]) -> Vec<String> {
+        let label = |(i, name)| {
+            let mark = match Some(i as u32) {
+                n if n == self.solution() => "✓ ",
+                n if n == self.wrong() => "✗ ",
+                _ => "",
+            };
+            format!("{mark}{name}")
+        };
+        names.iter().enumerate().map(label).collect()
+    }
+}
+
+#[cfg(test)]
+impl<Q: Question> Exercise<Q> {
+    /// Asks this, wherever the open level has it from.
+    pub(crate) fn ask_for(&mut self, question: Q, choice: usize) {
+        self.asked = Some((question, choice));
+        self.state = State::Asked;
+        self.chosen = None;
+    }
+}
+
+/// Evenly spread and the same every time.
+#[cfg(test)]
+pub(crate) fn randoms() -> impl Iterator<Item = f64> {
+    let mut seed = 1u64;
+    std::iter::repeat_with(move || {
+        seed = seed.wrapping_mul(6364136223846793005).wrapping_add(1442695040888963407);
+        (seed >> 11) as f64 / (1u64 << 53) as f64
+    })
 }

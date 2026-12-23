@@ -210,7 +210,9 @@ fun ColumnScope.Levels(levels: List<Level>, current: Int, onPick: (Int) -> Unit)
         Modifier.weight(1f, fill = false).heightIn(max = 400.dp).widthIn(max = 720.dp),
         verticalArrangement = Arrangement.spacedBy(10.dp),
     ) {
-        levels.withIndex().chunked(4).forEach { row ->
+        // Two rows, so that ten levels are as high as eight.
+        val columns = maxOf(4, (levels.size + 1) / 2)
+        levels.withIndex().chunked(columns).forEach { row ->
             Row(Modifier.weight(1f), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                 for ((i, level) in row) {
                     Surface(
@@ -231,7 +233,7 @@ fun ColumnScope.Levels(levels: List<Level>, current: Int, onPick: (Int) -> Unit)
                     }
                 }
                 // Cards of a short row stay as wide as the others.
-                repeat(4 - row.size) { Spacer(Modifier.weight(1f)) }
+                repeat(columns - row.size) { Spacer(Modifier.weight(1f)) }
             }
         }
     }

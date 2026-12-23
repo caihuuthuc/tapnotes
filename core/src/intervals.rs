@@ -1,13 +1,10 @@
 //! Learning intervals (quãng): two notes side by side on a staff, the lower first, to be named.
 //! Seven levels, from counting note names to every interval up to the octave.
 
-use std::collections::BTreeSet;
 use std::ops::Range;
 
-use serde::{Deserialize, Serialize};
-
 use crate::lesson::{Hand, Pitch};
-use crate::level::{self, GOAL, LevelRow, Limits, MISSED_WEIGHT, Pass, Progress, pick, title};
+use crate::level::{self, Exercise, Limits};
 use crate::notation::{bottom_line, step_offset};
 use crate::reading::{rare, signed};
 use crate::view::{Drawing, keyboard, pairs};
@@ -29,7 +26,7 @@ const LEVELS: [(&str, &str); 7] = [
 const SIGNED: usize = 6;
 
 /// Number, semitones and name, from narrow to wide.
-const INTERVALS: [(i32, i32, &str); 14] = [
+pub(crate) const INTERVALS: [(i32, i32, &str); 14] = [
     (1, 0, "1 đúng"),
     (2, 1, "2 thứ"),
     (2, 2, "2 trưởng"),
@@ -66,23 +63,15 @@ fn answers(level: usize) -> Answers {
     }
 }
 
-/// For the mean time per question.
-fn limits(level: usize) -> Limits {
-    match answers(level) {
-        Answers::Numbers(_) => Limits { two: 5000.0, three: 2500.0, slowest: 15_000.0 },
-        Answers::Names(_) => Limits { two: 8000.0, three: 4000.0, slowest: 24_000.0 },
-    }
-}
-
 /// A note as `Pitch::diatonic` and its sign.
-type Note = (i32, i8);
+pub(crate) type Note = (i32, i8);
 
 fn pitches(notes: [Note; 2]) -> [Pitch; 2] {
     notes.map(|(d, sign)| Pitch::from_diatonic(d, sign))
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord)]
-struct Question {
+pub struct Question {
     bass: bool,
     /// The lower one first.
     notes: [Note; 2],
@@ -132,26 +121,42 @@ fn questions(level: usize) -> Vec<Question> {
     out
 }
 
-fn draw(hand: Hand, list: &[([Note; 2], &str)]) -> Drawing {
+impl level::Question for Question {
+    const LEVELS: &'static [(&'static str, &'static str)] = &LEVELS;
+
+    fn limits(level: usize) -> Limits {
+        match answers(level) {
+            Answers::Numbers(_) => Limits { two: 5000.0, three: 2500.0, slowest: 15_000.0 },
+            Answers::Names(_) => Limits { two: 8000.0, three: 4000.0, slowest: 24_000.0 },
+        }
+    }
+
+    fn all(level: usize) -> Vec<(Question, usize)> {
+        questions(level).into_iter().filter_map(|q| Some((q, q.choice(level)?))).collect()
+    }
+}
+
+pub(crate) fn draw(hand: Hand, list: &[([Note; 2], &str)]) -> Drawing {
     let place = |(d, sign)| (step_offset(hand, d), sign);
     let list: Vec<_> = list.iter().map(|&(notes, label)| (notes.map(place), label)).collect();
     pairs(hand, &list)
 }
 
-/// The piano with two notes marked on it. Only to look at.
+/// The piano with two notes, a scale or a chord marked on it. Only to look at.
 #[derive(Clone, Debug, PartialEq)]
 pub struct Keyboard {
     pub drawing: Drawing,
-    /// Which notes and how far apart: "Sol đến Si: 4 nửa cung".
+    /// Which notes and how far apart: "Sol đến Si: 4 nửa cung", "Đô trưởng (C): 1 1 ½ 1 1 1 ½ cung",
+    /// "4 + 3 nửa cung".
     pub caption: String,
 }
 
 impl Keyboard {
-    fn new(notes: [Note; 2]) -> Keyboard {
+    pub(crate) fn new(notes: [Note; 2]) -> Keyboard {
         let [low, high] = pitches(notes);
         let [a, b] = notes.map(|(d, sign)| signed(d.rem_euclid(7) as usize, sign));
         Keyboard {
-            drawing: keyboard(low, high),
+            drawing: keyboard(&[low, high]),
             caption: format!("{a} đến {b}: {} nửa cung", high.midi() - low.midi()),
         }
     }
@@ -165,6 +170,18 @@ pub struct Guide {
     pub text: &'static str,
     /// The pairs on the staff, to be heard one after the other.
     pub sound: Vec<[Pitch; 2]>,
+}
+
+impl Guide {
+    /// The first pair goes on the keyboard, so its lower note comes first.
+    pub(crate) fn new(hand: Hand, list: &[([Note; 2], &str)], text: &'static str) -> Guide {
+        Guide {
+            staff: draw(hand, list),
+            keyboard: Keyboard::new(list[0].0),
+            text,
+            sound: list.iter().map(|&(notes, _)| pitches(notes)).collect(),
+        }
+    }
 }
 
 fn guide(level: usize) -> Guide {
@@ -223,12 +240,7 @@ fn guide(level: usize) -> Guide {
              Giáng nốt dưới hoặc thăng nốt trên thì quãng rộng thêm nửa cung.",
         ),
     };
-    Guide {
-        staff: draw(hand, &list),
-        keyboard: Keyboard::new(list[0].0),
-        text,
-        sound: list.iter().map(|&(notes, _)| pitches(notes)).collect(),
-    }
+    Guide::new(hand, &list, text)
 }
 
 /// A picture for the topic: G and D.
@@ -236,220 +248,33 @@ pub fn picture() -> Drawing {
     draw(Hand::Right, &[([(32, 0), (36, 0)], "")])
 }
 
-#[derive(Default, Serialize, Deserialize)]
-struct Stored {
-    level: usize,
-    /// As many as there were levels when it was stored.
-    levels: Vec<Progress>,
-    /// Whether the page of the level was opened.
-    seen: Vec<bool>,
-}
-
-#[derive(Clone, Copy, PartialEq)]
-enum State {
-    Asked,
-    /// Answered wrongly: the answer is given away, and has to be pressed to go on.
-    Missed { pressed: u32 },
-    Right,
-    /// The level is passed.
-    Passed,
-}
-
-pub struct Intervals {
-    level: usize,
-    levels: Vec<Progress>,
-    seen: Vec<bool>,
-    /// Every question of the level with its answer.
-    all: Vec<(Question, usize)>,
-    /// Answered wrongly since the level was opened.
-    missed: BTreeSet<Question>,
-    question: Option<Question>,
-    state: State,
-    /// Stars and mean time of the pass to show after this answer.
-    pass: Option<(u32, f64)>,
-}
+pub type Intervals = Exercise<Question>;
 
 impl Intervals {
-    /// `stored` is what `to_stored` returned earlier; anything else is a fresh start. Every
-    /// `random` here is in `0.0..1.0`.
-    pub fn load(stored: Option<&str>, random: f64) -> Intervals {
-        let mut stored: Stored = stored.and_then(|s| serde_json::from_str(s).ok()).unwrap_or_default();
-        stored.levels.resize(LEVELS.len(), Progress::default());
-        stored.seen.resize(LEVELS.len(), false);
-        let mut out = Intervals {
-            level: 0,
-            levels: stored.levels.into_iter().map(Progress::checked).collect(),
-            seen: stored.seen,
-            all: Vec::new(),
-            missed: BTreeSet::new(),
-            question: None,
-            state: State::Asked,
-            pass: None,
-        };
-        out.open(stored.level, random);
-        out
-    }
-
-    pub fn to_stored(&self) -> String {
-        let stored = Stored { level: self.level, levels: self.levels.clone(), seen: self.seen.clone() };
-        serde_json::to_string(&stored).expect("numbers always serialize")
-    }
-
-    fn open(&mut self, level: usize, random: f64) {
-        self.level = level.min(LEVELS.len() - 1);
-        let with_choice = |q: Question| q.choice(self.level).map(|c| (q, c));
-        self.all = questions(self.level).into_iter().filter_map(with_choice).collect();
-        self.missed.clear();
-        self.pass = None;
-        self.ask(random);
-    }
-
-    /// Opens a level, where it was left. `true` the first time: its page comes before the question.
-    pub fn start(&mut self, level: usize, random: f64) -> bool {
-        self.open(level, random);
-        !std::mem::replace(&mut self.seen[self.level], true)
-    }
-
-    pub fn level(&self) -> usize {
-        self.level
-    }
-
-    /// The level to go on with: the one after a level just passed.
-    pub fn current(&self) -> usize {
-        level::current(self.level, &self.levels)
-    }
-
-    /// Where the learner is: "cấp 3/7".
-    pub fn place(&self) -> String {
-        format!("cấp {}/{}", self.current() + 1, LEVELS.len())
-    }
-
-    pub fn rows(&self) -> Vec<LevelRow> {
-        level::rows(&LEVELS, &self.levels)
-    }
-
-    pub fn title(&self) -> String {
-        title(self.level, LEVELS[self.level].0)
-    }
-
-    pub fn points(&self) -> u32 {
-        // A full bar while the answer that passed the level is on screen.
-        if self.pass.is_some() { GOAL } else { self.levels[self.level].points }
-    }
-
     pub fn guide(&self) -> Guide {
-        guide(self.level)
-    }
-
-    fn question(&self) -> Question {
-        self.question.expect("asked on load")
-    }
-
-    fn choice(&self) -> usize {
-        self.question().choice(self.level).expect("only such questions are asked")
-    }
-
-    /// Any question but the last one.
-    fn ask(&mut self, random: f64) {
-        let others = || self.all.iter().filter(|(q, _)| Some(*q) != self.question);
-        let mut counts = [0; INTERVALS.len()];
-        others().for_each(|&(_, c)| counts[c] += 1);
-        // Some intervals are rare on the staff: all answers together get the same share each.
-        let weigh = |&(q, c): &(Question, usize)| {
-            (q, if self.missed.contains(&q) { MISSED_WEIGHT } else { 1.0 } / counts[c] as f64)
-        };
-        let weighted: Vec<_> = others().map(weigh).collect();
-        self.question = pick(&weighted, random);
-        self.state = State::Asked;
-    }
-
-    /// `choice` counts the buttons of `options`; `ms` is how long the question has been on screen.
-    /// Whether the interval is right now. After that, answers do nothing until `next`.
-    pub fn answer(&mut self, choice: u32, ms: f64) -> bool {
-        let right = choice as usize == self.choice();
-        let p = &mut self.levels[self.level];
-        match self.state {
-            State::Right | State::Passed => return true,
-            _ if choice as usize >= names(self.level).len() => {}
-            State::Missed { .. } if right => self.state = State::Right,
-            State::Missed { .. } => self.state = State::Missed { pressed: choice },
-            State::Asked if right => {
-                self.state = State::Right;
-                self.pass = p.right(ms, &limits(self.level));
-                self.missed.remove(&self.question());
-            }
-            State::Asked => {
-                self.state = State::Missed { pressed: choice };
-                p.wrong();
-                self.missed.insert(self.question());
-            }
-        }
-        right
-    }
-
-    /// The next question once this one is right, or `passed`.
-    pub fn next(&mut self, random: f64) {
-        if self.is_right() {
-            if self.pass.is_some() {
-                self.state = State::Passed;
-            } else {
-                self.ask(random);
-            }
-        }
-    }
-
-    /// Whether the interval was named right, so that it is time for `next`.
-    pub fn is_right(&self) -> bool {
-        self.state == State::Right
-    }
-
-    /// The level was passed: there is no question until `start`.
-    pub fn passed(&self) -> Option<Pass> {
-        let pass = self.pass.filter(|_| self.state == State::Passed)?;
-        Some(Pass::new(self.level, &LEVELS.map(|l| l.0), pass, &limits(self.level), "câu"))
-    }
-
-    /// The button to point out, once there was an answer.
-    pub fn solution(&self) -> Option<u32> {
-        (self.state != State::Asked).then(|| self.choice() as u32)
-    }
-
-    /// The wrong button pressed last.
-    pub fn wrong(&self) -> Option<u32> {
-        match self.state {
-            State::Missed { pressed } => Some(pressed),
-            _ => None,
-        }
+        guide(self.level())
     }
 
     /// Whether the level asks for the number alone.
     pub fn counting(&self) -> bool {
-        matches!(answers(self.level), Answers::Numbers(_))
+        matches!(answers(self.level()), Answers::Numbers(_))
     }
 
     /// What the buttons say, from narrow to wide.
     pub fn options(&self) -> Vec<String> {
-        let label = |(i, name)| {
-            let mark = match Some(i as u32) {
-                n if n == self.solution() => "✓ ",
-                n if n == self.wrong() => "✗ ",
-                _ => "",
-            };
-            format!("{mark}{name}")
-        };
-        names(self.level).into_iter().enumerate().map(label).collect()
+        self.labels(&names(self.level()))
     }
 
     pub fn message(&self) -> String {
-        let name = names(self.level)[self.choice()];
-        let (ask, full) = match answers(self.level) {
+        let name = names(self.level())[self.choice()];
+        let (ask, full) = match answers(self.level()) {
             Answers::Numbers(_) => ("Hai nốt cách nhau quãng mấy?", format!("quãng {name}")),
             Answers::Names(_) => ("Quãng này là quãng gì?", name.to_string()),
         };
-        match self.state {
-            State::Asked => ask.into(),
-            State::Missed { .. } => format!("Chưa đúng, đây là {full}. Bấm {name} để tiếp"),
-            State::Right | State::Passed => format!("Đúng, {full}"),
+        match (self.solution(), self.wrong()) {
+            (None, _) => ask.into(),
+            (_, Some(_)) => format!("Chưa đúng, đây là {full}. Bấm {name} để tiếp"),
+            _ => format!("Đúng, {full}"),
         }
     }
 
@@ -466,8 +291,7 @@ impl Intervals {
 
     /// Only after a wrong answer: before, it would give the interval away.
     pub fn keyboard(&self) -> Option<Keyboard> {
-        let q = self.question();
-        (self.state != State::Asked && self.missed.contains(&q)).then(|| Keyboard::new(q.notes))
+        self.was_missed().then(|| Keyboard::new(self.question().notes))
     }
 }
 
@@ -483,6 +307,7 @@ fn names(level: usize) -> Vec<&'static str> {
 mod tests {
     use super::*;
     use crate::lesson::Step;
+    use crate::level::{GOAL, Pass, randoms};
     use crate::view::{STAFF_HEIGHT, Shape};
 
     const COUNTED: [&str; 8] = ["1", "2", "3", "4", "5", "6", "7", "8"];
@@ -490,15 +315,6 @@ mod tests {
         "1 đúng", "2 thứ", "2 trưởng", "3 thứ", "3 trưởng", "4 đúng", "4 tăng", "5 giảm", "5 đúng", "6 thứ",
         "6 trưởng", "7 thứ", "7 trưởng", "8 đúng",
     ];
-
-    /// Evenly spread and the same every time.
-    fn randoms() -> impl Iterator<Item = f64> {
-        let mut seed = 1u64;
-        std::iter::repeat_with(move || {
-            seed = seed.wrapping_mul(6364136223846793005).wrapping_add(1442695040888963407);
-            (seed >> 11) as f64 / (1u64 << 53) as f64
-        })
-    }
 
     fn at(level: usize) -> Intervals {
         let mut x = Intervals::load(None, 0.0);
@@ -513,7 +329,8 @@ mod tests {
             let natural = Pitch { step, octave, alter: 0 };
             (natural.diatonic(), alter)
         });
-        x.question = Some(Question { bass, notes });
+        let q = Question { bass, notes };
+        x.ask_for(q, q.choice(level).unwrap());
         x
     }
 
@@ -711,7 +528,7 @@ mod tests {
         for level in 0..LEVELS.len() {
             x.start(level, 0.0);
             for q in questions(level) {
-                x.question = Some(q);
+                x.ask_for(q, q.choice(level).unwrap());
                 for s in x.staff().shapes {
                     if let Shape::Fill { y, .. } | Shape::Line { y1: y, .. } = s {
                         assert!((6.0..=STAFF_HEIGHT - 6.0).contains(&y), "{q:?}");

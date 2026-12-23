@@ -13,13 +13,15 @@ use tapnotes_core::view::{self, Bar, Drawing, Look, Note, Shape};
 
 #[cfg(target_os = "android")]
 mod android;
-mod intervals;
+mod ear;
 mod reading;
 mod session;
+mod theory;
 
-pub use intervals::{Guide, IntervalCard, IntervalTrainer, Keyboard};
+pub use ear::{AnswerStaff, EarCard, EarTrainer};
 pub use reading::{Card, Level, Pass, Reader};
 pub use session::{Column, Frame, Report, Session};
+pub use theory::{Guide, Keyboard, TheoryCard, TheoryTopic, TheoryTrainer, topic_picture};
 
 uniffi::setup_scaffolding!();
 
@@ -273,10 +275,10 @@ pub fn latency_label(manual_ms: Option<f64>) -> String {
     practice::latency_label(manual_ms)
 }
 
-/// A picture for the topic of intervals.
+/// A loudspeaker, for ear training.
 #[uniffi::export]
-pub fn interval_picture() -> Drawing {
-    tapnotes_core::intervals::picture()
+pub fn ear_picture() -> Drawing {
+    tapnotes_core::ear::picture()
 }
 
 #[cfg(test)]

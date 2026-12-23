@@ -7,37 +7,25 @@ description: Build, cài và bấm thử app Android TapNotes trên máy ảo; �
 
 Chạy ở gốc repo, PowerShell.
 
-1. Mở máy ảo `tapnotes_test`, chạy nền vì lệnh không tự kết thúc:
+1. Mở máy ảo `tapnotes_test` nếu chưa mở, build, cài và mở app. Làm lại sau mỗi lần sửa code. Mất vài phút, nên chạy nền:
 
 ```powershell
-& "$env:LOCALAPPDATA\Android\Sdk\emulator\emulator.exe" -avd tapnotes_test -no-window -no-snapshot-save -no-boot-anim
+python .claude/skills/run-tapnotes-android/phone.py up
 ```
 
-2. Build thư viện Rust. Làm lại mỗi khi sửa `core/` hoặc `ffi/`; có thể mất vài phút, nên chạy nền. Máy ảo cần `-Emulator`:
-
-```powershell
-powershell -ExecutionPolicy Bypass -File scripts/build-android.ps1 -Emulator
-```
-
-3. Build app và cài:
-
-```powershell
-$env:JAVA_HOME = 'C:\Program Files\Android\Android Studio\jbr'; $env:ANDROID_HOME = "$env:LOCALAPPDATA\Android\Sdk"; .\android\gradlew.bat -p android -q installDebug
-```
-
-4. Mở app:
-
-```powershell
-& "$env:LOCALAPPDATA\Android\Sdk\platform-tools\adb.exe" -e shell am start -W -n io.tapnotes.app/.MainActivity
-```
-
-5. Bấm theo chữ trên màn hình. Lệnh in ra chữ của màn hình sau khi bấm:
+2. Bấm theo chữ trên màn hình. Lệnh in ra chữ của màn hình sau khi bấm:
 
 ```powershell
 python .claude/skills/run-tapnotes-android/phone.py tap "Nhạc lý" "Quãng"
 ```
 
-`show` chỉ đọc màn hình. `shot <file.png>` chụp ảnh; lưu ngoài repo.
+`show` chỉ đọc màn hình. `shot <file.png>` chụp ảnh; lưu ngoài repo. Cần xem nhiều màn hình: `walk <file.png> "Nhạc lý" + "Quãng" +` bấm lần lượt, chụp ở mỗi `+` và ghép thành một ảnh (cần Pillow).
+
+3. Cần thấy một cấp được qua: `pass` đặt cấp ở 19 điểm rồi đoán tới khi đúng, khoảng nửa phút mỗi lần đoán, nên chạy nền với cấp nhiều đáp án. Nó ghi đè tiến độ của cấp đó trên máy ảo. Bài tập là `ear`, `intervals`, `keys`, `chords` hoặc `reading`:
+
+```powershell
+python .claude/skills/run-tapnotes-android/phone.py pass ear 3
+```
 
 Xong khi đã tự đi qua phần vừa sửa và lệnh sau không in lỗi nào của app:
 
@@ -45,7 +33,13 @@ Xong khi đã tự đi qua phần vừa sửa và lệnh sau không in lỗi nà
 & "$env:LOCALAPPDATA\Android\Sdk\platform-tools\adb.exe" -e logcat -d -s AndroidRuntime:E
 ```
 
-6. Tắt máy ảo nếu chính bạn đã mở:
+4. Màn hình trong ảnh của `README.md` đã đổi: chụp lại cả chín ảnh Android vào `docs/images`, rồi xem lại từng ảnh. Mất khoảng bốn phút:
+
+```powershell
+python .claude/skills/run-tapnotes-android/phone.py readme
+```
+
+5. Tắt máy ảo nếu chính bạn đã mở:
 
 ```powershell
 & "$env:LOCALAPPDATA\Android\Sdk\platform-tools\adb.exe" -e emu kill
@@ -53,6 +47,6 @@ Xong khi đã tự đi qua phần vừa sửa và lệnh sau không in lỗi nà
 
 ## Gotchas
 
-- `… isn't responding` che màn hình khi máy đang bận build: chạy `phone.py tap Wait`.
+- `… isn't responding` che màn hình khi máy đang bận build: chạy `phone.py tap Wait`. Chạy `check.ps1` sau khi thử app xong.
 - Tiến độ nằm trong `shared_prefs/tapnotes.xml` của app. Xem bằng `adb -e shell run-as io.tapnotes.app cat shared_prefs/tapnotes.xml`.
 - Máy ảo không cho biết độ trễ và âm thanh thật. Hai thứ đó cần điện thoại thật.
