@@ -698,8 +698,12 @@ impl TapNotesApp {
         let mut copy = false;
         egui::ScrollArea::vertical().auto_shrink(false).show(ui, |ui| {
             ui.spacing_mut().item_spacing.y = 3.0;
-            library_section(ui, "Bài có sẵn", self.builtins.len(), |ui| {
+            library_section(ui, "Bài luyện nhịp", self.builtins.len(), |ui| {
                 for (i, lesson) in self.builtins.iter().enumerate() {
+                    if let Some((_, title)) = BUILTIN_GROUPS.iter().find(|(first, _)| *first == i) {
+                        ui.add_space(4.0);
+                        ui.label(RichText::new(*title).size(13.0).strong().color(MUTED));
+                    }
                     let source = Source::Builtin(i);
                     let label = format!("{:02}    {}", i + 1, lesson.name);
                     if lesson_row(ui, &label, self.open.source == source) {
@@ -1015,6 +1019,9 @@ impl TapNotesApp {
     }
 }
 
+/// Where each group of built-in lessons starts.
+const BUILTIN_GROUPS: [(usize, &str); 2] = [(0, "Từng kiểu nhịp"), (12, "Bài dài")];
+
 fn library_section(ui: &mut Ui, title: &str, count: usize, body: impl FnOnce(&mut Ui)) {
     ui.scope(|ui| {
         ui.visuals_mut().collapsing_header_frame = true;
@@ -1103,7 +1110,7 @@ impl eframe::App for TapNotesApp {
                         let el = staff::elements(self.open.lesson.hand(hand))[index];
                         self.describe(hand, el.tick, el.pitch)
                     } else if self.open.read_only() {
-                        "Bài có sẵn  ·  Chỉ xem".to_owned()
+                        "Bài luyện nhịp  ·  Chỉ xem".to_owned()
                     } else {
                         format!(
                             "{}   ·   Ô {}   ·   Bấm chuột phải để thêm hoặc xóa nội dung ô",
@@ -1174,6 +1181,12 @@ mod tests {
             let l = Lesson { beats: 6, tempo, ..empty_lesson("T".into()) };
             assert!((preview_transport(&l).tick_at(PREVIEW_LEAD_SECS + bar) - 36.0).abs() < 1e-6);
         }
+    }
+
+    #[test]
+    fn the_longer_lessons_start_the_second_group() {
+        let (first, _) = BUILTIN_GROUPS[1];
+        assert_eq!(builtins::all()[first].name, "Đen và trắng, 4 ô");
     }
 
     #[test]
