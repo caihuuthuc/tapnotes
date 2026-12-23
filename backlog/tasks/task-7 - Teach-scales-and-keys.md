@@ -4,15 +4,15 @@ title: Teach scales and keys
 status: To Do
 assignee: []
 created_date: '2026-12-23T01:20:38Z'
-updated_date: '2026-12-23T01:23:50Z'
+updated_date: '2026-12-23T02:34:14Z'
 field_updated_at:
-  content: '2026-12-23T01:23:50.622Z'
+  content: '2026-12-23T02:34:14.738Z'
 labels: []
 dependencies:
   - TASK-5
 documentation:
   - GLOSSARY.md
-  - docs/design/theory.png
+  - docs/design/mobile-theory.png
 type: feature
 ordinal: 7000
 workflow_history:

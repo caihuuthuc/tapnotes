@@ -14,6 +14,7 @@ mod glyph;
 use glyph::Glyph;
 
 const G: f32 = LINE_GAP;
+const STEM_WIDTH: f32 = 0.14 * G;
 pub const INK: Color32 = Color32::from_rgb(25, 29, 38);
 pub const ACCENT: Color32 = Color32::from_rgb(109, 74, 255);
 pub const TINT: Color32 = Color32::from_rgb(240, 235, 255);
@@ -246,8 +247,12 @@ fn draw_hand(p: &Painter, lesson: &Lesson, lay: &Layout, hand: Hand, marks: &Mar
         };
         if notes.len() >= 2 {
             let stem_x = |i: usize| pos(&els[i]).1 + stem_offset(up);
-            let (a, b) = (stem_x(notes[0]), stem_x(*notes.last().unwrap()));
-            p.line_segment([pos2(a, beam_y), pos2(b, beam_y)], Stroke::new(0.5 * G, INK));
+            // From the middle of the stems to their outer edges.
+            let beam = |a: f32, b: f32, y: f32| {
+                let edge = (STEM_WIDTH / 2.0).copysign(b - a);
+                p.line_segment([pos2(a - edge, y), pos2(b + edge, y)], Stroke::new(0.5 * G, INK));
+            };
+            beam(stem_x(notes[0]), stem_x(*notes.last().unwrap()), beam_y);
             // Second beam between sixteenths, a stub for a sixteenth next to a longer note.
             let y2 = beam_y + if up { 0.8 * G } else { -0.8 * G };
             for (k, &i) in notes.iter().enumerate() {
@@ -258,12 +263,12 @@ fn draw_hand(p: &Painter, lesson: &Lesson, lay: &Layout, hand: Hand, marks: &Mar
                 let prev = k.checked_sub(1).map(|k| notes[k]).filter(|&j| els[j].ticks <= 3);
                 match (prev, next) {
                     (_, Some(&j)) => {
-                        p.line_segment([pos2(stem_x(i), y2), pos2(stem_x(j), y2)], Stroke::new(0.5 * G, INK));
+                        beam(stem_x(i), stem_x(j), y2);
                     }
                     (None, None) => {
                         let dir = if k == 0 { 1.0 } else { -1.0 };
                         let x = stem_x(i);
-                        p.line_segment([pos2(x, y2), pos2(x + dir * G, y2)], Stroke::new(0.5 * G, INK));
+                        beam(x, x + dir * G, y2);
                     }
                     _ => {}
                 }
@@ -357,7 +362,7 @@ fn draw_note(p: &Painter, x: f32, y: f32, offset: i32, d: Duration, c: Color32, 
     let (up, tip) = stem;
     let sx = x + stem_offset(up);
     let dir = if up { 1.0 } else { -1.0 };
-    p.line_segment([pos2(sx, y - dir * 0.16 * G), pos2(sx, tip)], Stroke::new(0.14 * G, c));
+    p.line_segment([pos2(sx, y - dir * 0.16 * G), pos2(sx, tip)], Stroke::new(STEM_WIDTH, c));
     if flag {
         let glyph = match d {
             Duration::Eighth | Duration::DottedEighth => Glyph::Flag,

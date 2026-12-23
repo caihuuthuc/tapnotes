@@ -5,18 +5,19 @@ status: Done
 assignee:
   - '@claude'
 created_date: '2026-12-23T01:12:48Z'
-updated_date: '2026-12-23T02:14:37Z'
+updated_date: '2026-12-23T02:34:07Z'
 field_updated_at:
   status: '2026-12-23T02:14:37.032Z'
   assignee: '2026-12-23T01:41:29.093Z'
-  content: '2026-12-23T02:14:37.032Z'
+  content: '2026-12-23T02:34:07.810Z'
 labels: []
 dependencies: []
 documentation:
   - docs/adr/0001-bpm-counts-beats.md
   - GLOSSARY.md
   - docs/score-text-format.md
-  - docs/design/six-eight.png
+  - docs/design/mobile-practice.png
+  - docs/design/desktop-editor.png
 modified_files:
   - .claude/skills/run-tapnotes-cli/SKILL.md
   - README.md

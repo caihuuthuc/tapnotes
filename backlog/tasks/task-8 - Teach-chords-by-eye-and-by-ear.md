@@ -4,16 +4,17 @@ title: Teach chords, by eye and by ear
 status: To Do
 assignee: []
 created_date: '2026-12-23T01:20:41Z'
-updated_date: '2026-12-23T01:23:52Z'
+updated_date: '2026-12-23T02:34:16Z'
 field_updated_at:
-  content: '2026-12-23T01:23:52.395Z'
+  content: '2026-12-23T02:34:16.979Z'
 labels: []
 dependencies:
   - TASK-6
   - TASK-7
 documentation:
   - GLOSSARY.md
-  - docs/design/theory.png
+  - docs/design/mobile-theory.png
+  - docs/design/mobile-ear-training.png
 type: feature
 ordinal: 8000
 workflow_history:

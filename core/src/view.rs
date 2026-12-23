@@ -10,6 +10,7 @@ pub const ROW: f64 = 60.0;
 /// Note heads sit this far below the top of their row.
 const HEAD_Y: f64 = 45.0;
 const STEM: f64 = 35.0;
+const STEM_WIDTH: f64 = 1.4;
 /// From the middle of a head to its stem.
 const STEM_DX: f64 = 5.6;
 /// The next bar starts to glide in this long before its first beat, so that it is halfway on the beat.
@@ -268,7 +269,7 @@ fn note_shape(g: Glyph, x: f64, cy: f64, flagged: bool) -> Vec<Shape> {
     }
     if g.ticks < 48 {
         let (sx, tip) = (x + STEM_DX, cy - STEM);
-        out.push(line(sx, cy - 1.6, sx, tip, 1.4));
+        out.push(line(sx, cy - 1.6, sx, tip, STEM_WIDTH));
         let flag = match g.ticks {
             3 => Some(DOUBLE_FLAG),
             // A triplet note is written as an eighth.
@@ -421,7 +422,9 @@ fn joins(glyphs: &[Glyph], beams: &[Beam]) -> Vec<(u32, Vec<usize>, Shape)> {
     for beam in beams {
         let tip = HEAD_Y - STEM;
         for &(x1, x2, below) in &beam.lines {
-            out.push((beam.bar, beam.notes.clone(), line(x1, tip + below, x2, tip + below, 5.0)));
+            // From the middle of the stems to their outer edges.
+            let edge = (STEM_WIDTH / 2.0).copysign(x2 - x1);
+            out.push((beam.bar, beam.notes.clone(), line(x1 - edge, tip + below, x2 + edge, tip + below, 5.0)));
         }
         if let Some(x) = beam.triplet {
             let three = Shape::Text { x, y: tip - 5.0, size: 14.0, text: "3".to_string() };
@@ -617,6 +620,23 @@ mod tests {
         assert_eq!(g[0].lines, vec![(x(0), x(2), 0.0), (x(1), x(2), 8.0)]);
         assert_eq!((g[1].notes.clone(), g[1].lines.clone()), (vec![3, 5], vec![(x(3), x(5), 0.0)]));
         assert_eq!(g[1].triplet, Some((glyphs[3].x + glyphs[5].x) / 2.0));
+    }
+
+    #[test]
+    fn a_beam_ends_at_the_outer_edges_of_its_stems() {
+        let lines = |shapes: &[Shape], beam: bool| -> Vec<(f64, f64)> {
+            shapes.iter().filter_map(|s| match *s {
+                Shape::Line { x1, x2, width, .. } if beam == (width == 5.0) => Some((x1, x2)),
+                _ => None,
+            }).collect()
+        };
+        let bar = builtins::all().iter().flat_map(|l| bars(l, Hand::Right))
+            .find(|b| !lines(&b.beams, true).is_empty()).expect("a bar with a beam");
+        let stems: Vec<f64> = bar.notes.iter().flat_map(|n| lines(&n.shapes, false)).map(|l| l.0).collect();
+        let near = |x: f64| stems.iter().any(|s| (s - x).abs() < 1e-9);
+        for (x1, x2) in lines(&bar.beams, true) {
+            assert!(near(x1 + STEM_WIDTH / 2.0) && near(x2 - STEM_WIDTH / 2.0), "{x1} {x2}");
+        }
     }
 
     #[test]
