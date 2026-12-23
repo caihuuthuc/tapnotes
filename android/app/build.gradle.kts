@@ -37,6 +37,15 @@ android {
     buildFeatures {
         compose = true
     }
+    testOptions.unitTests {
+        isIncludeAndroidResources = true
+        all {
+            // The tests run the real Rust code, built for this PC: cargo build -p tapnotes-ffi
+            val library = rootDir.resolve("../target/debug")
+            it.systemProperty("jna.library.path", library.path)
+            it.inputs.files(library.resolve("tapnotes_ffi.dll")).withPropertyName("rustLibrary")
+        }
+    }
 }
 
 dependencies {
@@ -48,4 +57,11 @@ dependencies {
     // JNA as an AAR, so the APK gets its Android native library.
     implementation("net.java.dev.jna:jna:${libs.versions.jna.get()}@aar")
     debugImplementation(libs.androidx.compose.ui.tooling)
+    debugImplementation(libs.androidx.compose.ui.test.manifest)
+    testImplementation(platform(libs.androidx.compose.bom))
+    testImplementation(libs.androidx.compose.ui.test.junit4)
+    testImplementation(libs.junit)
+    testImplementation(libs.robolectric)
+    // The plain jar, for its Windows native library.
+    testImplementation("net.java.dev.jna:jna:${libs.versions.jna.get()}")
 }

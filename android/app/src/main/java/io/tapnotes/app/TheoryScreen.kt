@@ -57,8 +57,11 @@ private enum class Theory { Topics, Levels, Guide, Question }
 
 /** Music theory: a list of topics, then the levels of one. So far intervals only. */
 @Composable
-fun TheoryScreen(state: AppState, onHome: () -> Unit) {
-    val trainer = remember { IntervalTrainer(state.intervals(), Math.random()) }
+fun TheoryScreen(
+    state: AppState,
+    trainer: IntervalTrainer = remember { IntervalTrainer(state.intervals(), Math.random()) },
+    onHome: () -> Unit,
+) {
     DisposableEffect(Unit) { onDispose { trainer.stop(); trainer.close() } }
     var shown by rememberSaveable { mutableStateOf(Theory.Topics) }
     var card by remember { mutableStateOf(trainer.card()) }

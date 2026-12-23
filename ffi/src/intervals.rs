@@ -186,4 +186,14 @@ mod tests {
         assert_eq!((x.card().solution, x.current(), x.levels().len()), (None, 2, 7));
         assert!(x.card().keyboard.is_none());
     }
+    #[test]
+    fn going_on_does_not_cut_off_the_example() {
+        let x = IntervalTrainer::new(None, 0.0);
+        x.start(0, 0.0);
+        x.play_guide();
+        // `None` on a computer without sound, where this cannot fail.
+        let playing = x.sound.lock().unwrap().is_some();
+        x.next(0.5);
+        assert_eq!(x.sound.lock().unwrap().is_some(), playing);
+    }
 }
