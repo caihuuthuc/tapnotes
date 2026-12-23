@@ -3,10 +3,13 @@
 python phone.py show                  text on screen, one item per line
 python phone.py tap "Nhạc lý" "Quãng"  tap in order, then show
 python phone.py shot out.png          screenshot
+python phone.py walk out.png "Nhạc lý" + "Quãng" +
+                                      tap in order, a screenshot at every "+", all on one sheet
 python phone.py up                    emulator started, app built, installed and opened
 python phone.py pass ear 3            level 3 played from 19 points to its pass, by guessing;
                                       also "intervals", "keys" and "reading". Overwrites its progress
 """
+import io
 import json
 import os
 import re
@@ -54,6 +57,29 @@ def tap(text):
         sys.exit(f"{text!r} is not on screen: {[n[0] for n in screen]}")
     adb("shell", "input", "tap", str(hits[0][1]), str(hits[0][2]))
     time.sleep(0.5)
+
+
+def screenshot():
+    return adb("exec-out", "screencap", "-p")
+
+
+def walk(path, steps):
+    from PIL import Image
+
+    shots = []
+    for step in steps:
+        if step == "+":
+            shots.append(Image.open(io.BytesIO(screenshot())).convert("RGB"))
+        else:
+            tap(step)
+    if not shots:
+        sys.exit('no "+": nothing to save')
+    # Two in a row, each 1000 wide.
+    w, h = 1000, 1000 * shots[0].height // shots[0].width
+    sheet = Image.new("RGB", (2 * w + 10, (len(shots) + 1) // 2 * (h + 10)), "red")
+    for i, shot in enumerate(shots):
+        sheet.paste(shot.resize((w, h)), (i % 2 * (w + 10), i // 2 * (h + 10)))
+    sheet.save(path)
 
 
 def open_app():
@@ -126,7 +152,9 @@ if __name__ == "__main__":
     match sys.argv[1:]:
         case ["shot", path]:
             with open(path, "wb") as f:
-                f.write(adb("exec-out", "screencap", "-p"))
+                f.write(screenshot())
+        case ["walk", path, *steps]:
+            walk(path, steps)
         case ["tap", *texts] if texts:
             for text in texts:
                 tap(text)

@@ -1,6 +1,6 @@
 //! A whole lesson mixed to samples in one go, for players that take a finished buffer.
 
-use crate::clock::{TICKS_PER_QUARTER, Transport};
+use crate::clock::{MAX_BPM, TICKS_PER_QUARTER, Transport};
 use crate::lesson::{Lesson, Pitch};
 use crate::practice::{CALIBRATION_CLICKS, CALIBRATION_GAP_SECS, CALIBRATION_WARMUP};
 use crate::schedule::{Event, EventKind, Score};
@@ -49,8 +49,9 @@ pub fn render_pairs(pairs: &[[Pitch; 2]], sample_rate: u32) -> Vec<f32> {
 }
 
 /// Notes of `secs`, each with the place it starts at, counted in such notes. Two in the same place
-/// sound together. The last one comes last.
+/// sound together. The last one comes last. `secs` is at least 0.3: `Transport` plays no faster.
 pub fn render_notes(notes: &[(u32, Pitch)], secs: f64, sample_rate: u32) -> Vec<f32> {
+    debug_assert!(secs >= 60.0 / MAX_BPM, "notes of {secs} s would sound slower than asked");
     let kind = |pitch: Pitch| EventKind::Note { freq: pitch.freq(), ticks: TICKS_PER_QUARTER };
     let events = notes.iter().map(|&(at, p)| Event { tick: at * TICKS_PER_QUARTER, kind: kind(p) }).collect();
     let length_ticks = notes.last().map_or(0, |n| (n.0 + 1) * TICKS_PER_QUARTER);
@@ -111,6 +112,12 @@ mod tests {
         assert!(near(place(0), &alone(c)) && near(place(1), &alone(e)));
         assert!(place(2)[SR as usize / 10..].iter().all(|s| *s == 0.0));
         assert!(near(place(3), &alone(e)) && near(place(4), &alone(c)));
+    }
+
+    #[test]
+    #[should_panic(expected = "slower than asked")]
+    fn notes_too_short_for_the_transport_are_refused() {
+        render_notes(&[(0, Pitch { step: Step::C, octave: 4, alter: 0 })], 0.25, SR);
     }
 
     #[test]
