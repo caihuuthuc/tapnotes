@@ -261,7 +261,7 @@ fun Answers(
                                 textAlign = TextAlign.Center,
                                 maxLines = if (many) 2 else 1,
                             )
-                            symbols.getOrNull(i)?.let { Text(it, fontSize = 14.sp, lineHeight = 18.sp) }
+                            symbols.getOrNull(i)?.let { Text(it, fontSize = 15.sp, lineHeight = 18.sp) }
                         }
                     }
                 }

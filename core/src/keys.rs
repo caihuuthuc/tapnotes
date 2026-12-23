@@ -20,7 +20,10 @@ const LEVELS: [(&str, &str); 7] = [
 ];
 const STEPS: usize = 0;
 const DEGREES: usize = 1;
+const FEW_SIGNS: usize = 2;
+const MORE_SIGNS: usize = 3;
 const RELATIVES: usize = 4;
+const MINOR_KEYS: usize = 5;
 const KINDS: usize = 6;
 
 /// How long each note of a scale sounds. `Transport` plays nothing faster.
@@ -36,8 +39,8 @@ const SIGNATURES: [i8; 9] = [0, 1, 2, 3, 4, -1, -2, -3, -4];
 /// The signatures a level asks about.
 fn signatures(level: usize) -> &'static [i8] {
     match level {
-        2 => &[0, 1, 2, -1, -2],
-        3 => &[3, 4, -3, -4],
+        FEW_SIGNS => &[0, 1, 2, -1, -2],
+        MORE_SIGNS => &[3, 4, -3, -4],
         _ => &SIGNATURES,
     }
 }
@@ -210,7 +213,7 @@ fn questions(level: usize, hand: Hand) -> Vec<(Asked, usize)> {
             })
             .collect(),
         _ => {
-            let key = |signature| Asked::Key(Key { signature, minor: level > RELATIVES });
+            let key = |signature| Asked::Key(Key { signature, minor: level == MINOR_KEYS });
             keys.enumerate().map(|(i, signature)| (key(signature), i)).collect()
         }
     }
@@ -221,7 +224,7 @@ impl level::Question for Question {
 
     fn limits(level: usize) -> Limits {
         let two = match level {
-            RELATIVES | 5 => 8000.0,
+            RELATIVES | MINOR_KEYS => 8000.0,
             KINDS => 10_000.0,
             _ => 5000.0,
         };
@@ -293,14 +296,14 @@ fn guide(level: usize) -> Guide {
              Nốt mang tên giọng là bậc I, đếm lên tới bậc VII rồi trở lại I. \
              Ở Rê trưởng (D), Rê là bậc I và La là bậc V.",
         ),
-        2 => (
+        FEW_SIGNS => (
             (2, Major),
             None,
             "Không có dấu là Đô trưởng (C). \
              Có dấu thăng thì lên nửa cung từ dấu cuối: Fa♯, Đô♯ là Rê trưởng (D). \
              Một dấu giáng là Fa trưởng (F), hai dấu giáng là Si♭ trưởng (B♭).",
         ),
-        3 => (
+        MORE_SIGNS => (
             (-3, Major),
             None,
             "Có dấu thăng thì lên nửa cung từ dấu cuối: ba dấu, cuối là Sol♯, là La trưởng (A). \
@@ -313,7 +316,7 @@ fn guide(level: usize) -> Guide {
              Bậc VI của giọng trưởng là bậc I của giọng thứ. \
              Nhìn nhanh: từ Đô xuống một cung rưỡi là La, nên Đô trưởng (C) song song với La thứ (Am).",
         ),
-        5 => (
+        MINOR_KEYS => (
             (2, NaturalMinor),
             None,
             "Tìm giọng trưởng của hoá biểu trước, rồi xuống một cung rưỡi. \
@@ -366,7 +369,7 @@ fn answers(level: usize) -> Vec<Answer> {
         KINDS => KIND_NAMES.map(|k| plain(k.1)).into(),
         _ => signatures(level)
             .iter()
-            .map(|&signature| Key { signature, minor: level >= RELATIVES })
+            .map(|&signature| Key { signature, minor: matches!(level, RELATIVES | MINOR_KEYS) })
             .map(|key| Answer { name: key.tonic_name(), symbol: Some(key.symbol()) })
             .collect(),
     }

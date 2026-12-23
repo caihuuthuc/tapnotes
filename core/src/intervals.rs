@@ -142,11 +142,11 @@ pub(crate) fn draw(hand: Hand, list: &[([Note; 2], &str)]) -> Drawing {
     pairs(hand, &list)
 }
 
-/// The piano with two notes marked on it. Only to look at.
+/// The piano with two notes or a scale marked on it. Only to look at.
 #[derive(Clone, Debug, PartialEq)]
 pub struct Keyboard {
     pub drawing: Drawing,
-    /// Which notes and how far apart: "Sol đến Si: 4 nửa cung".
+    /// Which notes and how far apart: "Sol đến Si: 4 nửa cung", "Đô trưởng (C): 1 1 ½ 1 1 1 ½ cung".
     pub caption: String,
 }
 

@@ -32,9 +32,9 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import uniffi.tapnotes_ffi.EarTrainer
 import uniffi.tapnotes_ffi.Reader
-import uniffi.tapnotes_ffi.earPicture
 import uniffi.tapnotes_ffi.TheoryTopic
 import uniffi.tapnotes_ffi.TheoryTrainer
+import uniffi.tapnotes_ffi.earPicture
 import uniffi.tapnotes_ffi.topicPicture
 
 /** The first page: what to practise. */

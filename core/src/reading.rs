@@ -315,7 +315,7 @@ impl Reading {
         match self.state {
             State::Asked if q.key != 0 => {
                 format!("{} trưởng. Nốt này tên gì?", Key { signature: q.key, minor: false }.tonic_name())
-            },
+            }
             State::Asked => "Nốt này tên gì?".into(),
             State::Missed { .. } => format!("Chưa đúng, đây là {name}. Bấm {name} để tiếp"),
             State::Right | State::Passed => format!("Đúng, {name}"),
