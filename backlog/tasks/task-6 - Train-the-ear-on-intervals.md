@@ -4,15 +4,16 @@ title: Train the ear on intervals
 status: To Do
 assignee: []
 created_date: '2026-12-23T01:20:34Z'
-updated_date: '2026-12-23T01:23:48Z'
+updated_date: '2026-12-23T02:34:12Z'
 field_updated_at:
-  content: '2026-12-23T01:23:48.832Z'
+  content: '2026-12-23T02:34:12.456Z'
 labels: []
 dependencies:
   - TASK-5
 documentation:
   - GLOSSARY.md
-  - docs/design/theory.png
+  - docs/design/mobile-ear-training.png
+  - docs/design/mobile-home.png
 type: feature
 ordinal: 6000
 workflow_history:
