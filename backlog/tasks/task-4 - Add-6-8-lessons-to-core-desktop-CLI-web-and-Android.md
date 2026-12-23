@@ -4,9 +4,9 @@ title: Add 6/8 lessons to core, desktop, CLI, web and Android
 status: To Do
 assignee: []
 created_date: '2026-12-23T01:12:48Z'
-updated_date: '2026-12-23T01:16:16Z'
+updated_date: '2026-12-23T01:25:37Z'
 field_updated_at:
-  content: '2026-12-23T01:16:16.925Z'
+  content: '2026-12-23T01:25:37.216Z'
 labels: []
 dependencies: []
 documentation:
@@ -69,4 +69,8 @@ One branch, `six-eight` from `develop`, and one PR. It also carries GLOSSARY.md 
 Asked 2026-12-23T01:16:16Z by @claude
 
 > The design (docs/design/six-eight.png, frame 11) proposes that above 60 BPM the count-in shows 2, 1 by beat instead of 6 to 1, with the six clicks unchanged: at 120 BPM a number would last only 167 ms. Accept it?
+
+Answered 2026-12-23T01:25:37Z
+
+> No. The count-in always shows 6 5 4 3 2 1, one number per click, at every tempo. This overrides frame 11 of the design.
 <!-- SECTION:QUESTIONS:END -->
