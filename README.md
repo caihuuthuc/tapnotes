@@ -214,4 +214,4 @@ powershell -ExecutionPolicy Bypass -File scripts/release-android.ps1
 
 The first time, the command creates a signing key at `%USERPROFILE%\tapnotes-release.jks` and asks for a password; after that it only asks for the password to sign. To avoid typing it, put `TAPNOTES_KEY_PASSWORD=<password>` in a `.env` file in the root folder (git ignores this file; the password is stored on the machine as plain text). Back up the key file and the password: without them an installed app cannot be updated. To use a key stored elsewhere, add `-Keystore <path>`.
 
-The APK is `android/app/build/outputs/apk/release/tapnotes.apk`. Its `versionCode` is the number of commits, so commit before building a version to share. If the device has a debug build, uninstall it first, because it is signed with a different key.
+The APK is `android/app/build/outputs/apk/release/tapnotes.apk`. Its `versionCode` is the number of commits, so the script stops when something is not committed. If the device has a debug build, uninstall it first, because it is signed with a different key.

@@ -700,7 +700,7 @@ impl TapNotesApp {
             ui.spacing_mut().item_spacing.y = 3.0;
             library_section(ui, "Bài luyện nhịp", self.builtins.len(), |ui| {
                 for (i, lesson) in self.builtins.iter().enumerate() {
-                    if let Some((_, title)) = BUILTIN_GROUPS.iter().find(|(first, _)| *first == i) {
+                    if let Some((title, _)) = builtins::GROUPS.iter().find(|(_, first)| *first == i) {
                         ui.add_space(4.0);
                         ui.label(RichText::new(*title).size(13.0).strong().color(MUTED));
                     }
@@ -1019,9 +1019,6 @@ impl TapNotesApp {
     }
 }
 
-/// Where each group of built-in lessons starts.
-const BUILTIN_GROUPS: [(usize, &str); 2] = [(0, "Từng kiểu nhịp"), (12, "Bài dài")];
-
 fn library_section(ui: &mut Ui, title: &str, count: usize, body: impl FnOnce(&mut Ui)) {
     ui.scope(|ui| {
         ui.visuals_mut().collapsing_header_frame = true;
@@ -1181,12 +1178,6 @@ mod tests {
             let l = Lesson { beats: 6, tempo, ..empty_lesson("T".into()) };
             assert!((preview_transport(&l).tick_at(PREVIEW_LEAD_SECS + bar) - 36.0).abs() < 1e-6);
         }
-    }
-
-    #[test]
-    fn the_longer_lessons_start_the_second_group() {
-        let (first, _) = BUILTIN_GROUPS[1];
-        assert_eq!(builtins::all()[first].name, "Đen và trắng, 4 ô");
     }
 
     #[test]

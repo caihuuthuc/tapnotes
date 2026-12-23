@@ -65,6 +65,9 @@ fn counted(name: &str, beats: u8, tempo: u16, left: (&str, &str), right: (&str, 
     lesson
 }
 
+/// Each group of `all`: its name and the index of its first lesson.
+pub const GROUPS: [(&str, usize); 2] = [("Từng kiểu nhịp", 0), ("Bài dài", 12)];
+
 pub fn all() -> Vec<Lesson> {
     let mut all = short();
     all.extend(long());
@@ -310,6 +313,11 @@ mod tests {
         }
         assert_eq!(all[0].name, "Nốt đen, hai tay cùng lúc");
         assert_eq!(all[11].name, "3 chọi 2: trái 2 móc đơn, phải chùm ba");
+    }
+
+    #[test]
+    fn the_second_group_starts_at_the_first_longer_lesson() {
+        assert_eq!(all()[GROUPS[1].1].name, "Đen và trắng, 4 ô");
     }
 
     /// A tune that one hand plays without moving: C to G, in C3 on the left and C4 on the right.

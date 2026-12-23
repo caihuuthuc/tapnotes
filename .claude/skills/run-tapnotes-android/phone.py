@@ -108,6 +108,8 @@ def up():
         time.sleep(2)
     else:
         sys.exit("the emulator did not start")
+    # Otherwise "Pixel Launcher isn't responding" may cover the app.
+    adb("shell", "settings", "put", "global", "hide_error_dialogs", "1")
     env = {"JAVA_HOME": r"C:\Program Files\Android\Android Studio\jbr", "ANDROID_HOME": SDK, **os.environ}
     subprocess.run([ROOT + r"\android\gradlew.bat", "-p", "android", "-q", "installDebug"], cwd=ROOT, env=env, check=True)
     open_app()
@@ -224,10 +226,11 @@ def play_lesson(save):
 def readme():
     from PIL import Image
 
+    shots = {}
+
     def save(name):
-        shot = Image.open(io.BytesIO(screenshot())).convert("RGB")
-        shot.resize((1200, 1200 * shot.height // shot.width), Image.LANCZOS).save(f"{ROOT}/docs/images/android-{name}.png", optimize=True)
-        print(name)
+        shots[name] = Image.open(io.BytesIO(screenshot())).convert("RGB")
+        print(name, flush=True)
 
     def level(key, number):
         open_app()
@@ -239,8 +242,6 @@ def readme():
     # The same status bar every time.
     demo = lambda *command: adb("shell", "am", "broadcast", "-a", "com.android.systemui.demo", "-e", "command", *command)
     adb("shell", "settings", "put", "global", "sysui_demo_allowed", "1")
-    # Otherwise "Pixel Launcher isn't responding" may cover the app.
-    adb("shell", "settings", "put", "global", "hide_error_dialogs", "1")
     demo("clock", "-e", "hhmm", "0900")
     demo("battery", "-e", "level", "100", "-e", "plugged", "false")
     demo("notifications", "-e", "visible", "false")
@@ -268,8 +269,10 @@ def readme():
         play_lesson(save)
     finally:
         demo("exit")
-        adb("shell", "settings", "delete", "global", "hide_error_dialogs")
         write_prefs(before)
+    # Only now, so that a run that fails halfway changes no picture.
+    for name, shot in shots.items():
+        shot.resize((1200, 1200 * shot.height // shot.width), Image.LANCZOS).save(f"{ROOT}/docs/images/android-{name}.png", optimize=True)
 
 
 if __name__ == "__main__":
