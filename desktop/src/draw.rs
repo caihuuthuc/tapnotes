@@ -1,5 +1,6 @@
 //! Paints the grand staff: right hand on the treble staff, left hand on the bass staff.
 
+use eframe::egui::epaint::QuadraticBezierShape;
 use eframe::egui::{Align2, Color32, FontFamily, FontId, Painter, Pos2, Rect, Stroke, pos2};
 use tapnotes_core::lesson::{Duration, Hand, Lesson};
 use tapnotes_core::timeline::count_row;
@@ -293,6 +294,23 @@ fn draw_hand(p: &Painter, lesson: &Lesson, lay: &Layout, hand: Hand, marks: &Mar
                 _ => "♮",
             };
             p.text(pos2(x - 1.6 * G, y), Align2::CENTER_CENTER, glyph, music(2.4 * G), c);
+        }
+        if el.tied {
+            // On the side of the heads away from the stem.
+            let dir = if stem.0 { 1.0 } else { -1.0 };
+            let (from_row, from_x, _) = pos(&els[i - 1]);
+            let arc = |row: u8, x1: f32, x2: f32| {
+                let y = lay.y_of(row, hand, offset) + dir * 0.8 * G;
+                let points = [pos2(x1, y), pos2((x1 + x2) / 2.0, y + dir * 1.4 * G), pos2(x2, y)];
+                let stroke = Stroke::new(1.5, c);
+                p.add(QuadraticBezierShape::from_points_stroke(points, false, Color32::TRANSPARENT, stroke));
+            };
+            if from_row == row {
+                arc(row, from_x + 0.4 * G, x - 0.4 * G);
+            } else {
+                arc(from_row, from_x + 0.4 * G, lay.barline_x(lay.bars_per_row));
+                arc(row, lay.barline_x(0), x - 0.4 * G);
+            }
         }
     }
 }

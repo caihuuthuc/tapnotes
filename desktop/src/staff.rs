@@ -2,9 +2,8 @@
 
 use std::collections::HashMap;
 
-pub use tapnotes_core::notation::{El, beam_groups, elements};
-use tapnotes_core::lesson::{Hand, Item, Step};
-use tapnotes_core::lesson::Pitch;
+pub use tapnotes_core::notation::{El, beam_groups, bottom_line, elements, ledger_lines, step_offset};
+use tapnotes_core::lesson::{Hand, Item};
 
 /// Pixels between two staff lines. One step (line to space) is half of it.
 pub const LINE_GAP: f32 = 10.0;
@@ -19,23 +18,6 @@ const TREBLE_BOTTOM: f32 = 9.0 * LINE_GAP;
 /// From the bottom line of the treble staff to the bottom line of the bass staff.
 const STAFF_DISTANCE: f32 = 12.0 * LINE_GAP;
 
-fn d(step: Step, octave: i8) -> i32 {
-    Pitch { step, octave, alter: 0 }.diatonic()
-}
-
-/// Diatonic position of the bottom line: E4 for the treble staff, G2 for the bass staff.
-pub fn bottom_line(hand: Hand) -> i32 {
-    match hand {
-        Hand::Right => d(Step::E, 4),
-        Hand::Left => d(Step::G, 2),
-    }
-}
-
-/// Steps above the bottom line.
-pub fn step_offset(hand: Hand, diatonic: i32) -> i32 {
-    diatonic - bottom_line(hand)
-}
-
 pub fn diatonic_at(hand: Hand, offset: i32) -> i32 {
     bottom_line(hand) + offset
 }
@@ -43,17 +25,6 @@ pub fn diatonic_at(hand: Hand, offset: i32) -> i32 {
 pub fn clamp_to_range(hand: Hand, diatonic: i32) -> i32 {
     let (lo, hi) = hand.range();
     diatonic.clamp(lo, hi)
-}
-
-/// Offsets of the ledger lines a note at `offset` needs.
-pub fn ledger_lines(offset: i32) -> Vec<i32> {
-    if offset <= -2 {
-        (offset..=-2).rev().filter(|o| o % 2 == 0).collect()
-    } else if offset >= 10 {
-        (10..=offset).filter(|o| o % 2 == 0).collect()
-    } else {
-        Vec::new()
-    }
 }
 
 /// Stems point up for notes below the middle line.
@@ -73,7 +44,8 @@ pub fn shown_accidentals(items: &[Item], bar_ticks: u32) -> Vec<Option<i8>> {
                 bar = el.tick / bar_ticks;
                 state.clear();
             }
-            let p = el.pitch?;
+            // A tied note is the same one: its accidental is not written again.
+            let p = el.pitch.filter(|_| !el.tied)?;
             let current = state.insert(p.diatonic(), p.alter).unwrap_or(0);
             (current != p.alter).then_some(p.alter)
         })

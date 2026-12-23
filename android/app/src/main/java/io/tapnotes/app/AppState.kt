@@ -25,7 +25,7 @@ class AppState(context: Context) {
         }
     }
 
-    val shelf = Shelf(prefs.getString("tapnotes.lessons", null))
+    val shelf = Shelf(prefs.getString("tapnotes.lessons", null), prefs.getString("tapnotes.progress", null))
 
     // A saved name that no longer exists falls back to the first built-in lesson.
     var lesson by mutableStateOf(shelf.meta(prefs.getString("tapnotes.lesson", null) ?: "").name)
@@ -34,6 +34,18 @@ class AppState(context: Context) {
         prefs.getString("tapnotes.bpm", null)?.let(::parseBpm)?.toInt()
             ?: shelf.meta(lesson).tempo.toInt()
     )
+        private set
+
+    /** The hand practised, 0 (left) or 1 (right); `null` for both. */
+    var only by mutableStateOf(prefs.getString("tapnotes.hand", null)?.toIntOrNull()?.takeIf { it in 0..1 })
+        private set
+
+    /** Play the lesson again and again until stopped. */
+    var looping by mutableStateOf(prefs.getString("tapnotes.loop", null) == "1")
+        private set
+
+    /** The notes neither sound nor light up: the learner has to read them. */
+    var clicksOnly by mutableStateOf(prefs.getString("tapnotes.clicks", null) == "1")
         private set
     private var latency by mutableDoubleStateOf(
         device.getString("tapnotes.latency_ms", null)?.toDoubleOrNull() ?: Double.NaN
@@ -56,6 +68,33 @@ class AppState(context: Context) {
         bpm = value
         put("tapnotes.bpm", value.toString())
     }
+
+    fun practise(hand: Int?) {
+        only = hand
+        put("tapnotes.hand", hand?.toString() ?: "")
+    }
+
+    fun loop(on: Boolean) {
+        looping = on
+        put("tapnotes.loop", if (on) "1" else "")
+    }
+
+    fun clicks(only: Boolean) {
+        clicksOnly = only
+        put("tapnotes.clicks", if (only) "1" else "")
+    }
+
+    /** The lesson was passed at `bpm`; `false` when that could not be written. */
+    fun pass(bpm: Int): Boolean {
+        shelf.pass(lesson, only?.toUInt(), bpm.toUInt())
+        return saveProgress()
+    }
+
+    fun saveProgress(): Boolean = put("tapnotes.progress", shelf.progress())
+
+    fun reading(): String? = prefs.getString("tapnotes.reading", null)
+
+    fun saveReading(stored: String): Boolean = put("tapnotes.reading", stored)
 
     fun setLatency(ms: Double?): Boolean {
         if (!device.edit().putString("tapnotes.latency_ms", ms?.toString() ?: "").commit()) return false

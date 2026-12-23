@@ -1,14 +1,15 @@
-//! The `.tapnotes` file: one lesson as JSON, version 1.
+//! The `.tapnotes` file: one lesson as JSON. Version 2 has ties; a lesson without one is still
+//! written as version 1, which older apps read.
 
 use std::fmt;
 
 use serde::Serialize;
 use serde_json::Value;
 
-use crate::lesson::{Lesson, LessonError, validate};
+use crate::lesson::{Element, Hand, Lesson, LessonError, validate};
 
 const FORMAT: &str = "tapnotes";
-const VERSION: u64 = 1;
+const VERSION: u64 = 2;
 
 #[derive(Debug)]
 pub enum FileError {
@@ -41,7 +42,11 @@ pub fn to_json(lesson: &Lesson) -> String {
         version: u64,
         lesson: &'a Lesson,
     }
-    let doc = Doc { format: FORMAT, version: VERSION, lesson };
+    let has_tie = [Hand::Left, Hand::Right]
+        .into_iter()
+        .flat_map(|h| lesson.hand(h))
+        .any(|item| item.elements().contains(&Element::Tie));
+    let doc = Doc { format: FORMAT, version: if has_tie { VERSION } else { 1 }, lesson };
     serde_json::to_string_pretty(&doc).expect("a lesson always serializes")
 }
 
@@ -51,7 +56,7 @@ pub fn from_json(text: &str) -> Result<Lesson, FileError> {
         return Err(FileError::NotTapnotes);
     }
     match doc.get("version").and_then(Value::as_u64) {
-        Some(VERSION) => {}
+        Some(1..=VERSION) => {}
         Some(v) if v > VERSION => return Err(FileError::NewerVersion(v)),
         _ => return Err(FileError::NotTapnotes),
     }
@@ -86,12 +91,23 @@ mod tests {
     }
 
     #[test]
+    fn only_a_lesson_with_ties_needs_the_newer_version() {
+        let mut l = builtins::all()[0].clone();
+        assert!(to_json(&l).contains("\"version\": 1"));
+        if let Item::Single { elem, .. } = &mut l.right[1] {
+            *elem = Element::Tie;
+        }
+        assert!(to_json(&l).contains("\"version\": 2"));
+        assert_eq!(from_json(&to_json(&l)).unwrap(), l);
+    }
+
+    #[test]
     fn rejects_bad_files() {
         let good = to_json(&builtins::all()[0]);
         assert!(matches!(from_json("not json"), Err(FileError::Json(_))));
         assert!(matches!(from_json(r#"{"format":"x","version":1}"#), Err(FileError::NotTapnotes)));
-        let v2 = good.replace("\"version\": 1", "\"version\": 2");
-        assert!(matches!(from_json(&v2), Err(FileError::NewerVersion(2))));
+        let v3 = good.replace("\"version\": 1", "\"version\": 3");
+        assert!(matches!(from_json(&v3), Err(FileError::NewerVersion(3))));
         let bad_pitch = good.replacen("\"octave\": 4", "\"octave\": 9", 1);
         assert!(matches!(from_json(&bad_pitch), Err(FileError::Invalid(_))));
         let missing = good.replacen("\"step\": \"C\",", "", 1);

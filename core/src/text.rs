@@ -151,6 +151,7 @@ fn token(text: &str, hand: Hand, beats: u8, beat: Option<u32>) -> Result<(u32, u
     };
     let element = match pitch {
         Some("r") => Element::Rest,
+        Some("t") => Element::Tie,
         Some(p) => Element::Note(parse_pitch(p).ok_or_else(bad)?),
         None => {
             let octave = if hand == Hand::Right { 4 } else { 3 };
@@ -247,7 +248,11 @@ pub fn write(lesson: &Lesson) -> String {
 }
 
 fn spell(elem: Element) -> String {
-    let Element::Note(p) = elem else { return "r".into() };
+    let p = match elem {
+        Element::Note(p) => p,
+        Element::Rest => return "r".into(),
+        Element::Tie => return "t".into(),
+    };
     let letter = STEPS.iter().find(|s| s.1 == p.step).expect("every step has a letter").0;
     let sign = match p.alter {
         1 => "#",

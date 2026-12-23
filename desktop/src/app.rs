@@ -356,6 +356,7 @@ impl TapNotesApp {
     }
 
     fn edited(&mut self) {
+        edit::drop_loose_ties(&mut self.open.lesson);
         self.open.dirty = true;
     }
 
@@ -538,6 +539,18 @@ impl TapNotesApp {
                 } else {
                     self.editor.rest_mode = !self.editor.rest_mode;
                 }
+            }
+            let tie = self.editor.selected.filter(|&at| edit::can_tie(&self.open.lesson, at));
+            let on = tie.is_some_and(|at| edit::is_tied(&self.open.lesson, at));
+            if ui
+                .add_enabled(tie.is_some(), Button::selectable(on, "Dấu nối"))
+                .on_hover_text("Nối với nốt liền trước")
+                .on_disabled_hover_text("Chọn một nốt có nốt khác liền trước")
+                .clicked()
+                && let Some(at) = tie
+            {
+                edit::toggle_tie(&mut self.open.lesson, at);
+                self.edited();
             }
             ui.separator();
             let note = self.editor.selected.filter(|&at| edit::pitch_at(&self.open.lesson, at).is_some());

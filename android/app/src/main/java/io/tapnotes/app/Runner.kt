@@ -24,14 +24,33 @@ class Runner(private val state: AppState) {
     var tick by mutableStateOf<Double?>(null)
         private set
     var report by mutableStateOf<Report?>(null)
+
+    /** While looping: what the time before scored. */
+    var last by mutableStateOf<Report?>(null)
+        private set
+    private var bpm = 0
     var calibration by mutableStateOf<Calibration?>(null)
         private set
     var error by mutableStateOf<String?>(null)
 
     fun start() {
         stop()
+        playLesson()
+    }
+
+    private fun playLesson() {
         report = null
-        began(session.start(state.shelf, state.lesson, state.bpm.toUInt()))
+        bpm = state.bpm
+        began(
+            session.start(state.shelf, state.lesson, bpm.toUInt(), state.only?.toUInt(), state.clicksOnly)
+        )
+    }
+
+    /** Ends the run at the learner's wish. A loop leaves the last full time to look at. */
+    fun halt() {
+        val shown = last
+        stop()
+        report = shown
     }
 
     fun calibrate() {
@@ -49,6 +68,7 @@ class Runner(private val state: AppState) {
     fun stop() {
         session.stop()
         running = false
+        last = null
         calibration = null
         count = null
         tick = null
@@ -68,7 +88,10 @@ class Runner(private val state: AppState) {
             }
             is Frame.Done -> {
                 stop()
-                report = f.report
+                if (f.report.passed && !state.pass(bpm)) error = "Không lưu được tiến độ trên máy này"
+                if (state.looping) playLesson()
+                // Not running if there is no loop, or no sound for it.
+                if (running) last = f.report else report = f.report
             }
             is Frame.Calibrating -> {
                 calibration = Calibration.Listening(f.click.toInt(), f.taps.toInt())

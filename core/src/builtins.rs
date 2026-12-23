@@ -1,7 +1,9 @@
-//! The twelve read-only lessons that ship with the app. Each hand stays in one position: C to G,
+//! The read-only lessons that ship with the app: twelve short ones, one rhythm each, then longer
+//! ones that mix them. Each hand stays in one position: C to G,
 //! in C3 on the left and C4 on the right.
 
 use crate::lesson::{Duration, Element, Item, Lesson, Pitch, Step};
+use crate::text;
 
 fn note(octave: i8) -> Element {
     Element::Note(Pitch { step: Step::C, octave, alter: 0 })
@@ -54,7 +56,138 @@ fn lesson(name: &str, beats: u8, tempo: u16, left: Vec<Item>, right: Vec<Item>) 
     Lesson { name: name.into(), beats, bars, tempo, left, right }
 }
 
+/// A lesson from the counts of each hand, as in `docs/score-text-format.md`, and its tune.
+fn counted(name: &str, beats: u8, tempo: u16, left: (&str, &str), right: (&str, &str)) -> Lesson {
+    let counts = format!("L: {}\nR: {}", left.0, right.0);
+    let mut lesson = text::parse(&counts, name, beats, tempo).expect("a built-in lesson is valid");
+    lesson.left = tune(lesson.left, left.1);
+    lesson.right = tune(lesson.right, right.1);
+    lesson
+}
+
 pub fn all() -> Vec<Lesson> {
+    let mut all = short();
+    all.extend(long());
+    all
+}
+
+fn long() -> Vec<Lesson> {
+    let steady = ("1 2 3 4 | 1 2 3 4 | 1 2 3 4 | 1 2 3 4", "CCGG CCGG CCGG CGCC");
+    vec![
+        counted(
+            "Đen và trắng, 4 ô",
+            4,
+            80,
+            ("1 3 | 1 3 | 1 3 | 1", "CG GC CG C"),
+            ("1 2 3 | 1 2 3 | 1 2 3 4 | 1", "CDE DEF GFED C"),
+        ),
+        counted(
+            "Nốt đen xen móc đơn, 4 ô",
+            4,
+            80,
+            ("1 3 | 1 3 | 1 3 | 1 3", "CG CG CG GC"),
+            ("1 2 & 3 4 | 1 & 2 3 4 | 1 2 & 3 & 4 | 1 2 3", "CDEFG GFEDC CDEFED EDC"),
+        ),
+        counted(
+            "Nhịp 2/4, 8 ô",
+            2,
+            90,
+            ("1 2 | 1 2 | 1 2 | 1 2 | 1 2 | 1 2 | 1 2 | 1", "CG CG CG CG CG CG CG C"),
+            ("1 2 | 1 & 2 | 1 2 | 1 | 1 & 2 & | 1 2 | 1 & 2 | 1", "CE GFE DF E CDEF GE FED C"),
+        ),
+        counted(
+            "Nhịp 3/4, 8 ô",
+            3,
+            90,
+            ("1 2 3 | 1 2 3 | 1 2 3 | 1 2 3 | 1 2 3 | 1 2 3 | 1 2 3 | 1 2 3", "CGG CGG CGG CGG CGG CGG CGG CGC"),
+            ("1 2 3 | 1 3 | 1 2 3 | 1 | 1 2 & 3 | 1 3 | 1 2 3 | 1", "CDE GE FED E CDEF GE FED C"),
+        ),
+        counted(
+            "Lặng đen và lặng móc đơn, 4 ô",
+            4,
+            70,
+            steady,
+            ("1 2/r 3 4 | 1/r 2 3 4/r | 1 & 2/r & 3 4 | 1/r & 2 3", "CDE FG GFEDC DEC"),
+        ),
+        counted(
+            "Đen chấm, hai tay đổi vai, 4 ô",
+            4,
+            70,
+            ("1 3 | 1 3 | 1 2& 3 4 | 1 2& 3", "CG CG CDEF GFC"),
+            ("1 2& 3 4 | 1 2& 3 | 1 3 | 1", "CDEF GFE DE C"),
+        ),
+        counted(
+            "Móc đơn chấm và móc kép, 4 ô",
+            4,
+            60,
+            steady,
+            ("1 a 2 3 a 4 | 1 a 2 a 3 | 1 a 2 3 a 4 | 1 a 2 a 3", "CDEFGE DEFDE CDEFGE DEFDC"),
+        ),
+        counted(
+            "Móc đơn trộn móc kép, 4 ô",
+            4,
+            60,
+            steady,
+            (
+                "1 & a 2 3 & a 4 | 1 e & 2 3 4 | 1 & a 2 e & 3 4 | 1 e & a 2 3",
+                "CDEFGFED CDEFED CDEFEDEF GFEDEC",
+            ),
+        ),
+        counted(
+            "Đảo phách, 4 ô",
+            4,
+            70,
+            steady,
+            ("1 & 2& 3& 4 | 1 & 2& 3 | 1 & 2& 3& 4 | 1 & 2& 3", "CEGED EGED CEGED EDEC"),
+        ),
+        counted(
+            "Chùm ba xen móc đơn, 4 ô",
+            4,
+            60,
+            steady,
+            (
+                "1 la li 2 & 3 la li 4 | 1 & 2 la li 3 | 1 la li 2 & 3 la li 4 | 1 & 2 la li 3",
+                "CEGFEDEFG GFEDCD CEGFEDEFG GFEDDC",
+            ),
+        ),
+        counted(
+            "Dấu nối qua phách, 4 ô",
+            4,
+            70,
+            steady,
+            ("1 & 2/t & 3 4 | 1 2 & 3/t 4 | 1 & 2/t & 3 4 | 1 2 & 3/t", "CDEFG GFED CDEFG EDC"),
+        ),
+        counted(
+            "Dấu nối qua vạch nhịp, 4 ô",
+            4,
+            70,
+            steady,
+            ("1 2 3 4 | 1/t 2 3 4 | 1/t 2 3 | 1/t 3", "CDEF GFE DE C"),
+        ),
+        counted(
+            "Đảo phách qua vạch nhịp, 4 ô",
+            4,
+            60,
+            steady,
+            ("1 2 3 4 & | 1/t & 2 3 4 & | 1/t & 2 3 4 & | 1/t 2 3", "CDEFG FEDEF GFEDE DC"),
+        ),
+        counted(
+            "Tổng hợp, 8 ô",
+            4,
+            70,
+            (
+                "1 3 | 1 3 | 1 2 3 4 | 1 3 | 1 2 3 4 | 1 2 3 4 | 1 3 | 1",
+                "CG CG CCGG CG CCGG CCGG CG C",
+            ),
+            (
+                "1 2 & 3 4 | 1 2& 3 | 1 & 2& 3& 4 | 1 2/r 3 | 1 & a 2 3 & a 4 | 1 la li 2 3 | 1 & 2 & 3 4 | 1",
+                "CDEFG GFE CEGED FE CDEFGFED CEGFE EFEDCD C",
+            ),
+        ),
+    ]
+}
+
+fn short() -> Vec<Lesson> {
     use Duration::*;
     let l = 3;
     let r = 4;
@@ -153,9 +286,11 @@ mod tests {
     use crate::timeline;
 
     #[test]
-    fn builtins_are_valid_and_twelve() {
+    fn builtins_are_valid_and_named_apart() {
         let all = all();
-        assert_eq!(all.len(), 12);
+        assert_eq!(all.len(), 26);
+        let names: std::collections::HashSet<_> = all.iter().map(|l| &l.name).collect();
+        assert_eq!(names.len(), all.len());
         for l in &all {
             assert_eq!(validate(l), Ok(()), "{}", l.name);
         }
