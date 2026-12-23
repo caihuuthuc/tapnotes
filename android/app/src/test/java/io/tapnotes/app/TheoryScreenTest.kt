@@ -150,6 +150,29 @@ class TheoryScreenTest {
     }
 
     @Test
+    fun aChordIsNamedAndSoundsUntilTheNextQuestion() {
+        toLevels("Hợp âm")
+        press("Tên hợp âm")
+        press("Bắt đầu")
+        // Đô trưởng was asked on loading and does not come twice in a row.
+        rule.onNodeWithText("Hợp âm này tên gì?").assertIsDisplayed()
+        press("Đô trưởng")
+        rule.onNodeWithText("Chưa đúng, đây là Rê thứ (Dm). Bấm Rê thứ để tiếp").assertIsDisplayed()
+        rule.onNodeWithText("3 + 4 nửa cung").assertIsDisplayed()
+        rule.onNodeWithText("Dm", useUnmergedTree = true).performClick()
+        rule.onNodeWithText("Đúng, đây là Rê thứ (Dm)").assertIsDisplayed()
+
+        val chords = trainers.getValue(TheoryTopic.CHORDS)
+        val after = AppState(RuntimeEnvironment.getApplication())
+        assertEquals(chords.stored(), after.theory(TheoryTopic.CHORDS))
+        assertEquals(null, after.theory(TheoryTopic.KEYS))
+        rule.pass(chords.card().showMs.toLong() - 200)
+        rule.onNodeWithText("Đúng, đây là Rê thứ (Dm)").assertIsDisplayed()
+        rule.pass(400)
+        rule.onNodeWithText("Hợp âm này tên gì?").assertIsDisplayed()
+    }
+
+    @Test
     fun backLeadsFromAQuestionToTheLevelsThenToTheTopics() {
         toLevels("Gam và giọng")
         press("Ba loại gam")

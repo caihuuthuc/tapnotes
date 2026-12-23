@@ -131,6 +131,21 @@ mod tests {
     }
 
     #[test]
+    fn four_notes_together_stay_below_clipping_after_they_sounded_alone() {
+        for root in 36..=76 {
+            let chord = [0, 4, 7, 10].map(|semitones| pitch_at(root + semitones));
+            let spread: Vec<_> = (0..4).zip(chord).chain(chord.map(|p| (4, p))).collect();
+            let peak = render_notes(&spread, 0.5, SR).iter().fold(0f32, |m, s| m.max(s.abs()));
+            assert!(peak > 0.3 && peak < 1.0, "{root}: {peak}");
+        }
+    }
+
+    fn pitch_at(midi: i32) -> Pitch {
+        let all = (0..60).flat_map(|d| [0, 1].map(|sign| Pitch::from_diatonic(d, sign)));
+        all.into_iter().find(|p| p.midi() == midi).unwrap()
+    }
+
+    #[test]
     fn count_in_then_a_click_on_every_beat() {
         // 60 BPM: one beat is one second. Three count-in beats, four lesson beats.
         let out = render(&silent(), 60.0, SR, false);

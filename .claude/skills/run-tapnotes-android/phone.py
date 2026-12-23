@@ -7,7 +7,7 @@ python phone.py walk out.png "Nhạc lý" + "Quãng" +
                                       tap in order, a screenshot at every "+", all on one sheet
 python phone.py up                    emulator started, app built, installed and opened
 python phone.py pass ear 3            level 3 played from 19 points to its pass, by guessing;
-                                      also "intervals", "keys" and "reading". Overwrites its progress
+                                      also "intervals", "keys", "chords" and "reading". Overwrites its progress
 """
 import io
 import json
@@ -23,7 +23,7 @@ ADB = SDK + r"\platform-tools\adb.exe"
 ROOT = os.path.abspath(os.path.join(os.path.dirname(__file__), *[".."] * 3))
 APP = "io.tapnotes.app"
 # Where the levels of each exercise are, by the name its progress is stored under.
-WAYS = {"ear": ["Luyện tai"], "intervals": ["Nhạc lý", "Quãng"], "keys": ["Nhạc lý", "Gam và giọng"], "reading": ["Đọc nốt"]}
+WAYS = {"ear": ["Luyện tai"], "intervals": ["Nhạc lý", "Quãng"], "keys": ["Nhạc lý", "Gam và giọng"], "chords": ["Nhạc lý", "Hợp âm"], "reading": ["Đọc nốt"]}
 DUMP = "/sdcard/tapnotes-ui.xml"
 
 

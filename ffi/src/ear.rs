@@ -1,12 +1,12 @@
-//! Training the ear: two notes are heard, their interval is to be named.
+//! Training the ear: two notes or a chord are heard, to be named.
 
 use std::sync::{Arc, Mutex};
 
 use tapnotes_core::audio::Playback;
-use tapnotes_core::ear::{self, Ear, NOTE_SECS, SHOW_MS};
+use tapnotes_core::ear::{self, Ear, NOTE_SECS};
 use tapnotes_core::lesson::Pitch;
 use tapnotes_core::level::GOAL;
-use tapnotes_core::render::{render_notes, render_pairs};
+use tapnotes_core::render::render_notes;
 use tapnotes_core::view::Drawing;
 
 use crate::reading::{Level, Pass};
@@ -45,6 +45,8 @@ pub struct EarCard {
     pub wrong: Option<u32>,
     /// Instead of a question, once the level is passed.
     pub pass: Option<Pass>,
+    /// A right answer is to be followed by `play`, which then lets a chord be heard note by note.
+    pub resounds: bool,
     /// How long to wait after an answer before `next`.
     pub show_ms: u32,
 }
@@ -91,7 +93,8 @@ impl EarTrainer {
             solution: x.solution(),
             wrong: x.wrong(),
             pass: x.passed().map(Pass::from),
-            show_ms: SHOW_MS,
+            resounds: x.resounds(),
+            show_ms: x.show_ms(),
         }
     }
 
@@ -100,13 +103,13 @@ impl EarTrainer {
         self.ear.lock().unwrap().guide().into()
     }
 
-    /// Plays the pairs on that page.
+    /// Plays the examples on that page.
     pub fn play_guide(&self) -> Option<u32> {
-        let pairs = self.ear.lock().unwrap().guide().sound;
-        self.sound(|sample_rate| render_pairs(&pairs, sample_rate))
+        let sound = self.ear.lock().unwrap().guide().sound;
+        self.sound(|sample_rate| render_notes(&sound.notes, sound.secs, sample_rate))
     }
 
-    /// Plays the question.
+    /// Plays the question, after an answer as the answer is to be heard.
     pub fn play(&self) -> Option<u32> {
         let notes = self.ear.lock().unwrap().sound();
         self.notes(&notes)
@@ -199,6 +202,21 @@ mod tests {
         }
         assert!(!x.answer(right, 0.0) && x.next(0.5));
         assert!(x.card().staves.is_empty());
+    }
+
+    #[test]
+    fn a_chord_is_shown_for_as_long_as_it_sounds_after_the_answer() {
+        let x = EarTrainer::new(None, 0.0);
+        x.start(7, 0.0);
+        let before = x.play();
+        x.answer(0, 0.0);
+        let card = x.card();
+        assert!(card.resounds && card.staves.iter().any(|s| s.right));
+        if let (Some(before), Some(after)) = (before, x.play()) {
+            assert!(before < after && after <= card.show_ms, "{before} {after} {}", card.show_ms);
+        }
+        x.start(2, 0.0);
+        assert!(!x.card().resounds);
     }
 
     #[test]

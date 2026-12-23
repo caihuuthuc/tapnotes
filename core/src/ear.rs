@@ -1,19 +1,21 @@
-//! Training the ear (luyện tai): two notes are heard, their interval is to be named. Seven levels,
-//! from the direction of the second note to every interval up to the octave.
+//! Training the ear (luyện tai): two notes or a chord are heard, to be named. Ten levels, from the
+//! direction of the second note to every interval up to the octave, then three of chords.
 
-use crate::intervals::{Guide, INTERVALS, Note, draw};
+use crate::chords::{self, Chord, Kind, SEVENTH_NAMES};
+use crate::intervals::{self, INTERVALS, Note, draw};
+use crate::keys::{Guide, Sound};
 use crate::lesson::{Hand, Pitch};
 use crate::level::{self, Exercise, LevelRow, Limits, Pass};
 use crate::reading::rare;
 use crate::view::{Drawing, Shape};
 
-/// How long to leave a right answer on screen before `next`, in ms.
-pub const SHOW_MS: u32 = 1100;
+/// How long to leave a right interval on screen before `next`, in ms.
+const SHOW_MS: u32 = 1100;
 /// How long each note of `sound` lasts, for `render_notes`.
 pub const NOTE_SECS: f64 = 0.6;
 
 /// Title and what is in it.
-const LEVELS: [(&str, &str); 7] = [
+const LEVELS: [(&str, &str); 10] = [
     ("Lên hay xuống", "Nốt sau cao hơn, thấp hơn hay bằng"),
     ("3, 5 và 8", "3 trưởng, 5 đúng, 8 đúng"),
     ("Quãng 3", "Trưởng hay thứ"),
@@ -21,11 +23,19 @@ const LEVELS: [(&str, &str); 7] = [
     ("Quãng 4 và 5", "Đúng, tăng, giảm"),
     ("Quãng 6 và 7", "Trưởng hay thứ"),
     ("Mọi quãng", "Lên, xuống, cùng lúc"),
+    ("Hợp âm", "Trưởng hay thứ"),
+    ("Bốn loại", "Thêm giảm, tăng"),
+    ("Bảy át", "Ba nốt hay bảy át"),
 ];
 /// Asks for the direction instead of the interval.
 const DIRECTION: usize = 0;
 /// Has notes that fall and notes that sound together.
 const EVERY_WAY: usize = 6;
+/// The first level of chords. An augmented triad sounds the same in every inversion, so that only
+/// the kind of a chord is asked, in root position.
+const TWO_KINDS: usize = 7;
+const FOUR_KINDS: usize = 8;
+const SEVENTHS: usize = 9;
 
 /// The answers of `DIRECTION`: the button, and how a sentence says it.
 const DIRECTIONS: [(&str, &str); 3] =
@@ -50,6 +60,16 @@ fn intervals(level: usize) -> &'static [i32] {
     }
 }
 
+/// The chords of a level, each with its answer.
+fn kinds(level: usize) -> &'static [(Kind, usize)] {
+    match level {
+        TWO_KINDS => &[(Kind::Major, 0), (Kind::Minor, 1)],
+        FOUR_KINDS => &[(Kind::Major, 0), (Kind::Minor, 1), (Kind::Diminished, 2), (Kind::Augmented, 3)],
+        SEVENTHS => &[(Kind::Major, 0), (Kind::Minor, 0), (Kind::Seventh, 1)],
+        _ => &[],
+    }
+}
+
 fn name(semitones: i32) -> &'static str {
     match semitones {
         // They sound the same.
@@ -62,6 +82,8 @@ fn name(semitones: i32) -> &'static str {
 fn names(level: usize) -> Vec<&'static str> {
     match level {
         DIRECTION => DIRECTIONS.map(|d| d.0).to_vec(),
+        SEVENTHS => SEVENTH_NAMES.to_vec(),
+        TWO_KINDS.. => kinds(level).iter().map(|k| k.0.name()).collect(),
         _ => intervals(level).iter().map(|&s| name(s)).collect(),
     }
 }
@@ -74,14 +96,14 @@ enum Way {
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord)]
-struct Question {
+struct Pair {
     /// `Pitch::diatonic` of the first note, which has no sign.
     first: i32,
     semitones: i32,
     way: Way,
 }
 
-impl Question {
+impl Pair {
     /// The second note as it is written, if it can be without a rare sign and lies in `MIDI`.
     fn second(&self) -> Option<Note> {
         let turn = if self.way == Way::Falling { -1 } else { 1 };
@@ -106,18 +128,65 @@ impl Question {
     }
 
     /// What it would be if `choice` were right: the same first note, heard the same way.
-    fn with(self, level: usize, choice: usize) -> Question {
+    fn with(self, level: usize, choice: usize) -> Pair {
         if level != DIRECTION {
-            return Question { semitones: intervals(level)[choice], ..self };
+            return Pair { semitones: intervals(level)[choice], ..self };
         }
         // As far away as the note asked; a major third if that was no other note.
         let semitones = if self.semitones == 0 { 4 } else { self.semitones };
         match choice {
-            0 => Question { semitones, way: Way::Rising, ..self },
-            1 => Question { semitones, way: Way::Falling, ..self },
-            _ => Question { semitones: 0, way: Way::Rising, ..self },
+            0 => Pair { semitones, way: Way::Rising, ..self },
+            1 => Pair { semitones, way: Way::Falling, ..self },
+            _ => Pair { semitones: 0, way: Way::Rising, ..self },
         }
     }
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord)]
+enum Question {
+    Interval(Pair),
+    Chord(Chord),
+}
+
+impl Question {
+    /// The notes with the place each is heard at. A chord sounds together while it is asked for, as
+    /// its notes could be counted; `answered`, they come one by one before that.
+    fn sound(self, answered: bool, place: u32) -> Vec<(u32, Pitch)> {
+        match self {
+            Question::Interval(pair) => pair.sound(place).to_vec(),
+            Question::Chord(chord) if answered => chord.spread(place),
+            Question::Chord(chord) => chord.pitches().into_iter().map(|p| (place, p)).collect(),
+        }
+    }
+
+    /// What it would be if `choice` were right: the same first note or root.
+    fn with(self, level: usize, choice: usize) -> Question {
+        match self {
+            Question::Interval(pair) => Question::Interval(pair.with(level, choice)),
+            Question::Chord(chord) => {
+                let kind = kinds(level).iter().find(|k| k.1 == choice).expect("each answer has a kind").0;
+                Question::Chord(Chord { kind, ..chord })
+            }
+        }
+    }
+
+    fn staff(self) -> Drawing {
+        match self {
+            Question::Interval(pair) => draw(Hand::Right, &[(pair.notes(), "")]),
+            Question::Chord(chord) => chords::draw(Hand::Right, 0, &[(chord, "")]),
+        }
+    }
+}
+
+/// Every chord of a level with its answer.
+fn all_chords(level: usize) -> Vec<(Question, usize)> {
+    let of = |root| {
+        let new = |&(kind, choice)| Some((Chord::new((root, 0), kind)?, choice));
+        // The root must not tell which answers are possible, so all of them are.
+        let every: Option<Vec<_>> = kinds(level).iter().map(new).collect();
+        every.filter(|all| all.iter().all(|(chord, _)| chord.pitches().iter().all(|p| MIDI.contains(&p.midi()))))
+    };
+    NOTES.filter_map(of).flatten().map(|(chord, choice)| (Question::Chord(chord), choice)).collect()
 }
 
 impl level::Question for Question {
@@ -128,24 +197,27 @@ impl level::Question for Question {
     }
 
     fn all(level: usize) -> Vec<(Question, usize)> {
+        if level >= TWO_KINDS {
+            return all_chords(level);
+        }
         let ways: &[Way] = if level == EVERY_WAY { &[Way::Rising, Way::Falling, Way::Together] } else { &[Way::Rising] };
         let mut out = Vec::new();
         for first in NOTES {
             for &way in ways {
                 // The first note must not tell which answers are possible, so all of them are.
                 let every: Vec<_> = if level == DIRECTION {
-                    let same = Question { first, semitones: 0, way };
+                    let same = Pair { first, semitones: 0, way };
                     let other = |semitones| {
-                        let up = Question { semitones, ..same };
-                        [(up, 0), (Question { way: Way::Falling, ..up }, 1)]
+                        let up = Pair { semitones, ..same };
+                        [(up, 0), (Pair { way: Way::Falling, ..up }, 1)]
                     };
                     (1..=FARTHEST).flat_map(other).chain([(same, 2)]).collect()
                 } else {
-                    let asked = intervals(level).iter().map(|&semitones| Question { first, semitones, way });
+                    let asked = intervals(level).iter().map(|&semitones| Pair { first, semitones, way });
                     asked.enumerate().map(|(choice, q)| (q, choice)).collect()
                 };
                 if every.iter().all(|(q, _)| q.second().is_some()) {
-                    out.extend(every);
+                    out.extend(every.into_iter().map(|(pair, choice)| (Question::Interval(pair), choice)));
                 }
             }
         }
@@ -195,13 +267,42 @@ fn guide(level: usize) -> Guide {
              Quãng 7 trưởng chỉ thiếu nửa cung là đủ quãng 8. \
              Ở mỗi số, quãng trưởng rộng hơn quãng thứ nửa cung.",
         ),
-        _ => (
+        EVERY_WAY => (
             [([(C, 0), (G, 0)], "đi lên"), ([(G, 0), (C, 0)], "đi xuống")],
             "Hai nốt có thể đi lên, đi xuống hoặc vang cùng lúc; tên quãng không đổi. \
              Khi hai nốt vang cùng lúc, hát thầm từng nốt, nốt thấp trước.",
         ),
+        _ => return chord_guide(level),
     };
-    Guide::new(Hand::Right, &list, text)
+    let page = intervals::Guide::new(Hand::Right, &list, text);
+    // Each pair one note after the other, then a rest.
+    let notes = (0..).zip(&page.sound).flat_map(|(i, &[a, b])| [(3 * i, a), (3 * i + 1, b)]).collect();
+    Guide { staff: page.staff, keyboard: page.keyboard, text, sound: Sound { notes, secs: 0.4 } }
+}
+
+fn chord_guide(level: usize) -> Guide {
+    // From C4 and G4.
+    let c = |kind| Chord { root: (28, 0), kind, inversion: 0 };
+    let g = |kind| Chord { root: (32, 0), kind, inversion: 0 };
+    let (list, text) = match level {
+        TWO_KINDS => (
+            [(c(Kind::Major), "trưởng"), (c(Kind::Minor), "thứ")],
+            "Ba nốt vang cùng lúc: hợp âm trưởng nghe tươi sáng, hợp âm thứ nghe trầm buồn hơn. \
+             Chỉ nốt giữa khác nhau, ở hợp âm thứ nó thấp hơn nửa cung.",
+        ),
+        FOUR_KINDS => (
+            [(c(Kind::Diminished), "giảm"), (c(Kind::Augmented), "tăng")],
+            "Trưởng và thứ nghe vững, giảm và tăng nghe chưa yên. \
+             Giảm nghe chật và căng, vì ba nốt sát nhau. \
+             Tăng nghe lơ lửng, vì ba nốt cách nhau rộng và đều.",
+        ),
+        _ => (
+            [(g(Kind::Seventh), "bảy át"), (g(Kind::Major), "ba nốt")],
+            "Hợp âm ba nốt nghe trọn vẹn, có thể dừng ở đó. \
+             Bảy át có thêm quãng 7 thứ, nghe dày hơn và muốn đi tiếp.",
+        ),
+    };
+    chords::page(0, &list, text, chords::spread(&list))
 }
 
 /// A loudspeaker, for the section and for the button that plays.
@@ -320,22 +421,37 @@ impl Ear {
         self.exercise.options(&names(self.level()))
     }
 
+    /// How long to leave an answer on screen before `next`, in ms: a chord is heard once more.
+    pub fn show_ms(&self) -> u32 {
+        if self.resounds() { Sound { notes: self.sound(), secs: NOTE_SECS }.ms() } else { SHOW_MS }
+    }
+
+    /// Whether `sound` is to be heard after a right answer too.
+    pub fn resounds(&self) -> bool {
+        matches!(self.exercise.question(), Question::Chord(_))
+    }
+
     pub fn message(&self) -> String {
         let (choice, direction) = (self.exercise.choice(), self.level() == DIRECTION);
         let name = names(self.level())[choice];
-        let said = if direction { DIRECTIONS[choice].1 } else { name };
+        let said = match self.exercise.question() {
+            Question::Chord(chord) => format!("đây là {}", chord.full_name()),
+            _ if direction => DIRECTIONS[choice].1.into(),
+            _ => name.to_string(),
+        };
         match (self.solution(), self.wrong()) {
             (None, _) if direction => "Nốt sau cao hơn, thấp hơn hay bằng nốt trước?".into(),
+            (None, _) if self.resounds() => "Bạn nghe thấy hợp âm nào?".into(),
             (None, _) => "Bạn nghe thấy quãng nào?".into(),
-            (_, Some(_)) if direction => format!("Chưa đúng, {said}. Bấm {name} để tiếp"),
+            (_, Some(_)) if direction || self.resounds() => format!("Chưa đúng, {said}. Bấm {name} để tiếp"),
             (_, Some(_)) => format!("Chưa đúng, đây là {said}. Bấm {name} để tiếp"),
             _ => format!("Đúng, {said}"),
         }
     }
 
-    /// The question as `render_notes` takes it.
+    /// The question as `render_notes` takes it. After an answer a chord comes note by note first.
     pub fn sound(&self) -> Vec<(u32, Pitch)> {
-        self.exercise.question().sound(0).to_vec()
+        self.exercise.question().sound(self.solution().is_some(), 0)
     }
 
     /// The question as it would be if the wrong answer were right.
@@ -345,26 +461,28 @@ impl Ear {
 
     /// The wrong answer alone.
     pub fn wrong_sound(&self) -> Option<Vec<(u32, Pitch)>> {
-        Some(self.mistaken()?.sound(0).to_vec())
+        Some(self.mistaken()?.sound(true, 0))
     }
 
     /// The wrong answer, a rest, then the right one.
     pub fn both_sounds(&self) -> Option<Vec<(u32, Pitch)>> {
-        Some([self.mistaken()?.sound(0), self.exercise.question().sound(3)].concat())
+        let wrong = self.mistaken()?.sound(true, 0);
+        // The same for every interval, those heard together too.
+        let next = wrong.last().map_or(0, |n| n.0 + 2).max(3);
+        Some([wrong, self.exercise.question().sound(true, next)].concat())
     }
 
-    /// The notes, the wrong answer first. Nothing before an answer: it would give the interval away.
+    /// The notes, the wrong answer first. Nothing before an answer: it would give the answer away.
     pub fn staves(&self) -> Vec<AnswerStaff> {
         let Some(solution) = self.solution() else { return Vec::new() };
         let names = names(self.level());
-        let staff = |q: Question| draw(Hand::Right, &[(q.notes(), "")]);
         let wrong = self.chosen.zip(self.mistaken()).map(|(choice, q)| AnswerStaff {
-            staff: staff(q),
+            staff: q.staff(),
             label: format!("✗ Bạn chọn: {}", names[choice]),
             right: false,
         });
         let right = AnswerStaff {
-            staff: staff(self.exercise.question()),
+            staff: self.exercise.question().staff(),
             label: format!("✓ Đúng là: {}", names[solution as usize]),
             right: true,
         };
@@ -393,8 +511,26 @@ mod tests {
     /// The question from E4, its answer counted among the options.
     fn from_e(level: usize, semitones: i32, way: Way, choice: usize) -> Ear {
         let mut x = at(level);
-        x.exercise.ask_for(Question { first: 30, semitones, way }, choice);
+        x.exercise.ask_for(Question::Interval(Pair { first: 30, semitones, way }), choice);
         x
+    }
+
+    /// The intervals of a level, each with its answer.
+    fn pairs(level: usize) -> Vec<(Pair, usize)> {
+        let pair = |(q, choice)| match q {
+            Question::Interval(pair) => (pair, choice),
+            Question::Chord(_) => panic!("{q:?} at {level}"),
+        };
+        Question::all(level).into_iter().map(pair).collect()
+    }
+
+    /// Every chord question of a level, open.
+    fn chords(level: usize) -> impl Iterator<Item = Ear> {
+        Question::all(level).into_iter().map(move |(q, choice)| {
+            let mut x = at(level);
+            x.exercise.ask_for(q, choice);
+            x
+        })
     }
 
     fn midi(sound: &[(u32, Pitch)]) -> Vec<(u32, i32)> {
@@ -433,7 +569,7 @@ mod tests {
         ];
         for level in 0..7 {
             let (mut ways, mut firsts) = (std::collections::BTreeSet::new(), std::collections::BTreeSet::new());
-            for (q, choice) in Question::all(level) {
+            for (q, choice) in pairs(level) {
                 let [(at, a), (then, b)] = q.sound(0);
                 let (a, b) = (a.midi(), b.midi());
                 // A3 is 57, C6 is 84.
@@ -460,7 +596,7 @@ mod tests {
     #[test]
     fn the_first_note_does_not_tell_which_answers_are_possible() {
         for level in 0..7 {
-            let all = Question::all(level);
+            let all = pairs(level);
             let answers = |first, way| {
                 let same = all.iter().filter(|(q, _)| q.first == first && (level == 0 || q.way == way));
                 same.map(|a| a.1).collect::<std::collections::BTreeSet<_>>().len()
@@ -520,7 +656,7 @@ mod tests {
 
     #[test]
     fn stars_come_from_the_time_after_the_first_playing() {
-        for level in 0..7 {
+        for level in 0..10 {
             let stars = [2400.0, 2500.0, 4900.0, 5000.0].map(|ms| pass(level, ms).stars);
             assert_eq!(stars, ["★★★", "★★☆", "★★☆", "★☆☆"]);
         }
@@ -538,7 +674,8 @@ mod tests {
                 Shape::Text { text, .. } => Some(text.as_str()),
                 _ => None,
             });
-            for (label, [a, b]) in labels.zip(&guide.sound) {
+            for (label, pair) in labels.zip(guide.sound.notes.chunks(2)) {
+                let [a, b] = [pair[0].1, pair[1].1];
                 let (number, semitones) = (b.diatonic() - a.diatonic() + 1, b.midi() - a.midi());
                 match label {
                     "cao hơn" | "đi lên" => assert!(semitones > 0),
@@ -547,7 +684,89 @@ mod tests {
                 }
             }
         }
-        assert_eq!(at(2).guide().sound[0][0], Pitch { step: Step::C, octave: 4, alter: 0 });
+        for (level, labels) in [(7, ["trưởng", "thứ"]), (8, ["giảm", "tăng"]), (9, ["bảy át", "ba nốt"])] {
+            let guide = at(level).guide();
+            assert!((2..=3).contains(&guide.text.matches('.').count()), "{}", guide.text);
+            let shown: Vec<_> = guide.staff.shapes.iter().filter_map(|s| match s {
+                Shape::Text { text, .. } => Some(text.as_str()),
+                _ => None,
+            }).collect();
+            assert_eq!(shown, labels);
+        }
+        assert_eq!(at(2).guide().sound.notes[0].1, Pitch { step: Step::C, octave: 4, alter: 0 });
+    }
+
+    #[test]
+    fn the_chord_levels_offer_their_answers() {
+        assert_eq!(at(7).options(), ["Trưởng", "Thứ"]);
+        assert_eq!(at(8).options(), ["Trưởng", "Thứ", "Giảm", "Tăng"]);
+        assert_eq!(at(9).options(), ["Ba nốt", "Bảy át"]);
+        assert_eq!(at(7).title(), "Cấp 8 · Hợp âm");
+    }
+
+    #[test]
+    fn a_chord_has_the_sound_of_its_answer_and_its_root_does_not_tell_which() {
+        for level in [7, 8, 9] {
+            let mut answers = std::collections::BTreeMap::<i32, std::collections::BTreeSet<String>>::new();
+            for x in chords(level) {
+                let heard = midi(&x.sound());
+                assert!(heard.iter().all(|n| n.0 == 0 && (57..=84).contains(&n.1)), "together: {heard:?}");
+                let above: Vec<_> = heard.iter().map(|n| n.1 - heard[0].1).collect();
+                let answer = &x.options()[x.exercise.choice()];
+                let expected: &[&[i32]] = match answer.as_str() {
+                    "Trưởng" => &[&[0, 4, 7]],
+                    "Thứ" => &[&[0, 3, 7]],
+                    "Giảm" => &[&[0, 3, 6]],
+                    "Tăng" => &[&[0, 4, 8]],
+                    "Ba nốt" => &[&[0, 4, 7], &[0, 3, 7]],
+                    _ => &[&[0, 4, 7, 10]],
+                };
+                assert!(expected.contains(&above.as_slice()), "{answer}: {above:?}");
+                answers.entry(heard[0].1).or_default().insert(answer.clone());
+            }
+            assert!(answers.len() >= 9, "{level}: {answers:?}");
+            assert!(answers.values().all(|a| a.len() == at(level).options().len()), "{level}: {answers:?}");
+        }
+    }
+
+    #[test]
+    fn a_chord_comes_note_by_note_only_after_the_answer() {
+        // C4 E4 G4.
+        let c_major = |level| chords(level).find(|x| midi(&x.sound()) == [(0, 60), (0, 64), (0, 67)]).unwrap();
+        let mut x = c_major(7);
+        assert_eq!((x.message().as_str(), x.staves().len()), ("Bạn nghe thấy hợp âm nào?", 0));
+        assert!(x.answer(0, 0.0) && x.resounds());
+        assert_eq!(x.message(), "Đúng, đây là Đô trưởng (C)");
+        assert_eq!(midi(&x.sound()), [(0, 60), (1, 64), (2, 67), (3, 60), (3, 64), (3, 67)]);
+        // Four places of 0.6 s.
+        assert!((2400..2900).contains(&x.show_ms()), "{}", x.show_ms());
+
+        let mut x = c_major(9);
+        assert!(!x.answer(1, 0.0));
+        assert_eq!(x.message(), "Chưa đúng, đây là Đô trưởng (C). Bấm Ba nốt để tiếp");
+        let seventh = [(0, 60), (1, 64), (2, 67), (3, 70), (4, 60), (4, 64), (4, 67), (4, 70)];
+        assert_eq!(midi(&x.wrong_sound().unwrap()), seventh);
+        let triad = [(6, 60), (7, 64), (8, 67), (9, 60), (9, 64), (9, 67)];
+        assert_eq!(midi(&x.both_sounds().unwrap()), [&seventh[..], &triad].concat());
+        assert_eq!(x.staves().iter().map(|s| s.label.as_str()).collect::<Vec<_>>(), ["✗ Bạn chọn: Bảy át", "✓ Đúng là: Ba nốt"]);
+
+        let x = at(6);
+        assert_eq!((x.resounds(), x.show_ms()), (false, 1100));
+    }
+
+    #[test]
+    fn progress_stored_with_seven_levels_still_loads() {
+        let zero = r#"{"points":0,"stars":0,"answers":0,"ms":0.0}"#;
+        let stored = format!(
+            r#"{{"level":6,"levels":[{{"points":7,"stars":0,"answers":9,"ms":21000.5}},{},{{"points":0,"stars":2,"answers":0,"ms":0.0}}],"seen":[true,false,false,false,false,false,true]}}"#,
+            [zero; 5].join(","),
+        );
+        let mut x = Ear::load(Some(&stored), 0.0);
+        let states: Vec<_> = x.rows().into_iter().map(|l| l.state).collect();
+        assert_eq!((states[0].as_str(), states[6].as_str(), states[7..].join(", ")), ("Đang học 7/20", "★★☆", "Chưa học, Chưa học, Chưa học".into()));
+        // The last level was passed: now there is one after it, with a page not seen yet.
+        assert_eq!((x.current(), x.place().as_str()), (7, "cấp 8/10"));
+        assert!(!x.start(6, 0.0) && x.start(7, 0.0));
     }
 
     #[test]
@@ -555,15 +774,15 @@ mod tests {
         let mut x = at(3);
         x.answer(x.exercise.choice() as u32, 100.0);
         let mut back = Ear::load(Some(&x.to_stored()), 0.0);
-        assert_eq!((back.level(), back.points(), back.place().as_str()), (3, 1, "cấp 4/7"));
+        assert_eq!((back.level(), back.points(), back.place().as_str()), (3, 1, "cấp 4/10"));
         assert!(!back.start(3, 0.0) && back.start(0, 0.0));
     }
 
     #[test]
     fn every_question_stays_inside_the_drawing() {
-        for level in 0..7 {
+        for level in 0..10 {
             for (q, _) in Question::all(level) {
-                for s in draw(Hand::Right, &[(q.notes(), "")]).shapes {
+                for s in q.staff().shapes {
                     if let Shape::Fill { y, .. } | Shape::Line { y1: y, .. } = s {
                         assert!((6.0..=STAFF_HEIGHT - 6.0).contains(&y), "{q:?}");
                     }

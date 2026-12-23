@@ -71,10 +71,10 @@ fun HomeScreen(state: AppState, onRhythm: () -> Unit, onRead: () -> Unit, onTheo
                 Card("Đọc nốt", "Nhìn khuông, gọi tên nốt", summary, onRead, Modifier.weight(1f)) {
                     Shapes(card.shapes, card.width, card.height, Modifier.fillMaxSize())
                 }
-                Card("Nhạc lý", "Quãng, gam và giọng", places, onTheory, Modifier.weight(1f)) {
+                Card("Nhạc lý", "Quãng, gam, hợp âm", places, onTheory, Modifier.weight(1f)) {
                     TopicPicture(TheoryTopic.INTERVALS)
                 }
-                Card("Luyện tai", "Nghe hai nốt, đoán quãng", "Đang ở $earPlace", onEar, Modifier.weight(1f)) {
+                Card("Luyện tai", "Nghe quãng và hợp âm", "Đang ở $earPlace", onEar, Modifier.weight(1f)) {
                     Picture(remember { earPicture() }, Modifier.size(64.dp))
                 }
             }

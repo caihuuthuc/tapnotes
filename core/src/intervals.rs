@@ -155,7 +155,7 @@ impl Keyboard {
         let [low, high] = pitches(notes);
         let [a, b] = notes.map(|(d, sign)| signed(d.rem_euclid(7) as usize, sign));
         Keyboard {
-            drawing: keyboard(low, high),
+            drawing: keyboard(&[low, high]),
             caption: format!("{a} đến {b}: {} nửa cung", high.midi() - low.midi()),
         }
     }

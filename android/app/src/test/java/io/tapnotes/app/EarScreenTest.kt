@@ -70,12 +70,12 @@ class EarScreenTest {
 
     private fun shows(text: String) = rule.onNodeWithText(text).assertIsDisplayed()
 
-    /** Opens "Quãng 3" for the first time, which shows its page, and goes on to the question. */
-    private fun open() {
+    /** Opens a level for the first time, which shows its page, and goes on to the question. */
+    private fun open(level: String = "Quãng 3") {
         rule.setContent {
             CompositionLocalProvider(LocalLifecycleOwner provides app) { EarScreen(state, trainer) {} }
         }
-        press("Quãng 3")
+        press(level)
         press("Bắt đầu")
     }
 
@@ -129,6 +129,31 @@ class EarScreenTest {
         press("✓ ${names[right]}")
         rule.pass(1_500)
         shows(ASKED)
+    }
+
+    @Test
+    fun aChordSoundsOnceMoreAfterTheRightAnswerAndThenTheNextOneComes() {
+        open("Hợp âm")
+        shows("Bạn nghe thấy hợp âm nào?")
+        rule.pass(PLAY_MS + 300)
+        // The first question is a major chord.
+        press("Trưởng")
+        assertEquals(listOf("question", "question"), trainer.played)
+        val showMs = trainer.card().showMs.toLong()
+        rule.pass(showMs - 200)
+        assertEquals("not before it has sounded", 2, trainer.played.size)
+        rule.pass(400)
+        shows("Bạn nghe thấy hợp âm nào?")
+        assertEquals(3, trainer.played.size)
+    }
+
+    @Test
+    fun aMissedChordIsComparedWithTheOneChosen() {
+        open("Hợp âm")
+        press("Thứ")
+        assertEquals(listOf("question", "both"), trainer.played)
+        shows("✗ Bạn chọn: Thứ")
+        shows("✓ Đúng là: Trưởng")
     }
 
     @Test

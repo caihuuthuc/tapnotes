@@ -34,7 +34,7 @@ const DEGREE_NAMES: [&str; 7] = ["I", "II", "III", "IV", "V", "VI", "VII"];
 const SCALE_DEGREES: [&str; 8] = ["I", "II", "III", "IV", "V", "VI", "VII", "I"];
 
 /// Key signatures as sharps, or flats when negative, in the order of the buttons.
-const SIGNATURES: [i8; 9] = [0, 1, 2, 3, 4, -1, -2, -3, -4];
+pub(crate) const SIGNATURES: [i8; 9] = [0, 1, 2, 3, 4, -1, -2, -3, -4];
 
 /// The signatures a level asks about.
 fn signatures(level: usize) -> &'static [i8] {
@@ -53,7 +53,7 @@ pub(crate) struct Key {
 
 impl Key {
     /// Name and sign of the tonic; names count from C = 0.
-    fn tonic(self) -> (usize, i8) {
+    pub fn tonic(self) -> (usize, i8) {
         // Each sharp more is a fifth up, and the relative minor starts on the sixth degree.
         let name = (self.signature as i32 * 4 + if self.minor { 5 } else { 0 }).rem_euclid(7) as usize;
         (name, key_alter(self.signature, name))
@@ -68,18 +68,23 @@ impl Key {
     /// "E♭", or "Cm" for a minor key.
     fn symbol(self) -> String {
         let (name, sign) = self.tonic();
-        let sign = match sign {
-            1 => "♯",
-            -1 => "♭",
-            _ => "",
-        };
-        format!("{}{sign}{}", ["C", "D", "E", "F", "G", "A", "B"][name], if self.minor { "m" } else { "" })
+        format!("{}{}", letter(name, sign), if self.minor { "m" } else { "" })
     }
 
     /// "Mi♭ trưởng (E♭)".
-    fn full_name(self) -> String {
+    pub fn full_name(self) -> String {
         format!("{} {} ({})", self.tonic_name(), if self.minor { "thứ" } else { "trưởng" }, self.symbol())
     }
+}
+
+/// "E♭"; `name` counts from C = 0.
+pub(crate) fn letter(name: usize, sign: i8) -> String {
+    let sign = match sign {
+        1 => "♯",
+        -1 => "♭",
+        _ => "",
+    };
+    format!("{}{sign}", ["C", "D", "E", "F", "G", "A", "B"][name])
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord)]
@@ -271,7 +276,7 @@ impl Sound {
 /// The page that explains a level.
 pub struct Guide {
     pub staff: Drawing,
-    /// A scale, with the size of each step.
+    /// A scale with the size of each step, or the first chord on the staff.
     pub keyboard: Keyboard,
     pub text: &'static str,
     pub sound: Sound,

@@ -3,6 +3,7 @@
 use std::sync::{Arc, Mutex};
 
 use tapnotes_core::audio::Playback;
+use tapnotes_core::chords::{self, Chords};
 use tapnotes_core::intervals::{self, Intervals};
 use tapnotes_core::keys::{self, Keys};
 use tapnotes_core::level::GOAL;
@@ -18,6 +19,7 @@ const GUIDE_MS: u32 = 2200;
 pub enum TheoryTopic {
     Intervals,
     Keys,
+    Chords,
 }
 
 /// A picture for a topic.
@@ -26,6 +28,7 @@ pub fn topic_picture(topic: TheoryTopic) -> Drawing {
     match topic {
         TheoryTopic::Intervals => intervals::picture(),
         TheoryTopic::Keys => keys::picture(),
+        TheoryTopic::Chords => chords::picture(),
     }
 }
 
@@ -94,6 +97,7 @@ pub struct TheoryCard {
 enum Exercise {
     Intervals(Intervals),
     Keys(Keys),
+    Chords(Chords),
 }
 
 /// The same for every topic: their exercises have these functions in common.
@@ -102,6 +106,7 @@ macro_rules! each {
         match $exercise {
             Exercise::Intervals($x) => $do,
             Exercise::Keys($x) => $do,
+            Exercise::Chords($x) => $do,
         }
     };
 }
@@ -134,6 +139,7 @@ impl TheoryTrainer {
         let exercise = match topic {
             TheoryTopic::Intervals => Exercise::Intervals(Intervals::load(stored, random)),
             TheoryTopic::Keys => Exercise::Keys(Keys::load(stored, random)),
+            TheoryTopic::Chords => Exercise::Chords(Chords::load(stored, random)),
         };
         Arc::new(TheoryTrainer { exercise: Mutex::new(exercise), sound: Mutex::default() })
     }
@@ -143,6 +149,7 @@ impl TheoryTrainer {
         let (wide, symbols, show_ms) = match &*exercise {
             Exercise::Intervals(_) => (false, Vec::new(), intervals::SHOW_MS),
             Exercise::Keys(x) => (x.wide(), x.symbols(), x.sound().ms()),
+            Exercise::Chords(x) => (false, x.symbols(), x.sound().ms()),
         };
         each!(&*exercise, x => TheoryCard {
             staff: x.staff(),
@@ -170,17 +177,16 @@ impl TheoryTrainer {
 
     /// Plays the example on that page. How long to wait before `stop`, in ms.
     pub fn play_guide(&self) -> u32 {
-        match &*self.exercise.lock().unwrap() {
+        let sound = match &*self.exercise.lock().unwrap() {
             Exercise::Intervals(x) => {
                 self.play(|sample_rate| render_pairs(&x.guide().sound, sample_rate));
-                GUIDE_MS
+                return GUIDE_MS;
             }
-            Exercise::Keys(x) => {
-                let sound = x.guide().sound;
-                self.play_notes(&sound);
-                sound.ms()
-            }
-        }
+            Exercise::Keys(x) => x.guide().sound,
+            Exercise::Chords(x) => x.guide().sound,
+        };
+        self.play_notes(&sound);
+        sound.ms()
     }
 
     pub fn levels(&self) -> Vec<Level> {
@@ -218,6 +224,7 @@ impl TheoryTrainer {
         match &*exercise {
             Exercise::Intervals(x) => self.play(|sample_rate| render_pairs(&[x.pitches()], sample_rate)),
             Exercise::Keys(x) => self.play_notes(&x.sound()),
+            Exercise::Chords(x) => self.play_notes(&x.sound()),
         }
         true
     }
@@ -267,6 +274,24 @@ mod tests {
         let playing = x.sound.lock().unwrap().is_some();
         x.next(0.5);
         assert_eq!(x.sound.lock().unwrap().is_some(), playing);
+    }
+
+    #[test]
+    fn chords_have_symbols_and_a_seventh_waits_for_its_fourth_note() {
+        let x = TheoryTrainer::new(TheoryTopic::Chords, None, 0.0);
+        x.start(2, 0.0);
+        let triad = x.card();
+        assert_eq!((triad.options.len(), triad.symbols.len(), triad.counting), (7, 7, false));
+        let times: std::collections::BTreeSet<u32> = (0..20)
+            .map(|i| {
+                x.start(4, i as f64 / 20.0);
+                x.card().show_ms
+            })
+            .collect();
+        // Three or four notes of 0.5 s, then the chord.
+        assert_eq!(times.into_iter().collect::<Vec<_>>(), [triad.show_ms, triad.show_ms + 500]);
+        let back = TheoryTrainer::new(TheoryTopic::Chords, Some(x.stored()), 0.0);
+        assert_eq!((back.card().title.as_str(), back.levels().len()), ("Cấp 5 · Bảy át", 7));
     }
 
     #[test]

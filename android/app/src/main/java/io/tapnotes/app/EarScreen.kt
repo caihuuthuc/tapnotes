@@ -58,7 +58,7 @@ import uniffi.tapnotes_ffi.earPicture
 /** `Guide` is the page that explains the level. */
 private enum class Ear { Levels, Guide, Question }
 
-/** Training the ear: pick a level, then name the interval of two notes that are only heard. */
+/** Training the ear: pick a level, then name the interval or the chord that is only heard. */
 @Composable
 fun EarScreen(
     state: AppState,
@@ -134,7 +134,7 @@ fun EarScreen(
             return
         }
         keep()
-        if (card.wrong != null) sound(trainer::playBoth)
+        if (card.wrong != null) sound(trainer::playBoth) else if (card.resounds) sound(trainer::play)
         answers++
     }
     // After each answer: leave time to look, then go on if it was right.

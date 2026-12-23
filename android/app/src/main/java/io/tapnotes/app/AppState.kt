@@ -104,6 +104,7 @@ class AppState(context: Context) {
     private fun key(topic: TheoryTopic) = when (topic) {
         TheoryTopic.INTERVALS -> "tapnotes.intervals"
         TheoryTopic.KEYS -> "tapnotes.keys"
+        TheoryTopic.CHORDS -> "tapnotes.chords"
     }
 
     fun ear(): String? = prefs.getString("tapnotes.ear", null)

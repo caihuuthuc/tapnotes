@@ -1,12 +1,15 @@
 ---
 id: TASK-8
 title: Teach chords, by eye and by ear
-status: To Do
-assignee: []
+status: In Progress
+assignee:
+  - '@claude'
 created_date: '2026-12-23T01:20:41Z'
-updated_date: '2026-12-23T11:12:53Z'
+updated_date: '2026-12-23T13:01:32Z'
 field_updated_at:
-  content: '2026-12-23T11:12:53.113Z'
+  content: '2026-12-23T13:01:32.823Z'
+  status: '2026-12-23T13:01:32.822Z'
+  assignee: '2026-12-23T13:01:32.822Z'
 labels: []
 dependencies:
   - TASK-6
@@ -20,6 +23,9 @@ ordinal: 8000
 workflow_history:
   - at: '2026-12-23T01:20:43Z'
     status: To Do
+  - at: '2026-12-23T13:01:32Z'
+    from: To Do
+    status: In Progress
 ---
 
 ## Description
@@ -58,3 +64,13 @@ Easy to miss:
 - [ ] #10 Rules are in core with tests; README.md describes the topic
 - [ ] #11 `scripts/check.ps1 -Android` passes, and a level by eye and one by ear have been played on Android
 <!-- AC:END -->
+
+## Implementation Plan
+
+<!-- SECTION:PLAN:BEGIN -->
+1. core/chords.rs: chords, seven levels, pages, own stored entry (tapnotes.chords); view.rs draws stacked notes and names several keys
+2. core/ear.rs: levels 8-10 on the same chords; render.rs keeps four notes below clipping
+3. ffi and Android: a third topic, ten ear levels, the chord sounds after an answer
+4. README, design-system, GLOSSARY, phone.py; scripts/check.ps1 -Android; play a level by eye and one by ear
+Tests at the seams README.md names: core, ffi, Compose screens with a fake trainer.
+<!-- SECTION:PLAN:END -->

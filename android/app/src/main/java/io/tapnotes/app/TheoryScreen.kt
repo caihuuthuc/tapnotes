@@ -62,12 +62,14 @@ val TheoryTopic.title: String
     get() = when (this) {
         TheoryTopic.INTERVALS -> "Quãng"
         TheoryTopic.KEYS -> "Gam và giọng"
+        TheoryTopic.CHORDS -> "Hợp âm"
     }
 
 private val TheoryTopic.about: String
     get() = when (this) {
         TheoryTopic.INTERVALS -> "Hai nốt cách nhau bao xa"
         TheoryTopic.KEYS -> "Hoá biểu, trưởng và thứ"
+        TheoryTopic.CHORDS -> "Ba nốt trở lên cùng vang"
     }
 
 /** Music theory: a list of topics, then the levels of one. */
@@ -224,7 +226,13 @@ private fun ColumnScope.Question(card: TheoryCard, onAnswer: (UInt) -> Unit) {
         fontWeight = FontWeight.SemiBold,
         color = if (card.wrong != null) Ink.error else Ink.text,
     )
-    Answers(card.options, card.solution, card.wrong, if (card.counting) 24.sp else 18.sp, onAnswer, card.symbols)
+    val size = when {
+        card.counting -> 24.sp
+        // "Sol trưởng" has to fit, seven in a row.
+        card.options.size > 5 -> 15.sp
+        else -> 18.sp
+    }
+    Answers(card.options, card.solution, card.wrong, size, onAnswer, card.symbols)
 }
 
 /** One button for each answer, with its symbol underneath if it has one; in two rows of smaller ones if there are many. */

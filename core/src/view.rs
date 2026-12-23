@@ -1,6 +1,8 @@
 //! Drawing primitives: one hand's rhythm, one row per bar without staff or pitch; and notes on a staff
 //! and a piano for the exercises.
 
+use std::collections::BTreeSet;
+
 use crate::lesson::{Hand, Lesson, Meter, Pitch};
 use crate::notation::{beam_groups, elements, ledger_lines};
 use crate::practice::{Grade, grade, offset_text};
@@ -140,6 +142,9 @@ const STAFF_Y: f64 = 70.0;
 const HEAD: &str = "M-6.3,1.8C-6.3,-4.5 6.3,-8.5 6.3,-1.8C6.3,4.5 -6.3,8.5 -6.3,1.8Z";
 const HALF_HOLE: &str = "M-5,3.1C-3.7,5.6 6.3,-0.6 5,-3.1C3.7,-5.6 -6.3,0.6 -5,3.1Z";
 const WHOLE: &str = "M-8.5,0a8.5,5.2 0 1,0 17,0a8.5,5.2 0 1,0 -17,0Z\
+    M-4,-1C-5,-6.2 3,-4.1 4,1C5,6.2 -3,4.1 -4,-1Z";
+/// As `WHOLE`, but a little lower than a staff space, so that the notes of a chord do not overlap.
+const CHORD_WHOLE: &str = "M-8.5,0a8.5,4.9 0 1,0 17,0a8.5,4.9 0 1,0 -17,0Z\
     M-4,-1C-5,-6.2 3,-4.1 4,1C5,6.2 -3,4.1 -4,-1Z";
 const FLAG: &str = "M-0.7,0L0.7,0C1.5,8 14,10 7,23L6,22.6C10,12 3.5,11 -0.7,7Z";
 const DOUBLE_FLAG: &str = "M-0.7,0L0.7,0C1.5,6 12,7 9,17C11,21 9,25 7,28L6,27.6C11,18 3.5,17 -0.7,14L-0.7,8\
@@ -396,6 +401,47 @@ pub fn pairs(hand: Hand, pairs: &[([(i32, i8); 2], &str)]) -> Drawing {
     Drawing { shapes, width, height: STAFF_HEIGHT }
 }
 
+/// The first chord of `chords`, whose signs stay clear of the widest signature, and from one to the next.
+const CHORD_X: f64 = 97.0;
+const CHORD_GAP: f64 = 54.0;
+/// From a chord to the signs beside it, clear of its ledger lines, and to those that find no room there.
+const CHORD_SIGN_X: [f64; 2] = [18.0, 26.5];
+/// How many steps apart two signs, one above the other, no longer touch: a flat is tall.
+fn sign_steps(above: i8, below: i8) -> i32 {
+    if below < 0 && above >= 0 { 5 } else { 4 }
+}
+
+/// Steps above the bottom line, and the sign before the note as `row` takes it.
+pub type StaffNote = (i32, Option<i8>);
+
+/// Chords of whole notes one after the other under a key signature. The notes of each go from low to
+/// high, a third or more apart; a label goes under each chord.
+pub fn chords(hand: Hand, key: i8, chords: &[(Vec<StaffNote>, &str)]) -> Drawing {
+    let width = STAFF_WIDTH + chords.len().saturating_sub(1) as f64 * CHORD_GAP;
+    let mut shapes = empty_staff(hand, width);
+    shapes.extend(signature(hand, key));
+    for (i, (notes, label)) in chords.iter().enumerate() {
+        let x = CHORD_X + i as f64 * CHORD_GAP;
+        let ledgers: BTreeSet<i32> = notes.iter().flat_map(|&(offset, _)| ledger_lines(offset)).collect();
+        shapes.extend(ledgers.iter().map(|&o| line(x - 13.0, offset_y(o), x + 13.0, offset_y(o), 0.8)));
+        // The lowest sign of each column so far, from the top down.
+        let mut lowest: [Option<(i32, i8)>; 2] = [None; 2];
+        for &(offset, sign) in notes.iter().rev() {
+            if let Some(sign) = sign {
+                let free = |l: &Option<(i32, i8)>| l.is_none_or(|(o, above)| o - offset >= sign_steps(above, sign));
+                let column = lowest.iter().position(free).unwrap_or(1);
+                lowest[column] = Some((offset, sign));
+                shapes.push(fill(sign_glyph(sign), x - CHORD_SIGN_X[column], offset_y(offset)));
+            }
+            shapes.push(fill(CHORD_WHOLE.to_string(), x, offset_y(offset)));
+        }
+        if !label.is_empty() {
+            shapes.push(Shape::Text { x, y: 98.0, size: 11.0, text: label.to_string() });
+        }
+    }
+    Drawing { shapes, width, height: STAFF_HEIGHT }
+}
+
 /// Room beside the keyboard for a name under an outer key.
 const KEYS_X: f64 = 12.0;
 const PIANO_KEY_WIDTH: f64 = 14.0;
@@ -439,21 +485,23 @@ fn piano_drawing(shapes: Vec<Shape>) -> Drawing {
     Drawing { shapes, width: 2.0 * KEYS_X + 14.0 * PIANO_KEY_WIDTH, height: 77.0 }
 }
 
-/// The piano with both notes marked and named underneath. `high` is at most an octave above `low`.
-pub fn keyboard(low: Pitch, high: Pitch) -> Drawing {
-    let (mut shapes, at) = piano(&[low, high]);
-    let (a, b) = (at[0], at[1]);
-    let mut name = |x, p: Pitch| {
+/// The piano with the notes marked and named underneath, from low to high. The highest is less than
+/// two octaves above the C at or below the lowest.
+pub fn keyboard(notes: &[Pitch]) -> Drawing {
+    let (mut shapes, at) = piano(notes);
+    let mut named: Vec<(f64, Pitch)> = at.iter().copied().zip(notes.iter().copied()).collect();
+    named.dedup_by_key(|n| n.1.midi());
+    // Names of keys close together move apart, as far to the left as to the right.
+    let mut pushed = 0.0;
+    for i in 1..named.len() {
+        let push = (named[i - 1].0 + NAME_WIDTH - named[i].0).max(0.0);
+        named[i].0 += push;
+        pushed += push;
+    }
+    let back = pushed / named.len() as f64;
+    for (x, p) in named {
         let text = p.name_vi().trim_end_matches(|c: char| c.is_ascii_digit()).to_string();
-        shapes.push(Shape::Text { x, y: 73.0, size: NAME_SIZE, text });
-    };
-    if low.midi() == high.midi() {
-        name(a, low);
-    } else {
-        // Names of keys close together move apart.
-        let push = ((NAME_WIDTH - (b - a)) / 2.0).max(0.0);
-        name(a - push, low);
-        name(b + push, high);
+        shapes.push(Shape::Text { x: x - back, y: 73.0, size: NAME_SIZE, text });
     }
     piano_drawing(shapes)
 }
@@ -715,7 +763,7 @@ mod tests {
         use crate::lesson::Step::*;
         let at = |step, octave, alter| Pitch { step, octave, alter };
         let marks = |low, high| {
-            let d = keyboard(low, high);
+            let d = keyboard(&[low, high]);
             let blacks = d.shapes.iter().filter(|s| matches!(s, Shape::PianoKey { black: true, .. })).count();
             assert_eq!((d.shapes.iter().filter(|s| matches!(s, Shape::PianoKey { .. })).count(), blacks), (24, 10));
             let mut on: Vec<(i32, bool)> = d.shapes.iter().filter_map(|s| match *s {
@@ -737,6 +785,94 @@ mod tests {
         assert_eq!(marks(at(F, 3, 1), at(F, 4, 1)), (vec![(8, true), (22, true)], vec!["Fa♯".into(), "Fa♯".into()]));
         assert_eq!(marks(at(B, 4, 0), at(B, 5, 0)), (vec![(13, false), (27, false)], vec!["Si".into(), "Si".into()]));
         assert_eq!(marks(at(G, 4, 0), at(G, 4, 0)), (vec![(9, false)], vec!["Sol".into()]));
+    }
+
+    #[test]
+    fn the_names_under_a_chord_stay_apart_and_beside_their_keys() {
+        for low in 0..12 {
+            for steps in [[3, 6, 9], [4, 7, 10], [4, 8, 8]] {
+                let midi = [60 + low, 60 + low + steps[0], 60 + low + steps[1], 60 + low + steps[2]];
+                let at = |midi: i32| {
+                    let all = (28..45).flat_map(|d| [0, 1].map(|sign| Pitch::from_diatonic(d, sign)));
+                    all.into_iter().find(|p| p.midi() == midi).unwrap()
+                };
+                let d = keyboard(&midi.map(at));
+                let names: Vec<f64> = d.shapes.iter().filter_map(|s| match s {
+                    Shape::Text { x, .. } => Some(*x),
+                    _ => None,
+                }).collect();
+                let mut keys: Vec<f64> = d.shapes.iter().filter_map(|s| match s {
+                    Shape::Mark { cx, .. } => Some(*cx),
+                    _ => None,
+                }).collect();
+                keys.sort_by(f64::total_cmp);
+                assert_eq!((names.len(), keys.len()), if steps[1] == steps[2] { (3, 3) } else { (4, 4) });
+                assert!(names.windows(2).all(|n| n[1] - n[0] >= 24.99), "{low} {names:?}");
+                assert!(names.iter().zip(&keys).all(|(n, k)| (n - k).abs() <= 12.0), "{low} {names:?} {keys:?}");
+                assert!(names[0] >= 8.0 && names[names.len() - 1] <= d.width - 12.0, "{low} {names:?}");
+            }
+        }
+    }
+
+    /// Left, top, right and bottom of a head, a sign or a ledger line.
+    fn bounds(s: &Shape) -> Option<(f64, f64, f64, f64)> {
+        let around = |x: f64, y: f64, [l, t, r, b]: [f64; 4]| (x - l, y - t, x + r, y + b);
+        match s {
+            Shape::Fill { d, x, y } => match d.as_str() {
+                CHORD_WHOLE => Some(around(*x, *y, [8.5, 4.9, 8.5, 4.9])),
+                SHARP => Some(around(*x, *y, [3.6, 8.3, 3.6, 8.3])),
+                FLAT => Some(around(*x, *y, [2.9, 13.2, 3.1, 5.0])),
+                NATURAL => Some(around(*x, *y, [2.7, 9.0, 2.7, 9.0])),
+                _ => None,
+            },
+            Shape::Line { x1, y1, x2, .. } => Some((*x1, *y1, *x2, *y1)),
+            _ => None,
+        }
+    }
+
+    #[test]
+    fn the_heads_and_signs_of_a_chord_never_overlap() {
+        let signs = [None, Some(-1), Some(0), Some(1)];
+        // Root position, both inversions, a seventh.
+        for shape in [vec![0, 2, 4], vec![0, 2, 5], vec![0, 3, 5], vec![0, 2, 4, 6]] {
+            for lowest in -4..=6 {
+                for pick in 0..4usize.pow(shape.len() as u32) {
+                    let notes: Vec<_> =
+                        shape.iter().enumerate().map(|(i, up)| (lowest + up, signs[pick / 4usize.pow(i as u32) % 4])).collect();
+                    let count = |sign| notes.iter().filter(|n| n.1 == Some(sign)).count();
+                    let (flats, naturals, sharps) = (count(-1), count(0), count(1));
+                    // Under a signature at most one note has a sign, and only there is it a natural.
+                    let few = flats + naturals + sharps <= 1;
+                    // Flats and sharps meet only in Si♭ Rê Fa♯ and its inversions.
+                    if !few && naturals > 0 || flats > 0 && sharps > 0 && flats + sharps > 2 {
+                        continue;
+                    }
+                    for key in if few { vec![-4, 0, 4] } else { vec![0] } {
+                        let d = chords(Hand::Right, key, &[(notes.clone(), ""), (notes.clone(), "")]);
+                        let is_ledger = |s: &Shape| matches!(s, Shape::Line { .. });
+                        for (i, a) in d.shapes.iter().enumerate() {
+                            for b in &d.shapes[i + 1..] {
+                                let (Some(p), Some(q)) = (bounds(a), bounds(b)) else { continue };
+                                // A ledger line goes through its own heads and between them.
+                                let head = |s: &Shape| matches!(s, Shape::Fill { d, .. } if d == CHORD_WHOLE);
+                                // The signs of the signature are as in `row`; the last one is at 67.
+                                let of_key = |s: &Shape| matches!(s, Shape::Fill { x, .. } if *x <= 67.0);
+                                if is_ledger(a) && (head(b) || is_ledger(b)) || of_key(a) && of_key(b) {
+                                    continue;
+                                }
+                                let apart = p.2 <= q.0 || q.2 <= p.0 || p.3 <= q.1 || q.3 <= p.1;
+                                assert!(apart, "{notes:?} under {key}: {a:?} {b:?}");
+                            }
+                        }
+                        assert!(d.shapes.iter().filter_map(bounds).all(|b| b.0 > 41.0 && b.2 < d.width - 4.0));
+                        // Each ledger line once.
+                        let lines = d.shapes.iter().filter(|s| is_ledger(s)).count();
+                        let needed = |o: i32| if o <= -4 { 2 } else if o <= -2 || o >= 10 { 1 + (o >= 12) as usize } else { 0 };
+                        assert_eq!(lines, 2 * (needed(lowest) + needed(lowest + shape[shape.len() - 1])), "{notes:?}");
+                    }
+                }
+            }
+        }
     }
 
     #[test]
