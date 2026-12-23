@@ -4,9 +4,9 @@ title: Teach chords, by eye and by ear
 status: To Do
 assignee: []
 created_date: '2026-12-23T01:20:41Z'
-updated_date: '2026-12-23T02:34:16Z'
+updated_date: '2026-12-23T11:12:53Z'
 field_updated_at:
-  content: '2026-12-23T02:34:16.979Z'
+  content: '2026-12-23T11:12:53.113Z'
 labels: []
 dependencies:
   - TASK-6
@@ -31,7 +31,7 @@ Rules shared by the theory exercises, settled with the user:
 - As in Đọc nốt: 20 points pass a level, a right answer gives one and a wrong one takes one, missed questions come up more, any level may be opened at once. Answers are buttons only.
 - Stars come from the mean time per question, with limits set per level. They are first guesses, to be tuned after trying.
 - Vietnamese names; keys and chords also carry the international symbol, as in Đô trưởng (C) and La thứ (Am).
-- Web and Android together, not desktop. Terms are in GLOSSARY.md.
+- Android only, not desktop. Terms are in GLOSSARY.md.
 
 Settled for this step:
 - Triads (trưởng, thứ, giảm, tăng), their inversions, the dominant seventh, and degrees I, IV and V. Other sevenths and progressions are out of scope.
@@ -56,5 +56,5 @@ Easy to miss:
 - [ ] #8 Star limits are set per level and written down in docs/design-system.md
 - [ ] #9 Each level has its page with a keyboard and its `?` button, and progress is kept across restarts
 - [ ] #10 Rules are in core with tests; README.md describes the topic
-- [ ] #11 `scripts/check.ps1 -Android` passes, and a level by eye and one by ear have been played on web and on Android
+- [ ] #11 `scripts/check.ps1 -Android` passes, and a level by eye and one by ear have been played on Android
 <!-- AC:END -->

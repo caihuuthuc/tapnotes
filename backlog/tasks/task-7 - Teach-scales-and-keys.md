@@ -4,9 +4,9 @@ title: Teach scales and keys
 status: To Do
 assignee: []
 created_date: '2026-12-23T01:20:38Z'
-updated_date: '2026-12-23T02:34:14Z'
+updated_date: '2026-12-23T11:12:50Z'
 field_updated_at:
-  content: '2026-12-23T02:34:14.738Z'
+  content: '2026-12-23T11:12:50.937Z'
 labels: []
 dependencies:
   - TASK-5
@@ -29,7 +29,7 @@ Rules shared by the theory exercises, settled with the user:
 - As in Đọc nốt: 20 points pass a level, a right answer gives one and a wrong one takes one, missed questions come up more, any level may be opened at once. Answers are buttons only.
 - Stars come from the mean time per question, with limits set per level. They are first guesses, to be tuned after trying.
 - Vietnamese names; keys and chords also carry the international symbol, as in Đô trưởng (C) and La thứ (Am).
-- Web and Android together, not desktop. Terms are in GLOSSARY.md.
+- Android only, not desktop. Terms are in GLOSSARY.md.
 
 Settled for this step:
 - Keys of up to four signs. Minor is natural and harmonic; melodic minor is out of scope.
@@ -51,5 +51,5 @@ Easy to miss:
 - [ ] #6 Star limits are set per level and written down in docs/design-system.md
 - [ ] #7 Each level has its page with a keyboard showing whole and half steps, its `?` button, and progress kept across restarts
 - [ ] #8 Rules are in core with tests covering every key of up to four signs, major and minor; README.md describes the topic
-- [ ] #9 `scripts/check.ps1 -Android` passes, and a level has been played on web and on Android
+- [ ] #9 `scripts/check.ps1 -Android` passes, and a level has been played on Android
 <!-- AC:END -->
