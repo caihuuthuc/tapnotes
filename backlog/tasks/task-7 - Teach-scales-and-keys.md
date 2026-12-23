@@ -1,12 +1,13 @@
 ---
 id: TASK-7
 title: Teach scales and keys
-status: To Do
+status: In Progress
 assignee: []
 created_date: '2026-12-23T01:20:38Z'
-updated_date: '2026-12-23T11:12:50Z'
+updated_date: '2026-12-23T12:20:59Z'
 field_updated_at:
-  content: '2026-12-23T11:12:50.937Z'
+  content: '2026-12-23T12:20:59.253Z'
+  status: '2026-12-23T12:20:59.251Z'
 labels: []
 dependencies:
   - TASK-5
@@ -18,6 +19,9 @@ ordinal: 7000
 workflow_history:
   - at: '2026-12-23T01:20:40Z'
     status: To Do
+  - at: '2026-12-23T12:20:59Z'
+    from: To Do
+    status: In Progress
 ---
 
 ## Description
@@ -53,3 +57,14 @@ Easy to miss:
 - [ ] #8 Rules are in core with tests covering every key of up to four signs, major and minor; README.md describes the topic
 - [ ] #9 `scripts/check.ps1 -Android` passes, and a level has been played on Android
 <!-- AC:END -->
+
+## Implementation Plan
+
+<!-- SECTION:PLAN:BEGIN -->
+1. core/view.rs: natural sign, a row of notes under a key signature, a keyboard with whole and half steps
+2. core/keys.rs: keys and their scales, seven levels, pages, own stored entry (tapnotes.keys)
+3. ffi: one TheoryTrainer for every topic instead of IntervalTrainer, so that chords only add a case
+4. Android: list of topics, one screen for all of them, buttons with a symbol
+5. README, design-system, GLOSSARY; scripts/check.ps1 -Android; play a level on Android
+Tests at the seams README.md names: core, ffi, Compose screens with a fake trainer.
+<!-- SECTION:PLAN:END -->

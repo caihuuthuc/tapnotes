@@ -21,7 +21,7 @@ python .claude/skills/run-tapnotes-android/phone.py tap "Nhạc lý" "Quãng"
 
 `show` chỉ đọc màn hình. `shot <file.png>` chụp ảnh; lưu ngoài repo.
 
-3. Cần thấy một cấp được qua: `pass` đặt cấp ở 19 điểm rồi đoán tới khi đúng, khoảng nửa phút mỗi lần đoán, nên chạy nền với cấp nhiều đáp án. Nó ghi đè tiến độ của cấp đó trên máy ảo. Bài tập là `ear`, `intervals` hoặc `reading`:
+3. Cần thấy một cấp được qua: `pass` đặt cấp ở 19 điểm rồi đoán tới khi đúng, khoảng nửa phút mỗi lần đoán, nên chạy nền với cấp nhiều đáp án. Nó ghi đè tiến độ của cấp đó trên máy ảo. Bài tập là `ear`, `intervals`, `keys` hoặc `reading`:
 
 ```powershell
 python .claude/skills/run-tapnotes-android/phone.py pass ear 3

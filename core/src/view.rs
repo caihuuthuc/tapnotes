@@ -154,6 +154,8 @@ const SHARP: &str = "M-2.1,-7H-1.2V8.3H-2.1ZM1.2,-8.3H2.1V7H1.2ZM-3.6,-2.5L3.6,-
     M-3.6,2.4L3.6,0.1V2.5L-3.6,4.8Z";
 const FLAT: &str = "M-2.9,-13.2H-1.9V-1.5C0,-3.8 3.5,-3.2 2.9,-0.3C2.4,2 -0.6,3.8 -2.9,5Z\
     M-1.9,-0.3V2.9C0,1.8 1.2,0.6 1.2,-0.9C1.2,-2.3 -0.9,-2.1 -1.9,-0.3Z";
+const NATURAL: &str = "M-2.7,-9H-1.8V4.4H-2.7ZM1.8,-4.4H2.7V9H1.8ZM-2.7,-2.4L2.7,-4.4V-2L-2.7,0Z\
+    M-2.7,2L2.7,0V2.4L-2.7,4.4Z";
 /// Where a key signature puts its signs, in steps above the bottom line of the treble staff.
 const KEY_SHARPS: [i32; 4] = [8, 5, 9, 6];
 const KEY_FLATS: [i32; 4] = [4, 7, 3, 6];
@@ -298,7 +300,12 @@ fn offset_y(offset: i32) -> f64 {
 }
 
 fn sign_glyph(sign: i8) -> String {
-    if sign > 0 { SHARP } else { FLAT }.to_string()
+    match sign {
+        1.. => SHARP,
+        0 => NATURAL,
+        _ => FLAT,
+    }
+    .to_string()
 }
 
 /// The five lines and the clef.
@@ -316,10 +323,15 @@ fn empty_staff(hand: Hand, width: f64) -> Vec<Shape> {
     out
 }
 
-fn whole_note(x: f64, offset: i32, ledgers: &[i32], sign: i8) -> Vec<Shape> {
+/// A sign as `staff` takes it, where 0 is none, as `whole_note` does, where `Some(0)` is a natural.
+fn plain(sign: i8) -> Option<i8> {
+    (sign != 0).then_some(sign)
+}
+
+fn whole_note(x: f64, offset: i32, ledgers: &[i32], sign: Option<i8>) -> Vec<Shape> {
     let y = offset_y(offset);
     let mut out = Vec::new();
-    if sign != 0 {
+    if let Some(sign) = sign {
         out.push(fill(sign_glyph(sign), x - 15.0, y));
     }
     out.extend(ledgers.iter().map(|&o| line(x - 13.0, offset_y(o), x + 13.0, offset_y(o), 0.8)));
@@ -327,18 +339,42 @@ fn whole_note(x: f64, offset: i32, ledgers: &[i32], sign: i8) -> Vec<Shape> {
     out
 }
 
-/// One whole note, `offset` steps above the bottom line, on the staff of `hand` with its clef.
-/// `key` is up to four sharps, or flats when negative; `sign` is what stands before the note.
-pub fn staff(hand: Hand, offset: i32, ledgers: &[i32], key: i8, sign: i8) -> Vec<Shape> {
-    let mut out = empty_staff(hand, STAFF_WIDTH);
+/// `key` is up to four sharps, or flats when negative.
+fn signature(hand: Hand, key: i8) -> impl Iterator<Item = Shape> {
     let places = if key > 0 { KEY_SHARPS } else { KEY_FLATS };
     // The bass staff has every name two steps lower.
     let down = if hand == Hand::Left { 2 } else { 0 };
-    for (i, place) in places.into_iter().take(key.unsigned_abs() as usize).enumerate() {
-        out.push(fill(sign_glyph(key), 46.0 + i as f64 * 7.0, offset_y(place - down)));
-    }
-    out.extend(whole_note(82.0, offset, ledgers, sign));
+    let signs = places.into_iter().take(key.unsigned_abs() as usize).enumerate();
+    signs.map(move |(i, place)| fill(sign_glyph(key), 46.0 + i as f64 * 7.0, offset_y(place - down)))
+}
+
+/// One whole note, `offset` steps above the bottom line, on the staff of `hand` with its clef.
+/// `key` is as in `signature`; `sign` is what stands before the note.
+pub fn staff(hand: Hand, offset: i32, ledgers: &[i32], key: i8, sign: i8) -> Vec<Shape> {
+    let mut out = empty_staff(hand, STAFF_WIDTH);
+    out.extend(signature(hand, key));
+    out.extend(whole_note(82.0, offset, ledgers, plain(sign)));
     out
+}
+
+/// The first note of `row`, clear of the widest signature, and from one note to the next.
+const ROW_X: f64 = 84.0;
+const NOTE_GAP: f64 = 30.0;
+
+/// Whole notes one after the other under a key signature, or the signature alone. Each note is
+/// `(offset, sign)`; the sign `Some(0)` is a natural. `labels` go under the notes, if there are any.
+pub fn row(hand: Hand, key: i8, notes: &[(i32, Option<i8>)], labels: &[&str]) -> Drawing {
+    let last = ROW_X + notes.len().saturating_sub(1) as f64 * NOTE_GAP;
+    let width = STAFF_WIDTH.max(last + 20.0);
+    let mut shapes = empty_staff(hand, width);
+    shapes.extend(signature(hand, key));
+    let x = |i: usize| ROW_X + i as f64 * NOTE_GAP;
+    for (i, &(offset, sign)) in notes.iter().enumerate() {
+        shapes.extend(whole_note(x(i), offset, &ledger_lines(offset), sign));
+    }
+    let label = |(i, text): (usize, &&str)| Shape::Text { x: x(i), y: 98.0, size: 11.0, text: text.to_string() };
+    shapes.extend(labels.iter().enumerate().map(label));
+    Drawing { shapes, width, height: STAFF_HEIGHT }
 }
 
 /// From one pair to the next.
@@ -351,7 +387,7 @@ pub fn pairs(hand: Hand, pairs: &[([(i32, i8); 2], &str)]) -> Drawing {
     for (i, (notes, label)) in pairs.iter().enumerate() {
         let x = 64.0 + i as f64 * PAIR_GAP;
         for (x, (offset, sign)) in [x, x + 34.0].into_iter().zip(*notes) {
-            shapes.extend(whole_note(x, offset, &ledger_lines(offset), sign));
+            shapes.extend(whole_note(x, offset, &ledger_lines(offset), plain(sign)));
         }
         if !label.is_empty() {
             shapes.push(Shape::Text { x: x + 17.0, y: 97.0, size: 11.0, text: label.to_string() });
@@ -367,36 +403,51 @@ const NAME_SIZE: f64 = 10.0;
 /// Room for the widest name, "Sol♯".
 const NAME_WIDTH: f64 = 25.0;
 
-/// Two octaves of piano keys from the C at or below `low`, both notes marked and named underneath.
-/// `high` is at most an octave above `low`.
-pub fn keyboard(low: Pitch, high: Pitch) -> Drawing {
-    /// Semitones above C of the white keys.
-    const WHITE: [i32; 7] = [0, 2, 4, 5, 7, 9, 11];
-    let first = (low.octave as i32 + 1) * 12;
-    let marked = [low, high].map(|p| p.midi() - first);
-    let black = |key: i32| !WHITE.contains(&(key % 12));
-    // The middle of a key; a black one stands over the gap between its neighbours.
-    let middle = |key: i32| {
-        let whites = key / 12 * 7 + WHITE.iter().filter(|&&w| w < key % 12).count() as i32;
-        KEYS_X + PIANO_KEY_WIDTH * (whites as f64 + if black(key) { 0.0 } else { 0.5 })
-    };
+/// Semitones above C of the white keys.
+const WHITE: [i32; 7] = [0, 2, 4, 5, 7, 9, 11];
+
+fn black(key: i32) -> bool {
+    !WHITE.contains(&(key % 12))
+}
+
+/// The middle of a key, counted from the first one; a black one stands over the gap between its neighbours.
+fn key_middle(key: i32) -> f64 {
+    let whites = key / 12 * 7 + WHITE.iter().filter(|&&w| w < key % 12).count() as i32;
+    KEYS_X + PIANO_KEY_WIDTH * (whites as f64 + if black(key) { 0.0 } else { 0.5 })
+}
+
+/// Two octaves of piano keys from the C at or below the first of `notes`, which all are marked,
+/// and where the key of each of them has its middle.
+fn piano(notes: &[Pitch]) -> (Vec<Shape>, Vec<f64>) {
+    let first = (notes[0].octave as i32 + 1) * 12;
+    let marked: Vec<i32> = notes.iter().map(|p| p.midi() - first).collect();
     let mut shapes = Vec::new();
     for is_black in [false, true] {
         let (w, h) = if is_black { (9.0, 37.0) } else { (PIANO_KEY_WIDTH, 60.0) };
         for key in (0..24).filter(|&k| black(k) == is_black) {
-            let on = marked.contains(&key);
-            shapes.push(Shape::PianoKey { x: middle(key) - w / 2.0, y: 1.0, w, h, black: is_black, on });
+            let (on, middle) = (marked.contains(&key), key_middle(key));
+            shapes.push(Shape::PianoKey { x: middle - w / 2.0, y: 1.0, w, h, black: is_black, on });
             if on {
-                shapes.push(Shape::Mark { cx: middle(key), cy: h - 6.0, r: 2.8 });
+                shapes.push(Shape::Mark { cx: middle, cy: h - 6.0, r: 2.8 });
             }
         }
     }
-    let [a, b] = marked.map(middle);
+    (shapes, marked.into_iter().map(key_middle).collect())
+}
+
+fn piano_drawing(shapes: Vec<Shape>) -> Drawing {
+    Drawing { shapes, width: 2.0 * KEYS_X + 14.0 * PIANO_KEY_WIDTH, height: 77.0 }
+}
+
+/// The piano with both notes marked and named underneath. `high` is at most an octave above `low`.
+pub fn keyboard(low: Pitch, high: Pitch) -> Drawing {
+    let (mut shapes, at) = piano(&[low, high]);
+    let (a, b) = (at[0], at[1]);
     let mut name = |x, p: Pitch| {
         let text = p.name_vi().trim_end_matches(|c: char| c.is_ascii_digit()).to_string();
         shapes.push(Shape::Text { x, y: 73.0, size: NAME_SIZE, text });
     };
-    if marked[0] == marked[1] {
+    if low.midi() == high.midi() {
         name(a, low);
     } else {
         // Names of keys close together move apart.
@@ -404,7 +455,27 @@ pub fn keyboard(low: Pitch, high: Pitch) -> Drawing {
         name(a - push, low);
         name(b + push, high);
     }
-    Drawing { shapes, width: 2.0 * KEYS_X + 14.0 * PIANO_KEY_WIDTH, height: 77.0 }
+    piano_drawing(shapes)
+}
+
+/// How far two neighbours of a scale are apart, in whole steps.
+pub(crate) fn step_text(low: Pitch, high: Pitch) -> &'static str {
+    match high.midi() - low.midi() {
+        1 => "½",
+        2 => "1",
+        _ => "1½",
+    }
+}
+
+/// The piano with the notes of a scale marked, rising by at most an octave, and between them the
+/// size of each step.
+pub fn steps_keyboard(notes: &[Pitch]) -> Drawing {
+    let (mut shapes, at) = piano(notes);
+    for (x, p) in at.windows(2).zip(notes.windows(2)) {
+        let text = step_text(p[0], p[1]).to_string();
+        shapes.push(Shape::Text { x: (x[0] + x[1]) / 2.0, y: 73.0, size: NAME_SIZE, text });
+    }
+    piano_drawing(shapes)
 }
 
 /// A tie under the heads from `x1` to `x2`. The ends across a barline stay low: the bars are
@@ -666,6 +737,47 @@ mod tests {
         assert_eq!(marks(at(F, 3, 1), at(F, 4, 1)), (vec![(8, true), (22, true)], vec!["Fa♯".into(), "Fa♯".into()]));
         assert_eq!(marks(at(B, 4, 0), at(B, 5, 0)), (vec![(13, false), (27, false)], vec!["Si".into(), "Si".into()]));
         assert_eq!(marks(at(G, 4, 0), at(G, 4, 0)), (vec![(9, false)], vec!["Sol".into()]));
+    }
+
+    #[test]
+    fn eight_notes_keep_their_signs_apart_and_a_natural_is_drawn() {
+        // C minor with its B raised: E♭4 is under the signature, B4 needs a natural.
+        let notes: Vec<_> = (-2..=5).map(|offset| (offset, (offset == 4).then_some(0))).collect();
+        let d = row(Hand::Right, -3, &notes, &["I", "II", "III", "IV", "V", "VI", "VII", "I"]);
+        let xs = |glyph: &str| -> Vec<f64> {
+            d.shapes.iter().filter_map(|s| match s {
+                Shape::Fill { d, x, .. } if d == glyph => Some(*x),
+                _ => None,
+            }).collect()
+        };
+        let heads = xs(WHOLE);
+        assert_eq!((heads.len(), xs(FLAT).len(), xs(SHARP).len()), (8, 3, 0));
+        // Neither the signature nor the natural touches a head: those are 17 wide, signs 7.2.
+        assert!(heads[0] - 8.5 > xs(FLAT)[2] + 3.6);
+        let natural = xs(NATURAL)[0];
+        assert!(heads[5] + 8.5 < natural - 3.6 && natural + 3.6 < heads[6] - 8.5);
+        assert!(heads[7] + 13.0 < d.width);
+        // On a screen 375 wide, with 8 at each side, a staff space stays over 10.
+        assert!(359.0 / d.width * 10.0 > 10.0, "{}", d.width);
+        // The staff is as wide under any signature, and a signature may stand alone.
+        assert_eq!(row(Hand::Left, 4, &notes, &[]).width, d.width);
+        assert_eq!(row(Hand::Left, 4, &[], &[]).shapes.len(), empty_staff(Hand::Left, STAFF_WIDTH).len() + 4);
+    }
+
+    #[test]
+    fn the_keyboard_of_a_scale_tells_whole_from_half_steps() {
+        use crate::lesson::Step::*;
+        let at = |step, octave, alter| Pitch { step, octave, alter };
+        let a_minor = [at(A, 4, 0), at(B, 4, 0), at(C, 5, 0), at(D, 5, 0), at(E, 5, 0), at(F, 5, 0), at(G, 5, 1), at(A, 5, 0)];
+        let d = steps_keyboard(&a_minor);
+        let on = d.shapes.iter().filter(|s| matches!(s, Shape::PianoKey { on: true, .. })).count();
+        let steps: Vec<_> = d.shapes.iter().filter_map(|s| match s {
+            Shape::Text { x, text, .. } => Some((*x, text.as_str())),
+            _ => None,
+        }).collect();
+        assert_eq!(on, 8);
+        assert_eq!(steps.iter().map(|s| s.1).collect::<Vec<_>>(), ["1", "½", "1", "1", "½", "1½", "½"]);
+        assert!(steps.windows(2).all(|s| s[1].0 - s[0].0 >= 10.0), "{steps:?}");
     }
 
     #[test]

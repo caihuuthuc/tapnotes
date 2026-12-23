@@ -151,7 +151,7 @@ pub struct Keyboard {
 }
 
 impl Keyboard {
-    fn new(notes: [Note; 2]) -> Keyboard {
+    pub(crate) fn new(notes: [Note; 2]) -> Keyboard {
         let [low, high] = pitches(notes);
         let [a, b] = notes.map(|(d, sign)| signed(d.rem_euclid(7) as usize, sign));
         Keyboard {

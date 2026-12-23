@@ -11,12 +11,13 @@ import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.RuntimeEnvironment
-import uniffi.tapnotes_ffi.IntervalTrainer
+import uniffi.tapnotes_ffi.TheoryTopic
+import uniffi.tapnotes_ffi.TheoryTrainer
 
 private const val ASKED = "Quãng này là quãng gì?"
 
 /** Asks the same questions every time, and remembers what the screen told it. */
-private class Trainer : IntervalTrainer(null, 0.0) {
+private class Trainer(topic: TheoryTopic) : TheoryTrainer(topic, null, 0.0) {
     var stops = 0
     val answeredAfter = mutableListOf<Double>()
 
@@ -39,7 +40,8 @@ class TheoryScreenTest {
     val rule = createComposeRule()
 
     private val state = AppState(RuntimeEnvironment.getApplication())
-    private val trainer = Trainer()
+    private val trainers = TheoryTopic.entries.associateWith(::Trainer)
+    private val trainer = trainers.getValue(TheoryTopic.INTERVALS)
     private val showMs = trainer.card().showMs.toLong()
 
     private fun press(text: String) = rule.onNodeWithText(text).performClick()
@@ -51,16 +53,16 @@ class TheoryScreenTest {
         rule.onNodeWithText(ASKED).assertIsDisplayed()
     }
 
-    private fun toLevels() {
-        rule.setContent { TheoryScreen(state, trainer) {} }
-        press("Quãng")
+    private fun toLevels(topic: String = "Quãng") {
+        rule.setContent { TheoryScreen(state, trainers::getValue) {} }
+        press(topic)
     }
 
     /** Presses the right answer. The first question of a level is always the same one. */
     private fun answer(level: UInt) {
         val options = trainer.card().options
         val right = options.indices.first { i ->
-            IntervalTrainer(null, 0.0).use {
+            TheoryTrainer(TheoryTopic.INTERVALS, null, 0.0).use {
                 it.start(level, 0.0)
                 it.answer(i.toUInt(), 0.0)
                 it.card().wrong == null
@@ -75,7 +77,7 @@ class TheoryScreenTest {
         open("Quãng 2 và 3")
         answer(2u)
         rule.onNodeWithText("1/20").assertIsDisplayed()
-        assertEquals(trainer.stored(), AppState(RuntimeEnvironment.getApplication()).intervals())
+        assertEquals(trainer.stored(), AppState(RuntimeEnvironment.getApplication()).theory(TheoryTopic.INTERVALS))
         rule.pass(showMs - 100)
         rule.onNodeWithText(ASKED).assertDoesNotExist()
         rule.pass(200)
@@ -121,5 +123,40 @@ class TheoryScreenTest {
         rule.onNodeWithText("0/20").assertIsDisplayed()
         answer(4u)
         assertEquals(5_000.0, trainer.answeredAfter.last(), 200.0)
+    }
+
+    @Test
+    fun aKeyIsNamedByItsButtonOrSymbolAndSavedApartFromIntervals() {
+        toLevels("Gam và giọng")
+        press("Giọng thứ")
+        press("Bắt đầu")
+        // The first question is the one without signs, which La thứ has.
+        rule.onNodeWithText("Hoá biểu này là giọng thứ nào?").assertIsDisplayed()
+        rule.onNodeWithText("F♯m", substring = true).assertIsDisplayed()
+        press("Mi")
+        rule.onNodeWithText("Chưa đúng, đây là La thứ (Am). Bấm La để tiếp").assertIsDisplayed()
+        rule.onNodeWithText("Am", useUnmergedTree = true).performClick()
+        rule.onNodeWithText("Đúng, đây là La thứ (Am)").assertIsDisplayed()
+
+        val after = AppState(RuntimeEnvironment.getApplication())
+        val keys = trainers.getValue(TheoryTopic.KEYS)
+        assertEquals(keys.stored(), after.theory(TheoryTopic.KEYS))
+        assertEquals(null, after.theory(TheoryTopic.INTERVALS))
+        // The whole scale sounds before the next question comes.
+        rule.pass(keys.card().showMs.toLong() - 200)
+        rule.onNodeWithText("Đúng, đây là La thứ (Am)").assertIsDisplayed()
+        rule.pass(400)
+        rule.onNodeWithText("Hoá biểu này là giọng thứ nào?").assertIsDisplayed()
+    }
+
+    @Test
+    fun backLeadsFromAQuestionToTheLevelsThenToTheTopics() {
+        toLevels("Gam và giọng")
+        press("Ba loại gam")
+        press("Bắt đầu")
+        rule.onNodeWithText("Gam này là gam gì?").assertIsDisplayed()
+        press("‹ Các cấp")
+        press("‹ Nhạc lý")
+        rule.onNodeWithText("Hai nốt cách nhau bao xa").assertIsDisplayed()
     }
 }

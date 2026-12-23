@@ -140,7 +140,7 @@ Dấu nối: nốt được nối không gõ lại, chỉ đếm qua. Gõ vào �
 
 Đọc nốt: chọn `Đọc nốt` ở trang chủ, rồi chọn một trong tám cấp: năm nốt đầu, cả khuông (khoá Sol, khoá Fa), dòng kẻ phụ, dấu thăng và giáng, hoá biểu tới bốn dấu. Cấp nào cũng vào được ngay. Mỗi lần hiện một nốt, bấm tên của nó; app phát âm nốt đó và báo đúng hay sai ngay. Từ cấp 6, chọn `♭ Giáng`, `Thường` hoặc `♯ Thăng` trước khi bấm tên. Đúng thêm một điểm, sai bớt một điểm, đủ 20 điểm là qua cấp. Trung bình dưới 3 giây mỗi nốt được hai sao, dưới 1,5 giây được ba sao. Nốt vừa sai hiện lại nhiều hơn. Trên máy tính: phím `1` đến `7` cho Đô đến Si, mũi tên lên và xuống để đổi dấu.
 
-Nhạc lý: chọn `Nhạc lý` ở trang chủ, rồi chọn chủ đề; hiện có `Quãng`. Mỗi câu hiện hai nốt cạnh nhau, nốt thấp trước, bấm tên quãng. Bảy cấp: đếm tới 5 ở khoá Sol, đếm tới 8 ở hai khoá, quãng 2 và 3, quãng 4 và 5, quãng 6 và 7, tất cả với nốt không dấu, tất cả với ♯ và ♭. Mỗi cấp có một trang giải thích, tự mở lần đầu, xem lại bằng nút `?` (đồng hồ dừng trong lúc xem). Trả lời xong, hai nốt phát lần lượt; trả lời sai thì hiện thêm bàn phím đàn đánh dấu hai nốt. Điểm tính như Đọc nốt. Hai sao cần trung bình dưới 5 giây mỗi câu ở cấp 1–2 và dưới 8 giây từ cấp 3; ba sao cần dưới 2,5 và 4 giây. Trên máy tính: phím số bấm đáp án theo thứ tự, trừ hai cấp có 14 đáp án.
+Nhạc lý: chọn `Nhạc lý` ở trang chủ, rồi chọn chủ đề; bản web chỉ có `Quãng`. Mỗi câu hiện hai nốt cạnh nhau, nốt thấp trước, bấm tên quãng. Bảy cấp: đếm tới 5 ở khoá Sol, đếm tới 8 ở hai khoá, quãng 2 và 3, quãng 4 và 5, quãng 6 và 7, tất cả với nốt không dấu, tất cả với ♯ và ♭. Mỗi cấp có một trang giải thích, tự mở lần đầu, xem lại bằng nút `?` (đồng hồ dừng trong lúc xem). Trả lời xong, hai nốt phát lần lượt; trả lời sai thì hiện thêm bàn phím đàn đánh dấu hai nốt. Điểm tính như Đọc nốt. Hai sao cần trung bình dưới 5 giây mỗi câu ở cấp 1–2 và dưới 8 giây từ cấp 3; ba sao cần dưới 2,5 và 4 giây. Trên máy tính: phím số bấm đáp án theo thứ tự, trừ hai cấp có 14 đáp án.
 
 Lặp bài: bật `Lặp bài` trong ngăn điều hướng, bài tự chạy lại tới khi dừng. Lúc đếm vào hiện kết quả lần trước; khi dừng hiện kết quả của lần trọn vẹn gần nhất.
 
@@ -170,9 +170,11 @@ Chỉ build bản phát hành: thêm `-NoServe`. Kết quả nằm ở `web/dist
 
 ## Android
 
-App native, cùng chức năng và giao diện với bản web và có thêm Luyện tai, chạy ở màn hình ngang. Khác ở cách chạy: khi đang dừng, chạm vào giữa màn hình (dấu ▶) để chạy; dừng bằng nút hoặc cử chỉ Quay lại.
+App native, cùng chức năng và giao diện với bản web và có thêm Luyện tai và Gam và giọng, chạy ở màn hình ngang. Khác ở cách chạy: khi đang dừng, chạm vào giữa màn hình (dấu ▶) để chạy; dừng bằng nút hoặc cử chỉ Quay lại.
 
 Luyện tai: chọn `Luyện tai` ở trang chủ, rồi chọn cấp. Mỗi câu tự phát hai nốt, bấm tên quãng vừa nghe; `Nghe lại` phát lại bao nhiêu lần cũng được, không mất điểm. Bảy cấp: nốt sau cao hơn, thấp hơn hay bằng; 3 trưởng, 5 đúng và 8 đúng; quãng 3; quãng 2; quãng 4 và 5; quãng 6 và 7; mọi quãng, đi lên, đi xuống hoặc vang cùng lúc. 4 tăng và 5 giảm nghe giống nhau nên chung một đáp án. Trả lời xong mới hiện khuông nhạc; trả lời sai thì nghe quãng đã chọn rồi tới quãng đúng, chạm vào từng khuông để nghe lại. Trang giải thích và điểm như Quãng. Đồng hồ chạy từ lúc phát xong lần đầu: trung bình dưới 5 giây được hai sao, dưới 2,5 giây được ba sao. Máy không phát được tiếng thì app báo và không trừ điểm.
+
+Gam và giọng: chọn `Nhạc lý` ở trang chủ, rồi `Gam và giọng`. Bảy cấp: hai nốt liền nhau cách nhau nửa cung hay một cung; bậc I đến VII của một nốt trong giọng trưởng; hoá biểu 0–2 dấu là giọng trưởng nào; hoá biểu 3–4 dấu; giọng thứ song song của một giọng trưởng; hoá biểu 0–4 dấu là giọng thứ nào; gam trưởng, thứ tự nhiên hay thứ hoà thanh. Giọng ghi kèm ký hiệu quốc tế, như Mi♭ trưởng (E♭) và Đô thứ (Cm). Trả lời xong thì nghe hai nốt đó, hoặc cả gam của giọng. Trang giải thích có bàn phím ghi `1` cung và `½` cung giữa các nốt của gam. Điểm tính như Quãng. Hai sao cần trung bình dưới 5 giây mỗi câu ở cấp 1–4, 8 giây ở cấp 5–6 và 10 giây ở cấp 7; ba sao cần nửa thời gian đó.
 
 Cần Android Studio (SDK, NDK) và cài một lần:
 

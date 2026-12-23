@@ -5,6 +5,7 @@ use std::collections::BTreeSet;
 
 use serde::{Deserialize, Serialize};
 
+use crate::keys::Key;
 use crate::lesson::{Hand, NAMES_VI, Pitch, Step};
 use crate::level::{self, GOAL, LevelRow, Limits, MISSED_WEIGHT, Pass, Progress, pick, title};
 use crate::notation::{bottom_line, ledger_lines, step_offset};
@@ -55,26 +56,12 @@ impl Question {
 }
 
 /// What the key signature does to the note of that name.
-fn key_alter(key: i8, name: usize) -> i8 {
+pub(crate) fn key_alter(key: i8, name: usize) -> i8 {
     // F C G D A E B, by name; flats come in the other way round.
     const SHARPS: [usize; 7] = [3, 0, 4, 1, 5, 2, 6];
     let n = key.unsigned_abs() as usize;
     let hit = if key > 0 { SHARPS[..n].contains(&name) } else { SHARPS[7 - n..].contains(&name) };
     if hit { key.signum() } else { 0 }
-}
-
-fn key_name(key: i8) -> &'static str {
-    match key {
-        1 => "Sol",
-        2 => "Rê",
-        3 => "La",
-        4 => "Mi",
-        -1 => "Fa",
-        -2 => "Si♭",
-        -3 => "Mi♭",
-        -4 => "La♭",
-        _ => "Đô",
-    }
 }
 
 /// Mi♯, Si♯, Đô♭ and Fa♭ would only confuse here.
@@ -326,7 +313,9 @@ impl Reading {
         let q = self.note();
         let name = signed(q.name(), q.alter());
         match self.state {
-            State::Asked if q.key != 0 => format!("{} trưởng. Nốt này tên gì?", key_name(q.key)),
+            State::Asked if q.key != 0 => {
+                format!("{} trưởng. Nốt này tên gì?", Key { signature: q.key, minor: false }.tonic_name())
+            },
             State::Asked => "Nốt này tên gì?".into(),
             State::Missed { .. } => format!("Chưa đúng, đây là {name}. Bấm {name} để tiếp"),
             State::Right | State::Passed => format!("Đúng, {name}"),

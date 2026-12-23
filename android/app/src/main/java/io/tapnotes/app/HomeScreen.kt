@@ -31,17 +31,22 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import uniffi.tapnotes_ffi.EarTrainer
-import uniffi.tapnotes_ffi.IntervalTrainer
 import uniffi.tapnotes_ffi.Reader
 import uniffi.tapnotes_ffi.earPicture
-import uniffi.tapnotes_ffi.intervalPicture
+import uniffi.tapnotes_ffi.TheoryTopic
+import uniffi.tapnotes_ffi.TheoryTrainer
+import uniffi.tapnotes_ffi.topicPicture
 
 /** The first page: what to practise. */
 @Composable
 fun HomeScreen(state: AppState, onRhythm: () -> Unit, onRead: () -> Unit, onTheory: () -> Unit, onEar: () -> Unit) {
     val bar = remember(state.lesson) { state.shelf.bars(state.lesson, 1u).firstOrNull() }
     val (card, summary) = remember { Reader(state.reading(), 0.0).use { it.card() to it.summary() } }
-    val place = remember { IntervalTrainer(state.intervals(), 0.0).use { it.place() } }
+    val places = remember {
+        TheoryTopic.entries.joinToString("\n") { topic ->
+            TheoryTrainer(topic, state.theory(topic), 0.0).use { "${topic.title}: ${it.place()}" }
+        }
+    }
     val earPlace = remember { EarTrainer(state.ear(), 0.0).use { it.place() } }
     Column(
         Modifier.fillMaxSize().background(Ink.bg).safeDrawingPadding().padding(16.dp),
@@ -66,8 +71,8 @@ fun HomeScreen(state: AppState, onRhythm: () -> Unit, onRead: () -> Unit, onTheo
                 Card("Đọc nốt", "Nhìn khuông, gọi tên nốt", summary, onRead, Modifier.weight(1f)) {
                     Shapes(card.shapes, card.width, card.height, Modifier.fillMaxSize())
                 }
-                Card("Nhạc lý", "Hai nốt cách nhau bao xa", "Quãng: $place", onTheory, Modifier.weight(1f)) {
-                    IntervalPicture()
+                Card("Nhạc lý", "Quãng, gam và giọng", places, onTheory, Modifier.weight(1f)) {
+                    TopicPicture(TheoryTopic.INTERVALS)
                 }
                 Card("Luyện tai", "Nghe hai nốt, đoán quãng", "Đang ở $earPlace", onEar, Modifier.weight(1f)) {
                     Picture(remember { earPicture() }, Modifier.size(64.dp))
@@ -78,8 +83,8 @@ fun HomeScreen(state: AppState, onRhythm: () -> Unit, onRead: () -> Unit, onTheo
 }
 
 @Composable
-fun IntervalPicture() {
-    val drawing = remember { intervalPicture() }
+fun TopicPicture(topic: TheoryTopic) {
+    val drawing = remember(topic) { topicPicture(topic) }
     Shapes(drawing.shapes, drawing.width, drawing.height, Modifier.fillMaxSize())
 }
 
@@ -111,7 +116,10 @@ fun Card(
             ) { picture() }
             Text(title, fontSize = 24.sp, fontWeight = FontWeight.Bold)
             Text(about, fontSize = 16.sp, textAlign = TextAlign.Center)
-            Text(next, fontSize = 14.sp, color = Ink.muted, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            // A line for each thing to go on with.
+            for (line in next.lines()) {
+                Text(line, fontSize = 14.sp, color = Ink.muted, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            }
         }
     }
 }

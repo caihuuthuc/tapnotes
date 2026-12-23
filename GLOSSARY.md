@@ -35,12 +35,16 @@ _Avoid_: Khoảng cách
 Naming what is heard, an **Interval** so far, with nothing on the staff until the answer is given.
 _Avoid_: Calling it a topic of music theory (nhạc lý), which trains the eye
 
+**Half step** and **whole step** (nửa cung, cung):
+The smallest distance between two notes, from one piano key to the very next, and two of them.
+_Avoid_: Bán cung
+
 **Scale** (gam):
-The notes of a **Key** in order, from its tonic up to the next one.
+The notes of a **Key** in order, from its tonic up to the next one. A minor key has two: natural minor (thứ tự nhiên) and harmonic minor (thứ hoà thanh), which raises **Degree** VII by a **Half step**.
 _Avoid_: Using it for the key itself
 
 **Key** (giọng):
-The tonic and mode, major or minor, a piece is in. A major key and its relative minor share a key signature.
+The tonic and mode, major or minor, a piece is in. A major key and its relative minor (giọng song song) share a key signature (hoá biểu).
 _Avoid_: Gam, tông
 
 **Degree** (bậc):

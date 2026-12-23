@@ -9,8 +9,8 @@ use tapnotes_core::level::GOAL;
 use tapnotes_core::render::{render_notes, render_pairs};
 use tapnotes_core::view::Drawing;
 
-use crate::intervals::Guide;
 use crate::reading::{Level, Pass};
+use crate::theory::Guide;
 
 /// One of the staves after an answer.
 #[derive(uniffi::Record)]

@@ -53,22 +53,69 @@ import androidx.compose.ui.unit.sp
 import kotlinx.coroutines.delay
 import uniffi.tapnotes_ffi.Drawing
 import uniffi.tapnotes_ffi.Guide
-import uniffi.tapnotes_ffi.IntervalCard
-import uniffi.tapnotes_ffi.IntervalTrainer
 import uniffi.tapnotes_ffi.Keyboard
+import uniffi.tapnotes_ffi.TheoryCard
+import uniffi.tapnotes_ffi.TheoryTopic
+import uniffi.tapnotes_ffi.TheoryTrainer
 
-/** `Guide` is the page that explains the level. */
-private enum class Theory { Topics, Levels, Guide, Question }
+val TheoryTopic.title: String
+    get() = when (this) {
+        TheoryTopic.INTERVALS -> "Quãng"
+        TheoryTopic.KEYS -> "Gam và giọng"
+    }
 
-/** Music theory: a list of topics, then the levels of one. So far intervals only. */
+private val TheoryTopic.about: String
+    get() = when (this) {
+        TheoryTopic.INTERVALS -> "Hai nốt cách nhau bao xa"
+        TheoryTopic.KEYS -> "Hoá biểu, trưởng và thứ"
+    }
+
+/** Music theory: a list of topics, then the levels of one. */
 @Composable
 fun TheoryScreen(
     state: AppState,
-    trainer: IntervalTrainer = remember { IntervalTrainer(state.intervals(), Math.random()) },
+    load: (TheoryTopic) -> TheoryTrainer = { TheoryTrainer(it, state.theory(it), Math.random()) },
     onHome: () -> Unit,
 ) {
-    DisposableEffect(Unit) { onDispose { trainer.stop(); trainer.close() } }
-    var shown by rememberSaveable { mutableStateOf(Theory.Topics) }
+    val trainers = remember { TheoryTopic.entries.associateWith(load) }
+    DisposableEffect(Unit) { onDispose { trainers.values.forEach { it.stop(); it.close() } } }
+    var topic by rememberSaveable { mutableStateOf<TheoryTopic?>(null) }
+    Box(Modifier.fillMaxSize().background(Ink.bg).pointerInput(Unit) { detectTapGestures { } }) {
+        Column(
+            Modifier.fillMaxSize().safeDrawingPadding().padding(8.dp),
+            horizontalAlignment = Alignment.CenterHorizontally,
+            verticalArrangement = Arrangement.spacedBy(8.dp),
+        ) {
+            when (val open = topic) {
+                null -> {
+                    Heading("‹ Trang chủ", "Nhạc lý", onHome)
+                    Box(Modifier.weight(1f), contentAlignment = Alignment.Center) {
+                        Row(Modifier.heightIn(max = 360.dp), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                            for ((each, trainer) in trainers) {
+                                Card(
+                                    each.title,
+                                    each.about,
+                                    "Đang ở ${trainer.place()}",
+                                    { topic = each },
+                                    Modifier.weight(1f, fill = false).widthIn(max = 360.dp),
+                                ) { TopicPicture(each) }
+                            }
+                        }
+                    }
+                }
+                else -> Topic(state, open, trainers.getValue(open)) { topic = null }
+            }
+        }
+    }
+}
+
+/** `Guide` is the page that explains the level. */
+private enum class Theory { Levels, Guide, Question }
+
+/** The levels of a topic, and the questions of one. */
+@Composable
+private fun ColumnScope.Topic(state: AppState, topic: TheoryTopic, trainer: TheoryTrainer, onTopics: () -> Unit) {
+    var shown by rememberSaveable { mutableStateOf(Theory.Levels) }
     var card by remember { mutableStateOf(trainer.card()) }
     var askedAt by remember { mutableLongStateOf(SystemClock.uptimeMillis()) }
     // How long the question had been on screen when the page covered it.
@@ -78,7 +125,7 @@ fun TheoryScreen(
     val scope = rememberCoroutineScope()
     val sounds = remember { Sounds(scope, trainer::stop) }
     fun keep() {
-        saved = state.saveIntervals(trainer.stored())
+        saved = state.saveTheory(topic, trainer.stored())
         card = trainer.card()
     }
     fun ask() {
@@ -106,61 +153,40 @@ fun TheoryScreen(
             spent = 0
         }
     }
-    BackHandler(shown == Theory.Levels) { shown = Theory.Topics }
-    BackHandler(shown == Theory.Guide || shown == Theory.Question) { toLevels() }
-    Box(Modifier.fillMaxSize().background(Ink.bg).pointerInput(Unit) { detectTapGestures { } }) {
-        Column(
-            Modifier.fillMaxSize().safeDrawingPadding().padding(8.dp),
-            horizontalAlignment = Alignment.CenterHorizontally,
-            verticalArrangement = Arrangement.spacedBy(8.dp),
-        ) {
-            val pass = card.pass
-            when {
-                shown == Theory.Topics -> {
-                    Heading("‹ Trang chủ", "Nhạc lý", onHome)
-                    Box(Modifier.weight(1f), contentAlignment = Alignment.Center) {
-                        Card(
-                            "Quãng",
-                            "Hai nốt cách nhau bao xa",
-                            "Đang ở ${trainer.place()}",
-                            { shown = Theory.Levels },
-                            Modifier.widthIn(max = 360.dp).heightIn(max = 360.dp),
-                        ) { IntervalPicture() }
-                    }
-                }
-                shown == Theory.Levels -> {
-                    Heading("‹ Nhạc lý", "Quãng") { shown = Theory.Topics }
-                    Levels(trainer.levels(), trainer.current().toInt()) { start(it.toUInt()) }
-                }
-                shown == Theory.Guide -> {
-                    Heading("‹ Các cấp", card.title, ::toLevels)
-                    GuidePage(remember(card.level) { trainer.guide() }, { sounds.play(trainer::playGuide) }, ::ask)
-                }
-                pass != null -> Passed(
-                    pass,
-                    onNext = { start(card.level + 1u) },
-                    onAgain = { start(card.level) },
-                    onLevels = ::toLevels,
-                )
-                else -> {
-                    LevelBar(card.title, card.points, card.goal, ::toLevels) {
-                        spent = SystemClock.uptimeMillis() - askedAt
-                        shown = Theory.Guide
-                    }
-                    Question(card) { choice ->
-                        val ms = (SystemClock.uptimeMillis() - askedAt).toDouble()
-                        // It plays the notes, for as long as they are shown.
-                        val taken = sounds.play({ if (trainer.answer(choice, ms)) card.showMs else null })
-                        if (taken != null) {
-                            keep()
-                            answers++
-                        }
-                    }
+    BackHandler { if (shown == Theory.Levels) onTopics() else toLevels() }
+    val pass = card.pass
+    when {
+        shown == Theory.Levels -> {
+            Heading("‹ Nhạc lý", topic.title, onTopics)
+            Levels(trainer.levels(), trainer.current().toInt()) { start(it.toUInt()) }
+        }
+        shown == Theory.Guide -> {
+            Heading("‹ Các cấp", card.title, ::toLevels)
+            GuidePage(remember(card.level) { trainer.guide() }, { sounds.play(trainer::playGuide) }, ::ask)
+        }
+        pass != null -> Passed(
+            pass,
+            onNext = { start(card.level + 1u) },
+            onAgain = { start(card.level) },
+            onLevels = ::toLevels,
+        )
+        else -> {
+            LevelBar(card.title, card.points, card.goal, ::toLevels) {
+                spent = SystemClock.uptimeMillis() - askedAt
+                shown = Theory.Guide
+            }
+            Question(card) { choice ->
+                val ms = (SystemClock.uptimeMillis() - askedAt).toDouble()
+                // It plays the notes, for as long as they are shown.
+                val taken = sounds.play({ if (trainer.answer(choice, ms)) card.showMs else null })
+                if (taken != null) {
+                    keep()
+                    answers++
                 }
             }
-            if (!saved) Text("Không lưu được tiến độ trên máy này", color = Ink.error)
         }
     }
+    if (!saved) Text("Không lưu được tiến độ trên máy này", color = Ink.error)
 }
 
 /** The top row of a question: the way back, how far the level is, and its page again. */
@@ -182,9 +208,11 @@ fun LevelBar(title: String, points: UInt, goal: UInt, onLevels: () -> Unit, onGu
 }
 
 @Composable
-private fun ColumnScope.Question(card: IntervalCard, onAnswer: (UInt) -> Unit) {
-    // The keyboard has its place kept, so that the staff does not move when it comes.
-    Row(Modifier.weight(1f).widthIn(max = 720.dp).fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+private fun ColumnScope.Question(card: TheoryCard, onAnswer: (UInt) -> Unit) {
+    if (card.wide) {
+        Picture(card.staff, Modifier.weight(1f).widthIn(max = 720.dp).fillMaxWidth())
+    } else Row(Modifier.weight(1f).widthIn(max = 720.dp).fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+        // The keyboard has its place kept, so that the staff does not move when it comes.
         Spacer(Modifier.weight(1f))
         Picture(card.staff, Modifier.weight(1.3f).fillMaxHeight())
         Box(Modifier.weight(1f)) { card.keyboard?.let { Piano(it, Modifier.height(100.dp)) } }
@@ -196,12 +224,19 @@ private fun ColumnScope.Question(card: IntervalCard, onAnswer: (UInt) -> Unit) {
         fontWeight = FontWeight.SemiBold,
         color = if (card.wrong != null) Ink.error else Ink.text,
     )
-    Answers(card.options, card.solution, card.wrong, if (card.counting) 24.sp else 18.sp, onAnswer)
+    Answers(card.options, card.solution, card.wrong, if (card.counting) 24.sp else 18.sp, onAnswer, card.symbols)
 }
 
-/** One button for each answer, in two rows of smaller ones if there are many. */
+/** One button for each answer, with its symbol underneath if it has one; in two rows of smaller ones if there are many. */
 @Composable
-fun Answers(options: List<String>, solution: UInt?, wrong: UInt?, size: TextUnit, onAnswer: (UInt) -> Unit) {
+fun Answers(
+    options: List<String>,
+    solution: UInt?,
+    wrong: UInt?,
+    size: TextUnit,
+    onAnswer: (UInt) -> Unit,
+    symbols: List<String> = emptyList(),
+) {
     val many = options.size > 8
     Column(Modifier.widthIn(max = 720.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
         options.withIndex().chunked(if (many) (options.size + 1) / 2 else options.size).forEach { row ->
@@ -218,13 +253,16 @@ fun Answers(options: List<String>, solution: UInt?, wrong: UInt?, size: TextUnit
                         },
                         contentPadding = PaddingValues(0.dp),
                     ) {
-                        Text(
-                            name,
-                            fontSize = if (many) 15.sp else size,
-                            fontWeight = FontWeight.SemiBold,
-                            textAlign = TextAlign.Center,
-                            maxLines = if (many) 2 else 1,
-                        )
+                        Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                            Text(
+                                name,
+                                fontSize = if (many) 15.sp else size,
+                                fontWeight = FontWeight.SemiBold,
+                                textAlign = TextAlign.Center,
+                                maxLines = if (many) 2 else 1,
+                            )
+                            symbols.getOrNull(i)?.let { Text(it, fontSize = 14.sp, lineHeight = 18.sp) }
+                        }
                     }
                 }
             }
@@ -261,7 +299,7 @@ fun ColumnScope.GuidePage(guide: Guide, onPlay: () -> Unit, onStart: () -> Unit)
     }
 }
 
-/** The piano with two keys marked. Only to look at. */
+/** The piano with keys marked. Only to look at. */
 @Composable
 private fun Piano(keyboard: Keyboard, modifier: Modifier) {
     Column(modifier, horizontalAlignment = Alignment.CenterHorizontally) {
