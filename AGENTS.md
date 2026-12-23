@@ -3,6 +3,8 @@
 - Thêm, xem, kiểm tra bài nhạc: dùng `tapnotes-cli`, hướng dẫn ở `.claude/skills/run-tapnotes-cli/SKILL.md`.
 - Định dạng file text của bài: `docs/score-text-format.md`.
 - Tổng quan repo, build và test: `README.md`.
+- Nhánh: `main` chỉ nhận PR từ `develop` (check `from-develop`), `develop` chỉ nhận PR từ nhánh làm việc. Quy trình: skill `git-flow`.
+- Thay đổi nhỏ (vài file): làm trực tiếp, không tạo ticket hay subagent, review nhiều nhất một lần.
 
 <!-- BACKLOG.MD GUIDELINES START -->
 <!-- backlog.md-instructions-version: 2.0.0 -->
