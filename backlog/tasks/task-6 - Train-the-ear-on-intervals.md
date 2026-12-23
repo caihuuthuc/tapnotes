@@ -1,13 +1,13 @@
 ---
 id: TASK-6
 title: Train the ear on intervals
-status: In Progress
+status: Done
 assignee: []
 created_date: '2026-12-23T01:20:34Z'
-updated_date: '2026-12-23T10:13:26Z'
+updated_date: '2026-12-23T11:07:05Z'
 field_updated_at:
-  status: '2026-12-23T09:49:00.432Z'
-  content: '2026-12-23T10:13:26.793Z'
+  status: '2026-12-23T11:07:05.718Z'
+  content: '2026-12-23T11:07:05.719Z'
 labels: []
 dependencies:
   - TASK-5
@@ -25,6 +25,10 @@ workflow_history:
     status: In Progress
   - at: '2026-12-23T10:13:26Z'
     checked: {ac: [1, 2, 3, 4, 5, 6, 7, 8, 9, 10]}
+  - at: '2026-12-23T11:07:05Z'
+    from: In Progress
+    status: Done
+    checked: {ac: [11]}
 ---
 
 ## Description
@@ -60,11 +64,19 @@ Easy to miss:
 - [x] #8 When sound cannot be played the learner is told so and no points are taken
 - [x] #9 Each level has its page and `?` button as in Quãng, and progress is kept across restarts
 - [x] #10 Rules are in core with tests; README.md and docs/design-system.md describe the section
-- [ ] #11 `scripts/check.ps1 -Android` passes, and a level has been played by ear on web and on Android
+- [x] #11 `scripts/check.ps1 -Android` passes, and a level has been played by ear on web and on Android
 <!-- AC:END -->
 
 ## Implementation Notes
 
 <!-- SECTION:NOTES:BEGIN -->
 Android only: AGENTS.md leaves the web app out of every task. Rules in core/src/ear.rs; the course of an exercise (points, levels, missed questions) moved from intervals.rs to level::Exercise, shared with TASK-8. The first note is always one without a sign, chosen so that every answer of the level is possible from it. AC 11 is open: check.ps1 -Android passes and levels were played on the emulator, but nobody has judged the sound by ear on a phone.
+
+AC 11: accepted by the user on 2026-12-23.
 <!-- SECTION:NOTES:END -->
+
+## Final Summary
+
+<!-- SECTION:FINAL_SUMMARY:BEGIN -->
+Luyện tai on Android: seven levels of naming intervals by ear. Rules in core/src/ear.rs, the shared course of an exercise in level::Exercise. Verified with check.ps1 -Android and on the emulator; the two-axis review's findings are fixed, except some duplicated flow between EarScreen and TheoryScreen. TheoryScreen still has the narrow race in which the end of one sound can stop the next.
+<!-- SECTION:FINAL_SUMMARY:END -->
