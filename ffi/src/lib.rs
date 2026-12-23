@@ -7,13 +7,16 @@ use std::sync::{Arc, Mutex};
 use tapnotes_core::file::FileError;
 use tapnotes_core::lesson::{Hand, Lesson};
 use tapnotes_core::library::Library;
-use tapnotes_core::practice;
+use tapnotes_core::practice::{self, Grade};
+use tapnotes_core::progress::Progress;
 use tapnotes_core::view::{self, Bar, Look, Note, Shape};
 
 #[cfg(target_os = "android")]
 mod android;
+mod reading;
 mod session;
 
+pub use reading::{Card, Level, Pass, Reader};
 pub use session::{Column, Frame, Report, Session};
 
 uniffi::setup_scaffolding!();
@@ -23,9 +26,18 @@ pub enum Shape {
     Fill { d: String, x: f64, y: f64 },
     Stroke { d: String, x: f64, y: f64, width: f64 },
     Line { x1: f64, y1: f64, x2: f64, y2: f64, width: f64 },
+    StaffLine { x1: f64, x2: f64, y: f64, width: f64 },
     Rect { x: f64, y: f64, w: f64, h: f64 },
     Dot { cx: f64, cy: f64, r: f64 },
-    Text { x: f64, y: f64, text: String },
+    Text { x: f64, y: f64, size: f64, text: String },
+}
+
+#[uniffi::remote(Enum)]
+pub enum Grade {
+    Good,
+    Early,
+    Late,
+    Missed,
 }
 
 #[uniffi::remote(Record)]
@@ -34,6 +46,7 @@ pub struct Note {
     pub end: u32,
     pub rest: bool,
     pub downbeat: bool,
+    pub grade: Option<Grade>,
     pub shapes: Vec<Shape>,
 }
 
@@ -75,6 +88,8 @@ pub struct Row {
     pub name: String,
     pub tempo: u32,
     pub deletable: bool,
+    /// The best tempo it was passed at.
+    pub badge: Option<String>,
 }
 
 #[derive(uniffi::Record)]
@@ -85,10 +100,12 @@ pub struct Meta {
     pub bars: u32,
 }
 
-/// The lessons on this device. Kotlin keeps `stored()` and hands it back to `new`.
+/// The lessons on this device and how far the learner got with them. Kotlin keeps `stored()` and
+/// `progress()` and hands them back to `new`.
 #[derive(uniffi::Object)]
 pub struct Shelf {
     library: Mutex<Library>,
+    progress: Mutex<Progress>,
 }
 
 impl Shelf {
@@ -102,13 +119,24 @@ impl Shelf {
 #[uniffi::export]
 impl Shelf {
     #[uniffi::constructor]
-    pub fn new(stored: Option<String>) -> Arc<Shelf> {
-        Arc::new(Shelf { library: Mutex::new(Library::load(stored.as_deref())) })
+    pub fn new(stored: Option<String>, progress: Option<String>) -> Arc<Shelf> {
+        Arc::new(Shelf {
+            library: Mutex::new(Library::load(stored.as_deref())),
+            progress: Mutex::new(Progress::load(progress.as_deref())),
+        })
     }
 
-    pub fn rows(&self) -> Vec<Row> {
+    /// `only` is the hand practised, 0 (left) or 1 (right), else both.
+    pub fn rows(&self, only: Option<u32>) -> Vec<Row> {
+        let only = only.and_then(session::hand_at);
         let library = self.library.lock().unwrap();
-        let row = |l: &Lesson, deletable| Row { name: l.name.clone(), tempo: l.tempo as u32, deletable };
+        let progress = self.progress.lock().unwrap();
+        let row = |l: &Lesson, deletable| Row {
+            name: l.name.clone(),
+            tempo: l.tempo as u32,
+            deletable,
+            badge: progress.badge(l, only),
+        };
         let builtins = library.builtins.iter().map(|l| row(l, false));
         builtins.chain(library.imported.iter().map(|l| row(l, true))).collect()
     }
@@ -120,6 +148,16 @@ impl Shelf {
 
     pub fn remove(&self, name: String) {
         self.library.lock().unwrap().remove(&name);
+        self.progress.lock().unwrap().remove(&name);
+    }
+
+    /// The lesson was passed at `bpm`; `only` as in `rows`.
+    pub fn pass(&self, name: String, only: Option<u32>, bpm: u32) {
+        self.progress.lock().unwrap().pass(&name, only.and_then(session::hand_at), bpm);
+    }
+
+    pub fn progress(&self) -> String {
+        self.progress.lock().unwrap().to_stored()
     }
 
     pub fn stored(&self) -> String {
@@ -144,11 +182,20 @@ pub struct Geometry {
     pub row: f64,
     pub view_top: f64,
     pub view: f64,
+    pub marked_top: f64,
+    pub marked_row: f64,
 }
 
 #[uniffi::export]
 pub fn geometry() -> Geometry {
-    Geometry { width: view::WIDTH, row: view::ROW, view_top: view::VIEW_TOP, view: view::VIEW }
+    Geometry {
+        width: view::WIDTH,
+        row: view::ROW,
+        view_top: view::VIEW_TOP,
+        view: view::VIEW,
+        marked_top: view::MARKED_TOP,
+        marked_row: view::MARKED_ROW,
+    }
 }
 
 /// How many clicks a calibration plays: to listen to first, then to tap.
@@ -197,9 +244,11 @@ mod tests {
 
     #[test]
     fn shelf_survives_junk() {
-        let shelf = Shelf::new(Some("not json".into()));
+        let shelf = Shelf::new(Some("not json".into()), Some("junk".into()));
         assert!(shelf.import("{".into()).is_err());
-        assert_eq!(shelf.meta("gone".into()).name, shelf.rows()[0].name);
+        assert_eq!(shelf.meta("gone".into()).name, shelf.rows(None)[0].name);
         assert!(shelf.stored().contains("not json"));
+        shelf.pass(shelf.meta("gone".into()).name, Some(1), 80);
+        assert!(shelf.rows(Some(1))[0].badge.is_some() && shelf.rows(None)[0].badge.is_none());
     }
 }

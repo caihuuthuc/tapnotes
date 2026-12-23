@@ -1,8 +1,10 @@
 mod app;
 mod audio;
 mod drawer;
+mod home;
 mod library;
 mod notes;
+mod reading;
 mod results;
 mod timing;
 

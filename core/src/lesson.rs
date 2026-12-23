@@ -21,7 +21,7 @@ pub enum Step {
 
 const STEPS: [Step; 7] = [Step::C, Step::D, Step::E, Step::F, Step::G, Step::A, Step::B];
 const SEMITONES: [i32; 7] = [0, 2, 4, 5, 7, 9, 11];
-const NAMES_VI: [&str; 7] = ["Đô", "Rê", "Mi", "Fa", "Sol", "La", "Si"];
+pub const NAMES_VI: [&str; 7] = ["Đô", "Rê", "Mi", "Fa", "Sol", "La", "Si"];
 
 impl Step {
     fn index(self) -> usize {
@@ -104,6 +104,8 @@ impl Duration {
 pub enum Element {
     Note(Pitch),
     Rest,
+    /// The note before it held on: written as a note of its own, joined to that one by a tie.
+    Tie,
 }
 
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
@@ -188,6 +190,8 @@ pub enum LessonError {
     TripletOffBeat { hand: Hand, index: usize },
     PitchOutOfRange { hand: Hand, index: usize },
     BadAlter { hand: Hand, index: usize },
+    /// A tie with no note right before it.
+    LooseTie { hand: Hand, index: usize },
     TooLong { hand: Hand },
 }
 
@@ -218,6 +222,9 @@ impl fmt::Display for LessonError {
             }
             BadAlter { hand, index } => {
                 write!(f, "Dấu hóa của nốt {} của {} không hợp lệ", index + 1, hand_vi(*hand))
+            }
+            LooseTie { hand, index } => {
+                write!(f, "Dấu nối ở nốt {} của {} không có nốt liền trước", index + 1, hand_vi(*hand))
             }
             TooLong { hand } => write!(f, "{} dài hơn số ô nhịp", hand_vi(*hand)),
         }
@@ -250,6 +257,7 @@ fn validate_hand(lesson: &Lesson, hand: Hand) -> Result<(), LessonError> {
     let total = bar * lesson.bars as u32;
     let (lo, hi) = hand.range();
     let mut tick = 0;
+    let mut sounding = false;
     for (index, item) in lesson.hand(hand).iter().enumerate() {
         if tick >= total {
             return Err(LessonError::TooLong { hand });
@@ -262,6 +270,10 @@ fn validate_hand(lesson: &Lesson, hand: Hand) -> Result<(), LessonError> {
             return Err(LessonError::TripletOffBeat { hand, index });
         }
         for elem in item.elements() {
+            if elem == Element::Tie && !sounding {
+                return Err(LessonError::LooseTie { hand, index });
+            }
+            sounding = elem != Element::Rest;
             if let Element::Note(p) = elem {
                 if !(-1..=1).contains(&p.alter) {
                     return Err(LessonError::BadAlter { hand, index });
@@ -357,6 +369,17 @@ pub(crate) mod tests {
         let mut l = ok_lesson();
         l.left[0] = Item::Single { dur: Duration::Whole, elem: n(Step::F, 4) };
         assert_eq!(validate(&l), Err(LessonError::PitchOutOfRange { hand: Hand::Left, index: 0 }));
+    }
+
+    #[test]
+    fn a_tie_needs_a_note_right_before_it() {
+        let mut l = ok_lesson();
+        l.right[1..3].fill(q(Element::Tie));
+        assert_eq!(validate(&l), Ok(()));
+        l.right[1] = q(Element::Rest);
+        assert_eq!(validate(&l), Err(LessonError::LooseTie { hand: Hand::Right, index: 2 }));
+        l.right[0] = q(Element::Tie);
+        assert_eq!(validate(&l), Err(LessonError::LooseTie { hand: Hand::Right, index: 0 }));
     }
 
     #[test]

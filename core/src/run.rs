@@ -22,6 +22,8 @@ pub enum RunFrame {
 
 pub struct Run {
     lesson: Lesson,
+    /// The hand practised; `None` for both. The other one still sounds but is not scored.
+    only: Option<Hand>,
     bpm: f64,
     sound_secs: f64,
     /// Left, right.
@@ -30,8 +32,20 @@ pub struct Run {
 
 impl Run {
     /// `sound_secs` is the length of the rendered buffer.
-    pub fn new(lesson: Lesson, bpm: f64, sound_secs: f64) -> Run {
-        Run { lesson, bpm, sound_secs, taps: Default::default() }
+    pub fn new(lesson: Lesson, only: Option<Hand>, bpm: f64, sound_secs: f64) -> Run {
+        Run { lesson, only, bpm, sound_secs, taps: Default::default() }
+    }
+
+    pub fn lesson(&self) -> &Lesson {
+        &self.lesson
+    }
+
+    pub fn only(&self) -> Option<Hand> {
+        self.only
+    }
+
+    pub fn bpm(&self) -> f64 {
+        self.bpm
     }
 
     /// `delay_ms` is the delay still to take off `secs`.
@@ -51,13 +65,16 @@ impl Run {
         self.taps[hand as usize].push(secs);
     }
 
-    /// The results, left then right.
-    pub fn finish(&self, delay_ms: f64) -> [HandResult; 2] {
+    /// The results, left then right; `None` for a hand that is not practised.
+    pub fn finish(&self, delay_ms: f64) -> [Option<HandResult>; 2] {
         let start = COUNT_IN_BEATS as f64 * 60.0 / self.bpm;
         [(Hand::Left, 0), (Hand::Right, 1)].map(|(hand, i)| {
+            if self.only.is_some_and(|only| only != hand) {
+                return None;
+            }
             let taps: Vec<f64> =
                 self.taps[i].iter().map(|t| (t - start) * 1000.0 - delay_ms).collect();
-            score(&note_times_ms(&self.lesson, hand, self.bpm), &taps, self.bpm)
+            Some(score(&note_times_ms(&self.lesson, hand, self.bpm), &taps, self.bpm))
         })
     }
 }
@@ -113,7 +130,7 @@ mod tests {
     use crate::builtins;
 
     fn run() -> Run {
-        Run::new(builtins::all()[0].clone(), 60.0, 10.0)
+        Run::new(builtins::all()[0].clone(), None, 60.0, 10.0)
     }
 
     fn playing(count: Option<u32>, tick: Option<f64>) -> RunFrame {
@@ -150,9 +167,20 @@ mod tests {
     fn delay_is_taken_off_taps() {
         let mut r = run();
         r.tap(Hand::Right, 3.080);
-        let [left, right] = r.finish(80.0);
+        let [Some(left), Some(right)] = r.finish(80.0) else { panic!("both hands are scored") };
         assert!(right.offsets_ms[0].unwrap().abs() < 1e-6);
         assert_eq!((left.extra, right.extra), (0, 0));
+    }
+
+    #[test]
+    fn only_the_practised_hand_is_scored() {
+        let run = |only| Run::new(builtins::all()[0].clone(), Some(only), 60.0, 10.0);
+        let mut r = run(Hand::Right);
+        r.tap(Hand::Left, 3.0);
+        r.tap(Hand::Right, 3.0);
+        let [None, Some(right)] = r.finish(0.0) else { panic!("only the right hand is scored") };
+        assert_eq!((right.missed(), right.extra), (7, 0));
+        assert!(matches!(run(Hand::Left).finish(0.0), [Some(_), None]));
     }
 
     #[test]

@@ -28,6 +28,7 @@ import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.FilterChip
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
@@ -80,9 +81,16 @@ private fun readText(context: Context, uri: Uri): String? = runCatching {
     }
 }.getOrNull()
 
-/** The slide-out panel: tempo and lessons. */
+/** The slide-out panel: tempo, hands, loop and lessons. */
 @Composable
-fun Drawer(open: Boolean, state: AppState, onClose: () -> Unit, onCalibrate: () -> Unit) {
+fun Drawer(
+    open: Boolean,
+    state: AppState,
+    onClose: () -> Unit,
+    onPicked: () -> Unit,
+    onCalibrate: () -> Unit,
+    onHome: () -> Unit,
+) {
     AnimatedVisibility(open, enter = androidx.compose.animation.fadeIn(), exit = androidx.compose.animation.fadeOut()) {
         Box(
             Modifier
@@ -96,12 +104,12 @@ fun Drawer(open: Boolean, state: AppState, onClose: () -> Unit, onCalibrate: () 
         enter = slideInHorizontally { -it },
         exit = slideOutHorizontally { -it },
     ) {
-        Panel(state, onClose, onCalibrate)
+        Panel(state, onPicked, onCalibrate, onHome)
     }
 }
 
 @Composable
-private fun Panel(state: AppState, onClose: () -> Unit, onCalibrate: () -> Unit) {
+private fun Panel(state: AppState, onPicked: () -> Unit, onCalibrate: () -> Unit, onHome: () -> Unit) {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
     val focus = LocalFocusManager.current
@@ -109,7 +117,7 @@ private fun Panel(state: AppState, onClose: () -> Unit, onCalibrate: () -> Unit)
     var doomed by remember { mutableStateOf<String?>(null) }
     // The shelf is not observable, so this is bumped after it changes.
     var version by remember { mutableIntStateOf(0) }
-    val rows = remember(version) { state.shelf.rows() }
+    val rows = remember(version, state.only) { state.shelf.rows(state.only?.toUInt()) }
     var typed by remember(state.bpm) { mutableStateOf(state.bpm.toString()) }
     fun commit() {
         parseBpm(typed)?.let { state.tempo(it.toInt()) }
@@ -150,6 +158,7 @@ private fun Panel(state: AppState, onClose: () -> Unit, onCalibrate: () -> Unit)
             .padding(horizontal = 16.dp, vertical = 12.dp),
         verticalArrangement = Arrangement.spacedBy(12.dp),
     ) {
+        OutlinedButton(onHome, Modifier.fillMaxWidth()) { Text("‹ Trang chủ") }
         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
             Text("BPM")
             OutlinedButton(
@@ -174,6 +183,15 @@ private fun Panel(state: AppState, onClose: () -> Unit, onCalibrate: () -> Unit)
                 contentPadding = PaddingValues(0.dp),
             ) { Text("+") }
         }
+        Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+            for ((label, hand) in listOf("Trái" to 0, "Phải" to 1, "Hai tay" to null)) {
+                FilterChip(state.only == hand, { state.practise(hand) }, { Text(label) })
+            }
+        }
+        Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+            FilterChip(state.looping, { state.loop(!state.looping) }, { Text("Lặp bài") })
+            FilterChip(state.clicksOnly, { state.clicks(!state.clicksOnly) }, { Text("Chỉ có click") })
+        }
         Text("Độ trễ: " + latencyLabel(state.manualMs))
         Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
             OutlinedButton(onCalibrate) { Text("Hiệu chỉnh tay") }
@@ -189,12 +207,13 @@ private fun Panel(state: AppState, onClose: () -> Unit, onCalibrate: () -> Unit)
                             // Else what was typed would replace this lesson's tempo on close.
                             typed = ""
                             state.pick(row.name)
-                            onClose()
+                            onPicked()
                         }
                         .padding(vertical = 12.dp),
                     fontWeight = if (row.name == state.lesson) FontWeight.Bold else FontWeight.Normal,
                     color = if (row.name == state.lesson) Ink.blue else Ink.text,
                 )
+                row.badge?.let { Text(it, color = Ink.muted) }
                 if (row.deletable) TextButton({ doomed = row.name }) { Text("Xoá", color = Ink.danger) }
             }
         }
@@ -213,6 +232,7 @@ private fun Panel(state: AppState, onClose: () -> Unit, onCalibrate: () -> Unit)
                     state.shelf.remove(name)
                     version++
                     if (!state.saveLessons()) error = SAVE_FAILED
+                    state.saveProgress()
                     // The deleted lesson may be the one on screen.
                     if (state.lesson == name) state.pick("")
                 }) { Text("Xoá") }

@@ -84,6 +84,26 @@ cargo run -q -p tapnotes-cli -- --help
 cargo test --workspace
 ```
 
+Kiểm tra trước khi push (test và build web; thêm `-Android` để biên dịch cả Kotlin):
+
+```powershell
+powershell -ExecutionPolicy Bypass -File scripts/check.ps1
+```
+
+Để git tự chạy lệnh trên mỗi lần push, bật một lần cho mỗi bản clone:
+
+```powershell
+git config core.hooksPath scripts/hooks
+```
+
+Git worktree trong `.claude/worktrees/` cần một junction tới `applog-crate`, vì `desktop/Cargo.toml` trỏ bằng đường dẫn tương đối. Tạo một lần:
+
+```powershell
+New-Item -ItemType Junction -Path .claude\worktrees\applog-crate -Target ..\applog-crate
+```
+
+Junction trỏ vào mã nguồn thật: đừng xoá đệ quy `.claude\worktrees` hay chạy `git clean -X` khi nó còn đó. Gỡ riêng junction bằng `cmd /c rmdir .claude\worktrees\applog-crate`.
+
 ## Dữ liệu của app
 
 Tất cả nằm trong `%APPDATA%\TapNotes`:
@@ -94,7 +114,19 @@ Tất cả nằm trong `%APPDATA%\TapNotes`:
 
 ## Web
 
-App web tĩnh (Leptos, chạy trong trình duyệt): chọn bài có sẵn hoặc nhập file `.tapnotes` xuất từ app desktop, chỉnh BPM, bấm Chạy rồi gõ theo. Nửa trái màn hình là tay trái, nửa phải là tay phải; trên máy tính dùng phím `F` và `J`. Mỗi lượt xong hiện độ lệch từng nốt, tính bằng ms (âm là sớm). Bài nhập lưu trên máy đang dùng.
+App web tĩnh (Leptos, chạy trong trình duyệt): chọn bài có sẵn hoặc nhập file `.tapnotes` xuất từ app desktop, chỉnh BPM, bấm Chạy rồi gõ theo. Nửa trái màn hình là tay trái, nửa phải là tay phải; trên máy tính dùng phím `F` và `J`. Mỗi lượt xong hiện lại bản nhạc, tô màu từng nốt: xanh lá là đúng (lệch tối đa 40 ms), cam là sớm, đỏ tía là trễ, xám là bỏ. Nốt không đúng có số ms lệch ở dưới (âm là sớm). Bài nhập lưu trên máy đang dùng.
+
+Tập riêng từng tay: chọn `Trái` hoặc `Phải` trong ngăn điều hướng (`Hai tay` là mặc định). Chỉ tay được chọn bị chấm; tay kia vẫn phát tiếng nhưng nốt mờ đi, và gõ bên đó không tính.
+
+Mức đạt: từ 80% số nốt gõ đúng, mỗi lần gõ thừa tính như thêm một nốt bỏ. Danh sách bài ghi BPM cao nhất đã đạt, riêng cho `Trái`, `Phải` và `Hai tay`; có dấu ✓ khi bằng hoặc hơn BPM gốc của bài. Tiến độ lưu trên máy đang dùng.
+
+Chỉ có click: bật `Chỉ có click` trong ngăn điều hướng thì nốt không phát tiếng và không sáng lên, phải tự đọc nhịp. Tiến độ ghi chung với chế độ thường.
+
+Dấu nối: nốt được nối không gõ lại, chỉ đếm qua. Gõ vào đó tính là gõ thừa. Trong app desktop, chọn nốt rồi bấm `Dấu nối` để nối nó với nốt liền trước.
+
+Đọc nốt: chọn `Đọc nốt` ở trang chủ, rồi chọn một trong tám bậc: năm nốt đầu, cả khuông (khoá Sol, khoá Fa), dòng kẻ phụ, dấu thăng và giáng, hoá biểu tới bốn dấu. Bậc nào cũng vào được ngay. Mỗi lần hiện một nốt, bấm tên của nó; app phát âm nốt đó và báo đúng hay sai ngay. Từ bậc 6, chọn `♭ Giáng`, `Thường` hoặc `♯ Thăng` trước khi bấm tên. Đúng thêm một điểm, sai bớt một điểm, đủ 20 điểm là qua bậc. Trung bình dưới 3 giây mỗi nốt được hai sao, dưới 1,5 giây được ba sao. Nốt vừa sai hiện lại nhiều hơn. Trên máy tính: phím `1` đến `7` cho Đô đến Si, mũi tên lên và xuống để đổi dấu.
+
+Lặp bài: bật `Lặp bài` trong ngăn điều hướng, bài tự chạy lại tới khi dừng. Lúc đếm vào hiện kết quả lần trước; khi dừng hiện kết quả của lần trọn vẹn gần nhất.
 
 Dòng độ trễ trong kết quả cho biết số ms đáng tin đến đâu:
 

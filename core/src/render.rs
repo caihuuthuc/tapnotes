@@ -1,9 +1,9 @@
 //! A whole lesson mixed to samples in one go, for players that take a finished buffer.
 
 use crate::clock::{TICKS_PER_QUARTER, Transport};
-use crate::lesson::Lesson;
+use crate::lesson::{Lesson, Pitch};
 use crate::practice::{CALIBRATION_CLICKS, CALIBRATION_GAP_SECS, CALIBRATION_WARMUP};
-use crate::schedule::{EventKind, Score};
+use crate::schedule::{Event, EventKind, Score};
 use crate::synth::{RELEASE_SECS, click, note_sample};
 
 /// Clicks before the lesson, one per beat: the 3 2 1 count-in.
@@ -22,15 +22,26 @@ pub fn calibration_clicks(sample_rate: u32) -> Vec<f32> {
 }
 
 /// Mono samples: `COUNT_IN_BEATS` clicks, then `lesson` with a click on every beat.
-pub fn render(lesson: &Lesson, bpm: f64, sample_rate: u32) -> Vec<f32> {
+/// `clicks_only` leaves its notes out, to be read rather than echoed.
+pub fn render(lesson: &Lesson, bpm: f64, sample_rate: u32, clicks_only: bool) -> Vec<f32> {
     let beat_secs = Transport::new(bpm, 0.0).secs_at(TICKS_PER_QUARTER as f64);
-    let score = Score::from_lesson(lesson, true);
+    let mut score = Score::from_lesson(lesson, true);
+    if clicks_only {
+        score.events.retain(|e| matches!(e.kind, EventKind::Click { .. }));
+    }
     let mut out = render_score(&score, bpm, sample_rate, COUNT_IN_BEATS as f64 * beat_secs);
     let normal = click(false, sample_rate);
     for beat in 0..COUNT_IN_BEATS {
         add(&mut out, (beat as f64 * beat_secs * sample_rate as f64) as usize, normal.iter().copied());
     }
     out
+}
+
+/// Mono samples of one note, 0.4 s long.
+pub fn render_note(pitch: Pitch, sample_rate: u32) -> Vec<f32> {
+    let kind = EventKind::Note { freq: pitch.freq(), ticks: TICKS_PER_QUARTER };
+    let score = Score { events: vec![Event { tick: 0, kind }], length_ticks: TICKS_PER_QUARTER };
+    render_score(&score, 150.0, sample_rate, 0.05)
 }
 
 /// Mono samples of `score`, its tick 0 sounding `lead_secs` in.
@@ -80,7 +91,7 @@ mod tests {
     #[test]
     fn count_in_then_a_click_on_every_beat() {
         // 60 BPM: one beat is one second. Three count-in beats, four lesson beats.
-        let out = render(&silent(), 60.0, SR);
+        let out = render(&silent(), 60.0, SR, false);
         let at = |beat: usize| &out[beat * SR as usize..][..click(false, SR).len()];
         for beat in 0..3 {
             assert_eq!(at(beat), &click(false, SR)[..], "count-in beat {beat}");
@@ -93,14 +104,14 @@ mod tests {
 
     #[test]
     fn runs_to_just_past_the_last_beat() {
-        let out = render(&silent(), 60.0, SR);
+        let out = render(&silent(), 60.0, SR, false);
         assert_eq!(out.len(), ((7.0 + RELEASE_SECS + 0.1) * SR as f64) as usize);
     }
 
     #[test]
     fn notes_start_after_the_count_in() {
         let lesson = &builtins::all()[0]; // quarter notes from the first beat
-        let (with, without) = (render(lesson, 60.0, SR), render(&silent(), 60.0, SR));
+        let (with, without) = (render(lesson, 60.0, SR, false), render(&silent(), 60.0, SR, false));
         let beat = SR as usize;
         assert_eq!(with[..3 * beat], without[..3 * beat]);
         assert_ne!(with[3 * beat..4 * beat], without[3 * beat..4 * beat]);
@@ -108,10 +119,21 @@ mod tests {
     }
 
     #[test]
+    fn clicks_only_leaves_the_notes_out() {
+        let mut lesson = builtins::all()[0].clone();
+        let clicks = render(&lesson, 60.0, SR, true);
+        assert_ne!(clicks, render(&lesson, 60.0, SR, false));
+        // The same two bars, with nothing written in them.
+        let rest = Item::Single { dur: Duration::Whole, elem: Element::Rest };
+        (lesson.left, lesson.right) = (vec![rest.clone(); 2], vec![rest; 2]);
+        assert_eq!(clicks, render(&lesson, 60.0, SR, false));
+    }
+
+    #[test]
     fn follows_the_tempo() {
         // 120 BPM: half a second per beat, for the clicks and for the length of a note.
         let beat = SR as usize / 2;
-        let out = render(&silent(), 120.0, SR);
+        let out = render(&silent(), 120.0, SR, false);
         assert_eq!(&out[3 * beat..][..click(true, SR).len()], &click(true, SR)[..]);
 
         let mut one_note = silent();
@@ -120,7 +142,7 @@ mod tests {
             Item::Single { dur: Duration::Quarter, elem: note },
             Item::Single { dur: Duration::DottedHalf, elem: Element::Rest },
         ];
-        let with = render(&one_note, 120.0, SR);
+        let with = render(&one_note, 120.0, SR, false);
         let last = (0..out.len()).rfind(|&i| with[i] != out[i]).unwrap();
         let end = 3 * beat + ((0.5 + RELEASE_SECS) * SR as f64) as usize;
         assert!(last < end && last > end - 100, "note ends at {last}, not {end}");

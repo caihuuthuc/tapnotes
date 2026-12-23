@@ -3,6 +3,7 @@
 use crate::clock::TICKS_PER_QUARTER;
 use crate::lesson::{Hand, Item, Lesson};
 use crate::notation::{beam_groups, elements};
+use crate::practice::{Grade, grade, offset_text};
 
 pub const WIDTH: f64 = 300.0;
 pub const ROW: f64 = 60.0;
@@ -18,12 +19,22 @@ const ROW_GAP: f64 = 66.0;
 /// The view: the bar before, the current one, and the two after it, all the same size.
 pub const VIEW_TOP: f64 = -106.0;
 pub const VIEW: f64 = 268.0;
+/// A row of the results: a bar with its marks underneath.
+pub const MARKED_TOP: f64 = -8.0;
+pub const MARKED_ROW: f64 = 84.0;
+/// Baselines of the marks. Notes that stand close together take turns.
+const MARK_YS: [f64; 2] = [62.0, 73.0];
+const MARK_SIZE: f64 = 10.0;
+/// Room for the widest mark, "−125".
+const MARK_WIDTH: f64 = 26.0;
 
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub struct Glyph {
     pub start: u32,
     pub ticks: u32,
     pub rest: bool,
+    /// Joined to the glyph before it.
+    pub tied: bool,
     pub bar: u32,
     pub x: f64,
 }
@@ -36,6 +47,7 @@ pub fn layout(lesson: &Lesson, hand: Hand) -> Vec<Glyph> {
             start: el.tick,
             ticks: el.ticks,
             rest: el.pitch.is_none(),
+            tied: el.tied,
             bar: el.tick / bar_ticks,
             x: 14.0 + (el.tick % bar_ticks) as f64 / bar_ticks as f64 * (WIDTH - 28.0),
         })
@@ -116,7 +128,13 @@ pub fn look(place: i64) -> Look {
     Look { y: place.clamp(-2, 3) as f64 * ROW_GAP, opacity }
 }
 
-// Heads and flags are the outlines of desktop/src/draw/glyph.rs, one unit being a tenth of a staff space.
+/// The drawing of `staff`.
+pub const STAFF_WIDTH: f64 = 130.0;
+pub const STAFF_HEIGHT: f64 = 100.0;
+/// The bottom line.
+const STAFF_Y: f64 = 70.0;
+
+// Clefs, heads and flags are the outlines of desktop/src/draw/glyph.rs, one unit being a tenth of a staff space.
 const HEAD: &str = "M-6.3,1.8C-6.3,-4.5 6.3,-8.5 6.3,-1.8C6.3,4.5 -6.3,8.5 -6.3,1.8Z";
 const HALF_HOLE: &str = "M-5,3.1C-3.7,5.6 6.3,-0.6 5,-3.1C3.7,-5.6 -6.3,0.6 -5,3.1Z";
 const WHOLE: &str = "M-8.5,0a8.5,5.2 0 1,0 17,0a8.5,5.2 0 1,0 -17,0Z\
@@ -125,6 +143,19 @@ const FLAG: &str = "M-0.7,0L0.7,0C1.5,8 14,10 7,23L6,22.6C10,12 3.5,11 -0.7,7Z";
 const DOUBLE_FLAG: &str = "M-0.7,0L0.7,0C1.5,6 12,7 9,17C11,21 9,25 7,28L6,27.6C11,18 3.5,17 -0.7,14L-0.7,8\
     C1,11 5,12 8,15.5C8,10 3,9 -0.7,6Z";
 
+const TREBLE: &str = "M-3,5C-13,-1 -4,-14 6,-8C17,-1 10,12 -1,11C-12,10 -18,-2 -10,-14C-5,-22 11,-32 6,-44\
+    C-1,-39 -2,-30 0,-20L7,15C10,31 -10,28 -8,18C-7,12 1,14 0,19C-0.5,22 -3,23 -5,22C-1,27 7.5,25 5.5,15\
+    L-1.5,-20C-4,-32 -5,-44 5,-51C16,-37 6,-23 -3,-15C-17,-3 -10,9 -1,9.5C10,10 12,-4 2,-4.5C-3,-5 -7,0 -2.5,4.2Z";
+const BASS: &str = "M-12,23C6,14 6,-9 -3,-9C-7,-9 -10,-6 -10.5,-3C-5,-7 0,1 -6,4\
+    C-15,7 -15,-10.5 -3,-10.5C14,-10.5 13,14 -11.5,24Z";
+const SHARP: &str = "M-2.1,-7H-1.2V8.3H-2.1ZM1.2,-8.3H2.1V7H1.2ZM-3.6,-2.5L3.6,-4.8V-2.4L-3.6,-0.1Z\
+    M-3.6,2.4L3.6,0.1V2.5L-3.6,4.8Z";
+const FLAT: &str = "M-2.9,-13.2H-1.9V-1.5C0,-3.8 3.5,-3.2 2.9,-0.3C2.4,2 -0.6,3.8 -2.9,5Z\
+    M-1.9,-0.3V2.9C0,1.8 1.2,0.6 1.2,-0.9C1.2,-2.3 -0.9,-2.1 -1.9,-0.3Z";
+/// Where a key signature puts its signs, in steps above the bottom line of the treble staff.
+const KEY_SHARPS: [i32; 4] = [8, 5, 9, 6];
+const KEY_FLATS: [i32; 4] = [4, 7, 3, 6];
+
 fn dotted(ticks: u32) -> bool {
     matches!(ticks, 36 | 18 | 9)
 }
@@ -132,15 +163,17 @@ fn dotted(ticks: u32) -> bool {
 /// One thing to draw, in the coordinates of a bar's row, in the ink of its note.
 #[derive(Clone, Debug, PartialEq)]
 pub enum Shape {
-    /// An SVG path filled even-odd, moved to `(x, y)`.
+    /// An SVG path filled non-zero, moved to `(x, y)`.
     Fill { d: String, x: f64, y: f64 },
     /// An SVG path stroked with round caps and joins, moved to `(x, y)`.
     Stroke { d: String, x: f64, y: f64, width: f64 },
     Line { x1: f64, y1: f64, x2: f64, y2: f64, width: f64 },
+    /// A line of the staff: grey, so that the clef and the note stand out in front of it.
+    StaffLine { x1: f64, x2: f64, y: f64, width: f64 },
     Rect { x: f64, y: f64, w: f64, h: f64 },
     Dot { cx: f64, cy: f64, r: f64 },
-    /// 14 units high, centred on `x`, its baseline at `y`.
-    Text { x: f64, y: f64, text: String },
+    /// `size` units high, centred on `x`, its baseline at `y`.
+    Text { x: f64, y: f64, size: f64, text: String },
 }
 
 /// A note or rest of a bar.
@@ -152,6 +185,8 @@ pub struct Note {
     pub rest: bool,
     /// On the first beat of its bar.
     pub downbeat: bool,
+    /// How it was played; `None` for a rest, and outside the results.
+    pub grade: Option<Grade>,
     pub shapes: Vec<Shape>,
 }
 
@@ -234,6 +269,45 @@ fn note_shape(g: Glyph, x: f64, cy: f64, flagged: bool) -> Vec<Shape> {
     out
 }
 
+/// One whole note, `offset` steps above the bottom line, on the staff of `hand` with its clef.
+/// `key` is up to four sharps, or flats when negative; `sign` is what stands before the note.
+pub fn staff(hand: Hand, offset: i32, ledgers: &[i32], key: i8, sign: i8) -> Vec<Shape> {
+    let y = |offset: i32| STAFF_Y - offset as f64 * 5.0;
+    let staff_line = |o| Shape::StaffLine { x1: 4.0, x2: STAFF_WIDTH - 4.0, y: y(o), width: 0.8 };
+    let mut out: Vec<Shape> = (0..=8).step_by(2).map(staff_line).collect();
+    // The treble clef curls round the G line, the dots of the bass clef sit round the F line.
+    match hand {
+        Hand::Right => out.push(fill(TREBLE.to_string(), 24.0, y(2))),
+        Hand::Left => {
+            out.push(fill(BASS.to_string(), 24.0, y(6)));
+            out.extend([-5.0, 5.0].map(|dy| dot(37.0, y(6) + dy, 1.9)));
+        }
+    }
+    let glyph = |sign: i8| if sign > 0 { SHARP } else { FLAT }.to_string();
+    let places = if key > 0 { KEY_SHARPS } else { KEY_FLATS };
+    // The bass staff has every name two steps lower.
+    let down = if hand == Hand::Left { 2 } else { 0 };
+    for (i, place) in places.into_iter().take(key.unsigned_abs() as usize).enumerate() {
+        out.push(fill(glyph(key), 46.0 + i as f64 * 7.0, y(place - down)));
+    }
+    let x = 82.0;
+    if sign != 0 {
+        out.push(fill(glyph(sign), x - 15.0, y(offset)));
+    }
+    out.extend(ledgers.iter().map(|&o| line(x - 13.0, y(o), x + 13.0, y(o), 0.8)));
+    out.push(fill(WHOLE.to_string(), x, y(offset)));
+    out
+}
+
+/// A tie under the heads from `x1` to `x2`. The ends across a barline stay low: the bars are
+/// drawn one under the other, so each gets its half.
+fn tie(x1: f64, x2: f64, from_head: bool, to_head: bool) -> Shape {
+    let y = |head| if head { 0.0 } else { 4.0 };
+    let dx = x2 - x1;
+    let d = format!("M0,{}Q{},7 {dx},{}", y(from_head), dx / 2.0, y(to_head));
+    stroke(&d, x1, HEAD_Y + 6.5, 1.4)
+}
+
 /// Everything to draw for one hand, bar by bar.
 pub fn bars(lesson: &Lesson, hand: Hand) -> Vec<Bar> {
     let glyphs = layout(lesson, hand);
@@ -251,6 +325,7 @@ pub fn bars(lesson: &Lesson, hand: Hand) -> Vec<Bar> {
             end: g.start + g.ticks,
             rest: g.rest,
             downbeat: g.x == 14.0,
+            grade: None,
             shapes,
         });
     }
@@ -261,8 +336,48 @@ pub fn bars(lesson: &Lesson, hand: Hand) -> Vec<Bar> {
             bar.beams.push(line(x1, tip + below, x2, tip + below, 5.0));
         }
         if let Some(x) = beam.triplet {
-            bar.beams.push(Shape::Text { x, y: tip - 5.0, text: "3".to_string() });
+            bar.beams.push(Shape::Text { x, y: tip - 5.0, size: 14.0, text: "3".to_string() });
         }
+    }
+    for pair in glyphs.windows(2).filter(|pair| pair[1].tied) {
+        let (from, to) = (pair[0], pair[1]);
+        let (x1, x2) = (from.x + 3.0, to.x - 3.0);
+        if from.bar == to.bar {
+            out[to.bar as usize].beams.push(tie(x1, x2, true, true));
+        } else {
+            out[from.bar as usize].beams.push(tie(x1, WIDTH - 2.0, true, false));
+            out[to.bar as usize].beams.push(tie(0.0, x2, false, true));
+        }
+    }
+    out
+}
+
+/// The bars of a hand that was played: each note graded, with its offset under it unless it was
+/// on time. `offsets_ms` holds one entry per note struck; a tied note has the grade of its own.
+pub fn marked_bars(lesson: &Lesson, hand: Hand, offsets_ms: &[Option<f64>]) -> Vec<Bar> {
+    let mut out = bars(lesson, hand);
+    let mut offsets = offsets_ms.iter();
+    let mut struck = None;
+    let mut last = f64::INFINITY;
+    let mut upper = true;
+    let notes = out.iter_mut().flat_map(|b| &mut b.notes);
+    for (note, Glyph { x, tied, .. }) in notes.zip(layout(lesson, hand)).filter(|(n, _)| !n.rest) {
+        if tied {
+            note.grade = struck;
+            continue;
+        }
+        let Some(&offset) = offsets.next() else { break };
+        let grade = grade(offset);
+        struck = Some(grade);
+        note.grade = Some(grade);
+        if grade == Grade::Good {
+            continue;
+        }
+        // `x` falls back at each new bar.
+        upper = !upper || x < last || x - last >= MARK_WIDTH;
+        last = x;
+        let y = MARK_YS[if upper { 0 } else { 1 }];
+        note.shapes.push(Shape::Text { x, y, size: MARK_SIZE, text: offset_text(offset) });
     }
     out
 }
@@ -282,6 +397,50 @@ mod tests {
         assert!(first.downbeat && !first.rest && !first.shapes.is_empty());
         let count: usize = out.iter().map(|b| b.notes.len()).sum();
         assert_eq!(count, elements(&lesson.right).len());
+    }
+
+    #[test]
+    fn marks_skip_rests_and_notes_on_time() {
+        let lesson = &builtins::all()[3]; // quarter, quarter rest, ...
+        let out = marked_bars(lesson, Hand::Right, &[Some(5.0), Some(-62.0), None, Some(50.0)]);
+        let notes: Vec<&Note> = out.iter().flat_map(|b| &b.notes).collect();
+        let grades: Vec<_> = notes.iter().map(|n| n.grade).collect();
+        use Grade::*;
+        assert_eq!(grades, [Some(Good), None, Some(Early), None, Some(Missed), None, Some(Late), None]);
+        let mark = |i: usize| match notes[i].shapes.last() {
+            Some(Shape::Text { text, .. }) => Some(text.as_str()),
+            _ => None,
+        };
+        assert_eq!([mark(0), mark(2), mark(4), mark(6)], [None, Some("−62"), Some("bỏ"), Some("+50")]);
+    }
+
+    #[test]
+    fn a_tied_note_has_an_arc_and_the_grade_of_the_note_it_holds() {
+        use crate::text::parse;
+        let lesson = parse("1 2/t 3 4 | 1/t 2 3 4", "T", 4, 80).unwrap();
+        let arcs = |b: &Bar| b.beams.iter().filter(|s| matches!(s, Shape::Stroke { .. })).count();
+        let out = marked_bars(&lesson, Hand::Right, &[None, Some(0.0), Some(90.0), Some(0.0), None, None]);
+        // One inside the first bar, and one shared by both.
+        assert_eq!([arcs(&out[0]), arcs(&out[1])], [2, 1]);
+        use Grade::*;
+        let grades: Vec<_> = out.iter().flat_map(|b| &b.notes).filter_map(|n| n.grade).collect();
+        assert_eq!(grades, [Missed, Missed, Good, Late, Late, Good, Missed, Missed]);
+    }
+
+    #[test]
+    fn marks_never_overlap() {
+        for lesson in builtins::all() {
+            let offsets = vec![Some(-125.0); layout(&lesson, Hand::Right).len()];
+            for bar in marked_bars(&lesson, Hand::Right, &offsets) {
+                for row in MARK_YS {
+                    let xs: Vec<f64> = bar.notes.iter().flat_map(|n| &n.shapes).filter_map(|s| match s {
+                        Shape::Text { x, y, .. } if *y == row => Some(*x),
+                        _ => None,
+                    }).collect();
+                    assert!(xs.windows(2).all(|w| w[1] - w[0] >= MARK_WIDTH), "{}", lesson.name);
+                }
+            }
+        }
     }
 
     #[test]

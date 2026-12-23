@@ -3,14 +3,24 @@ use leptos::prelude::*;
 use wasm_bindgen::JsValue;
 use web_sys::Element;
 use tapnotes_core::lesson::{Hand, Lesson};
+use tapnotes_core::practice::{PASS_PERCENT, percent, verdict};
 use tapnotes_core::run::{Calibration, CalibrationFrame, Run, RunFrame};
 
 use crate::audio::Player;
 use crate::drawer::Drawer;
-use crate::library::{self, Library};
+use crate::library::{self, Library, Progress};
 use crate::notes::NotesView;
+use crate::home::HomeView;
+use crate::reading::ReadingView;
 use crate::results::{Results, ResultsView};
 use crate::timing::{self, ClockSync, Latency};
+
+#[derive(Clone, Copy, PartialEq)]
+pub enum Page {
+    Home,
+    Rhythm,
+    Reading,
+}
 
 #[derive(Clone, Copy)]
 pub struct State {
@@ -18,7 +28,15 @@ pub struct State {
     pub lesson_name: RwSignal<String>,
     pub lesson: Memo<Lesson>,
     pub bpm: RwSignal<u32>,
+    /// The hand practised; `None` for both.
+    pub only: RwSignal<Option<Hand>>,
+    /// Play the lesson again and again until stopped.
+    pub looping: RwSignal<bool>,
+    /// The notes neither sound nor light up: the learner has to read them.
+    pub clicks_only: RwSignal<bool>,
+    pub progress: RwSignal<Progress>,
     pub drawer_open: RwSignal<bool>,
+    pub page: RwSignal<Page>,
     /// The hand-calibrated delay, if any.
     pub manual_ms: RwSignal<Option<f64>>,
 }
@@ -47,13 +65,36 @@ fn load_state() -> State {
     Effect::new(move |_| {
         library::set("tapnotes.bpm", &bpm.get().to_string());
     });
+    let only = RwSignal::new(match library::get("tapnotes.hand").as_deref() {
+        Some("0") => Some(Hand::Left),
+        Some("1") => Some(Hand::Right),
+        _ => None,
+    });
+    Effect::new(move |_| {
+        let stored = only.get().map_or(String::new(), |hand| (hand as usize).to_string());
+        library::set("tapnotes.hand", &stored);
+    });
+    let looping = RwSignal::new(library::get("tapnotes.loop").as_deref() == Some("1"));
+    Effect::new(move |_| {
+        library::set("tapnotes.loop", if looping.get() { "1" } else { "" });
+    });
+    let clicks_only = RwSignal::new(library::get("tapnotes.clicks").as_deref() == Some("1"));
+    Effect::new(move |_| {
+        library::set("tapnotes.clicks", if clicks_only.get() { "1" } else { "" });
+    });
+    let progress = Progress::load(library::get("tapnotes.progress").as_deref());
     let manual_ms = library::get("tapnotes.latency_ms").and_then(|s| s.parse().ok());
     State {
         library,
         lesson_name,
         lesson,
         bpm,
+        only,
+        looping,
+        clicks_only,
+        progress: RwSignal::new(progress),
         drawer_open: RwSignal::new(false),
+        page: RwSignal::new(Page::Home),
         manual_ms: RwSignal::new(manual_ms),
     }
 }
@@ -74,6 +115,11 @@ struct Runner {
     /// Event timestamps of the taps of this run: left, right.
     taps: StoredValue<[Vec<f64>; 2]>,
     results: RwSignal<Option<Results>>,
+    /// While looping: what the time before scored.
+    last: RwSignal<Option<Results>>,
+    looping: RwSignal<bool>,
+    clicks_only: RwSignal<bool>,
+    progress: RwSignal<Progress>,
     manual_ms: RwSignal<Option<f64>>,
     /// Set while the calibration clicks play, and afterwards until it is dismissed.
     calibration: RwSignal<Option<CalibrationDialog>>,
@@ -85,7 +131,7 @@ struct Runner {
 }
 
 impl Runner {
-    fn new(manual_ms: RwSignal<Option<f64>>) -> Runner {
+    fn new(state: State) -> Runner {
         Runner {
             id: StoredValue::new(0),
             player: StoredValue::new_local(None),
@@ -93,7 +139,11 @@ impl Runner {
             sync: StoredValue::new(ClockSync::default()),
             taps: StoredValue::new(Default::default()),
             results: RwSignal::new(None),
-            manual_ms,
+            last: RwSignal::new(None),
+            looping: state.looping,
+            clicks_only: state.clicks_only,
+            progress: state.progress,
+            manual_ms: state.manual_ms,
             calibration: RwSignal::new(None),
             running: RwSignal::new(false),
             count: RwSignal::new(None),
@@ -101,10 +151,14 @@ impl Runner {
         }
     }
 
-    fn start(self, lesson: &Lesson, bpm: f64) {
+    fn start(self, lesson: &Lesson, only: Option<Hand>, bpm: f64) {
         self.stop();
-        self.play(Player::start(lesson, bpm), |sound_secs| {
-            Active::Run(Run::new(lesson.clone(), bpm, sound_secs))
+        self.play_lesson(lesson, only, bpm);
+    }
+
+    fn play_lesson(self, lesson: &Lesson, only: Option<Hand>, bpm: f64) {
+        self.play(Player::start(lesson, bpm, self.clicks_only.get_untracked()), |sound_secs| {
+            Active::Run(Run::new(lesson.clone(), only, bpm, sound_secs))
         });
     }
 
@@ -140,9 +194,19 @@ impl Runner {
             }
         });
         self.running.set(false);
+        self.last.set(None);
         self.calibration.set(None);
         self.count.set(None);
         self.tick.set(None);
+    }
+
+    /// Ends the run at the learner's wish. A loop leaves the last full time to look at.
+    fn halt(self) {
+        if self.running.get_untracked() {
+            let last = self.last.get_untracked();
+            self.stop();
+            self.results.set(last);
+        }
     }
 
     fn tap(self, hand: usize, stamp_ms: f64) {
@@ -185,7 +249,25 @@ impl Runner {
                     taps.into_iter().for_each(|secs| run.tap(hand, secs));
                 }
                 let hands = run.finish(latency.ms);
-                self.results.set(Some(Results { hands, latency }));
+                let (lesson, only, bpm) = (run.lesson().clone(), run.only(), run.bpm());
+                let percent = percent(&hands);
+                let passed = percent.is_some_and(|p| p >= PASS_PERCENT);
+                let saved = !passed
+                    || library::change_progress(self.progress, |p| p.pass(&lesson.name, only, bpm as u32));
+                let results = Results {
+                    lesson,
+                    hands,
+                    latency,
+                    passed,
+                    verdict: percent.map(verdict),
+                    saved,
+                };
+                if self.looping.get_untracked() {
+                    self.play_lesson(&results.lesson, only, bpm);
+                }
+                // Not running if there is no loop, or no sound for it.
+                let shown = if self.running.get_untracked() { self.last } else { self.results };
+                shown.set(Some(results));
             }
             // Either half counts while calibrating.
             Some(Active::Calibration(mut measurement)) => {
@@ -237,27 +319,33 @@ impl Runner {
 #[component]
 pub fn App() -> impl IntoView {
     let state = load_state();
-    let run = Runner::new(state.manual_ms);
+    let run = Runner::new(state);
     Effect::new(move |_| {
         if state.drawer_open.get() {
             run.stop();
         }
     });
-    // A result belongs to the lesson it was scored on.
+    // A result belongs to the lesson and the hands it was scored on.
     Effect::new(move |_| {
         state.lesson_name.track();
+        state.only.track();
+        state.page.track();
         run.results.set(None);
     });
     window_event_listener(ev::visibilitychange, move |_| {
         if document().hidden() {
-            run.stop();
+            run.halt();
         }
     });
+    let start = move || {
+        let (only, bpm) = (state.only.get_untracked(), state.bpm.get_untracked());
+        run.start(&state.lesson.get_untracked(), only, bpm as f64);
+    };
     let toggle = move |_| {
         if run.running.get_untracked() {
-            run.stop();
+            run.halt();
         } else {
-            run.start(&state.lesson.get_untracked(), state.bpm.get_untracked() as f64);
+            start();
         }
     };
     window_event_listener(ev::keydown, move |ev| {
@@ -290,12 +378,14 @@ pub fn App() -> impl IntoView {
         run.calibration.set(None);
     };
     let tick = run.tick;
+    let off = move |hand| state.only.get().is_some_and(|only| only != hand);
+    let elsewhere = move || state.page.get() != Page::Rhythm;
     view! {
-        <main class="zones">
-            <div class="zone left" on:pointerdown=touch(0)><NotesView lesson=state.lesson hand=Hand::Left tick=tick bpm=state.bpm /></div>
-            <div class="zone right" on:pointerdown=touch(1)><NotesView lesson=state.lesson hand=Hand::Right tick=tick bpm=state.bpm /></div>
+        <main class="zones" hidden=elsewhere>
+            <div class="zone left" class:off=move || off(Hand::Left) on:pointerdown=touch(0)><NotesView lesson=state.lesson hand=Hand::Left tick=tick bpm=state.bpm dark=state.clicks_only /></div>
+            <div class="zone right" class:off=move || off(Hand::Right) on:pointerdown=touch(1)><NotesView lesson=state.lesson hand=Hand::Right tick=tick bpm=state.bpm dark=state.clicks_only /></div>
         </main>
-        <header class="bar">
+        <header class="bar" hidden=elsewhere>
             <button class="menu" aria-label="Menu" on:click=move |_| state.drawer_open.set(true)>
                 "≡"
             </button>
@@ -303,9 +393,15 @@ pub fn App() -> impl IntoView {
                 {move || if run.running.get() { "■ Dừng" } else { "▶ Chạy" }}
             </button>
         </header>
-        {move || run.count.get().map(|n| view! { <div class="count">{n}</div> })}
+        {move || run.count.get().map(|n| view! { 
+            <div class="count">
+                {n}
+                {move || run.last.get().and_then(|r| r.verdict).map(|v| view! { <p>"Lần trước: " {v}</p> })}
+            </div>
+        })}
         {move || run.results.get().map(|results| view! {
-            <ResultsView results=results on_close=Callback::new(move |_| run.results.set(None)) />
+            <ResultsView results=results on_again=Callback::new(move |()| start())
+                on_close=Callback::new(move |()| run.results.set(None)) />
         })}
         {move || run.calibration.get().map(|c| {
             let cancel = move |_| run.stop();
@@ -332,6 +428,13 @@ pub fn App() -> impl IntoView {
                 }.into_any(),
             }
         })}
+        {move || match state.page.get() {
+            Page::Home => view! { <HomeView state=state /> }.into_any(),
+            Page::Reading => view! {
+                <ReadingView on_home=Callback::new(move |()| state.page.set(Page::Home)) />
+            }.into_any(),
+            Page::Rhythm => ().into_any(),
+        }}
         <Drawer state=state on_calibrate=calibrate />
     }
 }

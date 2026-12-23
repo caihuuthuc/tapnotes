@@ -27,6 +27,11 @@ Source of truth for the web app: the tokens in `web/style.css`.
 | `violet-600` | `#7C3AED` | sounding note on the downbeat |
 | `red-500` | `#D93A3A` | stop action |
 | `red-700` | `#C62828` | error text |
+| `green-700` | `#1B7F3B` | results: note on time |
+| `orange-700` | `#B85000` | results: early note |
+| `magenta-700` | `#B0216B` | results: late note |
+| `grey-600` | `#70757A` | results: missed note |
+| `grey-500` | `#8A8F94` | staff lines; clefs, notes and ledger lines are `#111111` |
 
 ### Semantic color
 
@@ -82,12 +87,16 @@ The web and Android apps share these.
 
 | Component | Spec |
 |---|---|
-| **Zones** | two equal halves, the two tap targets: left `blue-pastel`, right `pink-pastel`, no divider. |
+| **Home** | the first page: two equal cards, "Luyện nhịp" and "Đọc nốt", 2 dp blue border, radius 20; side by side, stacked in portrait (web). Each has a picture, a line on what it is, and where the learner is. On Android, Back on another page leads here. |
+| **Zones** | two equal halves, the two tap targets: left `blue-pastel`, right `pink-pastel`, no divider. The hand not practised has its notes at opacity .3. |
 | **Rows** | one row per bar, all the same size: the one before (opacity .55), current (1), then two more (.75, .39). Geometry in `core/src/view.rs`. |
 | **Menu button** | 48 dp white circle, top left. |
 | **Start** | Android: faint ▶ in a 128 dp circle at the centre, Back stops. Web: a "Chạy" / "Dừng" button next to the menu button. |
-| **Count-in** | 3, 2, 1 at 160 sp on a 70% white veil. |
-| **Drawer** | at most 360 dp: tempo stepper, latency, lessons, "Thêm bài". |
+| **Results** | the verdict (green when passed), then the bars of each practised hand, notes coloured by grade, the offset in ms (or "bỏ") under those not on time; then "Chạy lại" and "Đóng". Column at most 600 dp. |
+| **Count-in** | 3, 2, 1 at 160 sp on a 70% white veil; while looping, the last verdict with it. |
+| **Drawer** | at most 360 dp: "‹ Trang chủ", tempo stepper, hand choice (Trái / Phải / Hai tay), loop, clicks only, latency, lessons with the best tempo passed, "Thêm bài". |
+| **Reading levels** | full screen: "‹ Trang chủ", then eight cards, four in a row (two in portrait, web), radius 16; the current one has a 2 dp blue border. Each: number, title, what is in it, and "Chưa học", "Đang học 7/20" or its stars. |
+| **Reading** | "‹ Các bậc", level, one progress bar of 20 points, one note on its staff, message, seven name buttons up to 96 dp high with 26 sp text (four and three in portrait, web). From level 6, a row ♭ / Thường / ♯ above them. After a miss the right name turns green with ✓, the pressed one red with ✗. A passed level shows its stars and the mean time per note. |
 
 ## Cross-platform
 

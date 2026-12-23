@@ -8,9 +8,17 @@ use crate::notation::elements;
 
 const TRIPLET_NOTE: u32 = TICKS_PER_QUARTER / 3;
 
-/// (start tick, pitch or `None` for a rest, length in ticks) of every element.
+/// (start tick, pitch or `None` for a rest, length in ticks) of every note struck and every rest.
+/// A tied note only makes the one before it longer.
 pub fn onsets(items: &[Item]) -> Vec<(u32, Option<Pitch>, u32)> {
-    elements(items).into_iter().map(|el| (el.tick, el.pitch, el.ticks)).collect()
+    let mut out: Vec<(u32, Option<Pitch>, u32)> = Vec::new();
+    for el in elements(items) {
+        match out.last_mut() {
+            Some(struck) if el.tied => struck.2 += el.ticks,
+            _ => out.push((el.tick, el.pitch, el.ticks)),
+        }
+    }
+    out
 }
 
 fn hand_ticks(lesson: &Lesson, hand: Hand) -> u32 {
@@ -91,6 +99,14 @@ mod tests {
         // quarter + half rest + quarter rest, then a whole rest
         assert_eq!(onsets(&l.right).len(), 4);
         assert_eq!(onsets(&l.left).len(), 2);
+    }
+
+    #[test]
+    fn a_tie_makes_the_note_before_it_longer() {
+        let c = n(Step::C, 4);
+        let items = [q(c), q(Element::Tie), Item::Triplet([Element::Tie, c, Element::Rest])];
+        let starts: Vec<_> = onsets(&items).into_iter().map(|(t, p, len)| (t, p.is_some(), len)).collect();
+        assert_eq!(starts, [(0, true, 28), (28, true, 4), (32, false, 4)]);
     }
 
     #[test]

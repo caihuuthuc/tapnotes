@@ -49,6 +49,7 @@ Mỗi nốt hoặc dấu lặng là một token, ngăn bằng khoảng trắng:
 số_đếm            nốt mặc định (tay phải Đô4, tay trái Đô3)
 số_đếm/cao_độ     nốt có cao độ, ví dụ 2/E4
 số_đếm/r          dấu lặng, ví dụ 4/r
+số_đếm/t          nối với nốt liền trước, ví dụ 1/t
 ```
 
 **Số đếm** là thời điểm nốt bắt đầu trong ô:
@@ -89,6 +90,16 @@ Ví dụ trong ô 4/4:
 | `1/C4 2/r 3 4` | đen, lặng đen, hai đen |
 | `1 2& 3 4` | đen chấm, móc đơn, hai đen |
 
+## Dấu nối
+
+`/t` kéo dài nốt liền trước: vẽ thành một nốt riêng có dấu nối, cùng cao độ, và **không gõ lại**. Nốt liền trước có thể ở ô trước, nên đây là cách viết nốt ngân qua vạch nhịp. Nối nhiều nốt liên tiếp được. Ngay trước `/t` phải là một nốt, không phải dấu lặng.
+
+```
+R: 1 2 3 4 | 1/t 2 3
+```
+
+Phách 1 của ô 2 không gõ, chỉ giữ nốt của phách 4 ô 1.
+
 ## Quy tắc
 
 1. Mỗi ô bắt đầu ở số đếm `1`. Muốn im lặng từ đầu ô thì viết `1/r`.
@@ -124,6 +135,7 @@ R: 1 2 3 4 | 1 & 2 & 3 4 | 1 la li 2 3 4
 | khoảng cách giữa hai số đếm không phải một trường độ | khoảng cách là 15, 30… tick | đổi chỗ đặt token |
 | chùm ba phải đủ `b la li` và được nối tiếp bằng phách kế | không đủ ba token | viết đủ `b la li` |
 | nốt "3/G3" nằm ngoài khuông (phải A3–C6, trái C2–E4) | cao độ ngoài giới hạn mỗi tay | đổi quãng tám |
+| dấu nối … không có nốt liền trước | trước `/t` là dấu lặng hoặc đầu bài | viết một nốt trước nó, hoặc bỏ `/t` |
 | hai tay khác số ô nhịp | số `|` hai dòng không bằng nhau | thêm hoặc bớt ô |
 
 ## Gợi ý cho AI

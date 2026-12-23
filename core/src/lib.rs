@@ -7,6 +7,8 @@ pub mod lesson;
 pub mod library;
 pub mod notation;
 pub mod practice;
+pub mod progress;
+pub mod reading;
 pub mod render;
 pub mod run;
 pub mod schedule;

@@ -5,11 +5,12 @@ use std::time::Duration;
 
 use tapnotes_core::audio::Playback;
 use tapnotes_core::clock::{MAX_BPM, MIN_BPM};
-use tapnotes_core::lesson::Hand;
+use tapnotes_core::lesson::{Hand, Lesson};
 use tapnotes_core::practice::{self, Latency, Source};
 use tapnotes_core::render::{calibration_clicks, render};
 use tapnotes_core::run::{Calibration, CalibrationFrame, Run, RunFrame};
 use tapnotes_core::tap::HandResult;
+use tapnotes_core::view::{Bar, marked_bars};
 
 use crate::Shelf;
 
@@ -27,23 +28,35 @@ pub enum Frame {
 
 #[derive(uniffi::Record)]
 pub struct Report {
-    pub left: Column,
-    pub right: Column,
+    /// `None` for a hand that was not practised.
+    pub left: Option<Column>,
+    pub right: Option<Column>,
     pub latency: String,
+    /// `None` when there was nothing to play.
+    pub verdict: Option<String>,
+    pub passed: bool,
 }
 
-/// One hand's results: the paragraphs, then one entry per note.
+/// One hand's results: the paragraphs, the summary first, then the graded notes. `offsets` says
+/// the same as `bars` in words, one entry per note.
 #[derive(uniffi::Record)]
 pub struct Column {
     pub lines: Vec<String>,
     pub offsets: Vec<String>,
+    pub bars: Vec<Bar>,
 }
 
-fn column(hand: &HandResult) -> Column {
+fn column(lesson: &Lesson, hand: Hand, result: &HandResult) -> Column {
     Column {
-        lines: practice::hand_lines(hand),
-        offsets: hand.offsets_ms.iter().map(|&o| practice::offset_text(o)).collect(),
+        lines: practice::hand_lines(result),
+        bars: marked_bars(lesson, hand, &result.offsets_ms),
+        offsets: result.offsets_ms.iter().map(|&o| practice::offset_text(o)).collect(),
     }
+}
+
+/// 0 is left, 1 is right; other integers are ignored.
+pub(crate) fn hand_at(index: u32) -> Option<Hand> {
+    [Hand::Left, Hand::Right].get(index as usize).copied()
 }
 
 /// What is going on over the sound.
@@ -54,8 +67,7 @@ enum Active {
 
 impl Active {
     fn tap(&mut self, hand: u32, heard_secs: f64) {
-        // 0 is left, 1 is right; other integers are ignored.
-        let Some(&hand) = [Hand::Left, Hand::Right].get(hand as usize) else {
+        let Some(hand) = hand_at(hand) else {
             return;
         };
         match self {
@@ -76,9 +88,19 @@ impl Active {
                 match run.frame(heard_secs, latency.ms) {
                     RunFrame::Playing { count, tick } => Frame::Playing { count, tick },
                     RunFrame::Over => {
-                        let [left, right] = run.finish(latency.ms).map(|hand| column(&hand));
+                        let hands = run.finish(latency.ms);
+                        let percent = practice::percent(&hands);
+                        let [left, right] = hands;
+                        let left = left.map(|r| column(run.lesson(), Hand::Left, &r));
+                        let right = right.map(|r| column(run.lesson(), Hand::Right, &r));
                         let latency = practice::latency_text(latency);
-                        Frame::Done { report: Report { left, right, latency } }
+                        Frame::Done { report: Report {
+                            left,
+                            right,
+                            latency,
+                            verdict: percent.map(practice::verdict),
+                            passed: percent.is_some_and(|p| p >= practice::PASS_PERCENT),
+                        } }
                     }
                 }
             }
@@ -119,13 +141,22 @@ impl Session {
         Arc::default()
     }
 
-    /// `false` when no sound can be played.
-    pub fn start(&self, shelf: Arc<Shelf>, name: String, bpm: u32) -> bool {
+    /// `only` is the hand practised, 0 (left) or 1 (right), else both. `clicks_only` leaves the
+    /// notes silent. `false` when no sound can be played.
+    pub fn start(
+        &self,
+        shelf: Arc<Shelf>,
+        name: String,
+        bpm: u32,
+        only: Option<u32>,
+        clicks_only: bool,
+    ) -> bool {
+        let only = only.and_then(hand_at);
         let lesson = shelf.lesson(&name);
         let bpm = bpm.clamp(MIN_BPM as u32, MAX_BPM as u32) as f64;
         self.run(
-            |sample_rate| render(&lesson, bpm, sample_rate),
-            |sound_secs| Active::Run(Run::new(lesson.clone(), bpm, sound_secs)),
+            |sample_rate| render(&lesson, bpm, sample_rate, clicks_only),
+            |sound_secs| Active::Run(Run::new(lesson.clone(), only, bpm, sound_secs)),
         )
     }
 
@@ -170,7 +201,7 @@ mod tests {
     use tapnotes_core::practice::CALIBRATION_LEAD_SECS;
 
     fn run() -> Active {
-        Active::Run(Run::new(builtins::all()[0].clone(), 60.0, 10.0))
+        Active::Run(Run::new(builtins::all()[0].clone(), None, 60.0, 10.0))
     }
 
     #[test]
@@ -188,7 +219,7 @@ mod tests {
         r.tap(1, 3.080);
         r.tap(7, 3.0); // ignored
         let Frame::Done { report } = r.frame(20.0, Some(80.0)) else { panic!("not done") };
-        assert_eq!(report.right.offsets[0], "0");
+        assert_eq!(report.right.unwrap().offsets[0], "0");
     }
 
     #[test]

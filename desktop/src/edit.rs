@@ -45,7 +45,7 @@ fn slot(hand: Hand) -> usize {
 }
 
 fn has_note(item: &Item) -> bool {
-    item.elements().iter().any(|e| matches!(e, Element::Note(_)))
+    item.elements().iter().any(|e| *e != Element::Rest)
 }
 
 /// Rests filling `from..to` of one bar, each starting on a multiple of its own length.
@@ -135,6 +135,12 @@ pub fn bar_lesson(l: &Lesson, bar: u8) -> (Lesson, [usize; 2]) {
         let (range, _) = bar_span(l, hand, bar);
         first[slot(hand)] = elements(&l.hand(hand)[..range.start]).len();
         *one.hand_mut(hand) = l.hand(hand)[range].to_vec();
+        // The note a tie holds on is in the bar before: strike it here.
+        if let Some(p) = elements(l.hand(hand)).get(first[slot(hand)]).filter(|el| el.tied).and_then(|el| el.pitch)
+            && let Some(e) = element_mut(&mut one, (hand, 0))
+        {
+            *e = Element::Note(p);
+        }
     }
     (one, first)
 }
@@ -280,19 +286,65 @@ pub fn pitch_at(l: &Lesson, at: (Hand, usize)) -> Option<Pitch> {
     elements(l.hand(at.0)).get(at.1)?.pitch
 }
 
-/// Moves the element to `diatonic`, keeping its accidental; a rest becomes a note.
+/// The note that `at` holds on when it is tied, else `at` itself.
+fn struck(l: &Lesson, (hand, index): (Hand, usize)) -> (Hand, usize) {
+    let els = elements(l.hand(hand));
+    let tied = els.iter().take(index + 1).rev().take_while(|el| el.tied).count();
+    (hand, index - tied)
+}
+
+pub fn is_tied(l: &Lesson, at: (Hand, usize)) -> bool {
+    elements(l.hand(at.0)).get(at.1).is_some_and(|el| el.tied)
+}
+
+/// Whether the note at `at` has a note right before it to be tied to.
+pub fn can_tie(l: &Lesson, at: (Hand, usize)) -> bool {
+    pitch_at(l, at).is_some() && at.1 > 0 && pitch_at(l, (at.0, at.1 - 1)).is_some()
+}
+
+/// Ties the note to the one before it, taking its pitch; a tied note is struck again.
+pub fn toggle_tie(l: &mut Lesson, at: (Hand, usize)) {
+    if !can_tie(l, at) {
+        return;
+    }
+    let new = match pitch_at(l, at) {
+        Some(p) if is_tied(l, at) => Element::Note(p),
+        _ => Element::Tie,
+    };
+    if let Some(e) = element_mut(l, at) {
+        *e = new;
+    }
+}
+
+/// Turns the ties whose note is gone into rests.
+pub fn drop_loose_ties(l: &mut Lesson) {
+    for hand in [Hand::Left, Hand::Right] {
+        for (i, el) in elements(l.hand(hand)).iter().enumerate() {
+            if el.pitch.is_none()
+                && let Some(e) = element_mut(l, (hand, i))
+            {
+                *e = Element::Rest;
+            }
+        }
+    }
+}
+
+/// Moves the note to `diatonic`, keeping its accidental, with all that is tied to it; a rest
+/// becomes a note.
 pub fn set_pitch(l: &mut Lesson, at: (Hand, usize), diatonic: i32) {
+    let at = struck(l, at);
     let diatonic = clamp_to_range(at.0, diatonic);
     if let Some(e) = element_mut(l, at) {
         let alter = match e {
             Element::Note(p) => p.alter,
-            Element::Rest => 0,
+            Element::Rest | Element::Tie => 0,
         };
         *e = Element::Note(Pitch::from_diatonic(diatonic, alter));
     }
 }
 
 pub fn set_alter(l: &mut Lesson, at: (Hand, usize), alter: i8) {
+    let at = struck(l, at);
     if let Some(Element::Note(p)) = element_mut(l, at) {
         p.alter = alter;
     }
@@ -301,7 +353,7 @@ pub fn set_alter(l: &mut Lesson, at: (Hand, usize), alter: i8) {
 pub fn toggle_rest(l: &mut Lesson, at: (Hand, usize)) {
     if let Some(e) = element_mut(l, at) {
         *e = match e {
-            Element::Note(_) => Element::Rest,
+            Element::Note(_) | Element::Tie => Element::Rest,
             Element::Rest => Element::Note(default_pitch(at.0)),
         };
     }
@@ -556,6 +608,35 @@ mod tests {
         assert_eq!(l.right[0], Item::Triplet([c4, e4, Element::Rest]));
         toggle_rest(&mut l, (Hand::Right, 2));
         assert_eq!(l.right[0], Item::Triplet([c4, e4, c4]));
+    }
+
+    #[test]
+    fn ties_follow_their_note() {
+        let mut l = empty(4, 2);
+        let mut e = Editor::default();
+        for step in [Step::C, Step::D, Step::E, Step::F] {
+            e.add(&mut l, Hand::Right, d(step, 4));
+        }
+        e.activate(&l, 1);
+        e.add(&mut l, Hand::Right, d(Step::G, 4));
+        assert!(!can_tie(&l, (Hand::Right, 0)));
+        toggle_tie(&mut l, (Hand::Right, 3));
+        toggle_tie(&mut l, (Hand::Right, 4)); // over the barline
+        assert_eq!(l.right[2..], [q(note(Step::E, 4)), q(Element::Tie), q(Element::Tie)]);
+        // Dragging a tied note moves the one it holds on.
+        set_pitch(&mut l, (Hand::Right, 4), d(Step::A, 4));
+        assert_eq!(l.right[2], q(note(Step::A, 4)));
+        // Alone, the second bar still sounds.
+        assert_eq!(bar_lesson(&l, 1).0.right[0], q(note(Step::A, 4)));
+        // Writing elsewhere in the bar keeps the tie.
+        e.activate(&l, 1);
+        e.add(&mut l, Hand::Right, d(Step::C, 4));
+        assert_eq!(l.right[4..], [q(Element::Tie), q(note(Step::C, 4))]);
+        toggle_tie(&mut l, (Hand::Right, 4));
+        assert_eq!(l.right[4], q(note(Step::A, 4)));
+        toggle_rest(&mut l, (Hand::Right, 2));
+        drop_loose_ties(&mut l);
+        assert_eq!(l.right[2..4], [rest(Duration::Quarter), rest(Duration::Quarter)]);
     }
 
     #[test]

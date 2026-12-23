@@ -9,8 +9,10 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.WindowInsetsSides
+import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.only
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawing
@@ -20,11 +22,11 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Path
-import androidx.compose.ui.graphics.PathFillType
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.StrokeJoin
 import androidx.compose.ui.graphics.drawscope.DrawScope
@@ -43,6 +45,7 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import uniffi.tapnotes_ffi.Bar
 import uniffi.tapnotes_ffi.Geometry
+import uniffi.tapnotes_ffi.Grade
 import uniffi.tapnotes_ffi.Shape
 import uniffi.tapnotes_ffi.currentBar
 import uniffi.tapnotes_ffi.geometry
@@ -53,6 +56,7 @@ object Ink {
     val bar = Color(0xFFF1F2F4)
     val text = Color(0xFF111111)
     val muted = Color(0xFF5F6368)
+    val outline = Color(0xFFC4C7CC)
     val blue = Color(0xFF1677FF)
     val sounding = Color(0xFF0A64E0)
     val downbeat = Color(0xFF7C3AED)
@@ -60,6 +64,11 @@ object Ink {
     val right = Color(0xFFFFE5EF)
     val danger = Color(0xFFD93A3A)
     val error = Color(0xFFC62828)
+    val good = Color(0xFF1B7F3B)
+    val early = Color(0xFFB85000)
+    val late = Color(0xFFB0216B)
+    val missed = Color(0xFF70757A)
+    val staff = Color(0xFF8A8F94)
 }
 
 /** The two halves of the screen, one per hand, told apart by their backgrounds. */
@@ -99,9 +108,11 @@ fun Zones(
                         WindowInsets.safeDrawing.only(side + WindowInsetsSides.Vertical)
                     )
                     .padding(start = 12.dp, end = 12.dp, top = 64.dp, bottom = 8.dp)
+                    // The hand that is not practised is dimmed.
+                    .alpha(if (state.only == null || state.only == hand) 1f else 0.3f)
                     .semantics { contentDescription = if (hand == 0) "Tay trái" else "Tay phải" }
             ) {
-                bars.forEachIndexed { n, bar -> BarRow(bar, n - current, tick) }
+                bars.forEachIndexed { n, bar -> BarRow(bar, n - current, tick.takeUnless { state.clicksOnly }) }
             }
         }
     }
@@ -133,6 +144,42 @@ private fun BarRow(bar: Bar, place: Int, tick: Double?) {
     }
 }
 
+/** One bar of the results, each note in the colour of its grade. */
+@Composable
+fun MarkedBar(bar: Bar) {
+    val g = remember { geometry() }
+    val paths = remember(bar) { HashMap<String, Path>() }
+    Canvas(Modifier.fillMaxWidth().aspectRatio((g.width / g.markedRow).toFloat())) {
+        scale(size.width / g.width.toFloat(), pivot = Offset.Zero) {
+            translate(0f, -g.markedTop.toFloat()) {
+                for (note in bar.notes) {
+                    val color = when (note.grade) {
+                        Grade.GOOD -> Ink.good
+                        Grade.EARLY -> Ink.early
+                        Grade.LATE -> Ink.late
+                        Grade.MISSED -> Ink.missed
+                        null -> Ink.text
+                    }
+                    note.shapes.forEach { draw(it, color, paths) }
+                }
+                bar.beams.forEach { draw(it, Ink.text, paths) }
+            }
+        }
+    }
+}
+
+/** Shapes of a drawing `width` by `height`, fitted into the space there is. */
+@Composable
+fun Shapes(shapes: List<Shape>, width: Double, height: Double, modifier: Modifier) {
+    val paths = remember { HashMap<String, Path>() }
+    Canvas(modifier) {
+        val k = minOf(size.width / width.toFloat(), size.height / height.toFloat())
+        translate((size.width - width.toFloat() * k) / 2, (size.height - height.toFloat() * k) / 2) {
+            scale(k, k, pivot = Offset.Zero) { shapes.forEach { draw(it, Ink.text, paths) } }
+        }
+    }
+}
+
 /** Fits the view into the canvas, centred, and moves to the row at `y`. */
 private fun DrawScope.inView(g: Geometry, y: Float, content: DrawScope.() -> Unit) {
     val k = minOf(size.width / g.width.toFloat(), size.height / g.view.toFloat())
@@ -145,7 +192,7 @@ private fun DrawScope.inView(g: Geometry, y: Float, content: DrawScope.() -> Uni
 
 private fun DrawScope.draw(shape: Shape, color: Color, paths: HashMap<String, Path>) {
     fun path(d: String) = paths.getOrPut(d) {
-        PathParser().parsePathString(d).toPath().apply { fillType = PathFillType.EvenOdd }
+        PathParser().parsePathString(d).toPath()
     }
     when (shape) {
         is Shape.Fill -> translate(shape.x.toFloat(), shape.y.toFloat()) {
@@ -161,6 +208,12 @@ private fun DrawScope.draw(shape: Shape, color: Color, paths: HashMap<String, Pa
             Offset(shape.x2.toFloat(), shape.y2.toFloat()),
             shape.width.toFloat(),
         )
+        is Shape.StaffLine -> drawLine(
+            Ink.staff,
+            Offset(shape.x1.toFloat(), shape.y.toFloat()),
+            Offset(shape.x2.toFloat(), shape.y.toFloat()),
+            shape.width.toFloat(),
+        )
         is Shape.Rect -> drawRect(
             color,
             Offset(shape.x.toFloat(), shape.y.toFloat()),
@@ -174,7 +227,7 @@ private fun DrawScope.draw(shape: Shape, color: Color, paths: HashMap<String, Pa
         is Shape.Text -> drawIntoCanvas {
             val paint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
                 this.color = color.toArgb()
-                textSize = 14f
+                textSize = shape.size.toFloat()
                 textAlign = Paint.Align.CENTER
             }
             it.nativeCanvas.drawText(shape.text, shape.x.toFloat(), shape.y.toFloat(), paint)

@@ -41,7 +41,7 @@ impl Sandbox {
 #[test]
 fn list_shows_builtins() {
     let out = Sandbox::new().run(&["list"]).unwrap();
-    assert_eq!(out.lines().count(), 12);
+    assert_eq!(out.lines().count(), 26);
     assert!(out.lines().any(|l| l == "Chùm ba\t4/4\t2\t60\tcó sẵn"), "{out}");
 }
 

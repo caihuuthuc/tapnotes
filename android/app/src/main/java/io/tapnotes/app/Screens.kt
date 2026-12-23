@@ -7,8 +7,6 @@ import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.ExperimentalLayoutApi
-import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -79,9 +77,18 @@ fun MenuButton(onClick: () -> Unit) {
 }
 
 @Composable
-fun CountOverlay(count: Int) {
+fun CountOverlay(count: Int, last: String?) {
     Box(Modifier.fillMaxSize().background(veil), contentAlignment = Alignment.Center) {
         Text("$count", fontSize = 160.sp, fontWeight = FontWeight.Black, color = Ink.text)
+        last?.let {
+            Text(
+                "Lần trước: $it",
+                Modifier.align(Alignment.BottomCenter).safeDrawingPadding().padding(16.dp),
+                fontSize = 24.sp,
+                fontWeight = FontWeight.SemiBold,
+                color = Ink.text,
+            )
+        }
     }
 }
 
@@ -106,29 +113,55 @@ private fun Primary(text: String, onClick: () -> Unit) {
     Button(onClick, Modifier.widthIn(min = 200.dp).heightIn(min = 48.dp)) { Text(text) }
 }
 
-@OptIn(ExperimentalLayoutApi::class)
 @Composable
-fun ResultsScreen(report: Report, onClose: () -> Unit) {
+fun ResultsScreen(report: Report, onAgain: () -> Unit, onClose: () -> Unit) {
     val shownAt = remember(report) { SystemClock.uptimeMillis() }
+    // A hand still tapping must not close the result it has not seen.
+    fun press(action: () -> Unit) {
+        if (SystemClock.uptimeMillis() - shownAt >= 500) action()
+    }
     Overlay {
-        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(16.dp)) {
+        report.verdict?.let {
+            Text(
+                it,
+                fontSize = 24.sp,
+                fontWeight = FontWeight.SemiBold,
+                color = if (report.passed) Ink.good else Ink.text,
+            )
+        }
+        Row(
+            Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.spacedBy(16.dp, Alignment.CenterHorizontally),
+        ) {
             for ((title, column) in listOf("Tay trái" to report.left, "Tay phải" to report.right)) {
+                if (column == null) continue
                 Column(
-                    Modifier.weight(1f),
+                    Modifier.weight(1f, fill = false).widthIn(max = 600.dp),
                     horizontalAlignment = Alignment.CenterHorizontally,
                     verticalArrangement = Arrangement.spacedBy(4.dp),
                 ) {
                     Text(title, fontSize = 20.sp, fontWeight = FontWeight.Bold)
-                    column.lines.forEach { Text(it, textAlign = TextAlign.Center) }
-                    FlowRow(horizontalArrangement = Arrangement.spacedBy(12.dp, Alignment.CenterHorizontally)) {
-                        column.offsets.forEach { Text(it, color = Ink.muted) }
+                    column.lines.forEachIndexed { i, line ->
+                        Text(
+                            line,
+                            color = if (i == 0) Ink.text else Ink.muted,
+                            fontWeight = if (i == 0) FontWeight.SemiBold else FontWeight.Normal,
+                            textAlign = TextAlign.Center,
+                        )
+                    }
+                    if (column.offsets.isNotEmpty()) {
+                        Column(Modifier.semantics { contentDescription = column.offsets.joinToString() }) {
+                            column.bars.forEach { MarkedBar(it) }
+                        }
                     }
                 }
             }
         }
         Text(report.latency, color = Ink.muted, textAlign = TextAlign.Center)
-        // A hand still tapping must not close the result it has not seen.
-        Primary("Đóng") { if (SystemClock.uptimeMillis() - shownAt >= 500) onClose() }
+        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+            Primary("Chạy lại") { press(onAgain) }
+            TextButton({ press(onClose) }) { Text("Đóng") }
+        }
     }
 }
 
