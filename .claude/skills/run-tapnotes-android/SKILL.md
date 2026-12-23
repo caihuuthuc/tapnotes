@@ -33,7 +33,13 @@ Xong khi đã tự đi qua phần vừa sửa và lệnh sau không in lỗi nà
 & "$env:LOCALAPPDATA\Android\Sdk\platform-tools\adb.exe" -e logcat -d -s AndroidRuntime:E
 ```
 
-4. Tắt máy ảo nếu chính bạn đã mở:
+4. Màn hình trong ảnh của `README.md` đã đổi: chụp lại cả chín ảnh Android vào `docs/images`, rồi xem lại từng ảnh. Mất khoảng bốn phút:
+
+```powershell
+python .claude/skills/run-tapnotes-android/phone.py readme
+```
+
+5. Tắt máy ảo nếu chính bạn đã mở:
 
 ```powershell
 & "$env:LOCALAPPDATA\Android\Sdk\platform-tools\adb.exe" -e emu kill

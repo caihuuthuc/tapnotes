@@ -8,11 +8,14 @@ python phone.py walk out.png "Nhạc lý" + "Quãng" +
 python phone.py up                    emulator started, app built, installed and opened
 python phone.py pass ear 3            level 3 played from 19 points to its pass, by guessing;
                                       also "intervals", "keys", "chords" and "reading". Overwrites its progress
+python phone.py readme                the Android pictures of README.md taken again, about four minutes.
+                                      Puts the progress on the emulator back at the end
 """
 import io
 import json
 import os
 import re
+import statistics
 import subprocess
 import sys
 import time
@@ -110,16 +113,27 @@ def up():
     open_app()
 
 
+PREFS = "shared_prefs/tapnotes.xml"
+
+
+def read_prefs():
+    adb("shell", "am", "force-stop", APP)
+    return adb("shell", "run-as", APP, "cat", PREFS).decode("utf8")
+
+
+def write_prefs(xml):
+    adb("shell", "am", "force-stop", APP)
+    subprocess.run([ADB, "-e", "shell", f"run-as {APP} sh -c 'cat > {PREFS}'"], input=xml.encode("utf8"), check=True)
+
+
 def almost(key, level):
     """Stores 19 points for the level."""
-    path = "shared_prefs/tapnotes.xml"
-    adb("shell", "am", "force-stop", APP)
-    xml = adb("shell", "run-as", APP, "cat", path).decode("utf8")
+    xml = read_prefs()
     entry = re.search(rf'(<string name="tapnotes\.{key}">)(.*?)(</string>)', xml, re.S)
     stored = json.loads(unescape(entry[2]))
     stored["levels"][level].update(points=19, answers=19, ms=19000.0)
     xml = xml[: entry.start(2)] + escape(json.dumps(stored)) + xml[entry.end(2) :]
-    subprocess.run([ADB, "-e", "shell", f"run-as {APP} sh -c 'cat > {path}'"], input=xml.encode("utf8"), check=True)
+    write_prefs(xml)
 
 
 def play(key, level):
@@ -148,6 +162,116 @@ def play(key, level):
     sys.exit("not passed")
 
 
+def course(level, *levels):
+    """Stored progress: (stars, points) of each level, every page seen."""
+    done = [{"points": p, "stars": s, "answers": p, "ms": 3000.0 * p} for s, p in levels]
+    return json.dumps({"level": level, "levels": done, "seen": [True] * len(levels)})
+
+
+NEW = (0, 0)
+README_PREFS = {
+    "lesson": "Nhịp 6/8, 4 ô",
+    "bpm": "60",
+    "reading": course(2, (3, 0), (2, 0), (0, 6), *[NEW] * 5),
+    "intervals": course(3, (3, 0), (3, 0), (2, 0), (0, 8), *[NEW] * 3),
+    "keys": course(5, (3, 0), (3, 0), (2, 0), (2, 0), (1, 0), (0, 4), NEW),
+    "chords": course(3, (3, 0), (2, 0), (1, 0), (0, 11), *[NEW] * 3),
+    "ear": course(8, *[(3, 0)] * 3, *[(2, 0)] * 3, (1, 0), (2, 0), (0, 5), NEW),
+}
+
+
+def miss():
+    """Answers until one answer is wrong."""
+    for _ in range(20):
+        screen = [n[0] for n in nodes()]
+        if any("Chưa đúng" in text for text in screen):
+            return
+        asked = max((i for i, text in enumerate(screen) if text.endswith("?") and text != "?"), default=None)
+        if asked is None:
+            time.sleep(1)  # a right answer is still on screen
+        else:
+            tap(screen[asked + 1])
+    sys.exit("no wrong answer in 20 tries")
+
+
+def play_lesson(save):
+    """Taps the 6/8 lesson roughly on the beat, for a result with notes of every colour."""
+    eighth = 1 / 3
+    right, left = [0, 1, 2, 3, 4, 5, 6, 9, 10, 11, 12, 13, 14, 15, 18], range(0, 24, 3)
+    lead = 2.05  # from the tap that starts it to the first note
+    for tries in range(5):
+        open_app()
+        tap("Luyện nhịp")
+        x, y = next(n[1:] for n in nodes() if n[0] == "▶")
+        taps = [(lead + n * eighth, 1900) for n in right] + [(lead + n * eighth, 400) for n in left]
+        # Each tap waits for its own moment in the background.
+        script = f"input tap {x} {y} & " + " ".join(f"(sleep {at:.3f}; input tap {to} 700) &" for at, to in taps) + " wait"
+        running = subprocess.Popen([ADB, "-e", "shell", script])
+        if tries == 0:
+            time.sleep(5)
+            save("rhythm")
+        running.wait()
+        time.sleep(4)
+        screen = [n[0] for n in nodes()]
+        score = next((int(m[1]) for m in (re.search(r"(\d+)%", text) for text in screen) if m), 0)
+        if score >= 50:
+            break
+        off = [int(n.replace("−", "-")) for text in screen for n in re.findall(r"[+−]\d+", text)]
+        lead -= statistics.median(off) / 1000 if off else 0.1
+    save("rhythm-result")
+
+
+def readme():
+    from PIL import Image
+
+    def save(name):
+        shot = Image.open(io.BytesIO(screenshot())).convert("RGB")
+        shot.resize((1200, 1200 * shot.height // shot.width), Image.LANCZOS).save(f"{ROOT}/docs/images/android-{name}.png", optimize=True)
+        print(name)
+
+    def level(key, number):
+        open_app()
+        for text in [*WAYS[key], str(number)]:
+            tap(text)
+        nodes()  # waits until the screen is idle
+
+    before = read_prefs()
+    # The same status bar every time.
+    demo = lambda *command: adb("shell", "am", "broadcast", "-a", "com.android.systemui.demo", "-e", "command", *command)
+    adb("shell", "settings", "put", "global", "sysui_demo_allowed", "1")
+    # Otherwise "Pixel Launcher isn't responding" may cover the app.
+    adb("shell", "settings", "put", "global", "hide_error_dialogs", "1")
+    demo("clock", "-e", "hhmm", "0900")
+    demo("battery", "-e", "level", "100", "-e", "plugged", "false")
+    demo("notifications", "-e", "visible", "false")
+    try:
+        entries = "".join(f'<string name="tapnotes.{key}">{escape(value)}</string>' for key, value in README_PREFS.items())
+        write_prefs(f"<?xml version='1.0' encoding='utf-8' standalone='yes' ?><map>{entries}</map>")
+        open_app()
+        nodes()
+        save("home")
+        level("reading", 3)
+        save("reading")
+        open_app()
+        tap("Nhạc lý")
+        tap("Hợp âm")
+        nodes()
+        save("levels")
+        level("keys", 6)
+        tap("?")
+        nodes()
+        save("scales")
+        for key, number in [("intervals", 4), ("chords", 4), ("ear", 9)]:
+            level(key, number)
+            miss()
+            save(key)
+        play_lesson(save)
+    finally:
+        demo("exit")
+        adb("shell", "settings", "delete", "global", "hide_error_dialogs")
+        write_prefs(before)
+
+
 if __name__ == "__main__":
     sys.stdout.reconfigure(encoding="utf8")
     match sys.argv[1:]:
@@ -166,6 +290,8 @@ if __name__ == "__main__":
         case ["pass", key, level] if key in WAYS:
             play(key, int(level))
             print(*(n[0] for n in nodes()), sep="\n")
+        case ["readme"]:
+            readme()
         case ["show"]:
             print(*(n[0] for n in nodes()), sep="\n")
         case _:
