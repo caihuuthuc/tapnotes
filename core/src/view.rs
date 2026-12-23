@@ -1,4 +1,5 @@
-//! One hand's rhythm as drawing primitives: one row per bar, no staff and no pitch.
+//! Drawing primitives: one hand's rhythm, one row per bar without staff or pitch; and notes on a staff
+//! and a piano for the exercises.
 
 use crate::lesson::{Hand, Lesson, Meter, Pitch};
 use crate::notation::{beam_groups, elements, ledger_lines};
@@ -173,7 +174,7 @@ pub enum Shape {
     Rect { x: f64, y: f64, w: f64, h: f64 },
     Dot { cx: f64, cy: f64, r: f64 },
     /// A key of the piano, ink outlined; `on` tints it.
-    Key { x: f64, y: f64, w: f64, h: f64, black: bool, on: bool },
+    PianoKey { x: f64, y: f64, w: f64, h: f64, black: bool, on: bool },
     /// A blue dot on a key.
     Mark { cx: f64, cy: f64, r: f64 },
     /// `size` units high, centred on `x`, its baseline at `y`.
@@ -301,28 +302,27 @@ fn sign_glyph(sign: i8) -> String {
 
 /// The five lines and the clef.
 fn empty_staff(hand: Hand, width: f64) -> Vec<Shape> {
-    let y = offset_y;
-    let staff_line = |o| Shape::StaffLine { x1: 4.0, x2: width - 4.0, y: y(o), width: 0.8 };
+    let staff_line = |o| Shape::StaffLine { x1: 4.0, x2: width - 4.0, y: offset_y(o), width: 0.8 };
     let mut out: Vec<Shape> = (0..=8).step_by(2).map(staff_line).collect();
     // The treble clef curls round the G line, the dots of the bass clef sit round the F line.
     match hand {
-        Hand::Right => out.push(fill(TREBLE.to_string(), 24.0, y(2))),
+        Hand::Right => out.push(fill(TREBLE.to_string(), 24.0, offset_y(2))),
         Hand::Left => {
-            out.push(fill(BASS.to_string(), 24.0, y(6)));
-            out.extend([-5.0, 5.0].map(|dy| dot(37.0, y(6) + dy, 1.9)));
+            out.push(fill(BASS.to_string(), 24.0, offset_y(6)));
+            out.extend([-5.0, 5.0].map(|dy| dot(37.0, offset_y(6) + dy, 1.9)));
         }
     }
     out
 }
 
 fn whole_note(x: f64, offset: i32, ledgers: &[i32], sign: i8) -> Vec<Shape> {
-    let y = offset_y;
+    let y = offset_y(offset);
     let mut out = Vec::new();
     if sign != 0 {
-        out.push(fill(sign_glyph(sign), x - 15.0, y(offset)));
+        out.push(fill(sign_glyph(sign), x - 15.0, y));
     }
-    out.extend(ledgers.iter().map(|&o| line(x - 13.0, y(o), x + 13.0, y(o), 0.8)));
-    out.push(fill(WHOLE.to_string(), x, y(offset)));
+    out.extend(ledgers.iter().map(|&o| line(x - 13.0, offset_y(o), x + 13.0, offset_y(o), 0.8)));
+    out.push(fill(WHOLE.to_string(), x, y));
     out
 }
 
@@ -361,7 +361,7 @@ pub fn pairs(hand: Hand, pairs: &[([(i32, i8); 2], &str)]) -> Drawing {
 
 /// Room beside the keyboard for a name under an outer key.
 const KEYS_X: f64 = 12.0;
-const KEY_WIDTH: f64 = 14.0;
+const PIANO_KEY_WIDTH: f64 = 14.0;
 const NAME_SIZE: f64 = 10.0;
 /// Room for the widest name, "Sol♯".
 const NAME_WIDTH: f64 = 25.0;
@@ -377,14 +377,14 @@ pub fn keyboard(low: Pitch, high: Pitch) -> Drawing {
     // The middle of a key; a black one stands over the gap between its neighbours.
     let middle = |key: i32| {
         let whites = key / 12 * 7 + WHITE.iter().filter(|&&w| w < key % 12).count() as i32;
-        KEYS_X + KEY_WIDTH * (whites as f64 + if black(key) { 0.0 } else { 0.5 })
+        KEYS_X + PIANO_KEY_WIDTH * (whites as f64 + if black(key) { 0.0 } else { 0.5 })
     };
     let mut shapes = Vec::new();
     for is_black in [false, true] {
-        let (w, h) = if is_black { (9.0, 37.0) } else { (KEY_WIDTH, 60.0) };
+        let (w, h) = if is_black { (9.0, 37.0) } else { (PIANO_KEY_WIDTH, 60.0) };
         for key in (0..24).filter(|&k| black(k) == is_black) {
             let on = marked.contains(&key);
-            shapes.push(Shape::Key { x: middle(key) - w / 2.0, y: 1.0, w, h, black: is_black, on });
+            shapes.push(Shape::PianoKey { x: middle(key) - w / 2.0, y: 1.0, w, h, black: is_black, on });
             if on {
                 shapes.push(Shape::Mark { cx: middle(key), cy: h - 6.0, r: 2.8 });
             }
@@ -403,7 +403,7 @@ pub fn keyboard(low: Pitch, high: Pitch) -> Drawing {
         name(a - push, low);
         name(b + push, high);
     }
-    Drawing { shapes, width: 2.0 * KEYS_X + 14.0 * KEY_WIDTH, height: 77.0 }
+    Drawing { shapes, width: 2.0 * KEYS_X + 14.0 * PIANO_KEY_WIDTH, height: 77.0 }
 }
 
 /// A tie under the heads from `x1` to `x2`. The ends across a barline stay low: the bars are
@@ -625,11 +625,11 @@ mod tests {
         let at = |step, octave, alter| Pitch { step, octave, alter };
         let marks = |low, high| {
             let d = keyboard(low, high);
-            let blacks = d.shapes.iter().filter(|s| matches!(s, Shape::Key { black: true, .. })).count();
-            assert_eq!((d.shapes.iter().filter(|s| matches!(s, Shape::Key { .. })).count(), blacks), (24, 10));
+            let blacks = d.shapes.iter().filter(|s| matches!(s, Shape::PianoKey { black: true, .. })).count();
+            assert_eq!((d.shapes.iter().filter(|s| matches!(s, Shape::PianoKey { .. })).count(), blacks), (24, 10));
             let mut on: Vec<(i32, bool)> = d.shapes.iter().filter_map(|s| match *s {
                 // Which half of which white key its middle is at.
-                Shape::Key { x, w, black, on: true, .. } => Some((((x + w / 2.0 - 12.0) / 7.0).round() as i32, black)),
+                Shape::PianoKey { x, w, black, on: true, .. } => Some((((x + w / 2.0 - 12.0) / 7.0).round() as i32, black)),
                 _ => None,
             }).collect();
             on.sort();

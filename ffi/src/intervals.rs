@@ -11,6 +11,9 @@ use tapnotes_core::view::Drawing;
 
 use crate::reading::{Level, Pass};
 
+/// The pairs of a page sound for 2.1 s; the rest is for the delay of the device.
+const GUIDE_MS: u32 = 2600;
+
 /// The piano with the two notes marked.
 #[derive(uniffi::Record)]
 pub struct Keyboard {
@@ -43,14 +46,14 @@ pub struct IntervalCard {
     pub title: String,
     pub points: u32,
     pub goal: u32,
+    /// The buttons are numbers alone.
+    pub counting: bool,
     /// What the buttons say.
     pub options: Vec<String>,
     /// The button to point out, once there was an answer.
     pub solution: Option<u32>,
     /// The wrong button pressed last.
     pub wrong: Option<u32>,
-    /// Answered wrongly, and not right yet.
-    pub missed: bool,
     /// Instead of a question, once the level is passed.
     pub pass: Option<Pass>,
     /// How long to wait after an answer before `next`.
@@ -91,10 +94,10 @@ impl IntervalTrainer {
             title: x.title(),
             points: x.points(),
             goal: GOAL,
+            counting: x.counting(),
             options: x.options(),
             solution: x.solution(),
             wrong: x.wrong(),
-            missed: x.wrong().is_some(),
             pass: x.passed().map(Pass::from),
             show_ms: SHOW_MS,
         }
@@ -106,10 +109,11 @@ impl IntervalTrainer {
         Guide { staff: g.staff, keyboard: g.keyboard.into(), text: g.text.into() }
     }
 
-    /// Plays the pairs on that page.
-    pub fn play_guide(&self) {
+    /// Plays the pairs on that page. How long to wait before `stop`, in ms.
+    pub fn play_guide(&self) -> u32 {
         let guide = self.intervals.lock().unwrap().guide();
         self.play(&guide.sound);
+        GUIDE_MS
     }
 
     pub fn levels(&self) -> Vec<Level> {
@@ -148,16 +152,15 @@ impl IntervalTrainer {
         true
     }
 
-    /// Ends the sound, and goes on if this question was answered right.
+    /// Goes on if this question was answered right.
     pub fn next(&self, random: f64) -> bool {
-        self.stop();
         let mut x = self.intervals.lock().unwrap();
         let right = x.is_right();
         x.next(random);
         right
     }
 
-    /// Ends the sound.
+    /// Ends the sound. Until then the device is kept open, even when all was heard.
     pub fn stop(&self) {
         *self.sound.lock().unwrap() = None;
     }
@@ -174,7 +177,7 @@ mod tests {
         assert!(!x.next(0.5));
         let right = (0..4).find(|&i| {
             x.answer(i, 100.0);
-            !x.card().missed
+            x.card().wrong.is_none()
         });
         let card = x.card();
         assert_eq!((card.solution, card.wrong, card.options.len()), (right, None, 4));

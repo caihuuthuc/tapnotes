@@ -102,8 +102,6 @@ button:focus-visible, input:focus-visible, .add:focus-within { outline: 2px soli
   white-space: nowrap;
 }
 .signs + .names .step { height: clamp(56px, 22dvh, 96px); }
-.names .solution, .choices .solution { background: var(--good); border-color: var(--good); color: #fff; }
-.names .wrong, .choices .wrong { background: var(--danger); border-color: var(--danger); color: #fff; }
 /* The keyboard has its place kept, so that nothing moves when it comes. */
 .asked { flex: 1; min-height: 100px; width: 100%; max-width: 720px; display: grid; grid-template-columns: 1fr 1.3fr 1fr; }
 .asked > svg { grid-column: 2; height: 100%; min-height: 0; max-height: none; }
@@ -122,7 +120,7 @@ button:focus-visible, input:focus-visible, .add:focus-within { outline: 2px soli
   --n: var(--wide);
   /* A hair less, so that rounding does not break the row. */
   flex: 0 0 calc((100% - (var(--n) - 1) * 6px) / var(--n) - 0.1px);
-  min-width: 0; padding: 0; height: clamp(56px, 20dvh, 72px); font-size: 18px; font-weight: 600; white-space: nowrap;
+  min-width: 0; padding: 0; height: 72px; font-size: 18px; font-weight: 600; white-space: nowrap;
 }
 .choices.many .step { height: 52px; font-size: 15px; }
 .choices.digits .step { font-size: 24px; }
@@ -132,12 +130,6 @@ button:focus-visible, input:focus-visible, .add:focus-within { outline: 2px soli
 .guide .pictures > svg { flex: 0 1 170px; min-height: 0; }
 .words p { margin: auto 0; line-height: 1.5; }
 .words .row > * { flex: 1; min-width: 0; }
-.pass { margin: auto; display: flex; flex-direction: column; align-items: center; gap: 12px; }
-.pass p { margin: 0; }
-.stars { font-size: 48px; line-height: 1; }
-.pass .primary { padding: 0 20px; }
-.pass .row { flex-wrap: wrap; justify-content: center; }
-.said { margin: 0; font-size: 20px; font-weight: 600; text-align: center; }
 @media (max-width: 600px) and (orientation: portrait) {
   .levels { grid-template-columns: repeat(2, 1fr); max-height: none; }
   /* The longest message stays on one line. */
@@ -158,6 +150,14 @@ button:focus-visible, input:focus-visible, .add:focus-within { outline: 2px soli
   .guide .words { flex: 0 0 auto; }
   .words .row { flex-direction: column; align-items: stretch; margin-top: 12px; }
 }
+.names .solution, .choices .solution { background: var(--good); border-color: var(--good); color: #fff; }
+.names .wrong, .choices .wrong { background: var(--danger); border-color: var(--danger); color: #fff; }
+.pass { margin: auto; display: flex; flex-direction: column; align-items: center; gap: 12px; }
+.pass p { margin: 0; }
+.stars { font-size: 48px; line-height: 1; }
+.pass .primary { padding: 0 20px; }
+.pass .row { flex-wrap: wrap; justify-content: center; }
+.said { margin: 0; font-size: 20px; font-weight: 600; text-align: center; }
 .home { justify-content: center; padding-top: calc(16px + env(safe-area-inset-top)); }
 .home h1 { margin: 0; font-size: 28px; }
 .cards { flex: 1; display: flex; gap: 16px; width: 100%; max-width: 720px; max-height: 360px; }

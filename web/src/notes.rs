@@ -24,7 +24,7 @@ pub fn element(shape: &Shape) -> AnyView {
         }
         &Shape::Rect { x, y, w, h } => view! { <rect x=x y=y width=w height=h fill="currentColor" /> }.into_any(),
         &Shape::Dot { cx, cy, r } => view! { <circle cx=cx cy=cy r=r fill="currentColor" /> }.into_any(),
-        &Shape::Key { x, y, w, h, black, on } => {
+        &Shape::PianoKey { x, y, w, h, black, on } => {
             view! { <rect class="key" class:black=black class:on=on x=x y=y width=w height=h /> }.into_any()
         }
         &Shape::Mark { cx, cy, r } => view! { <circle class="mark" cx=cx cy=cy r=r /> }.into_any(),

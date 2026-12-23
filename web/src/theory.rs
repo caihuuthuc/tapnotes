@@ -57,7 +57,12 @@ pub fn TheoryView(on_home: Callback<()>) -> impl IntoView {
         asked_at.set_value(now() - spent.get_value());
         shown.set(View::Question);
     };
+    let going_on = StoredValue::new(None::<TimeoutHandle>);
     let start = move |level: usize| {
+        // It was for the question on screen before.
+        if let Some(timer) = going_on.try_update_value(Option::take).flatten() {
+            timer.clear();
+        }
         let first = intervals.try_update(|x| x.start(level, js_sys::Math::random())).unwrap_or(false);
         spent.set_value(0.0);
         store();
@@ -82,7 +87,7 @@ pub fn TheoryView(on_home: Callback<()>) -> impl IntoView {
         store();
         if right {
             // The page may be closed by then.
-            set_timeout(
+            let timer = set_timeout_with_handle(
                 move || {
                     if intervals.try_update(|x| x.next(js_sys::Math::random())).is_some() {
                         asked_at.set_value(now());
@@ -91,6 +96,7 @@ pub fn TheoryView(on_home: Callback<()>) -> impl IntoView {
                 },
                 Duration::from_millis(SHOW_MS as u64),
             );
+            going_on.set_value(timer.ok());
         }
     };
     let passed = Memo::new(move |_| intervals.with(Intervals::passed));
@@ -162,8 +168,6 @@ pub fn TheoryView(on_home: Callback<()>) -> impl IntoView {
                 5 => 5,
                 _ => 4,
             };
-            // Numbers alone are written larger.
-            let digits = intervals.with_untracked(|x| x.options()[0].len() == 1);
             let button = move |i: u32| view! {
                 <button class="step" class:solution=move || intervals.with(|x| x.solution() == Some(i))
                     class:wrong=move || intervals.with(|x| x.wrong() == Some(i))
@@ -173,7 +177,7 @@ pub fn TheoryView(on_home: Callback<()>) -> impl IntoView {
                 </button>
             };
             view! {
-                <div class="choices" class:many=many class:digits=digits
+                <div class="choices" class:many=many class:digits=move || intervals.with(Intervals::counting)
                     style=format!("--wide: {wide}; --narrow: {narrow}")>
                     {(0..count).map(button).collect_view()}
                 </div>

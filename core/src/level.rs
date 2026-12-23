@@ -32,12 +32,7 @@ impl Progress {
         Progress { points: self.points.min(GOAL - 1), stars: self.stars.min(3), ..self }
     }
 
-    /// Passed, and not started again.
-    pub fn done(&self) -> bool {
-        self.stars > 0 && self.points == 0
-    }
-
-    pub fn state(&self) -> String {
+    fn state(&self) -> String {
         match (self.stars, self.points) {
             (0, 0) => "Chưa học".into(),
             (0, n) => format!("Đang học {n}/{GOAL}"),
@@ -70,6 +65,18 @@ pub struct LevelRow {
     pub title: &'static str,
     pub about: &'static str,
     pub state: String,
+}
+
+/// The level to go on with: the one after `level` if that is just passed.
+pub(crate) fn current(level: usize, levels: &[Progress]) -> usize {
+    let done = levels[level].stars > 0 && levels[level].points == 0;
+    if done { (level + 1).min(levels.len() - 1) } else { level }
+}
+
+/// `about` is the title of each level and what is in it.
+pub(crate) fn rows(about: &[(&'static str, &'static str)], levels: &[Progress]) -> Vec<LevelRow> {
+    let row = |(&(title, about), p): (_, &Progress)| LevelRow { title, about, state: p.state() };
+    about.iter().zip(levels).map(row).collect()
 }
 
 /// What to show for a level just passed.

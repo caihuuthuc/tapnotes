@@ -6,7 +6,7 @@ use std::collections::BTreeSet;
 use serde::{Deserialize, Serialize};
 
 use crate::lesson::{Hand, NAMES_VI, Pitch, Step};
-use crate::level::{GOAL, LevelRow, Limits, MISSED_WEIGHT, Pass, Progress, pick, title};
+use crate::level::{self, GOAL, LevelRow, Limits, MISSED_WEIGHT, Pass, Progress, pick, title};
 use crate::notation::{bottom_line, ledger_lines, step_offset};
 use crate::view::{Shape, staff};
 
@@ -191,7 +191,7 @@ impl Reading {
 
     /// The level to go on with: the one after a level just passed.
     pub fn current(&self) -> usize {
-        if self.levels[self.level].done() { (self.level + 1).min(LEVELS.len() - 1) } else { self.level }
+        level::current(self.level, &self.levels)
     }
 
     pub fn summary(&self) -> String {
@@ -199,8 +199,7 @@ impl Reading {
     }
 
     pub fn rows(&self) -> Vec<LevelRow> {
-        let row = |(&(title, about), p): (_, &Progress)| LevelRow { title, about, state: p.state() };
-        LEVELS.iter().zip(&self.levels).map(row).collect()
+        level::rows(&LEVELS, &self.levels)
     }
 
     pub fn title(&self) -> String {

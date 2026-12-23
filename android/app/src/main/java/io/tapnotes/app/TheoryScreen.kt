@@ -86,6 +86,12 @@ fun TheoryScreen(state: AppState, onHome: () -> Unit) {
         trainer.stop()
         shown = Theory.Levels
     }
+    // The last sound started, and how long it takes. Another one takes its place.
+    var sound by remember { mutableStateOf(0 to 0u) }
+    LaunchedEffect(sound) {
+        delay(sound.second.toLong())
+        trainer.stop()
+    }
     // After each answer: let the notes sound, then go on if it was right.
     LaunchedEffect(answers) {
         if (answers == 0) return@LaunchedEffect
@@ -124,7 +130,7 @@ fun TheoryScreen(state: AppState, onHome: () -> Unit) {
                 }
                 shown == Theory.Guide -> {
                     Heading("‹ Các cấp", card.title, ::toLevels)
-                    GuidePage(trainer, card.level, ::ask)
+                    GuidePage(trainer, card.level, { sound = sound.first + 1 to trainer.playGuide() }, ::ask)
                 }
                 pass != null -> Passed(
                     pass,
@@ -152,6 +158,7 @@ fun TheoryScreen(state: AppState, onHome: () -> Unit) {
                     Question(card) { choice ->
                         if (trainer.answer(choice, (SystemClock.uptimeMillis() - askedAt).toDouble())) {
                             keep()
+                            sound = sound.first + 1 to card.showMs
                             answers++
                         }
                     }
@@ -175,10 +182,9 @@ private fun ColumnScope.Question(card: IntervalCard, onAnswer: (UInt) -> Unit) {
         Modifier.semantics { liveRegion = LiveRegionMode.Polite },
         fontSize = 20.sp,
         fontWeight = FontWeight.SemiBold,
-        color = if (card.missed) Ink.error else Ink.text,
+        color = if (card.wrong != null) Ink.error else Ink.text,
     )
     val many = card.options.size > 8
-    val digits = card.options.first().length <= 3
     Column(Modifier.widthIn(max = 720.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
         card.options.withIndex().chunked(if (many) (card.options.size + 1) / 2 else card.options.size).forEach { row ->
             Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
@@ -196,7 +202,7 @@ private fun ColumnScope.Question(card: IntervalCard, onAnswer: (UInt) -> Unit) {
                     ) {
                         Text(
                             name,
-                            fontSize = if (many) 15.sp else if (digits) 24.sp else 18.sp,
+                            fontSize = if (many) 15.sp else if (card.counting) 24.sp else 18.sp,
                             fontWeight = FontWeight.SemiBold,
                             maxLines = 1,
                         )
@@ -209,7 +215,7 @@ private fun ColumnScope.Question(card: IntervalCard, onAnswer: (UInt) -> Unit) {
 
 /** Explains the level: a picture, a few sentences, and what it sounds like. */
 @Composable
-private fun ColumnScope.GuidePage(trainer: IntervalTrainer, level: UInt, onStart: () -> Unit) {
+private fun ColumnScope.GuidePage(trainer: IntervalTrainer, level: UInt, onPlay: () -> Unit, onStart: () -> Unit) {
     val guide = remember(level) { trainer.guide() }
     Row(
         Modifier.weight(1f).widthIn(max = 720.dp).fillMaxWidth(),
@@ -230,7 +236,7 @@ private fun ColumnScope.GuidePage(trainer: IntervalTrainer, level: UInt, onStart
                 )
             }
             Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                OutlinedButton(trainer::playGuide, Modifier.weight(1f).height(48.dp)) { Text("Nghe thử") }
+                OutlinedButton(onPlay, Modifier.weight(1f).height(48.dp)) { Text("Nghe thử") }
                 Button(onStart, Modifier.weight(1f).height(48.dp)) { Text("Bắt đầu") }
             }
         }

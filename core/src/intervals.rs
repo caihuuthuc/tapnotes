@@ -7,7 +7,7 @@ use std::ops::Range;
 use serde::{Deserialize, Serialize};
 
 use crate::lesson::{Hand, Pitch};
-use crate::level::{GOAL, LevelRow, Limits, MISSED_WEIGHT, Pass, Progress, pick, title};
+use crate::level::{self, GOAL, LevelRow, Limits, MISSED_WEIGHT, Pass, Progress, pick, title};
 use crate::notation::{bottom_line, step_offset};
 use crate::reading::{rare, signed};
 use crate::view::{Drawing, keyboard, pairs};
@@ -316,7 +316,7 @@ impl Intervals {
 
     /// The level to go on with: the one after a level just passed.
     pub fn current(&self) -> usize {
-        if self.levels[self.level].done() { (self.level + 1).min(LEVELS.len() - 1) } else { self.level }
+        level::current(self.level, &self.levels)
     }
 
     /// Where the learner is: "cấp 3/7".
@@ -325,8 +325,7 @@ impl Intervals {
     }
 
     pub fn rows(&self) -> Vec<LevelRow> {
-        let row = |(&(title, about), p): (_, &Progress)| LevelRow { title, about, state: p.state() };
-        LEVELS.iter().zip(&self.levels).map(row).collect()
+        level::rows(&LEVELS, &self.levels)
     }
 
     pub fn title(&self) -> String {
@@ -421,6 +420,11 @@ impl Intervals {
             State::Missed { pressed } => Some(pressed),
             _ => None,
         }
+    }
+
+    /// Whether the level asks for the number alone.
+    pub fn counting(&self) -> bool {
+        matches!(answers(self.level), Answers::Numbers(_))
     }
 
     /// What the buttons say, from narrow to wide.
@@ -643,7 +647,7 @@ mod tests {
         assert_eq!((x.keyboard(), x.points()), (None, 1));
 
         let mut x = ask(0, false, [(Step::G, 4, 0), (Step::B, 4, 0)]);
-        assert_eq!(x.message(), "Hai nốt cách nhau quãng mấy?");
+        assert_eq!((x.message().as_str(), x.counting(), at(2).counting()), ("Hai nốt cách nhau quãng mấy?", true, false));
         x.answer(0, 0.0);
         assert_eq!(x.message(), "Chưa đúng, đây là quãng 3. Bấm 3 để tiếp");
         x.answer(2, 0.0);

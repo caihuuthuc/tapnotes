@@ -31,7 +31,7 @@ pub enum Shape {
     StaffLine { x1: f64, x2: f64, y: f64, width: f64 },
     Rect { x: f64, y: f64, w: f64, h: f64 },
     Dot { cx: f64, cy: f64, r: f64 },
-    Key { x: f64, y: f64, w: f64, h: f64, black: bool, on: bool },
+    PianoKey { x: f64, y: f64, w: f64, h: f64, black: bool, on: bool },
     Mark { cx: f64, cy: f64, r: f64 },
     Text { x: f64, y: f64, size: f64, text: String },
 }
