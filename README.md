@@ -14,7 +14,7 @@ How each exercise works, its scoring and its levels: [docs/exercises.md](docs/ex
 
 | Home | Rhythm practice |
 |---|---|
-| ![Home screen with a button for the next step to learn and four cards: rhythm, note reading, theory and ear training](docs/images/android-home.png) | ![A 6/8 lesson playing, the left hand on blue and the right hand on pink, the notes due now in violet](docs/images/android-rhythm.png) |
+| ![Home screen with a button for the next step to learn and two cards: practice and music theory](docs/images/android-home.png) | ![A 6/8 lesson playing, the left hand on blue and the right hand on pink, the notes due now in violet](docs/images/android-rhythm.png) |
 | **Result of a run, note by note** | **Note reading** |
 | ![Result of a run: 65%, each note green, early, or missed, with its error in ms](docs/images/android-rhythm-result.png) | ![A note on the treble staff and seven buttons with note names](docs/images/android-reading.png) |
 | **Intervals, after a wrong answer** | **Scales and keys, the page of a level** |

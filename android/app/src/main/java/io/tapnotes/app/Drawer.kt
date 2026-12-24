@@ -94,7 +94,7 @@ fun Drawer(
     onClose: () -> Unit,
     onPicked: () -> Unit,
     onCalibrate: () -> Unit,
-    onHome: () -> Unit,
+    onBack: () -> Unit,
 ) {
     AnimatedVisibility(open, enter = androidx.compose.animation.fadeIn(), exit = androidx.compose.animation.fadeOut()) {
         Box(
@@ -109,12 +109,12 @@ fun Drawer(
         enter = slideInHorizontally { -it },
         exit = slideOutHorizontally { -it },
     ) {
-        Panel(state, onPicked, onCalibrate, onHome)
+        Panel(state, onPicked, onCalibrate, onBack)
     }
 }
 
 @Composable
-private fun Panel(state: AppState, onPicked: () -> Unit, onCalibrate: () -> Unit, onHome: () -> Unit) {
+private fun Panel(state: AppState, onPicked: () -> Unit, onCalibrate: () -> Unit, onBack: () -> Unit) {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
     val focus = LocalFocusManager.current
@@ -166,7 +166,7 @@ private fun Panel(state: AppState, onPicked: () -> Unit, onCalibrate: () -> Unit
             .padding(horizontal = 16.dp, vertical = 12.dp),
         verticalArrangement = Arrangement.spacedBy(12.dp),
     ) {
-        OutlinedButton(onHome, Modifier.fillMaxWidth()) { Text("‹ Trang chủ") }
+        OutlinedButton(onBack, Modifier.fillMaxWidth()) { Text("‹ Thực hành") }
         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
             Column {
                 Text("BPM")

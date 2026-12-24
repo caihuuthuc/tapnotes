@@ -45,19 +45,15 @@ import uniffi.tapnotes_ffi.earPicture
 import uniffi.tapnotes_ffi.nextStep
 import uniffi.tapnotes_ffi.topicPicture
 
-/** The first page: the next step on the Path, and what else to practise. */
+/** The first page: the next step on the Path, and the two groups of what else to do. */
 @Composable
 fun HomeScreen(
     state: AppState,
     onStep: (Step) -> Unit,
-    onRhythm: () -> Unit,
-    onRead: () -> Unit,
+    onPractice: () -> Unit,
     onTheory: () -> Unit,
-    onEar: () -> Unit,
 ) {
     val next = remember { nextStep(state.stored()) }
-    val bar = remember(state.lesson) { state.shelf.bars(state.lesson, 1u).firstOrNull() }
-    val card = remember { Reader(state.reading(), 0.0).use { it.card() } }
     Column(
         Modifier.fillMaxSize().background(Ink.bg).safeDrawingPadding().padding(16.dp),
         horizontalAlignment = Alignment.CenterHorizontally,
@@ -99,20 +95,47 @@ fun HomeScreen(
             }
         }
         Cards(960.dp, Modifier.weight(1f)) { size ->
-            Card("Luyện nhịp", "Gõ theo bài bằng hai tay", null, onRhythm, size) {
-                bar?.let { MarkedBar(it) }
-            }
-            Card("Đọc nốt", "Nhìn khuông, gọi tên nốt", null, onRead, size) {
-                Shapes(card.shapes, card.width, card.height, Modifier.fillMaxSize())
-            }
+            Card("Thực hành", "Nhịp, đọc nốt, luyện tai", null, onPractice, size) { LessonPicture(state) }
             Card("Nhạc lý", "Quãng, gam, hợp âm", null, onTheory, size) {
                 TopicPicture(TheoryTopic.INTERVALS)
+            }
+        }
+    }
+}
+
+/** The exercises for the eye, the hands and the ear. */
+@Composable
+fun PracticeScreen(
+    state: AppState,
+    onRhythm: () -> Unit,
+    onRead: () -> Unit,
+    onEar: () -> Unit,
+    onHome: () -> Unit,
+) {
+    val card = remember { Reader(state.reading(), 0.0).use { it.card() } }
+    Column(
+        Modifier.fillMaxSize().background(Ink.bg).safeDrawingPadding().padding(8.dp),
+        horizontalAlignment = Alignment.CenterHorizontally,
+        verticalArrangement = Arrangement.spacedBy(8.dp),
+    ) {
+        Heading("‹ Trang chủ", "Thực hành", onHome)
+        Cards(960.dp, Modifier.weight(1f)) { size ->
+            Card("Luyện nhịp", "Gõ theo bài bằng hai tay", null, onRhythm, size) { LessonPicture(state) }
+            Card("Đọc nốt", "Nhìn khuông, gọi tên nốt", null, onRead, size) {
+                Shapes(card.shapes, card.width, card.height, Modifier.fillMaxSize())
             }
             Card("Luyện tai", "Nghe quãng và hợp âm", null, onEar, size) {
                 Picture(remember { earPicture() }, Modifier.size(64.dp))
             }
         }
     }
+}
+
+/** The first bar of the lesson chosen, right hand. */
+@Composable
+private fun LessonPicture(state: AppState) {
+    val bar = remember(state.lesson) { state.shelf.bars(state.lesson, 1u).firstOrNull() }
+    bar?.let { MarkedBar(it) }
 }
 
 val CardGap = 12.dp

@@ -6,7 +6,7 @@ use serde::{Deserialize, Serialize};
 
 use crate::clock::{MAX_BPM, MIN_BPM, TICKS_PER_QUARTER, Transport};
 
-pub const MAX_BARS: u8 = 8;
+pub const MAX_BARS: u8 = 32;
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
 pub enum Step {
@@ -464,7 +464,7 @@ pub(crate) mod tests {
         let cases: [Case; 4] = [
             (|l| l.name = "  ".into(), LessonError::EmptyName),
             (|l| l.beats = 5, LessonError::BadBeats),
-            (|l| l.bars = 9, LessonError::BadBars),
+            (|l| l.bars = 33, LessonError::BadBars),
             (|l| l.tempo = 39, LessonError::BadTempo),
         ];
         for (f, e) in cases {

@@ -37,7 +37,7 @@ ADB = SDK + r"\platform-tools\adb.exe"
 ROOT = os.path.abspath(os.path.join(os.path.dirname(__file__), *[".."] * 3))
 APP = "io.tapnotes.app"
 # Where the levels of each exercise are, by the name its progress is stored under.
-WAYS = {"ear": ["Luyện tai"], "intervals": ["Nhạc lý", "Quãng"], "keys": ["Nhạc lý", "Gam và giọng"], "chords": ["Nhạc lý", "Hợp âm"], "reading": ["Đọc nốt"]}
+WAYS = {"ear": ["Thực hành", "Luyện tai"], "intervals": ["Nhạc lý", "Quãng"], "keys": ["Nhạc lý", "Gam và giọng"], "chords": ["Nhạc lý", "Hợp âm"], "reading": ["Thực hành", "Đọc nốt"]}
 DUMP = "/sdcard/tapnotes-ui.xml"
 
 
@@ -297,6 +297,7 @@ def play_lesson(save):
     lead = 2.05  # from the tap that starts it to the first note
     for tries in range(5):
         open_app()
+        tap("Thực hành")
         tap("Luyện nhịp")
         x, y = next(n[1:] for n in nodes() if n[0] == "▶")
         taps = [(lead + n * eighth, 1900) for n in right] + [(lead + n * eighth, 400) for n in left]

@@ -65,7 +65,7 @@ class MainActivity : ComponentActivity() {
     }
 }
 
-private enum class Page { Home, Rhythm, Reading, Theory, Ear }
+private enum class Page { Home, Practice, Rhythm, Reading, Theory, Ear }
 
 @Composable
 internal fun App(state: AppState, run: Runner) {
@@ -98,7 +98,15 @@ internal fun App(state: AppState, run: Runner) {
         open(to, step)
     }
 
-    BackHandler(page != Page.Home) { page = Page.Home }
+    // The same way back however an exercise was opened.
+    fun leave() {
+        page = when (page) {
+            Page.Rhythm, Page.Reading, Page.Ear -> Page.Practice
+            Page.Practice, Page.Theory, Page.Home -> Page.Home
+        }
+    }
+
+    BackHandler(page != Page.Home, ::leave)
     BackHandler(run.running || run.report != null || run.calibration != null) {
         // The first press ends a run, the next one closes what it left to look at.
         if (run.running) {
@@ -116,15 +124,20 @@ internal fun App(state: AppState, run: Runner) {
             Page.Home -> HomeScreen(
                 state,
                 onStep = ::follow,
+                onPractice = { open(Page.Practice) },
+                onTheory = { open(Page.Theory) },
+            )
+            Page.Practice -> PracticeScreen(
+                state,
                 onRhythm = { open(Page.Rhythm) },
                 onRead = { open(Page.Reading) },
-                onTheory = { open(Page.Theory) },
                 onEar = { open(Page.Ear) },
+                onHome = ::leave,
             )
-            Page.Reading -> ReadingScreen(state, opening = opening, onStep = ::follow) { page = Page.Home }
-            Page.Theory -> TheoryScreen(state, opening = opening, onStep = ::follow) { page = Page.Home }
-            Page.Ear -> EarScreen(state, opening = opening, onStep = ::follow) { page = Page.Home }
-            Page.Rhythm -> RhythmScreen(state, run, menu, { menu = it }, ::follow) { page = Page.Home }
+            Page.Reading -> ReadingScreen(state, opening = opening, onStep = ::follow, onBack = ::leave)
+            Page.Theory -> TheoryScreen(state, opening = opening, onStep = ::follow, onHome = ::leave)
+            Page.Ear -> EarScreen(state, opening = opening, onStep = ::follow, onBack = ::leave)
+            Page.Rhythm -> RhythmScreen(state, run, menu, { menu = it }, ::follow, ::leave)
         }
         run.error?.let { ErrorDialog(it) { run.error = null } }
     }

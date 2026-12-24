@@ -69,6 +69,19 @@ fn beats_6_is_six_eight() {
 }
 
 #[test]
+fn a_whole_song_fits() {
+    let s = Sandbox::new();
+    let bars = |n| vec!["1/E4"; n].join(" | ");
+    let file = s.file(&bars(32));
+    assert_eq!(s.run(&["check", &file]).unwrap(), "Hợp lệ");
+    s.run(&["add", &file, "--name", "Dài"]).unwrap();
+    assert_eq!(s.mine(), ["Dài\t4/4\t32\t80\tcủa bạn"]);
+    assert!(s.run(&["show", "Dài"]).unwrap().contains(&format!("R: {}\n", bars(32))));
+    let e = s.run(&["check", &s.file(&bars(33))]).unwrap_err();
+    assert!(e.contains("từ 1 đến 32"), "{e}");
+}
+
+#[test]
 fn defaults_are_untitled_four_four_80() {
     let s = Sandbox::new();
     let file = s.file("1");

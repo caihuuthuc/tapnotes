@@ -67,7 +67,7 @@ fun EarScreen(
     trainer: EarTrainer = remember { EarTrainer(state.ear(), Math.random()) },
     opening: Step? = null,
     onStep: (Step) -> Unit = {},
-    onHome: () -> Unit,
+    onBack: () -> Unit,
 ) {
     DisposableEffect(Unit) { onDispose { trainer.stop(); trainer.close() } }
     var shown by remember { mutableStateOf(Ear.Levels) }
@@ -173,7 +173,7 @@ fun EarScreen(
             val pass = card.pass
             when {
                 shown == Ear.Levels -> {
-                    Heading("‹ Trang chủ", "Luyện tai", onHome)
+                    Heading("‹ Thực hành", "Luyện tai", onBack)
                     Levels(trainer.levels(state.stored()), trainer.current().toInt()) { start(it.toUInt()) }
                 }
                 shown == Ear.Guide && !silent -> {
