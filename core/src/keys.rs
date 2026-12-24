@@ -66,7 +66,7 @@ impl Key {
     }
 
     /// "E♭", or "Cm" for a minor key.
-    fn symbol(self) -> String {
+    pub fn symbol(self) -> String {
         let (name, sign) = self.tonic();
         format!("{}{}", letter(name, sign), if self.minor { "m" } else { "" })
     }

@@ -25,14 +25,18 @@ pub enum Tab {
     Notes,
     Intervals,
     Scales,
+    Keys,
+    Chords,
 }
 
 impl Tab {
     /// From left to right, each with the key that opens it.
-    const ALL: [(Tab, &str, Key); 3] = [
+    const ALL: [(Tab, &str, Key); 5] = [
         (Tab::Notes, "Nốt", Key::Num1),
         (Tab::Intervals, "Quãng", Key::Num2),
         (Tab::Scales, "Gam", Key::Num3),
+        (Tab::Keys, "Giọng", Key::Num4),
+        (Tab::Chords, "Hợp âm", Key::Num5),
     ];
 }
 
@@ -127,6 +131,8 @@ impl Cheatsheet {
             Tab::Notes => self.notes(ui),
             Tab::Intervals => self.intervals(ui),
             Tab::Scales => self.scales(ui),
+            Tab::Keys => self.keys_of(ui),
+            Tab::Chords => self.chords(ui),
         };
         ui.add_space(4.0);
         widgets::aids(ui, &mut self.aids, aids);
@@ -337,5 +343,24 @@ mod tests {
         assert!(screen.sees("Mi lên Si♭"));
         screen.press(Key::Num3);
         assert!(screen.sees("La thứ hoà thanh (Am)"));
+    }
+
+    #[test]
+    fn a_chord_of_a_key_opens_in_its_own_tab() {
+        let mut screen = Screen::new();
+        screen.press(Key::Num4);
+        assert!(screen.sees("Không có dấu hoá") && screen.sees("Song song: La thứ"));
+        screen.tap("2♭");
+        assert!(screen.sees("Si♭, Mi♭") && screen.sees("Bậc VII nâng: Fa♯"));
+        // V of Sol thứ.
+        screen.tap("Rê trưởng");
+        assert_eq!(screen.app.settings.tab, Tab::Chords);
+        assert!(screen.sees("Rê trưởng (D)") && screen.sees("Thể gốc, Rê thấp nhất"));
+        screen.tap("Đảo 1");
+        assert!(screen.sees("Đảo 1, Fa♯ thấp nhất"));
+        screen.press(Key::Num4);
+        assert!(screen.sees("Si♭, Mi♭"));
+        screen.press(Key::Num5);
+        assert!(screen.sees("Đảo 1, Fa♯ thấp nhất"));
     }
 }
