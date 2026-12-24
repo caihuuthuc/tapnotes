@@ -47,7 +47,7 @@ fun RhythmScreen(
     menu: Boolean,
     onMenu: (Boolean) -> Unit,
     onStep: (Step) -> Unit,
-    onLeave: () -> Unit,
+    onBack: () -> Unit,
 ) {
     var before by rememberSaveable { mutableStateOf<Before?>(null) }
     // The lesson that was opened last.
@@ -89,20 +89,20 @@ fun RhythmScreen(
                 run.start()
             }
         }
-        else -> Practice(state, run, menu, onMenu, page?.let { { before = Before.Page } }, onStep, onLeave)
+        else -> Lesson(state, run, menu, onMenu, page?.let { { before = Before.Page } }, onStep, onBack)
     }
 }
 
 /** `onPage` is `null` for a lesson without a page. */
 @Composable
-private fun Practice(
+private fun Lesson(
     state: AppState,
     run: Runner,
     menu: Boolean,
     onMenu: (Boolean) -> Unit,
     onPage: (() -> Unit)?,
     onStep: (Step) -> Unit,
-    onLeave: () -> Unit,
+    onBack: () -> Unit,
 ) {
     Box(Modifier.fillMaxSize()) {
         val stopped = !run.running && run.report == null && run.calibration == null
@@ -149,10 +149,10 @@ private fun Practice(
                 onMenu(false)
                 run.calibrate()
             },
-            onLeave = {
+            onBack = {
                 onMenu(false)
                 run.report = null
-                onLeave()
+                onBack()
             },
         )
     }
