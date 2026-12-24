@@ -5,11 +5,11 @@ status: In Progress
 assignee:
   - '@claude'
 created_date: '2026-12-24T20:45:07Z'
-updated_date: '2026-12-24T21:23:10Z'
+updated_date: '2026-12-24T22:03:08Z'
 field_updated_at:
-  content: '2026-12-24T21:23:10.771Z'
   status: '2026-12-24T21:23:10.771Z'
   assignee: '2026-12-24T21:23:10.771Z'
+  content: '2026-12-24T22:03:08.855Z'
 labels:
   - ready-for-agent
 dependencies: []
@@ -70,4 +70,6 @@ Look chosen by the user on 2026-12-25: the drawing docs/design/desktop-cheatshee
 
 Proof on the real program (2026-12-25): shown at start, topmost also when another window has the focus, hidden and shown after 150 s hidden with 0 CPU, Esc, X, second start, tray menu and click, Thoát while hidden and shown, hot key held by another program, same place after a restart. scripts/check.ps1 passed.
 Open: the PC was locked, so Ctrl+Alt+N was sent to the program as the message Windows sends (WM_HOTKEY), not pressed on a keyboard. Press it once in another app to close #2 and #11.
+
+2026-12-25, release build: the pin pressed four times through accessibility, topmost went off, on, off, on. scripts/check.ps1 passes. Still open in #2 and #11: Ctrl+Alt+N on a real keyboard, since the PC was locked.
 <!-- SECTION:NOTES:END -->
