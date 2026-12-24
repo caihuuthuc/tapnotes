@@ -11,6 +11,12 @@ if (-not $env:JAVA_HOME) { $env:JAVA_HOME = 'C:\Program Files\Android\Android St
 # The tests run on this PC, so they need the Rust library built for it.
 cargo build -q -p tapnotes-ffi
 if ($LASTEXITCODE -ne 0) { throw 'Rust library for the Kotlin tests' }
-$filter = if ($Only) { '--tests', "*$Only*" } else { @() }
-.\android\gradlew.bat -p android -q testDebugUnitTest @filter
-if ($LASTEXITCODE -ne 0) { throw 'Kotlin tests' }
+$filter = if ($Only) { "--tests *$Only*" }
+# The Gradle daemon outlives this script. Started like this it inherits no handle, so a pipe on this script still closes.
+$log = Join-Path $env:TEMP "tapnotes-kotlin-tests-$PID.log"
+$gradle = Start-Process cmd "/d /c .\android\gradlew.bat -p android -q testDebugUnitTest $filter > ""$log"" 2>&1" -WindowStyle Hidden -PassThru
+$null = $gradle.Handle # without this, ExitCode stays empty
+$gradle.WaitForExit()
+Get-Content $log -Encoding UTF8
+Remove-Item $log
+if ($gradle.ExitCode -ne 0) { throw 'Kotlin tests' }
