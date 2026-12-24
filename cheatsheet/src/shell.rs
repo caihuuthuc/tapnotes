@@ -4,6 +4,7 @@
 
 use std::ptr::{null, null_mut};
 use std::sync::atomic::{AtomicBool, AtomicIsize, AtomicU32, Ordering::SeqCst};
+use std::sync::Mutex;
 use std::time::Duration;
 
 use applog::applog;
@@ -13,23 +14,32 @@ use windows_sys::Win32::System::LibraryLoader::GetModuleHandleW;
 use windows_sys::Win32::System::Threading::CreateMutexW;
 use windows_sys::Win32::UI::Input::KeyboardAndMouse::{MOD_ALT, MOD_CONTROL, MOD_NOREPEAT, RegisterHotKey};
 use windows_sys::Win32::UI::Shell::{
-    NIF_ICON, NIF_MESSAGE, NIF_TIP, NIM_ADD, NIM_DELETE, NOTIFYICONDATAW, Shell_NotifyIconW,
+    NIF_ICON, NIF_MESSAGE, NIF_TIP, NIM_ADD, NIM_DELETE, NIM_MODIFY, NOTIFYICONDATAW, Shell_NotifyIconW,
 };
 use windows_sys::Win32::UI::WindowsAndMessaging::*;
 use windows_sys::w;
 
+use tapnotes_core::lookup::Lang;
+
+use crate::guide::Guide;
 use crate::settings::Area;
 
 const CLASS: windows_sys::core::PCWSTR = w!("TapNotesCheatsheetShell");
 const SHOW: u32 = WM_APP + 1;
 const TRAY: u32 = WM_APP + 2;
+const SPEAK: u32 = WM_APP + 3;
 const MENU_SHOW: usize = 1;
 const MENU_QUIT: usize = 2;
+const MENU_HELP: usize = 3;
+const MENU_ABOUT: usize = 4;
 
 /// The window of the Cheatsheet; 0 before there is one.
 static WINDOW: AtomicIsize = AtomicIsize::new(0);
 static HOT_KEY_TAKEN: AtomicBool = AtomicBool::new(false);
 static QUITTING: AtomicBool = AtomicBool::new(false);
+static ENGLISH: AtomicBool = AtomicBool::new(false);
+/// The guide chosen in the tray menu, until the window takes it.
+static ASKED: Mutex<Option<Guide>> = Mutex::new(None);
 /// What Explorer sends when it has started again and lost its tray icons.
 static TASKBAR_CREATED: AtomicU32 = AtomicU32::new(0);
 /// Wakes egui after something changed here.
@@ -42,6 +52,27 @@ pub fn hot_key_taken() -> bool {
 /// Whether `Thoát` was chosen.
 pub fn quitting() -> bool {
     QUITTING.load(SeqCst)
+}
+
+/// What was chosen in the tray menu since the last call.
+pub fn asked_for() -> Option<Guide> {
+    ASKED.lock().unwrap().take()
+}
+
+fn lang() -> Lang {
+    if ENGLISH.load(SeqCst) { Lang::En } else { Lang::Vi }
+}
+
+/// The language of the tray icon and its menu.
+pub fn set_lang(lang: Lang) {
+    ENGLISH.store(lang == Lang::En, SeqCst);
+    // SAFETY: there is no other window of this class: only one instance runs. Before it exists nothing is sent.
+    unsafe {
+        let shell = FindWindowW(CLASS, null());
+        if !shell.is_null() {
+            PostMessageW(shell, SPEAK, 0, 0);
+        }
+    }
 }
 
 fn wake() {
@@ -194,13 +225,21 @@ fn icon(shell: HWND) -> NOTIFYICONDATAW {
     data
 }
 
-fn add_icon(shell: HWND) {
+/// With what it says when pointed at.
+fn named_icon(shell: HWND) -> NOTIFYICONDATAW {
     let mut data = icon(shell);
-    data.uFlags = NIF_ICON | NIF_MESSAGE | NIF_TIP;
-    data.uCallbackMessage = TRAY;
-    for (to, from) in data.szTip.iter_mut().zip("TapNotes · Bảng tra (Ctrl+Alt+N)".encode_utf16()) {
+    data.uFlags = NIF_TIP;
+    let tip = format!("{} (Ctrl+Alt+N)", crate::app::title(lang()));
+    for (to, from) in data.szTip.iter_mut().zip(tip.encode_utf16()) {
         *to = from;
     }
+    data
+}
+
+fn add_icon(shell: HWND) {
+    let mut data = named_icon(shell);
+    data.uFlags |= NIF_ICON | NIF_MESSAGE;
+    data.uCallbackMessage = TRAY;
     // SAFETY: icon 1 is in the exe (cheatsheet.rc); `data` outlives the call.
     let added = unsafe {
         let (w, h) = (GetSystemMetrics(SM_CXSMICON), GetSystemMetrics(SM_CYSMICON));
@@ -216,8 +255,16 @@ fn menu(shell: HWND) {
     // SAFETY: the menu is made, shown and destroyed here.
     unsafe {
         let menu = CreatePopupMenu();
-        AppendMenuW(menu, MF_STRING, MENU_SHOW, w!("Hiện"));
-        AppendMenuW(menu, MF_STRING, MENU_QUIT, w!("Thoát"));
+        for (id, name) in [
+            (MENU_SHOW, lang().pick("Hiện", "Show")),
+            (MENU_HELP, Guide::Help.name(lang())),
+            (MENU_ABOUT, Guide::About.name(lang())),
+            (MENU_QUIT, lang().pick("Thoát", "Quit")),
+        ] {
+            let name: Vec<u16> = name.encode_utf16().chain([0]).collect();
+            // Copied by Windows.
+            AppendMenuW(menu, MF_STRING, id, name.as_ptr());
+        }
         let mut at = POINT { x: 0, y: 0 };
         GetCursorPos(&mut at);
         // Without the focus the menu would not close when something else is clicked.
@@ -237,6 +284,14 @@ unsafe extern "system" fn handle(shell: HWND, message: u32, w: WPARAM, l: LPARAM
             _ => {}
         },
         WM_COMMAND if w & 0xffff == MENU_SHOW => show(),
+        WM_COMMAND if matches!(w & 0xffff, MENU_HELP | MENU_ABOUT) => {
+            *ASKED.lock().unwrap() = Some(if w & 0xffff == MENU_HELP { Guide::Help } else { Guide::About });
+            show();
+        }
+        // SAFETY: the data outlives the call.
+        SPEAK => unsafe {
+            Shell_NotifyIconW(NIM_MODIFY, &named_icon(shell));
+        },
         WM_COMMAND if w & 0xffff == MENU_QUIT => {
             QUITTING.store(true, SeqCst);
             // SAFETY: the icon that `add_icon` added.

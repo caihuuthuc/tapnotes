@@ -3,6 +3,7 @@
 #![cfg_attr(not(debug_assertions), windows_subsystem = "windows")]
 
 mod app;
+mod guide;
 mod look;
 mod paint;
 mod settings;
@@ -38,7 +39,8 @@ fn main() -> eframe::Result {
         viewport: egui::ViewportBuilder::default()
             .with_inner_size(settings.size)
             .with_min_inner_size(MIN_SIZE)
-            .with_title("TapNotes · Bảng tra")
+            .with_title(app::title(settings.lang))
+            .with_decorations(false)
             .with_window_level(app::level(settings.pinned))
             .with_icon(
                 eframe::icon_data::from_png_bytes(include_bytes!("../../desktop/assets/icon-256.png"))
@@ -53,6 +55,7 @@ fn main() -> eframe::Result {
             look::configure(&cc.egui_ctx);
             if let RawWindowHandle::Win32(window) = cc.window_handle()?.as_raw() {
                 let ctx = cc.egui_ctx.clone();
+                shell::set_lang(settings.lang);
                 shell::start(window.hwnd.get(), move || ctx.request_repaint());
                 // eframe shows the window after the first frame, so nobody sees it move.
                 let width = shell::place().map_or(settings.size.0 as i32, |p| p.w);

@@ -4,11 +4,16 @@ use std::path::PathBuf;
 use std::time::{Duration, Instant};
 
 use applog::applog;
-use eframe::egui::{self, Color32, Frame, Key, Margin, RichText, Ui, ViewportCommand, WindowLevel};
+use eframe::egui::{
+    self, Color32, CursorIcon, Frame, Key, Margin, Pos2, Rect, ResizeDirection, RichText, Sense, Ui, ViewportCommand,
+    WindowLevel,
+};
 use serde::{Deserialize, Serialize};
 use tapnotes_core::keys::Sound;
+use tapnotes_core::lookup::Lang;
 
-use crate::look::{self, BORDER, FAILURE, FAILURE_TINT, INK, LANDMARK, LANDMARK_TINT};
+use crate::guide::Guide;
+use crate::look::{self, BORDER, EDGE, FAILURE, FAILURE_TINT, INK, LANDMARK, LANDMARK_TINT};
 use crate::paint::Masks;
 use crate::settings::Settings;
 use crate::sound::{Player, device};
@@ -16,6 +21,11 @@ use crate::{shell, widgets};
 
 /// How long after the last change to write the settings: moving the window changes them all the time.
 const SAVE_AFTER: Duration = Duration::from_secs(1);
+
+/// Of the window.
+pub fn title(lang: Lang) -> &'static str {
+    lang.pick("TapNotes · Bảng tra", "TapNotes · Cheatsheet")
+}
 
 pub fn level(pinned: bool) -> WindowLevel {
     if pinned { WindowLevel::AlwaysOnTop } else { WindowLevel::Normal }
@@ -32,12 +42,12 @@ pub enum Tab {
 
 impl Tab {
     /// From left to right, each with the key that opens it.
-    const ALL: [(Tab, &str, Key); 5] = [
-        (Tab::Notes, "Nốt", Key::Num1),
-        (Tab::Intervals, "Quãng", Key::Num2),
-        (Tab::Scales, "Gam", Key::Num3),
-        (Tab::Keys, "Giọng", Key::Num4),
-        (Tab::Chords, "Hợp âm", Key::Num5),
+    const ALL: [(Tab, [&str; 2], Key); 5] = [
+        (Tab::Notes, ["Nốt", "Notes"], Key::Num1),
+        (Tab::Intervals, ["Quãng", "Intervals"], Key::Num2),
+        (Tab::Scales, ["Gam", "Scales"], Key::Num3),
+        (Tab::Keys, ["Giọng", "Keys"], Key::Num4),
+        (Tab::Chords, ["Hợp âm", "Chords"], Key::Num5),
     ];
 }
 
@@ -49,6 +59,10 @@ pub struct Cheatsheet {
     pub player: Player,
     /// Whether the memory aids are unfolded.
     aids: bool,
+    /// What stands in place of the tab.
+    guide: Option<Guide>,
+    /// Whether the mouse button that is down has moved the window already, or resizes it.
+    held: bool,
     /// As in the file, and when `settings` last became different from them.
     saved: Settings,
     changed: Option<(Settings, Instant)>,
@@ -65,6 +79,8 @@ impl Cheatsheet {
             pointed: None,
             player: Player::new(device),
             aids: false,
+            guide: None,
+            held: false,
             changed: None,
             file,
             hide,
@@ -117,18 +133,54 @@ impl Cheatsheet {
         ctx.request_repaint_after(SAVE_AFTER);
     }
 
+    fn open(&mut self, tab: Tab) {
+        self.settings.tab = tab;
+        self.guide = None;
+    }
+
+    fn speak(&mut self, ctx: &egui::Context, lang: Lang) {
+        self.settings.lang = lang;
+        shell::set_lang(lang);
+        ctx.send_viewport_cmd(ViewportCommand::Title(title(lang).into()));
+    }
+
+    /// Under the button that opens it.
+    fn menu(&mut self, ui: &mut Ui) {
+        let button = widgets::menu(ui);
+        let frame = Frame::new().fill(Color32::WHITE).stroke((1.0, BORDER)).corner_radius(10).inner_margin(5);
+        egui::Popup::menu(&button).frame(frame).width(150.0).show(|ui| {
+            for guide in [Guide::Help, Guide::About] {
+                if widgets::item(ui, guide.name(self.settings.lang)).clicked() {
+                    self.guide = Some(guide);
+                }
+            }
+            // Named in the language it changes to, for who cannot read this one.
+            let (name, other) = self.settings.lang.pick(("English", Lang::En), ("Tiếng Việt", Lang::Vi));
+            if widgets::item(ui, name).clicked() {
+                self.speak(ui.ctx(), other);
+            }
+        });
+    }
+
     fn header(&mut self, ui: &mut Ui) {
+        let lang = self.settings.lang;
         ui.horizontal(|ui| {
-            for (tab, name, _) in Tab::ALL {
-                if widgets::tab(ui, name, self.settings.tab == tab).clicked() {
-                    self.settings.tab = tab;
+            for (tab, [vi, en], _) in Tab::ALL {
+                let open = self.guide.is_none() && self.settings.tab == tab;
+                if widgets::tab(ui, lang.pick(vi, en), open).clicked() {
+                    self.open(tab);
                 }
             }
             ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
-                if widgets::pin(ui, self.settings.pinned).clicked() {
+                ui.spacing_mut().item_spacing.x = 2.0;
+                if widgets::close(ui, lang).clicked() {
+                    (self.hide)();
+                }
+                if widgets::pin(ui, self.settings.pinned, lang).clicked() {
                     self.settings.pinned = !self.settings.pinned;
                     ui.ctx().send_viewport_cmd(ViewportCommand::WindowLevel(level(self.settings.pinned)));
                 }
+                self.menu(ui);
             });
         });
         // Right under the tabs, from edge to edge.
@@ -136,29 +188,64 @@ impl Cheatsheet {
         ui.painter().hline(ui.max_rect().x_range().expand(SIDE as f32), y, (1.0, BORDER));
     }
 
+    /// The window has no frame of Windows: its edges resize it, and dragging any other place moves it.
+    fn frame(&mut self, ui: &Ui) {
+        let window = ui.max_rect();
+        let back = ui.interact(window, egui::Id::unique("back"), Sense::drag());
+        let (at, pressed, dragged) =
+            ui.input(|i| (i.pointer.hover_pos(), i.pointer.primary_pressed(), i.pointer.is_decidedly_dragging()));
+        if pressed {
+            self.held = false;
+        }
+        let edge = at.filter(|_| pressed || !back.dragged()).and_then(|at| edge(window, at));
+        if let Some((direction, cursor)) = edge {
+            ui.ctx().set_cursor_icon(cursor);
+            if pressed {
+                self.held = true;
+                ui.ctx().send_viewport_cmd(ViewportCommand::BeginResize(direction));
+            }
+        } else if back.dragged() && dragged && !self.held {
+            // Once: Windows keeps the release of the button to itself.
+            self.held = true;
+            ui.ctx().send_viewport_cmd(ViewportCommand::StartDrag);
+        }
+    }
+
     fn keys(&mut self, ui: &Ui) {
-        if ui.input(|i| i.key_pressed(Key::Escape)) {
+        if ui.input(|i| i.key_pressed(Key::Escape)) && self.guide.take().is_none() {
             (self.hide)();
         }
         for (tab, _, key) in Tab::ALL {
             if ui.input(|i| i.key_pressed(key)) {
-                self.settings.tab = tab;
+                self.open(tab);
             }
         }
     }
 
     fn page(&mut self, ui: &mut Ui) {
+        let lang = self.settings.lang;
         if shell::hot_key_taken() {
             notice(
                 ui,
                 (LANDMARK, LANDMARK_TINT),
-                "Ctrl+Alt+N đang được chương trình khác dùng.",
-                "Mở bảng tra bằng biểu tượng ở khay hệ thống.",
+                lang.pick("Ctrl+Alt+N đang được chương trình khác dùng.", "Another program uses Ctrl+Alt+N."),
+                lang.pick("Mở bảng tra bằng biểu tượng ở khay hệ thống.", "Open the Cheatsheet with its icon in the system tray."),
             );
         }
+        if let Some(guide) = self.guide {
+            self.player.stop();
+            if guide.show(ui, lang) {
+                self.guide = None;
+            }
+            return;
+        }
         if self.player.failed() {
-            let what = "Kiểm tra loa hoặc tai nghe rồi bấm Nghe lại.";
-            notice(ui, (FAILURE, FAILURE_TINT), "Máy không phát được tiếng.", what);
+            let title = lang.pick("Máy không phát được tiếng.", "No sound could be played.");
+            let what = lang.pick(
+                "Kiểm tra loa hoặc tai nghe rồi bấm Nghe lại.",
+                "Check your speakers or headphones, then press Listen again.",
+            );
+            notice(ui, (FAILURE, FAILURE_TINT), title, what);
         }
         let aids = match self.settings.tab {
             Tab::Notes => self.notes(ui),
@@ -169,8 +256,26 @@ impl Cheatsheet {
         };
         self.player.keep(ui.ctx(), self.sound());
         ui.add_space(4.0);
-        widgets::aids(ui, &mut self.aids, aids);
+        widgets::aids(ui, &mut self.aids, aids, lang);
     }
+}
+
+/// Which edge or corner of `window` is at `at`, and the cursor for it.
+fn edge(window: Rect, at: Pos2) -> Option<(ResizeDirection, CursorIcon)> {
+    use ResizeDirection::*;
+    let (left, right) = (at.x < window.left() + EDGE, at.x > window.right() - EDGE);
+    let (top, bottom) = (at.y < window.top() + EDGE, at.y > window.bottom() - EDGE);
+    Some(match (left, right, top, bottom) {
+        (true, _, true, _) => (NorthWest, CursorIcon::ResizeNwSe),
+        (_, true, _, true) => (SouthEast, CursorIcon::ResizeNwSe),
+        (_, true, true, _) => (NorthEast, CursorIcon::ResizeNeSw),
+        (true, _, _, true) => (SouthWest, CursorIcon::ResizeNeSw),
+        (true, ..) => (West, CursorIcon::ResizeHorizontal),
+        (_, true, ..) => (East, CursorIcon::ResizeHorizontal),
+        (_, _, true, _) => (North, CursorIcon::ResizeVertical),
+        (.., true) => (South, CursorIcon::ResizeVertical),
+        _ => return None,
+    })
 }
 
 /// Between the edge of the window and what is in it.
@@ -178,6 +283,9 @@ const SIDE: i8 = 16;
 
 impl eframe::App for Cheatsheet {
     fn logic(&mut self, ctx: &egui::Context, _: &mut eframe::Frame) {
+        if let Some(guide) = shell::asked_for() {
+            self.guide = Some(guide);
+        }
         if let Some(place) = shell::place() {
             self.settings.position = Some((place.x, place.y));
             if let Some(inside) = ctx.input(|i| i.viewport().inner_rect) {
@@ -198,10 +306,11 @@ impl eframe::App for Cheatsheet {
         self.keys(ui);
         let page = Frame::new().fill(Color32::WHITE);
         egui::CentralPanel::default().frame(page).show(ui, |ui| {
+            self.frame(ui);
             ui.spacing_mut().item_spacing.y = 0.0;
             let sides = |top, bottom| Frame::new().inner_margin(Margin { left: SIDE, right: SIDE, top, bottom });
-            sides(6, 0).show(ui, |ui| self.header(ui));
-            egui::ScrollArea::vertical().auto_shrink(false).id_salt(self.settings.tab as u8).show(ui, |ui| {
+            sides(8, 0).show(ui, |ui| self.header(ui));
+            egui::ScrollArea::vertical().auto_shrink(false).id_salt((self.settings.tab as u8, self.guide.map(|g| g as u8))).show(ui, |ui| {
                 sides(10, 12).show(ui, |ui| {
                     ui.spacing_mut().item_spacing.y = 8.0;
                     self.page(ui);
@@ -224,7 +333,7 @@ fn notice(ui: &mut Ui, (color, tint): (Color32, Color32), title: &str, text: &st
 mod tests {
     use std::cell::Cell;
 
-    use eframe::egui::{Event, Pos2, vec2};
+    use eframe::egui::Event;
     use tapnotes_core::audio::AudioError;
     use tapnotes_core::lookup::Notes;
 
@@ -267,6 +376,8 @@ mod tests {
         frame: eframe::Frame,
         /// Every text of the last frame, and where it is.
         texts: Vec<(String, egui::Rect)>,
+        /// What the last frame asked of the window.
+        asked: Vec<ViewportCommand>,
     }
 
     impl Screen {
@@ -289,19 +400,20 @@ mod tests {
                 PLAYING.set(PLAYING.get() + 1);
                 Ok(Box::new(Fake))
             });
-            let mut screen = Screen { app, ctx, frame: eframe::Frame::_new_kittest(), texts: vec![] };
+            let mut screen = Screen { app, ctx, frame: eframe::Frame::_new_kittest(), texts: vec![], asked: vec![] };
             screen.step(vec![]);
             screen
         }
 
         fn step(&mut self, events: Vec<egui::Event>) {
-            let window = egui::Rect::from_min_size(egui::Pos2::ZERO, vec2(420.0, 600.0));
+            let window = egui::Rect::from_min_size(egui::Pos2::ZERO, Settings::default().size.into());
             let input = egui::RawInput { screen_rect: Some(window), events, ..Default::default() };
             let mut output = self.ctx.run_ui(input, |ui| eframe::App::ui(&mut self.app, ui, &mut self.frame));
             self.texts.clear();
             for shape in &output.shapes {
                 collect(&shape.shape, &mut self.texts);
             }
+            self.asked = output.viewport_output.remove(&egui::ViewportId::ROOT).map_or(vec![], |v| v.commands);
             // Nothing is painted, and egui wants to be told so.
             output.textures_delta.clear();
         }
@@ -322,17 +434,25 @@ mod tests {
             self.step(vec![]);
         }
 
-        fn click(&mut self, at: Pos2) {
+        /// Presses the mouse and gives what that asks of the window.
+        fn hold(&mut self, at: Pos2) -> Vec<ViewportCommand> {
             self.point(at);
-            let button = |pressed| Event::PointerButton {
-                pos: at,
-                button: egui::PointerButton::Primary,
-                pressed,
-                modifiers: egui::Modifiers::NONE,
-            };
-            self.step(vec![button(true)]);
-            self.step(vec![button(false)]);
+            self.step(vec![button(at, true)]);
+            std::mem::take(&mut self.asked)
+        }
+
+        fn drag(&mut self, to: Pos2) {
+            self.step(vec![Event::PointerMoved(to)]);
+        }
+
+        fn release(&mut self, at: Pos2) {
+            self.step(vec![button(at, false)]);
             self.step(vec![]);
+        }
+
+        fn click(&mut self, at: Pos2) {
+            self.hold(at);
+            self.release(at);
         }
 
         fn sees(&self, text: &str) -> bool {
@@ -349,6 +469,10 @@ mod tests {
         }
     }
 
+    fn button(pos: Pos2, pressed: bool) -> Event {
+        Event::PointerButton { pos, button: egui::PointerButton::Primary, pressed, modifiers: egui::Modifiers::NONE }
+    }
+
     fn collect(shape: &egui::Shape, texts: &mut Vec<(String, egui::Rect)>) {
         match shape {
             egui::Shape::Text(t) => texts.push((t.galley.text().to_string(), t.visual_bounding_rect())),
@@ -363,6 +487,78 @@ mod tests {
         assert_eq!(HIDDEN.get(), 0);
         screen.press(egui::Key::Escape);
         assert_eq!(HIDDEN.get(), 1);
+    }
+
+    #[test]
+    fn the_window_is_moved_by_what_is_no_button_and_resized_by_its_edges() {
+        let mut screen = Screen::new();
+        let (w, h) = Settings::default().size;
+        let label = screen.texts.iter().find(|t| t.0 == Notes::hint(Lang::Vi)).unwrap().1.center();
+        let button = screen.texts.iter().find(|t| t.0 == "Quãng").unwrap().1.center();
+        let note = screen.spot("treble", 33);
+        use ResizeDirection::*;
+        for (at, asked) in [
+            (Pos2::new(2.0, h / 2.0), vec![ViewportCommand::BeginResize(West)]),
+            (Pos2::new(w - 2.0, h / 2.0), vec![ViewportCommand::BeginResize(East)]),
+            (Pos2::new(w / 2.0, h - 2.0), vec![ViewportCommand::BeginResize(South)]),
+            (Pos2::new(w - 2.0, h - 2.0), vec![ViewportCommand::BeginResize(SouthEast)]),
+            (Pos2::new(2.0, 2.0), vec![ViewportCommand::BeginResize(NorthWest)]),
+        ] {
+            assert_eq!(screen.hold(at), asked, "{at:?}");
+            screen.drag(at + egui::vec2(20.0, 0.0));
+            assert_eq!(screen.asked, [], "{at:?}");
+            screen.release(at);
+        }
+        for at in [Pos2::new(w / 2.0, 7.0), Pos2::new(8.0, h / 2.0), label, button, note] {
+            assert_eq!(screen.hold(at), [], "{at:?}");
+            screen.drag(at + egui::vec2(20.0, 0.0));
+            assert_eq!(screen.asked, [ViewportCommand::StartDrag], "{at:?}");
+            screen.drag(at + egui::vec2(40.0, 0.0));
+            assert_eq!(screen.asked, [], "{at:?}");
+            screen.release(at + egui::vec2(40.0, 0.0));
+        }
+        // Dragging is no click.
+        assert_eq!((screen.app.settings.tab, screen.app.settings.notes.note), (Tab::Notes, None));
+        // The cross: right of the pin, in the row of the tabs.
+        screen.click(Pos2::new(w - 33.0, 30.0));
+        assert_eq!(HIDDEN.get(), 1);
+    }
+
+    #[test]
+    fn the_menu_opens_help_and_about_and_changes_the_language() {
+        let mut screen = Screen::new();
+        let menu = Pos2::new(Settings::default().size.0 - 107.0, 30.0);
+        screen.click(menu);
+        screen.tap("Trợ giúp");
+        assert!(screen.sees("Phím tắt") && !screen.sees(Notes::hint(Lang::Vi)));
+        // Esc only closes the page.
+        screen.press(Key::Escape);
+        assert!(!screen.sees("Phím tắt") && HIDDEN.get() == 0);
+        screen.click(menu);
+        screen.tap("Giới thiệu");
+        assert!(screen.sees(&format!("Phiên bản {}", env!("CARGO_PKG_VERSION"))));
+        screen.tap("Đóng");
+        assert!(screen.sees(Notes::hint(Lang::Vi)));
+        screen.click(menu);
+        screen.tap("English");
+        assert!(screen.asked.is_empty() && screen.sees("Notes") && screen.sees(Notes::hint(Lang::En)));
+        // Not a word of Vietnamese is left anywhere.
+        for (tab, _, key) in Tab::ALL {
+            screen.press(key);
+            for guide in [None, Some(Guide::Help), Some(Guide::About)] {
+                screen.app.guide = guide;
+                screen.step(vec![]);
+                screen.step(vec![]);
+                for (text, _) in &screen.texts {
+                    assert!(text.chars().all(|c| c.is_ascii() || "♯♭♮½°·✕–".contains(c)), "{tab:?} {guide:?}: {text}");
+                }
+            }
+        }
+        screen.press(Key::Num5);
+        assert!(screen.sees("C major (C)") && screen.sees("Root position, C lowest") && screen.sees("Listen"));
+        screen.click(menu);
+        screen.tap("Tiếng Việt");
+        assert!(screen.sees("Đô trưởng (C)"));
     }
 
     #[test]

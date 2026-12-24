@@ -31,6 +31,9 @@ pub const LANDMARK_TINT: Color32 = rgb(0xffe8d4);
 pub const FAILURE: Color32 = rgb(0xa02e6d);
 pub const FAILURE_TINT: Color32 = rgb(0xfde0ec);
 
+/// How near the edge of the window it is resized instead of clicked in.
+pub const EDGE: f32 = 5.0;
+
 const STRONG: &str = "strong";
 
 pub fn font(size: f32) -> FontId {
@@ -49,6 +52,8 @@ pub fn configure(ctx: &egui::Context) {
     ctx.global_style_mut(|style| {
         style.spacing.item_spacing = vec2(4.0, 4.0);
         style.interaction.selectable_labels = false;
+        // Clear of the edge that resizes the window.
+        style.spacing.scroll.bar_outer_margin = EDGE;
         style.text_styles.insert(egui::TextStyle::Body, font(14.0));
         style.text_styles.insert(egui::TextStyle::Button, font(14.0));
         let v = &mut style.visuals;

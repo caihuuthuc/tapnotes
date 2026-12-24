@@ -2,11 +2,15 @@
 
 use serde::{Deserialize, Serialize};
 
-use super::{Aid, Choice, Piano, Picture, Tone, names, sign_for, signs, staff_of, text};
+use super::intervals::whole_piano;
+use super::{Aid, Choice, Lang, Piano, Picture, Tone, names, sign_for, signs, staff_of, symbol, text};
 use crate::intervals::Note;
-use crate::keys::{KIND_NAMES, Kind, SCALE_DEGREES, SIGNATURES, Scale, Sound, note_name, pitch};
+use crate::keys::{KIND_NAMES, Kind, SCALE_DEGREES, SIGNATURES, Scale, Sound, pitch};
 use crate::notation::{ledger_lines, step_offset};
 use crate::view::{STAFF_Y, empty_staff_at, signature, step_text, whole_note};
+
+/// `KIND_NAMES` in English.
+const KINDS_EN: [&str; 3] = ["Major", "Natural minor", "Harmonic minor"];
 
 /// The choices of the tab.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
@@ -24,12 +28,11 @@ pub struct Scales {
 const SEVENTH: usize = 6;
 
 /// "Si♮": the natural too, since it takes a flat back.
-pub(super) fn raised_name((d, alter): Note) -> String {
-    format!("{}{}", note_name((d, 0)), if alter == 0 { "♮" } else { "♯" })
+pub(super) fn raised_name((d, alter): Note, lang: Lang) -> String {
+    format!("{}{}", lang.note((d, 0)), if alter == 0 { "♮" } else { "♯" })
 }
 
 impl Scales {
-    pub const STEPS: &str = "Số dưới phím: khoảng cách tính bằng cung.";
     pub const AIDS: &[Aid] = &[
         ("Nửa cung", "hai phím sát nhau, tính cả phím đen. Một cung là hai nửa cung."),
         ("Phím trắng", "chỉ Mi–Fa và Si–Đô cách nhau nửa cung, còn lại một cung."),
@@ -38,6 +41,20 @@ impl Scales {
         ("Thứ hoà thanh", "1 ½ 1 1 ½ 1½ ½"),
         ("Bậc VII", "thứ hoà thanh là thứ tự nhiên có bậc VII nâng nửa cung, ghi bằng ♯ hoặc ♮ trước nốt."),
     ];
+
+    pub const AIDS_EN: &[Aid] = &[
+        ("Half step", "two keys next to each other, black keys too. A whole step is two half steps."),
+        ("White keys", "only E–F and B–C are a half step apart, the others a whole step."),
+        ("Major", "1 1 ½ 1 1 1 ½"),
+        ("Natural minor", "1 ½ 1 1 ½ 1 1"),
+        ("Harmonic minor", "1 ½ 1 1 ½ 1½ ½"),
+        ("Degree VII", "harmonic minor is natural minor with VII raised a half step, written with ♯ or ♮ before the note."),
+    ];
+
+    /// What the numbers under the keys are.
+    pub fn about_steps(lang: Lang) -> &'static str {
+        lang.pick("Số dưới phím: khoảng cách tính bằng cung.", "Under the keys: how many whole steps apart.")
+    }
 
     /// The same, or the first choices when one of them is not possible, as in a damaged file.
     pub fn checked(self) -> Scales {
@@ -55,8 +72,8 @@ impl Scales {
         self.find().expect("only what is offered is chosen")
     }
 
-    pub fn names(self) -> Vec<Choice> {
-        names(self.name)
+    pub fn names(self, lang: Lang) -> Vec<Choice> {
+        names(self.name, lang)
     }
 
     pub fn choose_name(&mut self, name: usize) {
@@ -72,9 +89,9 @@ impl Scales {
         self.sign = super::SIGNS[i].0;
     }
 
-    pub fn kinds(self) -> Vec<Choice> {
+    pub fn kinds(self, lang: Lang) -> Vec<Choice> {
         let choice = |(kind, k): (usize, &(Kind, &str))| Choice {
-            text: k.1.into(),
+            text: lang.pick(k.1, KINDS_EN[kind]).into(),
             chosen: kind == self.kind,
             offered: Scales { kind, ..self }.find().is_some(),
         };
@@ -94,28 +111,38 @@ impl Scales {
     }
 
     /// "La thứ hoà thanh (Am)".
-    pub fn title(self) -> String {
-        self.scale().full_name()
+    pub fn title(self, lang: Lang) -> String {
+        match lang {
+            Lang::Vi => self.scale().full_name(),
+            Lang::En => {
+                let tonic = lang.note((self.name as i32, self.sign));
+                format!("{tonic} {} ({})", KINDS_EN[self.kind].to_lowercase(), self.scale().key().symbol())
+            }
+        }
     }
 
     /// "Bậc VII nâng nửa cung: Sol thành Sol♯.", for a harmonic minor scale.
-    pub fn raised(self) -> Option<String> {
+    pub fn raised(self, lang: Lang) -> Option<String> {
         let ((d, alter), sign) = self.scale().notes(staff_of(self.bass))[SEVENTH];
-        sign.map(|_| format!("Bậc VII nâng nửa cung: {} thành {}.", note_name((d, alter - 1)), raised_name((d, alter))))
+        let (plain, raised) = (lang.note((d, alter - 1)), raised_name((d, alter), lang));
+        sign.map(|_| match lang {
+            Lang::Vi => format!("Bậc VII nâng nửa cung: {plain} thành {raised}."),
+            Lang::En => format!("VII is raised a half step: {plain} becomes {raised}."),
+        })
     }
 
-    /// Under its key signature, each note with its name and its degree.
-    pub fn staff(self) -> Picture {
+    /// Under its key signature, each note with its name, its symbol and its degree.
+    pub fn staff(self, lang: Lang) -> Picture {
         let (hand, scale) = (staff_of(self.bass), self.scale());
-        let mut out = Picture::new(378.0, 128.0);
+        let mut out = Picture::new(378.0, 142.0);
         out.add(Tone::Ink, empty_staff_at(hand, out.width, STAFF_Y));
         out.add(Tone::Ink, signature(hand, scale.signature));
         for (i, (note, sign)) in scale.notes(hand).into_iter().enumerate() {
             let (x, offset) = (92.0 + i as f64 * 38.0, step_offset(hand, note.0));
             let tone = if sign.is_some() { Tone::Chosen } else { Tone::Ink };
             out.add(tone, whole_note(x, offset, &ledger_lines(offset), sign));
-            out.add(tone, [text(x, 107.0, 13.0, note_name(note))]);
-            out.add(Tone::Muted, [text(x, 123.0, 12.0, SCALE_DEGREES[i])]);
+            out.add(tone, [text(x, 107.0, 13.0, lang.note(note))]);
+            out.add(Tone::Muted, [text(x, 121.0, 12.0, symbol(note)), text(x, 137.0, 12.0, SCALE_DEGREES[i])]);
         }
         out
     }
@@ -126,6 +153,10 @@ impl Scales {
     }
 
     /// The keys of the notes, and between them the size of each step.
+    pub fn whole_piano(self) -> Picture {
+        whole_piano(&self.scale().notes(staff_of(self.bass)).map(|n| n.0))
+    }
+
     pub fn piano(self) -> Picture {
         let notes = self.scale().notes(staff_of(self.bass)).map(|n| n.0);
         let piano = Piano::from(notes[0]);
@@ -143,7 +174,7 @@ impl Scales {
 
 #[cfg(test)]
 mod tests {
-    use super::super::tests::{check, choose, marked_keys, words};
+    use super::super::tests::{check, check_english, choose, marked_keys, symbols_of, words};
     use super::*;
     use crate::reading::key_alter;
 
@@ -160,15 +191,15 @@ mod tests {
     fn look_up(name: &str, sign: &str, kind: &str) -> Scales {
         let mut x = Scales::default();
         // From Đô every kind is offered, and every name from every kind.
-        x.choose_kind(choose(&x.kinds(), kind));
-        x.choose_name(choose(&x.names(), name));
+        x.choose_kind(choose(&x.kinds(Lang::Vi), kind));
+        x.choose_name(choose(&x.names(Lang::Vi), name));
         x.choose_sign(choose(&x.signs(), sign));
         x
     }
 
     fn told(x: Scales) -> (String, String) {
-        let (staff, piano) = (x.staff(), x.piano());
-        let names: Vec<_> = words(&staff).iter().map(|w| w.0).step_by(2).collect();
+        let (staff, piano) = (x.staff(Lang::Vi), x.piano());
+        let names: Vec<_> = words(&staff).iter().map(|w| w.0).step_by(3).collect();
         let steps: Vec<_> = words(&piano).iter().map(|w| w.0).collect();
         (names.join(" "), steps.join(" "))
     }
@@ -183,7 +214,7 @@ mod tests {
             ("Sol", "♮", "Thứ hoà thanh", "Sol thứ hoà thanh (Gm)", "Sol La Si♭ Đô Rê Mi♭ Fa♯ Sol", "1 ½ 1 1 ½ 1½ ½"),
         ] {
             let x = look_up(name, sign, kind);
-            assert_eq!((x.title(), told(x)), (title.into(), (notes.into(), steps.into())));
+            assert_eq!((x.title(Lang::Vi), told(x)), (title.into(), (notes.into(), steps.into())));
             assert_eq!(Scales::AIDS.iter().find(|a| a.0 == kind).unwrap().1, steps);
         }
     }
@@ -200,7 +231,7 @@ mod tests {
         let offered = |x: Scales| x.signs().iter().map(|c| c.offered).collect::<Vec<_>>();
         assert_eq!(offered(look_up("La", "♮", "Trưởng")), [true, true, false]);
         assert_eq!(offered(look_up("Si", "♭", "Trưởng")), [true, false, false]);
-        assert_eq!(look_up("La", "♭", "Trưởng").kinds().iter().map(|c| c.offered).collect::<Vec<_>>(), [true, false, false]);
+        assert_eq!(look_up("La", "♭", "Trưởng").kinds(Lang::Vi).iter().map(|c| c.offered).collect::<Vec<_>>(), [true, false, false]);
         for x in all() {
             for name in 0..7 {
                 let mut y = x;
@@ -212,12 +243,12 @@ mod tests {
 
     #[test]
     fn the_raised_degree_is_told_and_has_its_sign() {
-        assert_eq!(look_up("La", "♮", "Thứ hoà thanh").raised().unwrap(), "Bậc VII nâng nửa cung: Sol thành Sol♯.");
-        assert_eq!(look_up("Đô", "♮", "Thứ hoà thanh").raised().unwrap(), "Bậc VII nâng nửa cung: Si♭ thành Si♮.");
+        assert_eq!(look_up("La", "♮", "Thứ hoà thanh").raised(Lang::Vi).unwrap(), "Bậc VII nâng nửa cung: Sol thành Sol♯.");
+        assert_eq!(look_up("Đô", "♮", "Thứ hoà thanh").raised(Lang::Vi).unwrap(), "Bậc VII nâng nửa cung: Si♭ thành Si♮.");
         for x in all() {
-            let marked: Vec<_> = words(&x.staff()).iter().enumerate().filter(|w| w.1.1 == Tone::Chosen).map(|w| w.0).collect();
+            let marked: Vec<_> = words(&x.staff(Lang::Vi)).iter().enumerate().filter(|w| w.1.1 == Tone::Chosen).map(|w| w.0).collect();
             let harmonic = KIND_NAMES[x.kind].0 == Kind::HarmonicMinor;
-            assert_eq!((x.raised().is_some(), marked), (harmonic, if harmonic { vec![2 * SEVENTH] } else { vec![] }));
+            assert_eq!((x.raised(Lang::Vi).is_some(), marked), (harmonic, if harmonic { vec![3 * SEVENTH] } else { vec![] }));
         }
     }
 
@@ -229,13 +260,26 @@ mod tests {
             assert_eq!(keys, notes.map(|n| pitch(n).midi() - pitch(notes[0]).midi()), "{x:?}");
             let heard: Vec<_> = x.sound().notes.iter().map(|&(at, p)| (at, p.midi() - pitch(notes[0]).midi())).collect();
             assert_eq!(heard, (0..).zip(keys).collect::<Vec<_>>());
+            assert_eq!(symbols_of(&x.staff(Lang::Vi)), notes.map(symbol));
             // Without a sign before it, a note has what the signature gives.
             for ((d, alter), sign) in x.scale().notes(staff_of(x.bass)) {
                 assert_eq!(alter, sign.unwrap_or(key_alter(x.scale().signature, d.rem_euclid(7) as usize)));
             }
-            check(&x.staff(), &format!("{x:?}"));
+            check(&x.staff(Lang::En), &format!("{x:?}"));
+            check_english(words(&x.staff(Lang::En)).iter().map(|w| w.0));
+            check_english([x.title(Lang::En).as_str(), &x.raised(Lang::En).unwrap_or_default()]);
+            check(&x.staff(Lang::Vi), &format!("{x:?}"));
             check(&x.piano(), &format!("{x:?}"));
         }
+    }
+
+    #[test]
+    fn a_scale_in_english() {
+        let x = look_up("La", "♮", "Thứ hoà thanh");
+        assert_eq!(x.title(Lang::En), "A harmonic minor (Am)");
+        assert_eq!(x.raised(Lang::En).unwrap(), "VII is raised a half step: G becomes G♯.");
+        assert_eq!(told(x).1, Scales::AIDS_EN.iter().find(|a| a.0 == "Harmonic minor").unwrap().1);
+        assert_eq!(look_up("La", "♭", "Trưởng").title(Lang::En), "A♭ major (A♭)");
     }
 
     #[test]

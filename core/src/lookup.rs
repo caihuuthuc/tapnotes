@@ -1,9 +1,11 @@
 //! The Cheatsheet (bảng tra): the learner chooses something and sees it on the staff, on a piano and
 //! in words. Each tab has its choices in a struct of its own, which also says what they show.
 
+use serde::{Deserialize, Serialize};
+
 use crate::intervals::Note;
-use crate::keys::pitch;
-use crate::lesson::{Hand, NAMES_VI, Pitch};
+use crate::keys::{letter, note_name, pitch};
+use crate::lesson::{Hand, Pitch};
 use crate::view::Shape;
 
 mod chords;
@@ -17,6 +19,31 @@ pub use intervals::Intervals;
 pub use keys::{Degree, KeyCard, Keys};
 pub use notes::{Found, Notes};
 pub use scales::Scales;
+
+/// What the words are in. English names the notes with letters.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
+pub enum Lang {
+    #[default]
+    Vi,
+    En,
+}
+
+impl Lang {
+    pub fn pick<T>(self, vi: T, en: T) -> T {
+        match self {
+            Lang::Vi => vi,
+            Lang::En => en,
+        }
+    }
+
+    /// "Mi♭" or "E♭".
+    fn note(self, note: Note) -> String {
+        match self {
+            Lang::Vi => note_name(note),
+            Lang::En => letter(note.0.rem_euclid(7) as usize, note.1),
+        }
+    }
+}
 
 /// What a part of a picture stands for, and so its colour.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -70,6 +97,11 @@ impl Picture {
     }
 }
 
+/// "E♭4": the letter of a note, its sign and its octave. Đô giữa is C4.
+fn symbol((d, alter): Note) -> String {
+    format!("{}{}", letter(d.rem_euclid(7) as usize, alter), d.div_euclid(7))
+}
+
 fn text(x: f64, y: f64, size: f64, text: impl Into<String>) -> Shape {
     Shape::Text { x, y, size, text: text.into() }
 }
@@ -87,9 +119,8 @@ pub struct Choice {
 const SIGNS: [(i8, &str); 3] = [(-1, "♭"), (0, "♮"), (1, "♯")];
 
 /// The seven names. All are offered: there is a sign for each.
-fn names(chosen: usize) -> Vec<Choice> {
-    let name = |(i, text): (usize, &&str)| Choice { text: text.to_string(), chosen: i == chosen, offered: true };
-    NAMES_VI.iter().enumerate().map(name).collect()
+fn names(chosen: usize, lang: Lang) -> Vec<Choice> {
+    (0..7).map(|i| Choice { text: lang.note((i, 0)), chosen: i as usize == chosen, offered: true }).collect()
 }
 
 fn signs(chosen: i8, offered: impl Fn(i8) -> bool) -> Vec<Choice> {
@@ -106,10 +137,10 @@ fn staff_of(bass: bool) -> Hand {
     if bass { Hand::Left } else { Hand::Right }
 }
 
-fn clef_name(hand: Hand) -> &'static str {
+fn clef_name(hand: Hand, lang: Lang) -> &'static str {
     match hand {
-        Hand::Right => "khoá Sol",
-        Hand::Left => "khoá Fa",
+        Hand::Right => lang.pick("khoá Sol", "treble clef"),
+        Hand::Left => lang.pick("khoá Fa", "bass clef"),
     }
 }
 
@@ -117,8 +148,9 @@ fn clef_name(hand: Hand) -> &'static str {
 pub type Aid = (&'static str, &'static str);
 
 const PIANO_WIDTH: f64 = 388.0;
-/// Room under the keys for a line of words.
+/// Room under the keys for a line of words, and for one of symbols under it.
 const PIANO_WORDS: f64 = 18.0;
+const PIANO_SYMBOLS: f64 = 14.0;
 
 /// A piano as wide as the page.
 struct Piano {
@@ -176,6 +208,29 @@ impl Piano {
         }
         out
     }
+
+    /// The 88 keys of a real piano, with `notes` filled. Middle C has its symbol, and what lies
+    /// between them and this piano shows which of them it is.
+    fn whole(&self, notes: &[i32]) -> Picture {
+        const LOWEST: i32 = 5;
+        const ZOOM: f64 = 13.0;
+        let all = Piano { first: LOWEST, whites: 52, height: 20.0 };
+        let middle_c = Pitch::from_diatonic(28, 0).midi();
+        let mut out = Picture::new(PIANO_WIDTH, all.height + ZOOM);
+        let left = (self.first - LOWEST) as f64 * all.step();
+        let right = left + self.whites as f64 * all.step();
+        let d = format!("M{left},0H{right}L{PIANO_WIDTH},{ZOOM}H0Z");
+        out.add(Tone::ChosenBack, [Shape::Fill { d, x: 0.0, y: all.height }]);
+        out.parts.extend(all.draw(&[(middle_c, Tone::Landmark, false)]).parts);
+        for (_, x, black) in all.keys().into_iter().filter(|k| notes.contains(&k.0)) {
+            // Of a white key only what no black one covers.
+            let (y, w, h) = if black { (0.0, 0.6, 0.62) } else { (0.66, 0.88, 0.32) };
+            let (y, w, h) = (y * all.height, w * all.step(), h * all.height);
+            out.add(Tone::Chosen, [Shape::Rect { x: x - w / 2.0, y, w, h }]);
+        }
+        out.add(Tone::Landmark, [text(all.middle(middle_c), all.height + 10.0, 10.0, symbol((28, 0)))]);
+        out
+    }
 }
 
 #[cfg(test)]
@@ -205,6 +260,19 @@ mod tests {
         shapes.filter_map(|(s, tone)| if let Shape::Text { text, .. } = s { Some((text.as_str(), tone)) } else { None }).collect()
     }
 
+    fn is_symbol(word: &str) -> bool {
+        word.ends_with(|c: char| c.is_ascii_digit())
+    }
+
+    /// Without the symbols of the notes.
+    pub(super) fn names_of(picture: &Picture) -> Vec<&str> {
+        words(picture).into_iter().map(|w| w.0).filter(|w| !is_symbol(w)).collect()
+    }
+
+    pub(super) fn symbols_of(picture: &Picture) -> Vec<&str> {
+        words(picture).into_iter().map(|w| w.0).filter(|w| is_symbol(w)).collect()
+    }
+
     /// Everything stays inside, and words stand on no other words, head, sign or line.
     pub(super) fn check(picture: &Picture, what: &str) {
         let shapes: Vec<_> = picture.parts.iter().flat_map(|p| &p.shapes).collect();
@@ -223,6 +291,13 @@ mod tests {
                 let ([al, at, ar, ab], [bl, bt, br, bb]) = (room(a), room(b));
                 assert!(ar <= bl || br <= al || ab <= bt || bb <= at, "{what}: {a:?} on {b:?}");
             }
+        }
+    }
+
+    /// Nothing Vietnamese is left in what is said in English.
+    pub(super) fn check_english<'a>(texts: impl IntoIterator<Item = &'a str>) {
+        for text in texts {
+            assert!(text.chars().all(|c| c.is_ascii() || "♯♭♮½°–".contains(c)), "{text}");
         }
     }
 
@@ -248,6 +323,51 @@ mod tests {
         dots.sort();
         let first = pitch(lowest).midi().rem_euclid(12);
         dots.iter().map(|d| d - first).collect()
+    }
+
+    #[test]
+    fn a_whole_piano_has_88_keys_with_the_same_notes() {
+        for notes in [vec![60], vec![63, 67], vec![21, 108]] {
+            let whole = Piano::from((28, 0)).whole(&notes);
+            assert_eq!(names_of(&whole).len() + symbols_of(&whole).len(), 1);
+            let shapes = || whole.parts.iter().flat_map(|p| &p.shapes);
+            let mut keys: Vec<_> = shapes().filter_map(|s| match *s {
+                Shape::PianoKey { x, w, .. } => Some(x + w / 2.0),
+                _ => None,
+            }).collect();
+            keys.sort_by(f64::total_cmp);
+            assert_eq!(keys.len(), 88);
+            // The lowest key is A0.
+            let filled: Vec<_> = shapes().filter_map(|s| match *s {
+                Shape::Rect { x, w, .. } => Some(21 + keys.iter().position(|k| (k - x - w / 2.0).abs() < 0.01).unwrap() as i32),
+                _ => None,
+            }).collect();
+            assert_eq!(filled, notes);
+        }
+    }
+
+    #[test]
+    fn the_memory_aids_are_the_same_in_both_languages() {
+        let pairs = [
+            (Notes::AIDS, Notes::AIDS_EN),
+            (Intervals::AIDS, Intervals::AIDS_EN),
+            (Scales::AIDS, Scales::AIDS_EN),
+            (Keys::AIDS, Keys::AIDS_EN),
+            (Chords::AIDS, Chords::AIDS_EN),
+        ];
+        for (vi, en) in pairs {
+            assert_eq!(vi.len(), en.len());
+            check_english(en.iter().flat_map(|a| [a.0, a.1]));
+        }
+        let about = [Notes::hint(Lang::En), Notes::about_signs(Lang::En), Scales::about_steps(Lang::En)];
+        check_english(about.into_iter().chain([Keys::hint(Lang::En), Chords::about_root(Lang::En)]));
+    }
+
+    #[test]
+    fn a_symbol_has_the_letter_the_sign_and_the_octave() {
+        for (note, told) in [((28, 0), "C4"), ((27, 0), "B3"), ((30, -1), "E♭4"), ((31, 1), "F♯4"), ((16, 0), "E2")] {
+            assert_eq!(symbol(note), told);
+        }
     }
 
     #[test]

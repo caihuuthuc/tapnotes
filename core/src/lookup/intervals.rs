@@ -2,11 +2,29 @@
 
 use serde::{Deserialize, Serialize};
 
-use super::{Aid, Choice, Piano, Picture, Tone, names, sign_for, signs, staff_of, text};
+use super::{Aid, Choice, Lang, PIANO_SYMBOLS, Piano, Picture, Tone, names, sign_for, signs, staff_of, symbol, text};
 use crate::intervals::{INTERVALS, Note};
-use crate::keys::{Sound, note_name, pitch};
+use crate::keys::{Sound, pitch};
 use crate::notation::{bottom_line, ledger_lines, step_offset};
 use crate::view::{STAFF_Y, empty_staff_at, whole_note};
+
+/// `INTERVALS` in English, for its button and in full.
+const NAMES_EN: [(&str, &str); 14] = [
+    ("P1", "Perfect unison"),
+    ("m2", "Minor 2nd"),
+    ("M2", "Major 2nd"),
+    ("m3", "Minor 3rd"),
+    ("M3", "Major 3rd"),
+    ("P4", "Perfect 4th"),
+    ("A4", "Augmented 4th"),
+    ("d5", "Diminished 5th"),
+    ("P5", "Perfect 5th"),
+    ("m6", "Minor 6th"),
+    ("M6", "Major 6th"),
+    ("m7", "Minor 7th"),
+    ("M7", "Major 7th"),
+    ("P8", "Perfect octave"),
+];
 
 /// The choices of the tab.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
@@ -43,6 +61,21 @@ impl Intervals {
         ("Quãng 7", "thứ, trừ Đô–Si, Fa–Mi là trưởng."),
     ];
 
+    pub const AIDS_EN: &[Aid] = &[
+        ("Step 1: number", "count the names, both ends included. C D E: a 3rd."),
+        ("Step 2: quality", "count half steps, black keys too. C up to E has 4: major 3rd."),
+        ("Half steps", "m2 1, M2 2, m3 3, M3 4, P4 5, A4 6, d5 6, P5 7, m6 8, M6 9, m7 10, M7 11, P8 12."),
+        ("On the staff", "3rd, 5th, 7th: both notes on lines or both in spaces."),
+        ("Accidentals", "do not change the number. ♯ on the upper note or ♭ on the lower: a half step wider. ♭ on the upper or ♯ on the lower: a half step narrower."),
+        ("No accidentals", "the intervals between plain notes:"),
+        ("2nd", "major, except E–F, B–C are minor."),
+        ("3rd", "minor, except C–E, F–A, G–B are major."),
+        ("4th", "perfect, except F–B are augmented."),
+        ("5th", "perfect, except B–F are diminished."),
+        ("6th", "major, except E–C, A–F, B–G are minor."),
+        ("7th", "minor, except C–B, F–E are major."),
+    ];
+
     /// The same, or the first choices when one of them is not possible, as in a damaged file.
     pub fn checked(self) -> Intervals {
         let known = self.name < 7 && self.sign.abs() <= 1 && self.interval < INTERVALS.len();
@@ -64,8 +97,8 @@ impl Intervals {
         self.notes()[1].1.abs() <= 1
     }
 
-    pub fn names(self) -> Vec<Choice> {
-        names(self.name)
+    pub fn names(self, lang: Lang) -> Vec<Choice> {
+        names(self.name, lang)
     }
 
     pub fn choose_name(&mut self, name: usize) {
@@ -81,9 +114,9 @@ impl Intervals {
         self.sign = super::SIGNS[i].0;
     }
 
-    pub fn intervals(self) -> Vec<Choice> {
+    pub fn intervals(self, lang: Lang) -> Vec<Choice> {
         let choice = |(interval, i): (usize, &(i32, i32, &str))| Choice {
-            text: i.2.into(),
+            text: lang.pick(i.2, NAMES_EN[interval].0).into(),
             chosen: interval == self.interval,
             offered: Intervals { interval, ..self }.possible(),
         };
@@ -103,22 +136,29 @@ impl Intervals {
     }
 
     /// "Mi♭ lên Sol", "Quãng 3 trưởng" and "4 nửa cung".
-    pub fn words(self) -> [String; 3] {
-        let [low, high] = self.notes().map(note_name);
+    pub fn words(self, lang: Lang) -> [String; 3] {
+        let [low, high] = self.notes().map(|n| lang.note(n));
         let (_, semitones, name) = INTERVALS[self.interval];
-        [format!("{low} lên {high}"), format!("Quãng {name}"), format!("{semitones} nửa cung")]
+        match lang {
+            Lang::Vi => [format!("{low} lên {high}"), format!("Quãng {name}"), format!("{semitones} nửa cung")],
+            Lang::En => {
+                let steps = if semitones == 1 { "half step" } else { "half steps" };
+                [format!("{low} up to {high}"), NAMES_EN[self.interval].1.into(), format!("{semitones} {steps}")]
+            }
+        }
     }
 
-    /// Both notes with their names, the lower one first.
-    pub fn staff(self) -> Picture {
+    /// Both notes with their names and symbols, the lower one first.
+    pub fn staff(self, lang: Lang) -> Picture {
         let hand = staff_of(self.bass);
-        let mut out = Picture::new(196.0, 112.0);
+        let mut out = Picture::new(196.0, 126.0);
         out.add(Tone::Ink, empty_staff_at(hand, out.width, STAFF_Y));
         for (x, note) in [88.0, 152.0].into_iter().zip(self.notes()) {
             let offset = step_offset(hand, note.0);
             let sign = (note.1 != 0).then_some(note.1);
             out.add(Tone::Ink, whole_note(x, offset, &ledger_lines(offset), sign));
-            out.add(Tone::Ink, [text(x, 106.0, 13.0, note_name(note))]);
+            out.add(Tone::Ink, [text(x, 106.0, 13.0, lang.note(note))]);
+            out.add(Tone::Muted, [text(x, 120.0, 12.0, symbol(note))]);
         }
         out
     }
@@ -128,21 +168,32 @@ impl Intervals {
         Sound::pair(self.notes())
     }
 
-    pub fn piano(self) -> Picture {
+    pub fn piano(self, lang: Lang) -> Picture {
         let notes = self.notes();
         // 1 đúng is one key.
         let notes = if pitch(notes[0]) == pitch(notes[1]) { &notes[..1] } else { &notes[..] };
-        named_piano(notes, |_| Tone::Ink)
+        named_piano(notes, lang, |_| Tone::Ink)
+    }
+
+    pub fn whole_piano(self) -> Picture {
+        whole_piano(&self.notes())
     }
 }
 
-/// The keys of `notes`, from low to high, with their names underneath in the tone of each.
-pub(super) fn named_piano(notes: &[Note], tone: impl Fn(Note) -> Tone) -> Picture {
+/// Where the piano with `notes`, from low to high, is on a real one.
+pub(super) fn whole_piano(notes: &[Note]) -> Picture {
+    Piano::from(notes[0]).whole(&notes.iter().map(|&n| pitch(n).midi()).collect::<Vec<_>>())
+}
+
+/// The keys of `notes`, from low to high, with their names underneath in the tone of each, and
+/// their symbols.
+pub(super) fn named_piano(notes: &[Note], lang: Lang, tone: impl Fn(Note) -> Tone) -> Picture {
     const SIZE: f64 = 13.0;
     let piano = Piano::from(notes[0]);
     let midi = |note| pitch(note).midi();
     let mut out = piano.draw(&notes.iter().map(|&n| (midi(n), Tone::Chosen, true)).collect::<Vec<_>>());
-    let half = |note: Note| note_name(note).chars().count() as f64 * SIZE * 0.28;
+    out.height += PIANO_SYMBOLS;
+    let half = |note: Note| lang.note(note).chars().count().max(symbol(note).chars().count()) as f64 * SIZE * 0.28;
     let mut end = 0.0;
     for (i, &note) in notes.iter().enumerate() {
         // Names of neighbours make room for each other.
@@ -155,15 +206,17 @@ pub(super) fn named_piano(notes: &[Note], tone: impl Fn(Note) -> Tone) -> Pictur
         let x = piano.middle(midi(note)) + push(i.checked_sub(1).map(|i| &notes[i])) - push(notes.get(i + 1));
         let x = x.max(end + half(note)).min(out.width - half(note));
         end = x + half(note);
-        out.add(tone(note), [text(x, piano.height + 14.0, SIZE, note_name(note))]);
+        out.add(tone(note), [text(x, piano.height + 14.0, SIZE, lang.note(note))]);
+        out.add(Tone::Muted, [text(x, piano.height + 28.0, 12.0, symbol(note))]);
     }
     out
 }
 
 #[cfg(test)]
 mod tests {
-    use super::super::tests::{check, choose, marked_keys, words};
+    use super::super::tests::{check, check_english, choose, marked_keys, names_of, symbols_of, words};
     use super::*;
+    use crate::keys::note_name;
 
     /// Every state that can be reached.
     fn all() -> Vec<Intervals> {
@@ -181,9 +234,9 @@ mod tests {
 
     fn look_up(name: &str, sign: &str, interval: &str) -> Intervals {
         let mut x = Intervals::default();
-        x.choose_name(choose(&x.names(), name));
+        x.choose_name(choose(&x.names(Lang::Vi), name));
         x.choose_sign(choose(&x.signs(), sign));
-        x.choose_interval(choose(&x.intervals(), interval));
+        x.choose_interval(choose(&x.intervals(Lang::Vi), interval));
         x
     }
 
@@ -201,7 +254,7 @@ mod tests {
             ("Si", "♮", "3 trưởng", "Si lên Rê♯", 4),
         ] {
             let x = look_up(name, sign, interval);
-            assert_eq!(x.words(), [title.into(), format!("Quãng {interval}"), format!("{semitones} nửa cung")]);
+            assert_eq!(x.words(Lang::Vi), [title.into(), format!("Quãng {interval}"), format!("{semitones} nửa cung")]);
         }
     }
 
@@ -209,9 +262,9 @@ mod tests {
     fn what_needs_a_double_sign_is_faded() {
         let faded = |choices: Vec<Choice>| -> Vec<String> { choices.into_iter().filter(|c| !c.offered).map(|c| c.text).collect() };
         // Si kép giáng.
-        assert_eq!(faded(look_up("Mi", "♭", "3 trưởng").intervals()), ["5 giảm"]);
+        assert_eq!(faded(look_up("Mi", "♭", "3 trưởng").intervals(Lang::Vi)), ["5 giảm"]);
         assert_eq!(faded(look_up("Mi", "♮", "5 giảm").signs()), ["♭"]);
-        assert_eq!(faded(Intervals::default().intervals()), [""; 0]);
+        assert_eq!(faded(Intervals::default().intervals(Lang::Vi)), [""; 0]);
         // Every one of the others was worked out without a double sign, and names are never faded.
         for x in all() {
             assert!(x.notes().iter().all(|n| n.1.abs() <= 1));
@@ -229,16 +282,40 @@ mod tests {
         for x in all() {
             let [low, high] = x.notes();
             let (_, semitones, _) = INTERVALS[x.interval];
-            let keys = marked_keys(&x.piano(), low);
+            let keys = marked_keys(&x.piano(Lang::Vi), low);
             let told: Vec<_> = if semitones == 0 { vec![0] } else { vec![0, semitones] };
             assert_eq!(keys, told, "{x:?}");
             let names = [note_name(low), note_name(high)];
-            assert_eq!(words(&x.staff()).iter().map(|w| w.0).collect::<Vec<_>>(), names);
-            assert_eq!(words(&x.piano()).len(), told.len());
+            assert_eq!(names_of(&x.staff(Lang::Vi)), names);
+            assert_eq!(symbols_of(&x.staff(Lang::Vi)), [symbol(low), symbol(high)]);
+            assert_eq!(names_of(&x.piano(Lang::Vi)), names[..told.len()]);
+            assert_eq!(symbols_of(&x.piano(Lang::Vi)), symbols_of(&x.staff(Lang::Vi))[..told.len()]);
             let heard: Vec<_> = x.sound().notes.iter().map(|&(at, p)| (at, p.midi() - pitch(low).midi())).collect();
             assert_eq!(heard, [(0, 0), (1, semitones)]);
-            check(&x.staff(), &format!("{x:?}"));
-            check(&x.piano(), &format!("{x:?}"));
+            for picture in [x.staff(Lang::En), x.piano(Lang::En)] {
+                check(&picture, &format!("{x:?}"));
+                check_english(words(&picture).iter().map(|w| w.0));
+            }
+            check_english(x.words(Lang::En).iter().map(String::as_str));
+            check_english(x.names(Lang::En).iter().chain(&x.intervals(Lang::En)).map(|c| c.text.as_str()));
+            check(&x.staff(Lang::Vi), &format!("{x:?}"));
+            check(&x.piano(Lang::Vi), &format!("{x:?}"));
+        }
+    }
+
+    #[test]
+    fn an_interval_in_english() {
+        let mut x = look_up("Mi", "♭", "3 trưởng");
+        assert_eq!(x.words(Lang::En), ["E♭ up to G", "Major 3rd", "4 half steps"]);
+        x.choose_interval(1);
+        assert_eq!(x.words(Lang::En), ["E♭ up to F♭", "Minor 2nd", "1 half step"]);
+        // Number and quality are those of the Vietnamese name.
+        let quality = [("đúng", "P"), ("thứ", "m"), ("trưởng", "M"), ("tăng", "A"), ("giảm", "d")];
+        for ((number, semitones, vi), (short, _)) in INTERVALS.into_iter().zip(NAMES_EN) {
+            let letter = quality.iter().find(|q| vi.ends_with(q.0)).unwrap().1;
+            assert_eq!(short, format!("{letter}{number}"));
+            let aid = Intervals::AIDS_EN.iter().find(|a| a.0 == "Half steps").unwrap().1;
+            assert!(number == 1 || aid.contains(&format!("{short} {semitones}")), "{short}");
         }
     }
 

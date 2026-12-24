@@ -2,8 +2,8 @@
 
 use serde::{Deserialize, Serialize};
 
-use super::{Aid, Piano, Picture, Spot, Tone, clef_name, text};
-use crate::lesson::{Hand, NAMES_VI, Pitch};
+use super::{Aid, Lang, PIANO_SYMBOLS, Piano, Picture, Spot, Tone, clef_name, symbol, text};
+use crate::lesson::{Hand, Pitch};
 use crate::notation::{ledger_lines, step_offset};
 use crate::view::{STAFF_Y, Shape, empty_staff_at, whole_note};
 
@@ -16,7 +16,8 @@ const WIDTH: f64 = 430.0;
 const FIRST_X: f64 = 72.0;
 const GAP: f64 = 28.5;
 const NAME_Y: f64 = 106.0;
-const HEIGHT: f64 = 112.0;
+const SYMBOL_Y: f64 = NAME_Y + 14.0;
+const HEIGHT: f64 = 126.0;
 
 /// The lowest note shown.
 fn lowest(hand: Hand) -> i32 {
@@ -38,36 +39,39 @@ fn is_landmark(note: i32) -> bool {
     [Hand::Right, Hand::Left].iter().any(|&hand| landmarks(hand).contains(&note))
 }
 
-fn name(note: i32) -> &'static str {
-    NAMES_VI[note.rem_euclid(7) as usize]
-}
-
 /// The staff a note is on; Đô giữa counts as one of the treble staff.
 fn hand(note: i32) -> Hand {
     if note >= MIDDLE_C { Hand::Right } else { Hand::Left }
 }
 
 /// "Khe 2".
-fn place(offset: i32) -> String {
+fn place(offset: i32, lang: Lang) -> String {
     match offset {
-        ..=-2 => "Dòng kẻ phụ dưới".into(),
-        -1 => "Dưới dòng 1".into(),
-        9 => "Trên dòng 5".into(),
-        10.. => "Dòng kẻ phụ trên".into(),
-        o if o % 2 == 0 => format!("Dòng {}", o / 2 + 1),
-        o => format!("Khe {}", (o + 1) / 2),
+        ..=-2 => lang.pick("Dòng kẻ phụ dưới", "Ledger line below").into(),
+        -1 => lang.pick("Dưới dòng 1", "Below line 1").into(),
+        9 => lang.pick("Trên dòng 5", "Above line 5").into(),
+        10.. => lang.pick("Dòng kẻ phụ trên", "Ledger line above").into(),
+        o if o % 2 == 0 => format!("{} {}", lang.pick("Dòng", "Line"), o / 2 + 1),
+        o => format!("{} {}", lang.pick("Khe", "Space"), (o + 1) / 2),
     }
 }
 
 /// "Trên Sol một bậc", from the nearest landmark; of two as near, the lower one.
-fn distance(note: i32) -> String {
+fn distance(note: i32, lang: Lang) -> String {
     let from = landmarks(hand(note)).into_iter().min_by_key(|l| (note - l).abs()).expect("there are three");
-    let landmark = if from == MIDDLE_C { "Đô giữa" } else { name(from) };
-    let steps = ["", "một", "hai", "ba", "bốn", "năm"][(note - from).unsigned_abs() as usize];
-    match note - from {
-        0 => format!("Nốt mốc {landmark}"),
-        1.. => format!("Trên {landmark} {steps} bậc"),
-        _ => format!("Dưới {landmark} {steps} bậc"),
+    let landmark = if from == MIDDLE_C { lang.pick("Đô giữa", "middle C").into() } else { lang.note((from, 0)) };
+    let count = (note - from).unsigned_abs() as usize;
+    match (lang, note - from) {
+        (Lang::Vi, 0) => format!("Nốt mốc {landmark}"),
+        (Lang::En, 0) => format!("Landmark {landmark}"),
+        (Lang::Vi, up) => {
+            let steps = ["", "một", "hai", "ba", "bốn", "năm"][count];
+            format!("{} {landmark} {steps} bậc", if up > 0 { "Trên" } else { "Dưới" })
+        }
+        (Lang::En, up) => {
+            let steps = ["", "One step", "Two steps", "Three steps", "Four steps", "Five steps"][count];
+            format!("{steps} {} {landmark}", if up > 0 { "above" } else { "below" })
+        }
     }
 }
 
@@ -75,11 +79,18 @@ fn distance(note: i32) -> String {
 #[derive(Clone, Debug, PartialEq)]
 pub struct Found {
     /// "La".
-    pub name: &'static str,
+    pub name: String,
+    /// "A4".
+    pub symbol: String,
     /// "Trên Sol một bậc".
     pub distance: String,
     /// "Khe 2, khoá Sol".
     pub place: String,
+}
+
+/// The keys of both staves.
+fn shown_piano() -> Piano {
+    Piano { first: lowest(Hand::Left), whites: 2 * COUNT - 1, height: 74.0 }
 }
 
 /// The choices of the tab.
@@ -93,8 +104,8 @@ pub struct Notes {
 }
 
 impl Notes {
-    pub const HINT: &str = "Nốt cam là nốt mốc. Rê hoặc bấm nốt khác để tra.";
-    pub const SIGNS: &str = "♯ là phím sát bên phải, ♭ là phím sát bên trái, tính cả phím đen.";
+    const HINT: &str = "Nốt cam là nốt mốc. Rê hoặc bấm nốt khác để tra.";
+    const SIGNS: &str = "♯ là phím sát bên phải, ♭ là phím sát bên trái, tính cả phím đen.";
     pub const AIDS: &[Aid] = &[
         ("Khoá Sol", "cuộn quanh dòng 2, dòng của nốt mốc Sol."),
         ("Khoá Fa", "hai chấm kẹp dòng 4, dòng của nốt mốc Fa."),
@@ -102,12 +113,28 @@ impl Notes {
         ("Đếm", "mỗi dòng hay khe kế tiếp là tên nốt kế tiếp: Đô Rê Mi Fa Sol La Si."),
     ];
 
+    pub const AIDS_EN: &[Aid] = &[
+        ("Treble clef", "curls around line 2, the line of the landmark G."),
+        ("Bass clef", "its two dots hold line 4, the line of the landmark F."),
+        ("Middle C", "the ledger line between the staves, one and the same key."),
+        ("Counting", "each next line or space is the next name: C D E F G A B C."),
+    ];
+
+    pub fn hint(lang: Lang) -> &'static str {
+        lang.pick(Self::HINT, "Orange notes are landmarks. Point at or click any other.")
+    }
+
+    /// Which keys the signs mean.
+    pub fn about_signs(lang: Lang) -> &'static str {
+        lang.pick(Self::SIGNS, "♯ is the next key to the right, ♭ the next to the left, black keys too.")
+    }
+
     fn chosen(self) -> Option<i32> {
         self.note.filter(|n| (lowest(Hand::Left)..lowest(Hand::Right) + COUNT).contains(n))
     }
 
-    /// The notes of a staff in a row, the landmarks named, the chosen one too.
-    pub fn staff(self, hand: Hand) -> Picture {
+    /// The notes of a staff in a row, the landmarks with name and symbol, the chosen one too.
+    pub fn staff(self, hand: Hand, lang: Lang) -> Picture {
         let mut out = Picture::new(WIDTH, HEIGHT);
         let notes: Vec<_> = (0..COUNT).map(|i| (lowest(hand) + i, FIRST_X + i as f64 * GAP)).collect();
         for &(note, x) in &notes {
@@ -123,19 +150,20 @@ impl Notes {
             let offset = step_offset(hand, note);
             out.add(or(Tone::Ink), whole_note(x, offset, &ledger_lines(offset), None));
             if landmark {
-                out.add(Tone::LandmarkBack, [Shape::Rect { x: x - 13.0, y: NAME_Y - 14.0, w: 26.0, h: 18.0 }]);
+                out.add(Tone::LandmarkBack, [Shape::Rect { x: x - 13.0, y: NAME_Y - 14.0, w: 26.0, h: 32.0 }]);
             }
             if landmark || chosen || self.names {
-                out.add(or(Tone::Muted), [text(x, NAME_Y, 14.0, name(note))]);
+                out.add(or(Tone::Muted), [text(x, NAME_Y, 14.0, lang.note((note, 0)))]);
+                out.add(Tone::Muted, [text(x, SYMBOL_Y, 12.0, symbol((note, 0)))]);
             }
         }
         out
     }
 
     /// Every key the notes need, those of the landmarks and of the chosen note marked and named.
-    pub fn piano(self) -> Picture {
-        let first = lowest(Hand::Left);
-        let piano = Piano { first, whites: 2 * COUNT - 1, height: 74.0 };
+    pub fn piano(self, lang: Lang) -> Picture {
+        let piano = shown_piano();
+        let first = piano.first;
         let midi = |note| Pitch::from_diatonic(note, 0).midi();
         let mut marks: Vec<_> = self.chosen().map(|n| (n, Tone::Chosen, true)).into_iter().collect();
         for note in [Hand::Left, Hand::Right].into_iter().flat_map(landmarks) {
@@ -144,8 +172,10 @@ impl Notes {
             }
         }
         let mut out = piano.draw(&marks.iter().map(|&(n, tone, dot)| (midi(n), tone, dot)).collect::<Vec<_>>());
+        out.height += PIANO_SYMBOLS;
         for (note, tone, _) in marks {
-            out.add(tone, [text(piano.middle(midi(note)), piano.height + 13.0, 11.0, name(note))]);
+            out.add(tone, [text(piano.middle(midi(note)), piano.height + 13.0, 11.0, lang.note((note, 0)))]);
+            out.add(Tone::Muted, [text(piano.middle(midi(note)), piano.height + 26.0, 11.0, symbol((note, 0)))]);
         }
         let spot = |note| Spot {
             note,
@@ -158,21 +188,25 @@ impl Notes {
         out
     }
 
+    pub fn whole_piano(self) -> Picture {
+        shown_piano().whole(&self.chosen().map(|n| Pitch::from_diatonic(n, 0).midi()).into_iter().collect::<Vec<_>>())
+    }
+
     /// About the chosen note.
-    pub fn found(self) -> Option<Found> {
+    pub fn found(self, lang: Lang) -> Option<Found> {
         let note = self.chosen()?;
         let place = if note == MIDDLE_C {
-            "Dòng kẻ phụ giữa hai khuông".into()
+            lang.pick("Dòng kẻ phụ giữa hai khuông", "Ledger line between the staves").into()
         } else {
-            format!("{}, {}", place(step_offset(hand(note), note)), clef_name(hand(note)))
+            format!("{}, {}", place(step_offset(hand(note), note), lang), clef_name(hand(note), lang))
         };
-        Some(Found { name: name(note), distance: distance(note), place })
+        Some(Found { name: lang.note((note, 0)), symbol: symbol((note, 0)), distance: distance(note, lang), place })
     }
 }
 
 #[cfg(test)]
 mod tests {
-    use super::super::tests::{check, words};
+    use super::super::tests::{check, check_english, names_of, symbols_of, words};
     use super::*;
 
     const HANDS: [Hand; 2] = [Hand::Right, Hand::Left];
@@ -218,18 +252,18 @@ mod tests {
 
     #[test]
     fn every_note_is_named_placed_and_counted_from_a_landmark() {
-        let notes = spots(&Notes::default().piano());
+        let notes = spots(&Notes::default().piano(Lang::Vi));
         assert_eq!(notes.len(), NOTES.len());
         for (note, (name, _, distance, place)) in notes.into_iter().zip(NOTES) {
-            let found = at(note).found().unwrap();
-            assert_eq!((found.name, found.distance.as_str(), found.place.as_str()), (name, distance, place));
+            let found = at(note).found(Lang::Vi).unwrap();
+            assert_eq!((found.name.as_str(), found.distance.as_str(), found.place.as_str()), (name, distance, place));
         }
     }
 
     #[test]
     fn a_note_and_its_key_mark_each_other() {
-        for (note, (name, key, ..)) in spots(&Notes::default().piano()).into_iter().zip(NOTES) {
-            let piano = at(note).piano();
+        for (note, (name, key, ..)) in spots(&Notes::default().piano(Lang::Vi)).into_iter().zip(NOTES) {
+            let piano = at(note).piano(Lang::Vi);
             let marks: Vec<_> = piano.parts.iter().flat_map(|p| &p.shapes)
                 .filter_map(|s| if let Shape::Mark { cx, .. } = s { Some(*cx) } else { None }).collect();
             let [mark] = marks[..] else { panic!("{name}: {marks:?}") };
@@ -240,7 +274,7 @@ mod tests {
             let semitones = [0, 2, 4, 5, 7, 9, 11][whites_from_middle_c.rem_euclid(7) as usize];
             assert_eq!(whites_from_middle_c.div_euclid(7) * 12 + semitones, key, "{name}");
             // On its staff, and Đô giữa on both.
-            let shown: Vec<_> = HANDS.into_iter().filter(|&h| at(note).staff(h).parts.iter().any(|p| p.tone == Tone::ChosenBack)).collect();
+            let shown: Vec<_> = HANDS.into_iter().filter(|&h| at(note).staff(h, Lang::Vi).parts.iter().any(|p| p.tone == Tone::ChosenBack)).collect();
             let staves = if key == 0 { HANDS.to_vec() } else if key > 0 { vec![Hand::Right] } else { vec![Hand::Left] };
             assert_eq!(shown, staves, "{name}");
         }
@@ -248,14 +282,17 @@ mod tests {
 
     #[test]
     fn only_landmarks_are_named_until_all_names_are_asked_for() {
-        let named = |notes: Notes, hand| words(&notes.staff(hand)).iter().map(|w| w.0).collect::<Vec<_>>().join(" ");
+        let named = |notes: Notes, hand| names_of(&notes.staff(hand, Lang::Vi)).join(" ");
         let notes = Notes::default();
         assert_eq!((named(notes, Hand::Right), named(notes, Hand::Left)), ("Đô Sol Đô".into(), "Đô Fa Đô".into()));
         assert_eq!(named(at(33), Hand::Right), "Đô Sol La Đô");
         let all = Notes { names: true, ..notes };
         assert_eq!(named(all, Hand::Right), "Đô Rê Mi Fa Sol La Si Đô Rê Mi Fa Sol La");
         assert_eq!(named(all, Hand::Left), "Mi Fa Sol La Si Đô Rê Mi Fa Sol La Si Đô");
-        let marked: Vec<_> = words(&all.staff(Hand::Left)).iter().map(|w| w.1 == Tone::Landmark).collect();
+        assert_eq!(symbols_of(&all.staff(Hand::Right, Lang::Vi)).join(" "), "C4 D4 E4 F4 G4 A4 B4 C5 D5 E5 F5 G5 A5");
+        assert_eq!(symbols_of(&all.staff(Hand::Left, Lang::Vi)).join(" "), "E2 F2 G2 A2 B2 C3 D3 E3 F3 G3 A3 B3 C4");
+        assert_eq!(at(33).found(Lang::Vi).unwrap().symbol, "A4");
+        let marked: Vec<_> = words(&all.staff(Hand::Left, Lang::Vi)).iter().step_by(2).map(|w| w.1 == Tone::Landmark).collect();
         assert_eq!((0..13).filter(|&i| marked[i]).collect::<Vec<_>>(), [5, 8, 12]);
     }
 
@@ -265,12 +302,24 @@ mod tests {
             for names in [false, true] {
                 let notes = Notes { note, names };
                 for hand in HANDS {
-                    check(&notes.staff(hand), &format!("{notes:?} {hand:?}"));
+                    check(&notes.staff(hand, Lang::Vi), &format!("{notes:?} {hand:?}"));
                 }
-                check(&notes.piano(), &format!("{notes:?}"));
+                check(&notes.piano(Lang::Vi), &format!("{notes:?}"));
             }
         }
+        for note in 16..=40 {
+            let all = Notes { note: Some(note), names: true };
+            let found = all.found(Lang::En).unwrap();
+            check_english([found.name.as_str(), &found.distance, &found.place]);
+            for picture in [all.staff(Hand::Right, Lang::En), all.staff(Hand::Left, Lang::En), all.piano(Lang::En)] {
+                check(&picture, &format!("{all:?}"));
+                check_english(words(&picture).iter().map(|w| w.0));
+            }
+        }
+        let found = at(33).found(Lang::En).unwrap();
+        assert_eq!((found.name.as_str(), found.distance.as_str(), found.place.as_str()), ("A", "One step above G", "Space 2, treble clef"));
+        assert_eq!(at(28).found(Lang::En).unwrap().distance, "Landmark middle C");
         // One that is not shown is as good as none.
-        assert_eq!((at(15).found(), at(41).piano()), (None, Notes::default().piano()));
+        assert_eq!((at(15).found(Lang::Vi), at(41).piano(Lang::Vi)), (None, Notes::default().piano(Lang::Vi)));
     }
 }

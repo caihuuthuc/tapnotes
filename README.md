@@ -104,13 +104,15 @@ cargo run -p tapnotes-cheatsheet --release
 
 The executable is `target\release\tapnotes-cheatsheet.exe`, a single file that runs from wherever you copy it. It does not start with Windows by itself.
 
-- The tabs `Nốt`, `Quãng`, `Gam`, `Giọng` and `Hợp âm` open with a click or the keys 1 to 5. What a tab needs is chosen with its buttons; the answer is on a staff, on a piano and in words. `Mẹo nhớ` unfolds what helps to work it out without the Cheatsheet.
+- The tabs `Nốt`, `Quãng`, `Gam`, `Giọng` and `Hợp âm` open with a click or the keys 1 to 5. What a tab needs is chosen with its buttons; the answer is on a staff, on a piano and in words. The small piano has all 88 keys and shows where the large keys below it are. `Mẹo nhớ` unfolds what helps to work it out without the Cheatsheet.
 - `Nghe` in `Quãng`, `Gam` and `Hợp âm` plays what is shown. Another choice, another tab or hiding the window stops it.
 - `Ctrl+Alt+N` shows it and hides it again, from any app. `Esc` hides it while it has the focus.
-- X hides it too. It stays in the system tray: click the icon to show it, right-click for `Hiện` and `Thoát`. Only `Thoát` ends it.
+- It has no title bar: drag any empty place to move it, an edge or a corner to resize it.
+- X hides it too. It stays in the system tray: click the icon to show it, right-click for `Hiện`, `Trợ giúp`, `Giới thiệu` and `Thoát`. Only `Thoát` ends it.
+- The menu at the top opens `Trợ giúp` (help) and `Giới thiệu` (about, with the version), and changes the language: Vietnamese at first, or English, where the notes are C D E instead of Đô Rê Mi.
 - The pin keeps it above other windows, or lets it go behind them.
 - Starting it a second time shows the one that is there.
-- Position, size, pin and what was chosen in each tab are remembered in `%APPDATA%\TapNotes\cheatsheet\cheatsheet.json`. Delete the file to start afresh.
+- Position, size, pin, language and what was chosen in each tab are remembered in `%APPDATA%\TapNotes\cheatsheet\cheatsheet.json`. Delete the file to start afresh.
 
 ## CLI
 

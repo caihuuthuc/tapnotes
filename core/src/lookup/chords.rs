@@ -2,15 +2,35 @@
 
 use serde::{Deserialize, Serialize};
 
-use super::intervals::named_piano;
-use super::{Aid, Choice, Picture, Tone, names, sign_for, signs, staff_of, text};
+use super::intervals::{named_piano, whole_piano};
+use super::{Aid, Choice, Lang, Picture, Tone, names, sign_for, signs, staff_of, text};
 use crate::chords::{Chord, INVERSION_NAMES, Kind, spread};
 use crate::intervals::Note;
-use crate::keys::{Sound, note_name, pitch};
+use crate::keys::{Sound, pitch};
 use crate::notation::{bottom_line, step_offset};
 use crate::view::{STAFF_Y, chord, empty_staff_at};
 
 const KINDS: [Kind; 5] = [Kind::Major, Kind::Minor, Kind::Diminished, Kind::Augmented, Kind::Seventh];
+
+/// `INVERSION_NAMES` in English.
+const INVERSIONS_EN: [&str; 3] = ["Root position", "1st inversion", "2nd inversion"];
+
+/// "Minor".
+fn kind_name(kind: Kind, lang: Lang) -> &'static str {
+    let en = match kind {
+        Kind::Major => "Major",
+        Kind::Minor => "Minor",
+        Kind::Diminished => "Diminished",
+        Kind::Augmented => "Augmented",
+        Kind::Seventh => "Seventh",
+    };
+    lang.pick(kind.name(), en)
+}
+
+/// "La thứ".
+pub(super) fn name(chord: Chord, lang: Lang) -> String {
+    format!("{} {}", lang.note(chord.root), kind_name(chord.kind, lang).to_lowercase())
+}
 
 /// The choices of the tab.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
@@ -27,7 +47,6 @@ pub struct Chords {
 }
 
 impl Chords {
-    pub const ROOT: &str = "Tím là nốt gốc.";
     pub const AIDS: &[Aid] = &[
         ("Nửa cung", "giữa hai nốt kề nhau, từ dưới lên, ở thể gốc:"),
         ("Trưởng (C)", "4 + 3"),
@@ -40,6 +59,24 @@ impl Chords {
         ("Đảo 2", "khoảng rộng ở dưới, nốt gốc ở giữa."),
         ("Bậc I đến VII", "trên gam Đô trưởng: C Dm Em F G Am B°"),
     ];
+
+    pub const AIDS_EN: &[Aid] = &[
+        ("Half steps", "between neighbours, from the bottom up, in root position:"),
+        ("Major (C)", "4 + 3"),
+        ("Minor (Cm)", "3 + 4"),
+        ("Diminished (C°)", "3 + 3"),
+        ("Augmented (C+)", "4 + 4"),
+        ("Seventh (C7)", "4 + 3 + 3"),
+        ("Root position", "the notes are evenly spaced on the staff, the root is the lowest."),
+        ("1st inversion", "the wide gap is at the top, the root is the highest."),
+        ("2nd inversion", "the wide gap is at the bottom, the root is in the middle."),
+        ("I to VII", "in C major: C Dm Em F G Am B°"),
+    ];
+
+    /// What the colour means.
+    pub fn about_root(lang: Lang) -> &'static str {
+        lang.pick("Tím là nốt gốc.", "Purple is the root.")
+    }
 
     /// The choices that show `chord`.
     pub(super) fn of(chord: Chord, bass: bool) -> Chords {
@@ -77,8 +114,8 @@ impl Chords {
         self.find().expect("only what is offered is chosen")
     }
 
-    pub fn names(self) -> Vec<Choice> {
-        names(self.name)
+    pub fn names(self, lang: Lang) -> Vec<Choice> {
+        names(self.name, lang)
     }
 
     pub fn choose_name(&mut self, name: usize) {
@@ -94,9 +131,9 @@ impl Chords {
         self.sign = super::SIGNS[i].0;
     }
 
-    pub fn kinds(self) -> Vec<Choice> {
+    pub fn kinds(self, lang: Lang) -> Vec<Choice> {
         let choice = |(kind, k): (usize, &Kind)| Choice {
-            text: k.name().into(),
+            text: kind_name(*k, lang).into(),
             chosen: kind == self.kind,
             offered: Chords { kind, ..self }.possible(),
         };
@@ -110,13 +147,13 @@ impl Chords {
         }
     }
 
-    pub fn inversions(self) -> Vec<Choice> {
+    pub fn inversions(self, lang: Lang) -> Vec<Choice> {
         let choice = |(i, text): (usize, &&str)| Choice {
             text: text.to_string(),
             chosen: i == self.inversion,
             offered: i == 0 || self.inverts(),
         };
-        INVERSION_NAMES.iter().enumerate().map(choice).collect()
+        lang.pick(INVERSION_NAMES, INVERSIONS_EN).iter().enumerate().map(choice).collect()
     }
 
     pub fn choose_inversion(&mut self, i: usize) {
@@ -132,13 +169,18 @@ impl Chords {
     }
 
     /// "La thứ (Am)", "Đảo 1, Đô thấp nhất" and "4 + 5 nửa cung".
-    pub fn words(self) -> [String; 3] {
+    pub fn words(self, lang: Lang) -> [String; 3] {
         let notes = self.chord().notes();
         let gaps: Vec<_> = notes.windows(2).map(|n| (pitch(n[1]).midi() - pitch(n[0]).midi()).to_string()).collect();
         [
-            self.chord().full_name(),
-            format!("{}, {} thấp nhất", INVERSION_NAMES[self.inversion], note_name(notes[0])),
-            format!("{} nửa cung", gaps.join(" + ")),
+            format!("{} ({})", name(self.chord(), lang), self.chord().symbol()),
+            format!(
+                "{}, {} {}",
+                lang.pick(INVERSION_NAMES, INVERSIONS_EN)[self.inversion],
+                lang.note(notes[0]),
+                lang.pick("thấp nhất", "lowest")
+            ),
+            format!("{} {}", gaps.join(" + "), lang.pick("nửa cung", "half steps")),
         ]
     }
 
@@ -147,7 +189,7 @@ impl Chords {
     }
 
     /// The notes over each other, with their names beside the staff.
-    pub fn staff(self) -> Picture {
+    pub fn staff(self, lang: Lang) -> Picture {
         /// From one name to the next: more than from one note to the next.
         const NAMES: f64 = 15.0;
         let hand = staff_of(self.bass);
@@ -164,7 +206,7 @@ impl Chords {
             let note = notes[last - i];
             out.add(self.tone(note), shapes);
             let y = middle + (i as f64 - last as f64 / 2.0) * NAMES;
-            out.add(self.tone(note), [text(176.0, y + 4.5, 13.0, note_name(note))]);
+            out.add(self.tone(note), [text(176.0, y + 4.5, 13.0, lang.note(note))]);
         }
         out
     }
@@ -174,15 +216,21 @@ impl Chords {
         spread([self.chord()])
     }
 
-    pub fn piano(self) -> Picture {
-        named_piano(&self.chord().notes(), |note| self.tone(note))
+    pub fn piano(self, lang: Lang) -> Picture {
+        named_piano(&self.chord().notes(), lang, |note| self.tone(note))
+    }
+
+    pub fn whole_piano(self) -> Picture {
+        whole_piano(&self.chord().notes())
     }
 }
 
 #[cfg(test)]
 mod tests {
-    use super::super::tests::{check, choose, marked_keys, words};
+    use super::super::symbol;
+    use super::super::tests::{check, check_english, choose, marked_keys, names_of, symbols_of, words};
     use super::*;
+    use crate::keys::note_name;
 
     fn all() -> Vec<Chords> {
         let mut out = Vec::new();
@@ -201,15 +249,15 @@ mod tests {
 
     fn look_up(name: &str, sign: &str, kind: &str, inversion: &str) -> Chords {
         let mut x = Chords::default();
-        x.choose_name(choose(&x.names(), name));
+        x.choose_name(choose(&x.names(Lang::Vi), name));
         x.choose_sign(choose(&x.signs(), sign));
-        x.choose_kind(choose(&x.kinds(), kind));
-        x.choose_inversion(choose(&x.inversions(), inversion));
+        x.choose_kind(choose(&x.kinds(Lang::Vi), kind));
+        x.choose_inversion(choose(&x.inversions(Lang::Vi), inversion));
         x
     }
 
     fn told(picture: &Picture) -> Vec<String> {
-        words(picture).iter().map(|w| w.0.to_string()).collect()
+        names_of(picture).into_iter().map(String::from).collect()
     }
 
     #[test]
@@ -223,10 +271,10 @@ mod tests {
             ("Sol", "♮", "Bảy", "Thể gốc", "Sol bảy (G7)", "Thể gốc, Sol thấp nhất", "4 + 3 + 3", "Sol Si Rê Fa"),
         ] {
             let x = look_up(name, sign, kind, inversion);
-            assert_eq!(x.words(), [title.into(), place.into(), format!("{gaps} nửa cung")]);
-            assert_eq!(told(&x.piano()).join(" "), notes);
+            assert_eq!(x.words(Lang::Vi), [title.into(), place.into(), format!("{gaps} nửa cung")]);
+            assert_eq!(told(&x.piano(Lang::Vi)).join(" "), notes);
             // Beside the staff the highest is written first.
-            let mut beside = told(&x.staff());
+            let mut beside = told(&x.staff(Lang::Vi));
             beside.reverse();
             assert_eq!(beside.join(" "), notes);
         }
@@ -236,9 +284,9 @@ mod tests {
     fn what_needs_a_double_sign_is_faded() {
         let faded = |choices: Vec<Choice>| choices.into_iter().filter(|c| !c.offered).map(|c| c.text).collect::<Vec<_>>().join(" ");
         // Si Rê♯ and Fa with two sharps.
-        assert_eq!(faded(look_up("Si", "♮", "Trưởng", "Thể gốc").kinds()), "Tăng");
-        assert_eq!(faded(look_up("Rê", "♭", "Trưởng", "Thể gốc").kinds()), "Giảm");
-        assert_eq!(faded(look_up("Sol", "♮", "Bảy", "Thể gốc").inversions()), "Đảo 1 Đảo 2");
+        assert_eq!(faded(look_up("Si", "♮", "Trưởng", "Thể gốc").kinds(Lang::Vi)), "Tăng");
+        assert_eq!(faded(look_up("Rê", "♭", "Trưởng", "Thể gốc").kinds(Lang::Vi)), "Giảm");
+        assert_eq!(faded(look_up("Sol", "♮", "Bảy", "Thể gốc").inversions(Lang::Vi)), "Đảo 1 Đảo 2");
         for x in all() {
             assert!(x.chord().notes().iter().all(|n| n.1.abs() <= 1));
             for name in 0..7 {
@@ -260,13 +308,14 @@ mod tests {
         for x in all() {
             let notes = x.chord().notes();
             let midi: Vec<_> = notes.iter().map(|&n| pitch(n).midi()).collect();
-            assert_eq!(marked_keys(&x.piano(), notes[0]), midi.iter().map(|m| m - midi[0]).collect::<Vec<_>>(), "{x:?}");
+            assert_eq!(marked_keys(&x.piano(Lang::Vi), notes[0]), midi.iter().map(|m| m - midi[0]).collect::<Vec<_>>(), "{x:?}");
             let last = midi.len() as u32;
             let heard: Vec<_> = x.sound().notes.iter().map(|&(at, p)| (at, p.midi())).collect();
             let (one_by_one, together) = heard.split_at(midi.len());
             assert_eq!(one_by_one, (0..).zip(midi.iter().copied()).collect::<Vec<_>>());
             assert_eq!(together, midi.iter().map(|&m| (last, m)).collect::<Vec<_>>());
-            for picture in [x.staff(), x.piano()] {
+            assert_eq!(symbols_of(&x.piano(Lang::Vi)), notes.iter().map(|&n| symbol(n)).collect::<Vec<_>>());
+            for picture in [x.staff(Lang::Vi), x.piano(Lang::Vi)] {
                 check(&picture, &format!("{x:?}"));
                 let root = note_name(x.chord().root);
                 for (name, tone) in words(&picture) {
@@ -277,12 +326,31 @@ mod tests {
     }
 
     #[test]
+    fn a_chord_in_english() {
+        for x in all() {
+            check_english(x.words(Lang::En).iter().map(String::as_str));
+            for picture in [x.staff(Lang::En), x.piano(Lang::En)] {
+                check(&picture, &format!("{x:?}"));
+                check_english(words(&picture).iter().map(|w| w.0));
+            }
+        }
+        let x = look_up("La", "♮", "Thứ", "Đảo 1");
+        assert_eq!(x.words(Lang::En), ["A minor (Am)", "1st inversion, C lowest", "4 + 5 half steps"]);
+        assert_eq!(names_of(&x.piano(Lang::En)), ["C", "E", "A"]);
+        for (kind, named) in KINDS.into_iter().enumerate() {
+            let chord = Chords { kind, ..Default::default() }.chord().symbol();
+            let of = |aids: &[Aid], lang| aids.iter().find(|a| a.0 == format!("{} ({chord})", kind_name(named, lang))).unwrap().1;
+            assert_eq!(of(Chords::AIDS_EN, Lang::En), of(Chords::AIDS, Lang::Vi));
+        }
+    }
+
+    #[test]
     fn the_memory_aids_are_true() {
         let aid = |about: &str| Chords::AIDS.iter().find(|a| a.0 == about).unwrap().1;
         for (kind, named) in KINDS.iter().enumerate() {
             let x = Chords { kind, ..Default::default() };
             let about = format!("{} ({})", named.name(), x.chord().symbol());
-            assert_eq!(x.words()[2], format!("{} nửa cung", aid(&about)));
+            assert_eq!(x.words(Lang::Vi)[2], format!("{} nửa cung", aid(&about)));
         }
         // The chords of white keys alone.
         let white = |name| {

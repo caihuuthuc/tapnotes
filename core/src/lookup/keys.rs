@@ -3,15 +3,16 @@
 use serde::{Deserialize, Serialize};
 
 use super::scales::raised_name;
-use super::{Aid, Choice, Chords, Picture, Tone, staff_of};
+use super::{Aid, Choice, Chords, Lang, Picture, Tone, chords, staff_of};
 use crate::chords::{Chord, DEGREES, on_degree};
+use crate::intervals::Note;
 use crate::keys::{Key, Kind, SIGNATURES, Scale};
 use crate::lesson::Hand;
 use crate::view::{STAFF_Y, empty_staff_at, signature};
 
 /// The signs in the order a key signature adds them.
-const SHARPS: [&str; 4] = ["Fa♯", "Đô♯", "Sol♯", "Rê♯"];
-const FLATS: [&str; 4] = ["Si♭", "Mi♭", "La♭", "Rê♭"];
+const SHARPS: [Note; 4] = [(3, 1), (0, 1), (4, 1), (1, 1)];
+const FLATS: [Note; 4] = [(6, -1), (2, -1), (5, -1), (1, -1)];
 
 /// The choices of the tab.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
@@ -43,12 +44,13 @@ pub struct KeyCard {
     pub fact: String,
 }
 
-fn name(key: Key) -> String {
-    format!("{} {}", key.tonic_name(), if key.minor { "thứ" } else { "trưởng" })
+fn name(key: Key, lang: Lang) -> String {
+    let (tonic, sign) = key.tonic();
+    let kind = if key.minor { lang.pick("thứ", "minor") } else { lang.pick("trưởng", "major") };
+    format!("{} {kind}", lang.note((tonic as i32, sign)))
 }
 
 impl Keys {
-    pub const HINT: &str = "Bấm một hợp âm để mở nó ở tab Hợp âm.";
     pub const AIDS: &[Aid] = &[
         ("Có ♯", "từ dấu cuối lên nửa cung là giọng trưởng. Cuối là Sol♯: La trưởng."),
         ("Từ hai ♭", "dấu áp chót là giọng trưởng. Si♭ Mi♭ La♭: Mi♭ trưởng."),
@@ -58,6 +60,20 @@ impl Keys {
         ("Thứ tự ♭", "Si Mi La Rê"),
         ("I, IV, V", "giọng trưởng: cả ba là hợp âm trưởng. Giọng thứ: I và IV thứ, V trưởng vì nốt giữa là bậc VII nâng."),
     ];
+
+    pub const AIDS_EN: &[Aid] = &[
+        ("With ♯", "a half step above the last sign is the major key. The last is G♯: A major."),
+        ("From two ♭", "the last but one is the major key. B♭ E♭ A♭: E♭ major."),
+        ("By heart", "no signs is C major, one ♭ is F major."),
+        ("Minor key", "three half steps down from the major key: C major down to A minor. It is also degree VI of the major key."),
+        ("Order of ♯", "F C G D"),
+        ("Order of ♭", "B E A D"),
+        ("I, IV, V", "major key: all three are major chords. Minor key: I and IV are minor, V is major because its middle note is the raised VII."),
+    ];
+
+    pub fn hint(lang: Lang) -> &'static str {
+        lang.pick("Bấm một hợp âm để mở nó ở tab Hợp âm.", "Click a chord to open it in Chords.")
+    }
 
     /// The same, or the first choices when one of them is not possible, as in a damaged file.
     pub fn checked(self) -> Keys {
@@ -86,14 +102,18 @@ impl Keys {
     }
 
     /// "Hai dấu giáng", and "Si♭, Mi♭".
-    pub fn words(self) -> [String; 2] {
-        let count = ["Không có dấu hoá", "Một", "Hai", "Ba", "Bốn"][self.signature.unsigned_abs() as usize];
+    pub fn words(self, lang: Lang) -> [String; 2] {
+        let n = self.signature.unsigned_abs() as usize;
         let (kind, signs) = match self.signature {
-            0 => return [count.into(), String::new()],
-            1.. => ("thăng", SHARPS),
-            _ => ("giáng", FLATS),
+            0 => return [lang.pick("Không có dấu hoá", "No sharps or flats").into(), String::new()],
+            1.. => (lang.pick("thăng", "sharp"), SHARPS),
+            _ => (lang.pick("giáng", "flat"), FLATS),
         };
-        [format!("{count} dấu {kind}"), signs[..self.signature.unsigned_abs() as usize].join(", ")]
+        let count = match lang {
+            Lang::Vi => format!("{} dấu {kind}", ["Một", "Hai", "Ba", "Bốn"][n - 1]),
+            Lang::En => format!("{} {kind}{}", ["One", "Two", "Three", "Four"][n - 1], if n == 1 { "" } else { "s" }),
+        };
+        [count, signs[..n].iter().map(|&s| lang.note(s)).collect::<Vec<_>>().join(", ")]
     }
 
     /// The signature alone.
@@ -116,22 +136,22 @@ impl Keys {
     }
 
     /// The major key and its relative minor.
-    pub fn cards(self) -> [KeyCard; 2] {
+    pub fn cards(self, lang: Lang) -> [KeyCard; 2] {
         [false, true].map(|minor| {
             let key = self.key(minor);
             let mut degrees = DEGREES.iter().map(|d| d.0);
             let chords = self.chords(minor).map(|c| Degree {
                 degree: degrees.next().expect("as many as chords"),
-                name: c.name(),
+                name: chords::name(c, lang),
                 symbol: c.symbol(),
             });
             let fact = if minor {
                 let scale = Scale { signature: self.signature, kind: Kind::HarmonicMinor };
-                format!("Bậc VII nâng: {}", raised_name(scale.notes(Hand::Right)[6].0))
+                format!("{}: {}", lang.pick("Bậc VII nâng", "Raised VII"), raised_name(scale.notes(Hand::Right)[6].0, lang))
             } else {
-                format!("Song song: {}", name(self.key(true)))
+                format!("{}: {}", lang.pick("Song song", "Relative"), name(self.key(true), lang))
             };
-            KeyCard { name: name(key), symbol: key.symbol(), chords, fact }
+            KeyCard { name: name(key, lang), symbol: key.symbol(), chords, fact }
         })
     }
 
@@ -143,9 +163,8 @@ impl Keys {
 
 #[cfg(test)]
 mod tests {
-    use super::super::tests::{check, choose};
+    use super::super::tests::{check, check_english, choose};
     use super::*;
-    use crate::lesson::NAMES_VI;
 
     /// From four flats to four sharps: the major key with I, IV and V, then the minor one with its raised VII.
     #[rustfmt::skip]
@@ -170,7 +189,7 @@ mod tests {
     #[test]
     fn the_eighteen_keys_and_their_chords() {
         for (i, (major, major_chords, minor, minor_chords, raised)) in KEYS.into_iter().enumerate() {
-            let cards = at(i).cards();
+            let cards = at(i).cards(Lang::Vi);
             let symbols = cards.each_ref().map(|c| c.chords.each_ref().map(|c| c.symbol.as_str()).join(" "));
             assert_eq!((cards[0].name.as_str(), symbols[0].as_str()), (major, major_chords));
             assert_eq!((cards[1].name.as_str(), symbols[1].as_str()), (minor, minor_chords));
@@ -194,7 +213,7 @@ mod tests {
             ("4♯", ["Bốn dấu thăng", "Fa♯, Đô♯, Sol♯, Rê♯"]),
         ] {
             let x = at(choose(&choices, text));
-            assert_eq!(x.words(), words);
+            assert_eq!(x.words(Lang::Vi), words);
             assert!(x.signatures().iter().all(|c| c.chosen == (c.text == text)));
         }
         for i in 0..9 {
@@ -208,12 +227,27 @@ mod tests {
     }
 
     #[test]
+    fn keys_in_english() {
+        assert_eq!(at(2).words(Lang::En), ["Two flats", "B♭, E♭"]);
+        assert_eq!(at(5).words(Lang::En), ["One sharp", "F♯"]);
+        let [major, minor] = at(2).cards(Lang::En);
+        assert_eq!((major.name.as_str(), major.fact.as_str()), ("B♭ major", "Relative: G minor"));
+        assert_eq!((minor.name.as_str(), minor.fact.as_str()), ("G minor", "Raised VII: F♯"));
+        for x in (0..9).map(at) {
+            check_english(x.words(Lang::En).iter().map(String::as_str));
+            for card in x.cards(Lang::En) {
+                check_english([card.name.as_str(), &card.fact].into_iter().chain(card.chords.iter().map(|c| c.name.as_str())));
+            }
+        }
+    }
+
+    #[test]
     fn a_chord_of_a_key_opens() {
         for i in 0..9 {
-            for (minor, card) in [false, true].into_iter().zip(at(i).cards()) {
+            for (minor, card) in [false, true].into_iter().zip(at(i).cards(Lang::Vi)) {
                 for (j, chord) in card.chords.iter().enumerate() {
                     let opened = at(i).open(minor, j);
-                    assert_eq!(opened.words()[0], format!("{} ({})", chord.name, chord.symbol));
+                    assert_eq!(opened.words(Lang::Vi)[0], format!("{} ({})", chord.name, chord.symbol));
                     assert_eq!(opened.checked(), opened);
                 }
             }
@@ -223,18 +257,19 @@ mod tests {
     #[test]
     fn the_memory_aids_are_true() {
         let aid = |about: &str| Keys::AIDS.iter().find(|a| a.0 == about).unwrap().1;
-        let plain = |signs: [&str; 4]| signs.map(|s| &s[..s.len() - "♯".len()]).join(" ");
-        assert_eq!((aid("Thứ tự ♯"), aid("Thứ tự ♭")), (plain(SHARPS).as_str(), plain(FLATS).as_str()));
+        let plain = |signs: [Note; 4], lang: Lang| signs.map(|s| lang.note((s.0, 0))).join(" ");
+        let aid_en = |about: &str| Keys::AIDS_EN.iter().find(|a| a.0 == about).unwrap().1;
+        assert_eq!((aid_en("Order of ♯"), aid_en("Order of ♭")), (plain(SHARPS, Lang::En).as_str(), plain(FLATS, Lang::En).as_str()));
+        assert_eq!((aid("Thứ tự ♯"), aid("Thứ tự ♭")), (plain(SHARPS, Lang::Vi).as_str(), plain(FLATS, Lang::Vi).as_str()));
         for signature in SIGNATURES {
             let tonic = |minor| Key { signature, minor }.tonic();
             let (name, sign) = tonic(false);
             let n = signature.unsigned_abs() as usize;
             if signature > 0 {
                 // A half step above the last sharp is the next name.
-                let last = SHARPS[n - 1].trim_end_matches('♯');
-                assert_eq!((NAMES_VI.iter().position(|x| *x == last).unwrap() + 1) % 7, name);
+                assert_eq!((SHARPS[n - 1].0 as usize + 1) % 7, name);
             } else if n >= 2 {
-                assert_eq!((FLATS[n - 2], sign), (format!("{}♭", NAMES_VI[name]).as_str(), -1));
+                assert_eq!((FLATS[n - 2], sign), ((name as i32, -1), -1));
             }
             // The sixth degree of the major key.
             assert_eq!((name + 5) % 7, tonic(true).0);

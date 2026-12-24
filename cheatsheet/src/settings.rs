@@ -3,7 +3,7 @@
 use std::path::Path;
 
 use serde::{Deserialize, Serialize};
-use tapnotes_core::lookup::{Chords, Intervals, Keys, Notes, Scales};
+use tapnotes_core::lookup::{Chords, Intervals, Keys, Lang, Notes, Scales};
 
 use crate::app::Tab;
 
@@ -26,6 +26,7 @@ pub struct Settings {
     pub size: (f32, f32),
     /// Whether it stays above other windows.
     pub pinned: bool,
+    pub lang: Lang,
     pub tab: Tab,
     pub notes: Notes,
     pub intervals: Intervals,
@@ -38,8 +39,9 @@ impl Default for Settings {
     fn default() -> Settings {
         Settings {
             position: None,
-            size: (420.0, 600.0),
+            size: (480.0, 760.0),
             pinned: true,
+            lang: Lang::Vi,
             tab: Tab::Notes,
             notes: Notes::default(),
             intervals: Intervals::default(),
@@ -57,7 +59,8 @@ impl Settings {
             std::fs::read(file).ok().and_then(|bytes| serde_json::from_slice(&bytes).ok()).unwrap_or_default();
         let (w, h) = read.size;
         if !(MIN_SIZE.0..=10_000.0).contains(&w) || !(MIN_SIZE.1..=10_000.0).contains(&h) {
-            read.size = Settings::default().size;
+            // A larger window would stick out of the screen where a smaller one was.
+            (read.size, read.position) = (Settings::default().size, None);
         }
         read.intervals = read.intervals.checked();
         read.scales = read.scales.checked();
@@ -74,7 +77,7 @@ impl Settings {
     }
 }
 
-pub const MIN_SIZE: (f32, f32) = (380.0, 420.0);
+pub const MIN_SIZE: (f32, f32) = (480.0, 420.0);
 
 /// Where to open the window, so wide in pixels: where it was, if its title bar can still be reached
 /// on one of `screens`, else at the right of the main one, which comes first.
@@ -108,7 +111,7 @@ mod tests {
             std::fs::write(&file, damaged).unwrap();
             assert_eq!(Settings::load(&file), Settings::default(), "{damaged}");
         }
-        std::fs::write(&file, "{\"size\":[1,1],\"pinned\":false}").unwrap();
+        std::fs::write(&file, "{\"size\":[1,1],\"position\":[1476,24],\"pinned\":false}").unwrap();
         assert_eq!(Settings::load(&file), Settings { pinned: false, ..Default::default() });
         std::fs::write(&file, "{\"intervals\":{\"name\":7},\"scales\":{\"kind\":3},\"keys\":{\"signature\":5},\"chords\":{\"kind\":5}}").unwrap();
         assert_eq!(Settings::load(&file), Settings::default());
@@ -122,6 +125,7 @@ mod tests {
             position: Some((-1200, 40)),
             size: (500.0, 700.5),
             pinned: false,
+            lang: Lang::En,
             tab: Tab::Scales,
             notes: Notes { note: Some(33), names: true },
             ..Default::default()
