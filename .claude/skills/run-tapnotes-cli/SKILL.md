@@ -1,6 +1,6 @@
 ---
 name: run-tapnotes-cli
-description: Viết, kiểm tra và thêm bài nhạc TapNotes bằng tapnotes-cli; xem (list) và đọc (show) các bài đang có. Use when asked to write, add, list, show or check a TapNotes lesson, "thêm bài nhạc", "viết bài tập nhịp", or to run tapnotes-cli.
+description: Viết, kiểm tra và thêm bài nhạc TapNotes bằng tapnotes-cli; xem (list), đọc (show), vẽ khuông nhạc và nghe (preview) bài hay Song. Use when asked to write, add, list, show, check, see or hear a TapNotes lesson or Song, "thêm bài nhạc", "viết bài tập nhịp", or to run tapnotes-cli.
 ---
 
 # tapnotes-cli
@@ -42,6 +42,20 @@ cargo run -q -p tapnotes-cli -- add "$env:TEMP\bai.txt" --beats 4 --tempo 80 --n
 **Trong app Claude (desktop), chạy `add` và `list` bằng công cụ `run_in_terminal`, và để file bài trong Documents.** Bash và PowerShell của agent ghi vào một bản `%APPDATA%` riêng: `list` ở đó vẫn thấy bài, nhưng app của người dùng thì không. Xong khi `list` trong terminal in ra tên bài mới.
 
 `add` ghi vào dữ liệu thật (`%APPDATA%\TapNotes\tapnotes.db`) và CLI **không sửa, không xóa được**. Chỉ `add` khi người dùng muốn có bài đó.
+
+## Xem và nghe một bài
+
+`preview` nhận tên bài, tên Song trong Thị tấu, hoặc một file text. Nó ghi `<tên>.svg` (khuông nhạc hai tay kèm tên nốt) và `<tên>.wav` (đếm vào, tiếng click và nốt). Muốn người dùng duyệt giai điệu thì gửi họ hai file này:
+
+```powershell
+cargo run -q -p tapnotes-cli -- preview "Khúc hoan ca" --out target/preview
+```
+
+Agent muốn tự nhìn thì đổi SVG sang PNG bằng Edge; tên file không dấu, đường dẫn đầy đủ. Lệnh trả về trước khi ảnh ghi xong, nên chờ vài giây:
+
+```powershell
+& "${env:ProgramFiles(x86)}\Microsoft\Edge\Application\msedge.exe" --headless --user-data-dir="$env:TEMP\tapnotes-edge" --window-size=740,1000 --screenshot="$env:TEMP\bai.png" "file:///$env:TEMP/bai.svg"
+```
 
 ## Thử mà không đụng dữ liệu thật
 

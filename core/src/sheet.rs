@@ -594,17 +594,42 @@ mod tests {
         }
     }
 
+    /// Every two pitches of a hand, in every triplet and in sixteenths with rests between them.
     #[test]
-    fn the_number_of_a_triplet_clears_its_rests() {
-        for note in ["C4", "A4", "B4", "A5", "B5", "C6"] {
-            for triplet in [format!("1/{note} la/r li/r"), format!("1/r la/r li/{note}")] {
-                let systems = right(&format!("R: {triplet} 2/r"));
-                let is_three = |s: &&Shape| matches!(s, Shape::Text { text, .. } if text == "3");
-                let three = bounds(all_shapes(&systems).find(is_three).unwrap());
-                for shape in all_shapes(&systems).filter(|s| !is_three(s) && !matches!(s, Shape::StaffLine { .. })) {
-                    let b = bounds(shape);
-                    let apart = b.2 <= three.0 || three.2 <= b.0 || b.3 <= three.1 || three.3 <= b.1;
-                    assert!(apart, "{triplet}: {three:?} on {b:?}");
+    fn rests_and_the_number_of_a_triplet_stand_clear() {
+        let is_three = |s: &Shape| matches!(s, Shape::Text { text, .. } if text == "3");
+        // A tie is thinner than the strokes of a rest, a dot after a note smaller than those of one.
+        let is_rest = |s: &Shape| match s {
+            Shape::Stroke { width, .. } => *width > 1.5,
+            Shape::Dot { r, .. } => *r > 2.0,
+            _ => false,
+        };
+        let patterns = [
+            "1/x la/x li/y", "1/x la/y li/r", "1/x la/r li/y", "1/r la/x li/y", "1/x la/r li/r", "1/r la/x li/r",
+            "1/r la/r li/x", "1/r la/r li/r", "1/x e/r &/y a/x", "1/x e/y &/r a/y", "1/x e/r &/r a/y", "1/r e/x &/y a/r",
+        ];
+        for hand in [Hand::Right, Hand::Left] {
+            let (low, high) = hand.range();
+            let name = |d: i32, sign: &str| format!("{}{sign}{}", ["C", "D", "E", "F", "G", "A", "B"][d as usize % 7], d / 7);
+            let label = if hand == Hand::Right { "R" } else { "L" };
+            for (a, b) in (low..=high).flat_map(|a| (low..=high).map(move |b| (a, b))) {
+                // A flat reaches higher than a sharp.
+                let (a, b) = (name(a, "b"), name(b, ""));
+                let beats = patterns.map(|p| p.replace('x', &a).replace('y', &b));
+                let bars: Vec<String> = beats.iter().map(|beat| format!("{beat} 2/r")).collect();
+                let lesson = piece(4, &format!("{label}: {}", bars.join(" | ")));
+                for system in sheet(&lesson, Some(hand), true, PHONE) {
+                    let drawn: Vec<_> =
+                        system.drawing.shapes.iter().filter(|s| !matches!(s, Shape::StaffLine { .. })).map(|s| (s, bounds(s))).collect();
+                    for &(s, m) in drawn.iter().filter(|(s, _)| is_three(s) || is_rest(s)) {
+                        for &(other, o) in &drawn {
+                            if std::ptr::eq(s, other) || is_rest(s) && is_rest(other) {
+                                continue;
+                            }
+                            let apart = m.2 <= o.0 || o.2 <= m.0 || m.3 <= o.1 || o.3 <= m.1;
+                            assert!(apart, "{a} {b}: {s:?} on {other:?}");
+                        }
+                    }
                 }
             }
         }
