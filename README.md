@@ -14,13 +14,13 @@ How each exercise works, its scoring and its levels: [docs/exercises.md](docs/ex
 
 | Home | Rhythm practice |
 |---|---|
-| ![Home screen with a button for the next level to learn and four cards: rhythm, note reading, theory and ear training](docs/images/android-home.png) | ![A 6/8 lesson playing, the left hand on blue and the right hand on pink, the notes due now in blue](docs/images/android-rhythm.png) |
+| ![Home screen with a button for the next step to learn and four cards: rhythm, note reading, theory and ear training](docs/images/android-home.png) | ![A 6/8 lesson playing, the left hand on blue and the right hand on pink, the notes due now in violet](docs/images/android-rhythm.png) |
 | **Result of a run, note by note** | **Note reading** |
-| ![Result of a run: 56%, each note green, early, or missed, with its error in ms](docs/images/android-rhythm-result.png) | ![A note on the treble staff and seven buttons with note names](docs/images/android-reading.png) |
+| ![Result of a run: 65%, each note green, early, or missed, with its error in ms](docs/images/android-rhythm-result.png) | ![A note on the treble staff and seven buttons with note names](docs/images/android-reading.png) |
 | **Intervals, after a wrong answer** | **Scales and keys, the page of a level** |
 | ![Two notes on the treble staff, the right answer in green, and a keyboard with both notes marked](docs/images/android-intervals.png) | ![The B minor scale with its degrees, a keyboard with the steps between the notes, and an explanation](docs/images/android-scales.png) |
 | **Chords, after a wrong answer** | **Ear training on chords** |
-| ![A D♭ major chord in second inversion with a keyboard beside it](docs/images/android-chords.png) | ![The chosen chord and the right one side by side, each on its own staff](docs/images/android-ear.png) |
+| ![A B♭ augmented chord in first inversion with a keyboard beside it](docs/images/android-chords.png) | ![The chosen chord and the right one side by side, each on its own staff](docs/images/android-ear.png) |
 | **The levels of a topic** | |
 | ![Seven chord levels: three passed, the others faded with what to learn first](docs/images/android-levels.png) | |
 

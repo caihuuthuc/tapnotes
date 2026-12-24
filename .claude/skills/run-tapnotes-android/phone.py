@@ -266,6 +266,8 @@ README_PREFS = {
     "lesson": "Nhịp 6/8, 4 ô",
     "pages": json.dumps(["Nhịp 6/8, 4 ô"], ensure_ascii=False),
     "bpm": "60",
+    # The lessons that come before the reading level below.
+    "progress": json.dumps({name: [0, 0, 70] for name in ["Nốt đen, tay phải", "Nốt trắng và nốt tròn, tay phải", "Dấu lặng đen, tay trái", "Móc đơn, tay trái"]}, ensure_ascii=False),
     "reading": course(2, (3, 0), (2, 0), (0, 6), *[NEW] * 5),
     "intervals": course(3, (3, 0), (3, 0), (2, 0), (0, 8), *[NEW] * 3),
     "keys": course(5, (3, 0), (3, 0), (2, 0), (2, 0), (1, 0), (0, 4), NEW),

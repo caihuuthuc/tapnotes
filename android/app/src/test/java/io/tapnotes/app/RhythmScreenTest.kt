@@ -2,7 +2,9 @@ package io.tapnotes.app
 
 import android.content.Context
 import androidx.activity.ComponentActivity
+import androidx.compose.ui.test.assert
 import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.StateRestorationTester
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import androidx.compose.ui.test.onNodeWithContentDescription
@@ -20,9 +22,12 @@ import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.RuntimeEnvironment
 import org.robolectric.annotation.Config
+import uniffi.tapnotes_ffi.Column
+import uniffi.tapnotes_ffi.Report
 
 private const val REMINDER = "Đo độ trễ của máy trước nhé?"
 private const val FIRST = "Nốt đen, tay phải"
+private const val SECOND = "Nốt trắng và nốt tròn, tay phải"
 
 /** What comes before the first run of a lesson, from the home page. */
 @RunWith(RobolectricTestRunner::class)
@@ -46,6 +51,8 @@ class RhythmScreenTest {
     private fun hides(text: String) = rule.onNodeWithText(text).assertDoesNotExist()
 
     private fun back() {
+        // What was pressed last may still open something for Back to leave.
+        rule.waitForIdle()
         rule.runOnUiThread { rule.activity.onBackPressedDispatcher.onBackPressed() }
         rule.waitForIdle()
     }
@@ -229,6 +236,115 @@ class RhythmScreenTest {
     }
 
     @Test
+    fun theListCountsTheLessonsPassedAndFadesTheEarlyOnes() {
+        val own = state.shelf.import(File("../../core/tests/data/giai-dieu.tapnotes").readText())
+        state.setLatency(80.0)
+        state.passLessons(1)
+        state.shelf.pass("Chùm ba", null, 40u)
+        home()
+        press("Luyện nhịp")
+        back()
+        touch("Menu")
+        rule.onNodeWithText("Đã qua 2/32 bài").performScrollTo().assertIsDisplayed()
+        val advised = hasText("Nên học trước", substring = true)
+        for (due in listOf(FIRST, SECOND, "Chùm ba", own)) rule.onNodeWithText(due).assert(!advised)
+        // One node, so a screen reader reads the advice with the name.
+        rule.onNodeWithText("Đảo phách").assert(hasText("Nên học trước: $SECOND"))
+        rule.onNodeWithText("Đảo phách").performScrollTo().performClick()
+        showsPage("Đảo phách")
+    }
+
+    private fun result(passed: Boolean, bars: Int = 4): Report {
+        val bar = state.shelf.bars(FIRST, 1u)[0]
+        val right = Column(listOf("Đúng 16/16"), listOf("0"), List(bars) { bar })
+        return Report(null, right, "Độ trễ", if (passed) "Đạt 100%" else "Chưa đạt 50%", passed)
+    }
+
+    /** A run of the lesson chosen that was passed, as `Runner` ends it. */
+    private fun passes() {
+        rule.runOnUiThread {
+            state.pass(40)
+            run.report = result(true)
+        }
+        rule.waitForIdle()
+        // Presses right after the last note are taken for taps.
+        rule.pass(600)
+    }
+
+    @Test
+    fun aPassedRunOffersTheNextLessonThenALevel() {
+        state.setLatency(80.0)
+        home()
+        press("Luyện nhịp")
+        back()
+        passes()
+        shows("Chạy lại")
+        press("Bài sau · $SECOND")
+        showsPage(SECOND)
+        hides("Đạt 100%")
+        back()
+        showsLesson()
+
+        state.passLessons(4)
+        passes()
+        press("Đọc nốt · Cấp 1 · Khoá Sol")
+        shows("Cấp 1 · Khoá Sol")
+        shows("Bắt đầu")
+        back()
+        shows("Dòng kẻ phụ")
+        back()
+        shows("Học tiếp")
+    }
+
+    @Test
+    fun aPassWithOneHandOffersTheSameLessonWithBoth() {
+        state.passLessons(4)
+        state.saveReading(passed(8))
+        state.setLatency(80.0)
+        state.pick("Nốt đen, hai tay cùng lúc")
+        state.practise(1)
+        state.tempo(50)
+        home()
+        press("Luyện nhịp")
+        back()
+        passes()
+        press("Hai tay · Nốt đen, hai tay cùng lúc")
+        showsLesson()
+        assertEquals(80 to null, state.bpm to state.only)
+    }
+
+    @Test
+    fun onlyAPassOnThePathOffersTheNextStep() {
+        val own = state.shelf.import(File("../../core/tests/data/giai-dieu.tapnotes").readText())
+        state.pick(own)
+        home()
+        press("Luyện nhịp")
+        passes()
+        shows("Chạy lại")
+        rule.onNodeWithText("Luyện nhịp ·", substring = true).assertDoesNotExist()
+        rule.onNodeWithText("Bài sau ·", substring = true).assertDoesNotExist()
+
+        rule.runOnUiThread { state.pick("Đảo phách, 4 ô") }
+        rule.waitForIdle()
+        rule.runOnUiThread { run.report = result(false) }
+        shows("Chạy lại")
+        rule.onNodeWithText("Bài sau ·", substring = true).assertDoesNotExist()
+    }
+
+    @Test
+    fun theButtonsStayInViewWhileTheBarsScroll() {
+        state.setLatency(80.0)
+        home()
+        press("Luyện nhịp")
+        back()
+        rule.runOnUiThread { run.report = result(false, bars = 16) }
+        shows("Chạy lại")
+        shows("Đóng")
+        rule.onNodeWithText("Độ trễ").performScrollTo().assertIsDisplayed()
+        shows("Chạy lại")
+    }
+
+    @Test
     fun thePageStaysWhenTheSystemRebuildsTheScreen() {
         val tester = StateRestorationTester(rule)
         tester.setContent { App(state, run) }
@@ -242,7 +358,7 @@ class RhythmScreenTest {
     @Test
     fun everyPageOpensOnThePickOfItsLesson() {
         state.setLatency(80.0)
-        val pages = state.shelf.rows(null).filter { state.shelf.page(it.name) != null }
+        val pages = state.lessons().filter { state.shelf.page(it.name) != null }
         assertEquals(21, pages.size)
         home()
         press("Luyện nhịp")

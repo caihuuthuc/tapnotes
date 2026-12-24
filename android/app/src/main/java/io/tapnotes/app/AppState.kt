@@ -103,6 +103,12 @@ class AppState(context: Context) {
         put("tapnotes.lesson", lesson)
     }
 
+    /** Picks a lesson as the next step on the Path, which only both hands always pass. */
+    fun follow(name: String) {
+        practise(null)
+        pick(name)
+    }
+
     fun tempo(value: Int) {
         bpm = value
         put("tapnotes.bpm", value.toString())
@@ -151,6 +157,7 @@ class AppState(context: Context) {
 
     /** The progress the Path is worked out from. */
     fun stored() = Stored(
+        rhythm = shelf.progress(),
         reading = reading(),
         intervals = theory(TheoryTopic.INTERVALS),
         keys = theory(TheoryTopic.KEYS),

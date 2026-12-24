@@ -1,12 +1,15 @@
 ---
 id: TASK-11
 title: Put rhythm lessons on the Path
-status: To Do
-assignee: []
+status: In Progress
+assignee:
+  - '@claude'
 created_date: '2026-12-24T03:25:07Z'
-updated_date: '2026-12-24T13:09:40Z'
+updated_date: '2026-12-24T15:41:33Z'
 field_updated_at:
-  content: '2026-12-24T13:09:40.395Z'
+  content: '2026-12-24T15:41:33.032Z'
+  status: '2026-12-24T15:41:33.032Z'
+  assignee: '2026-12-24T15:41:33.032Z'
 labels:
   - ready-for-agent
 dependencies:
@@ -22,6 +25,9 @@ ordinal: 11000
 workflow_history:
   - at: '2026-12-24T03:25:09Z'
     status: To Do
+  - at: '2026-12-24T15:41:33Z'
+    from: To Do
+    status: In Progress
 ---
 
 ## Description
@@ -55,3 +61,13 @@ Easy to miss:
 - [ ] #13 GLOSSARY.md: **Step** and **Early** also cover Built-in lessons
 - [ ] #14 The lesson list of Rhythm practice says at its top how many Built-in lessons are passed, such as `Đã qua 6/32 bài`; its card on the home page shows no progress and names no lesson
 <!-- AC:END -->
+
+## Implementation Plan
+
+<!-- SECTION:PLAN:BEGIN -->
+1. core: lessons on the Path (path.rs), when a lesson is passed and the count (progress.rs)
+2. ffi: Stored.rhythm, Screen.Rhythm, Shelf.rows with advice, Shelf.after, the count
+3. Android: follow a Step to a lesson, faded lessons and the count in the drawer, buttons of the result
+4. GLOSSARY, exercises.md, design-system.md, phone.py, README pictures
+5. check.ps1 -Android, emulator, own review
+<!-- SECTION:PLAN:END -->
