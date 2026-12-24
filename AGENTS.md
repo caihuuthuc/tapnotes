@@ -10,6 +10,7 @@
 - Tổng quan repo, build và test: `README.md`.
 - Cách tập, cách chấm và từng cấp của mỗi bài tập: `docs/exercises.md`.
 - Nhánh: `main` chỉ nhận PR từ `develop` (check `from-develop`), `develop` chỉ nhận PR từ nhánh làm việc. Quy trình: skill `git-flow`.
+- Merge vào `learning-path`: hook tự chạy `scripts/check.ps1 -Android` (vài phút), nên chạy lệnh merge ở nền và để hook kiểm tra thay vì tự chạy trước.
 - Thay đổi nhỏ (vài file): làm trực tiếp, không tạo ticket hay subagent, review nhiều nhất một lần.
 
 <!-- BACKLOG.MD GUIDELINES START -->

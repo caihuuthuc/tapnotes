@@ -8,6 +8,7 @@ fn song(name: &str, beats: u8, tempo: u16, right: &str, left: &str) -> Lesson {
     text::parse(&format!("R: {right}\nL: {left}"), name, beats, tempo).expect("a Song is valid")
 }
 
+/// After adding a Song, run `scripts/test-kotlin.ps1 -Only SightScreenTest`: the list on that screen grows with it.
 pub fn all() -> Vec<Lesson> {
     vec![
         // "Frère Jacques": the tune is in a French manuscript of about 1780 and was printed in

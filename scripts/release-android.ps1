@@ -1,7 +1,11 @@
 # Builds the signed release APK (arm64). Creates the signing key on the first run.
 # Run from anywhere: powershell -ExecutionPolicy Bypass -File scripts/release-android.ps1 [-Keystore path]
-# The password comes from TAPNOTES_KEY_PASSWORD in .env; without it keytool and apksigner ask.
-param([string]$Keystore = (Join-Path $HOME 'tapnotes-release.jks'))
+# With uncommitted changes it builds the last commit, in a temporary checkout beside the repo.
+# The password comes from TAPNOTES_KEY_PASSWORD in -EnvFile; without it keytool and apksigner ask.
+param(
+    [string]$Keystore = (Join-Path $HOME 'tapnotes-release.jks'),
+    [string]$EnvFile = (Join-Path (Split-Path -Parent $PSScriptRoot) '.env')
+)
 
 $ErrorActionPreference = 'Stop'
 $root = Split-Path -Parent $PSScriptRoot
@@ -9,7 +13,25 @@ Set-Location $root
 
 # versionCode is the number of commits: it must count them all, and stand for exactly this code.
 if ((git rev-parse --is-shallow-repository) -ne 'false') { throw 'Shallow clone: run git fetch --unshallow first' }
-if (git status --porcelain) { throw 'Commit first: two different APKs would get the same versionCode' }
+if (git status --porcelain) {
+    # Beside the repo, because desktop/Cargo.toml finds applog-crate by a relative path.
+    $copy = Join-Path (Split-Path -Parent $root) 'tapnotes-release-build'
+    if (Test-Path $copy) { throw "$copy is left from an earlier build: look at it, then run git worktree remove --force $copy" }
+    Write-Host "There are uncommitted changes: building the last commit, $(git log -1 --format='%h %s')"
+    git worktree add --detach $copy HEAD
+    if ($LASTEXITCODE -ne 0) { throw 'git worktree add failed' }
+    try {
+        & (Join-Path $copy 'scripts\release-android.ps1') -Keystore $Keystore -EnvFile $EnvFile
+        $out = Join-Path $root 'android\app\build\outputs\apk\release'
+        New-Item -ItemType Directory -Force $out | Out-Null
+        Copy-Item (Join-Path $copy 'android\app\build\outputs\apk\release\tapnotes.apk*') $out
+        Write-Host "Copied to $out"
+    } finally {
+        Set-Location $root
+        git worktree remove --force $copy
+    }
+    return
+}
 
 if (-not $env:JAVA_HOME) { $env:JAVA_HOME = 'C:\Program Files\Android\Android Studio\jbr' }
 $sdk = if ($env:ANDROID_HOME) { $env:ANDROID_HOME } else { Join-Path $env:LOCALAPPDATA 'Android\Sdk' }
@@ -20,7 +42,7 @@ $apksigner = Join-Path $tools.FullName 'apksigner.bat'
 
 # Passed by environment variable name, so the password is never on a command line. The variable
 # exists only while keytool or apksigner runs, so the build and its plugins never see it.
-$password = Get-Content .env -ErrorAction SilentlyContinue |
+$password = Get-Content $EnvFile -ErrorAction SilentlyContinue |
     Where-Object { $_ -match '^TAPNOTES_KEY_PASSWORD=(.+)$' } | ForEach-Object { $Matches[1] }
 $keytoolPass = @()
 $signerPass = @()

@@ -57,6 +57,18 @@ Agent muốn tự nhìn thì đổi SVG sang PNG bằng Edge; tên file không d
 & "${env:ProgramFiles(x86)}\Microsoft\Edge\Application\msedge.exe" --headless --user-data-dir="$env:TEMP\tapnotes-edge" --window-size=740,1000 --screenshot="$env:TEMP\bai.png" "file:///$env:TEMP/bai.svg"
 ```
 
+## Thêm một Song
+
+Song nằm trong `core/src/songs.rs`, không thêm bằng `add`. Repo công khai: chỉ lấy dân ca và giai điệu hết bản quyền. Ghi cạnh mỗi Song nguồn của giai điệu và điều cho thấy được dùng tự do; nguồn ghi tên tác giả còn bản quyền thì tìm bản khác hoặc hỏi người dùng.
+
+Nơi đã tìm được bản nhạc có khuông:
+
+- Dân ca: `hopamviet.vn/sheet`, `truongca.com`, `sheetnhachay.com`, `vnguitar.net`, sách giáo khoa Âm nhạc (ảnh trang sách, video bài giảng).
+- Giai điệu nước ngoài: bài Wikipedia về bản nhạc, Wikimedia Commons.
+- MuseScore chặn bot: dùng nguồn khác.
+
+Dân ca có nhiều dị bản: so hai nguồn, ghi chỗ khác nhau, rồi gửi file `preview` để người dùng nghe duyệt.
+
 ## Thử mà không đụng dữ liệu thật
 
 Đổi `APPDATA` cho riêng cửa sổ này, rồi chạy các lệnh trên:
