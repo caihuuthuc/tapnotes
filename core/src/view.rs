@@ -142,7 +142,7 @@ pub fn look(place: i64) -> Look {
 pub const STAFF_WIDTH: f64 = 130.0;
 pub const STAFF_HEIGHT: f64 = 100.0;
 /// The bottom line.
-const STAFF_Y: f64 = 70.0;
+pub(crate) const STAFF_Y: f64 = 70.0;
 
 // Clefs, heads and flags are the outlines of desktop/src/draw/glyph.rs, one unit being a tenth of a staff space.
 const HEAD: &str = "M-6.3,1.8C-6.3,-4.5 6.3,-8.5 6.3,-1.8C6.3,4.5 -6.3,8.5 -6.3,1.8Z";
@@ -319,7 +319,7 @@ pub fn beat_note(meter: Meter) -> Vec<Shape> {
     note_shape(g, g.x, STEM + 1.0, false)
 }
 
-fn offset_y(offset: i32) -> f64 {
+pub(crate) fn offset_y(offset: i32) -> f64 {
     step_y(STAFF_Y, offset)
 }
 
@@ -363,7 +363,7 @@ fn plain(sign: i8) -> Option<i8> {
     (sign != 0).then_some(sign)
 }
 
-fn whole_note(x: f64, offset: i32, ledgers: &[i32], sign: Option<i8>) -> Vec<Shape> {
+pub(crate) fn whole_note(x: f64, offset: i32, ledgers: &[i32], sign: Option<i8>) -> Vec<Shape> {
     let y = offset_y(offset);
     let mut out = Vec::new();
     if let Some(sign) = sign {
@@ -375,7 +375,7 @@ fn whole_note(x: f64, offset: i32, ledgers: &[i32], sign: Option<i8>) -> Vec<Sha
 }
 
 /// `key` is up to four sharps, or flats when negative.
-fn signature(hand: Hand, key: i8) -> impl Iterator<Item = Shape> {
+pub(crate) fn signature(hand: Hand, key: i8) -> impl Iterator<Item = Shape> {
     let places = if key > 0 { KEY_SHARPS } else { KEY_FLATS };
     // The bass staff has every name two steps lower.
     let down = if hand == Hand::Left { 2 } else { 0 };
@@ -446,6 +446,27 @@ fn sign_steps(above: i8, below: i8) -> i32 {
 /// Steps above the bottom line, and the sign before the note as `row` takes it.
 pub type StaffNote = (i32, Option<i8>);
 
+/// The notes of a chord, from low to high, over each other at `x`: their ledger lines, and then each
+/// note with its sign, from high to low.
+pub(crate) fn chord(x: f64, notes: &[StaffNote]) -> (Vec<Shape>, Vec<Vec<Shape>>) {
+    let ledgers: BTreeSet<i32> = notes.iter().flat_map(|&(offset, _)| ledger_lines(offset)).collect();
+    let ledgers = ledgers.iter().map(|&o| line(x - 13.0, offset_y(o), x + 13.0, offset_y(o), 0.8)).collect();
+    // The lowest sign of each column so far, from the top down.
+    let mut lowest: [Option<(i32, i8)>; 2] = [None; 2];
+    let mut note = |&(offset, sign): &StaffNote| {
+        let mut out = Vec::new();
+        if let Some(sign) = sign {
+            let free = |l: &Option<(i32, i8)>| l.is_none_or(|(o, above)| o - offset >= sign_steps(above, sign));
+            let column = lowest.iter().position(free).unwrap_or(1);
+            lowest[column] = Some((offset, sign));
+            out.push(fill(sign_glyph(sign), x - CHORD_SIGN_X[column], offset_y(offset)));
+        }
+        out.push(fill(CHORD_WHOLE.to_string(), x, offset_y(offset)));
+        out
+    };
+    (ledgers, notes.iter().rev().map(&mut note).collect())
+}
+
 /// Chords of whole notes one after the other under a key signature. The notes of each go from low to
 /// high, a third or more apart; a label goes under each chord.
 pub fn chords(hand: Hand, key: i8, chords: &[(Vec<StaffNote>, &str)]) -> Drawing {
@@ -454,19 +475,9 @@ pub fn chords(hand: Hand, key: i8, chords: &[(Vec<StaffNote>, &str)]) -> Drawing
     shapes.extend(signature(hand, key));
     for (i, (notes, label)) in chords.iter().enumerate() {
         let x = CHORD_X + i as f64 * CHORD_GAP;
-        let ledgers: BTreeSet<i32> = notes.iter().flat_map(|&(offset, _)| ledger_lines(offset)).collect();
-        shapes.extend(ledgers.iter().map(|&o| line(x - 13.0, offset_y(o), x + 13.0, offset_y(o), 0.8)));
-        // The lowest sign of each column so far, from the top down.
-        let mut lowest: [Option<(i32, i8)>; 2] = [None; 2];
-        for &(offset, sign) in notes.iter().rev() {
-            if let Some(sign) = sign {
-                let free = |l: &Option<(i32, i8)>| l.is_none_or(|(o, above)| o - offset >= sign_steps(above, sign));
-                let column = lowest.iter().position(free).unwrap_or(1);
-                lowest[column] = Some((offset, sign));
-                shapes.push(fill(sign_glyph(sign), x - CHORD_SIGN_X[column], offset_y(offset)));
-            }
-            shapes.push(fill(CHORD_WHOLE.to_string(), x, offset_y(offset)));
-        }
+        let (ledgers, notes) = chord(x, notes);
+        shapes.extend(ledgers);
+        shapes.extend(notes.into_iter().flatten());
         if !label.is_empty() {
             shapes.push(Shape::Text { x, y: 98.0, size: 11.0, text: label.to_string() });
         }

@@ -31,7 +31,7 @@ const SCALE_NOTE_SECS: f64 = 0.3;
 
 const DEGREE_NAMES: [&str; 7] = ["I", "II", "III", "IV", "V", "VI", "VII"];
 /// Of the notes of a scale, the tonic at both ends.
-const SCALE_DEGREES: [&str; 8] = ["I", "II", "III", "IV", "V", "VI", "VII", "I"];
+pub(crate) const SCALE_DEGREES: [&str; 8] = ["I", "II", "III", "IV", "V", "VI", "VII", "I"];
 
 /// Key signatures as sharps, or flats when negative, in the order of the buttons.
 pub(crate) const SIGNATURES: [i8; 9] = [0, 1, 2, 3, 4, -1, -2, -3, -4];
@@ -66,7 +66,7 @@ impl Key {
     }
 
     /// "E♭", or "Cm" for a minor key.
-    fn symbol(self) -> String {
+    pub fn symbol(self) -> String {
         let (name, sign) = self.tonic();
         format!("{}{}", letter(name, sign), if self.minor { "m" } else { "" })
     }
@@ -88,28 +88,28 @@ pub(crate) fn letter(name: usize, sign: i8) -> String {
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord)]
-enum Kind {
+pub(crate) enum Kind {
     Major,
     NaturalMinor,
     HarmonicMinor,
 }
 
-const KIND_NAMES: [(Kind, &str); 3] =
+pub(crate) const KIND_NAMES: [(Kind, &str); 3] =
     [(Kind::Major, "Trưởng"), (Kind::NaturalMinor, "Thứ tự nhiên"), (Kind::HarmonicMinor, "Thứ hoà thanh")];
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord)]
-struct Scale {
-    signature: i8,
-    kind: Kind,
+pub(crate) struct Scale {
+    pub signature: i8,
+    pub kind: Kind,
 }
 
 impl Scale {
-    fn key(self) -> Key {
+    pub fn key(self) -> Key {
         Key { signature: self.signature, minor: self.kind != Kind::Major }
     }
 
     /// "La thứ hoà thanh (Am)".
-    fn full_name(self) -> String {
+    pub fn full_name(self) -> String {
         match self.kind {
             Kind::Major => self.key().full_name(),
             Kind::NaturalMinor => self.key().full_name().replace("thứ", "thứ tự nhiên"),
@@ -118,7 +118,7 @@ impl Scale {
     }
 
     /// From one tonic up to the next, each note with the sign that stands before it.
-    fn notes(self, hand: Hand) -> [(Note, Option<i8>); 8] {
+    pub fn notes(self, hand: Hand) -> [(Note, Option<i8>); 8] {
         let (tonic, _) = self.key().tonic();
         // The one place for the tonic that leaves the scale on the staff, give or take a ledger line.
         let first = (-3..=3).map(|offset| bottom_line(hand) + offset);
@@ -134,7 +134,7 @@ impl Scale {
         })
     }
 
-    fn pitches(self, hand: Hand) -> Vec<Pitch> {
+    pub fn pitches(self, hand: Hand) -> Vec<Pitch> {
         self.notes(hand).iter().map(|&(note, _)| pitch(note)).collect()
     }
 
@@ -147,7 +147,7 @@ pub(crate) fn pitch((d, alter): Note) -> Pitch {
     Pitch::from_diatonic(d, alter)
 }
 
-fn note_name((d, alter): Note) -> String {
+pub(crate) fn note_name((d, alter): Note) -> String {
     signed(d.rem_euclid(7) as usize, alter)
 }
 
@@ -253,12 +253,12 @@ pub struct Sound {
 }
 
 impl Sound {
-    fn pair(notes: [Note; 2]) -> Sound {
+    pub(crate) fn pair(notes: [Note; 2]) -> Sound {
         Sound { notes: vec![(0, pitch(notes[0])), (1, pitch(notes[1]))], secs: 0.4 }
     }
 
     /// One after the other, with a rest between them.
-    fn scales(scales: &[Vec<Pitch>]) -> Sound {
+    pub(crate) fn scales(scales: &[Vec<Pitch>]) -> Sound {
         let at = |(i, scale): (usize, &Vec<Pitch>)| {
             let first = i as u32 * 9;
             (first..).zip(scale.iter().copied()).collect::<Vec<_>>()

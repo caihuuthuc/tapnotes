@@ -4,6 +4,7 @@ An app for learning to read rhythm with both hands: the right hand follows the t
 
 - **Desktop (Windows)**: write lessons. Enter notes, listen to them, save, and export a `.tapnotes` file to share.
 - **Android**: practise by tapping along with a lesson, train note reading, music theory and the ear, with one path for beginners through all of them, and sight-read familiar songs.
+- **Cheatsheet (Windows)**: a small window above the others to look up music theory while another app has the focus.
 - **Web**: deprecated; use the Android app.
 
 How each exercise works, its scoring and its levels: [docs/exercises.md](docs/exercises.md).
@@ -28,11 +29,16 @@ How each exercise works, its scoring and its levels: [docs/exercises.md](docs/ex
 
 ![The desktop editor with a lesson on two staves, the note tools above it and the list of lessons on the left](docs/images/desktop-app.png)
 
+### Cheatsheet
+
+![The Cheatsheet with A minor in its first inversion: the choices, the notes on a staff with their names, and their keys on a piano](docs/images/cheatsheet.png)
+
 ## Folders
 
 | Folder | Contents |
 |---|---|
 | `core/` | Shared Rust code: the lesson model, file format, SQLite storage, sound |
+| `cheatsheet/` | The Cheatsheet (egui); its executable is `tapnotes-cheatsheet` |
 | `cli/` | `tapnotes-cli`: show, preview, check and add lessons from text files |
 | `desktop/` | The lesson editor (egui); its executable is `tapnotes` |
 | `web/` | The web app (Leptos), deprecated |
@@ -40,7 +46,7 @@ How each exercise works, its scoring and its levels: [docs/exercises.md](docs/ex
 | `android/` | The Android app (Kotlin, Compose) |
 | `scripts/` | Build and check scripts |
 
-## Requirements (desktop)
+## Requirements (desktop and Cheatsheet)
 
 - Windows 10/11.
 - Rust 1.88 or later (edition 2024): <https://rustup.rs>.
@@ -52,7 +58,7 @@ How each exercise works, its scoring and its levels: [docs/exercises.md](docs/ex
   D:\GitHub\applog-crate\
   ```
 
-  `desktop/Cargo.toml` points to it with `path = "../../applog-crate"`.
+  `desktop/Cargo.toml` and `cheatsheet/Cargo.toml` point to it with `path = "../../applog-crate"`.
 
 ## Build and run the desktop app
 
@@ -89,6 +95,24 @@ If the build reports `Access is denied`, `tapnotes.exe` is still running. Stop i
 ```powershell
 taskkill /IM tapnotes.exe /F
 ```
+
+## Build and run the Cheatsheet
+
+```powershell
+cargo run -p tapnotes-cheatsheet --release
+```
+
+The executable is `target\release\tapnotes-cheatsheet.exe`, a single file that runs from wherever you copy it. It does not start with Windows by itself.
+
+- The tabs `Nốt`, `Quãng`, `Gam`, `Giọng` and `Hợp âm` open with a click or the keys 1 to 5. What a tab needs is chosen with its buttons; the answer is on a staff, on a piano and in words. The small piano has all 88 keys and shows where the large keys below it are. `Mẹo nhớ` unfolds what helps to work it out without the Cheatsheet.
+- `Nghe` in `Quãng`, `Gam` and `Hợp âm` plays what is shown. Another choice, another tab or hiding the window stops it.
+- `Ctrl+Alt+N` shows it and hides it again, from any app. `Esc` hides it while it has the focus.
+- It has no title bar: drag any empty place to move it, an edge or a corner to resize it.
+- X hides it too. It stays in the system tray: click the icon to show it, right-click for `Hiện`, `Trợ giúp`, `Giới thiệu` and `Thoát`. Only `Thoát` ends it.
+- The menu at the top opens `Trợ giúp` (help) and `Giới thiệu` (about, with the version), and changes the language: Vietnamese at first, or English, where the notes are C D E instead of Đô Rê Mi.
+- The pin keeps it above other windows, or lets it go behind them.
+- Starting it a second time shows the one that is there.
+- Position, size, pin, language and what was chosen in each tab are remembered in `%APPDATA%\TapNotes\cheatsheet\cheatsheet.json`. Delete the file to start afresh.
 
 ## CLI
 

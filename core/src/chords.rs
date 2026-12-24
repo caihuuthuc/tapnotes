@@ -30,11 +30,11 @@ const MINOR_KEYS: usize = 6;
 /// How long each note sounds, and then the whole chord.
 const NOTE_SECS: f64 = 0.5;
 
-const INVERSION_NAMES: [&str; 3] = ["Thể gốc", "Đảo 1", "Đảo 2"];
+pub(crate) const INVERSION_NAMES: [&str; 3] = ["Thể gốc", "Đảo 1", "Đảo 2"];
 /// The answers where a chord is a triad or a dominant seventh.
 pub(crate) const SEVENTH_NAMES: [&str; 2] = ["Ba nốt", "Bảy át"];
 /// The degrees asked about, and how many steps above the tonic they are.
-const DEGREES: [(&str, i32); 3] = [("I", 0), ("IV", 3), ("V", 4)];
+pub(crate) const DEGREES: [(&str, i32); 3] = [("I", 0), ("IV", 3), ("V", 4)];
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord)]
 pub enum Kind {
@@ -121,13 +121,13 @@ impl Chord {
     }
 
     /// "La thứ".
-    fn name(self) -> String {
+    pub fn name(self) -> String {
         let (name, sign) = self.root_name();
         format!("{} {}", signed(name, sign), self.kind.name().to_lowercase())
     }
 
     /// "Am".
-    fn symbol(self) -> String {
+    pub fn symbol(self) -> String {
         let (name, sign) = self.root_name();
         format!("{}{}", letter(name, sign), self.kind.suffix())
     }
@@ -165,7 +165,7 @@ pub(crate) fn draw(hand: Hand, signature: i8, list: &[(Chord, &str)]) -> Drawing
 
 /// The chord on a degree of a key, `up` steps above the tonic, whose place is `tonic`. In a minor
 /// key V is major, from harmonic minor.
-fn on_degree(key: Key, tonic: i32, up: i32) -> Chord {
+pub(crate) fn on_degree(key: Key, tonic: i32, up: i32) -> Chord {
     let d = tonic + up;
     let kind = if key.minor && up != 4 { Kind::Minor } else { Kind::Major };
     Chord { root: (d, key_alter(key.signature, d.rem_euclid(7) as usize)), kind, inversion: 0 }
