@@ -67,6 +67,10 @@ pub struct LevelRow {
     pub title: &'static str,
     pub about: &'static str,
     pub state: String,
+    /// "7/20"; `None` without points.
+    pub points: Option<String>,
+    /// One star is enough.
+    pub passed: bool,
 }
 
 /// The level to go on with: the one after `level` if that is just passed.
@@ -77,7 +81,13 @@ pub(crate) fn current(level: usize, levels: &[Progress]) -> usize {
 
 /// `about` is the title of each level and what is in it.
 pub(crate) fn rows(about: &[(&'static str, &'static str)], levels: &[Progress]) -> Vec<LevelRow> {
-    let row = |(&(title, about), p): (_, &Progress)| LevelRow { title, about, state: p.state() };
+    let row = |(&(title, about), p): (_, &Progress)| LevelRow {
+        title,
+        about,
+        state: p.state(),
+        points: (p.points > 0).then(|| format!("{}/{GOAL}", p.points)),
+        passed: p.stars > 0,
+    };
     about.iter().zip(levels).map(row).collect()
 }
 

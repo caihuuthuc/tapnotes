@@ -17,13 +17,15 @@ import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.RuntimeEnvironment
 import uniffi.tapnotes_ffi.EarTrainer
+import uniffi.tapnotes_ffi.Screen
+import uniffi.tapnotes_ffi.Step
 
 private const val ASKED = "Bạn nghe thấy quãng nào?"
 private const val SILENT = "Máy không phát được tiếng"
 private const val PLAY_MS = 1_300L
 
 /** Asks the same first question every time, plays nothing, and remembers what the screen told it. */
-private class SilentTrainer : EarTrainer(null, 0.0) {
+private class SilentTrainer(stored: String? = null) : EarTrainer(stored, 0.0) {
     var device = true
     var broken = false
     val played = mutableListOf<String>()
@@ -100,6 +102,19 @@ class EarScreenTest {
         assertEquals(3, trainer.played.size)
         shows("0/20")
         shows(ASKED)
+    }
+
+    @Test
+    fun aLevelOpenedFromThePathPlaysOnce() {
+        val seen = SilentTrainer(passed(10))
+        rule.setContent {
+            CompositionLocalProvider(LocalLifecycleOwner provides app) {
+                EarScreen(state, seen, Step(Screen.Ear, 2u, "")) {}
+            }
+        }
+        rule.waitForIdle()
+        assertEquals(listOf("question"), seen.played)
+        shows("Cấp 3 · Quãng 3")
     }
 
     @Test

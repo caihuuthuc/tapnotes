@@ -2,6 +2,26 @@
 
 How each exercise works, how it is scored and what its levels ask. Labels are given as the app shows them, in Vietnamese. The web app is deprecated and has only rhythm practice, note reading and intervals; the keyboard keys below are for the web app on a computer.
 
+## The Path (`Lộ trình`)
+
+One order leads a beginner through the levels of all the exercises below but Rhythm practice, which is not on it yet. The filled button `Học tiếp` on the home page names the first level on the Path not passed yet and opens it, with the points it had. When every level is passed, a line says so instead.
+
+| Stage | Levels, in this order |
+|---|---|
+| 1 | Note reading 1–4 |
+| 2 | Intervals 1–2, Ear training 1 |
+| 3 | Note reading 5–6 |
+| 4 | Scales and keys 1 |
+| 5 | Intervals 3–7, Ear training 2–7 |
+| 6 | Note reading 7–8, Scales and keys 2–7 |
+| 7 | Chords 1–7, Ear training 8–10 |
+
+**Passed**: one star is enough. Levels passed out of turn count, and so do stars from before there was a Path.
+
+**Early**: a level not passed yet is early when something in an earlier stage, or an earlier level of the same exercise, is not passed. Exercises of the same stage do not hold each other back. An early level is faded in its list and names the first thing to learn, such as `Nên học trước: Đọc nốt cấp 6`. The Path only advises: an early level opens with one press and works like any other.
+
+**After a pass** the main button leads to the next level of the same exercise, or, when that is early or there is none, to the next one on the Path, with the name of the other exercise. When all are passed, the last level of an exercise has no such button.
+
 ## Rhythm practice (`Luyện nhịp`)
 
 Choose a lesson, set the BPM, press `Chạy` (Run) and tap along. On Android, while it is stopped, touch the middle of the screen (the ▶ sign) to run it; stop it with the button or the Back gesture.

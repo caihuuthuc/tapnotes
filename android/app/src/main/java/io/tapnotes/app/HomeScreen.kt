@@ -13,8 +13,10 @@ import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawingPadding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.Button
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -32,14 +34,24 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import uniffi.tapnotes_ffi.EarTrainer
 import uniffi.tapnotes_ffi.Reader
+import uniffi.tapnotes_ffi.Step
 import uniffi.tapnotes_ffi.TheoryTopic
 import uniffi.tapnotes_ffi.TheoryTrainer
 import uniffi.tapnotes_ffi.earPicture
+import uniffi.tapnotes_ffi.nextStep
 import uniffi.tapnotes_ffi.topicPicture
 
-/** The first page: what to practise. */
+/** The first page: the next step on the Path, and what else to practise. */
 @Composable
-fun HomeScreen(state: AppState, onRhythm: () -> Unit, onRead: () -> Unit, onTheory: () -> Unit, onEar: () -> Unit) {
+fun HomeScreen(
+    state: AppState,
+    onStep: (Step) -> Unit,
+    onRhythm: () -> Unit,
+    onRead: () -> Unit,
+    onTheory: () -> Unit,
+    onEar: () -> Unit,
+) {
+    val next = remember { nextStep(state.stored()) }
     val bar = remember(state.lesson) { state.shelf.bars(state.lesson, 1u).firstOrNull() }
     val (card, summary) = remember { Reader(state.reading(), 0.0).use { it.card() to it.summary() } }
     val places = remember {
@@ -53,13 +65,41 @@ fun HomeScreen(state: AppState, onRhythm: () -> Unit, onRead: () -> Unit, onTheo
         horizontalAlignment = Alignment.CenterHorizontally,
         verticalArrangement = Arrangement.spacedBy(12.dp),
     ) {
-        Text(
-            "TapNotes",
-            Modifier.semantics { heading() },
-            fontSize = 28.sp,
-            fontWeight = FontWeight.Bold,
-            color = Ink.text,
-        )
+        Row(
+            Modifier.widthIn(max = 960.dp).fillMaxWidth(),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(16.dp),
+        ) {
+            Text(
+                "TapNotes",
+                Modifier.semantics { heading() },
+                fontSize = 28.sp,
+                fontWeight = FontWeight.Bold,
+                color = Ink.text,
+            )
+            if (next != null) {
+                Button({ onStep(next) }, Modifier.weight(1f).heightIn(min = 48.dp)) {
+                    Text("Học tiếp", fontSize = 19.sp, fontWeight = FontWeight.Bold)
+                    Box(Modifier.padding(horizontal = 12.dp).width(1.dp).height(20.dp).background(Ink.bg))
+                    Text(
+                        next.text,
+                        fontSize = 19.sp,
+                        fontWeight = FontWeight.Bold,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                    )
+                }
+            } else {
+                Text(
+                    "✓ Bạn đã qua hết lộ trình. Luyện lại phần nào cũng được.",
+                    Modifier.weight(1f),
+                    fontSize = 16.sp,
+                    fontWeight = FontWeight.SemiBold,
+                    textAlign = TextAlign.End,
+                    color = Ink.good,
+                )
+            }
+        }
         Box(Modifier.weight(1f), contentAlignment = Alignment.Center) {
             Row(
                 Modifier.widthIn(max = 960.dp).heightIn(max = 360.dp),
@@ -115,10 +155,10 @@ fun Card(
                 contentAlignment = Alignment.Center,
             ) { picture() }
             Text(title, fontSize = 24.sp, fontWeight = FontWeight.Bold)
-            Text(about, fontSize = 16.sp, textAlign = TextAlign.Center)
+            Text(about, fontSize = 16.sp, lineHeight = 20.sp, textAlign = TextAlign.Center)
             // A line for each thing to go on with.
             for (line in next.lines()) {
-                Text(line, fontSize = 14.sp, color = Ink.muted, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                Text(line, fontSize = 14.sp, lineHeight = 18.sp, color = Ink.muted, maxLines = 1, overflow = TextOverflow.Ellipsis)
             }
         }
     }

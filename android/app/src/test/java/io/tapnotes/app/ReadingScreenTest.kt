@@ -1,6 +1,8 @@
 package io.tapnotes.app
 
+import androidx.compose.ui.test.assert
 import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
@@ -12,11 +14,14 @@ import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.RuntimeEnvironment
 import uniffi.tapnotes_ffi.Reader
+import uniffi.tapnotes_ffi.Screen
+import uniffi.tapnotes_ffi.Step
+import uniffi.tapnotes_ffi.TheoryTopic
 
 private const val ASKED = "Nốt này tên gì?"
 
 /** Asks for Rê first, and remembers what the screen told it. */
-private class Asker : Reader(null, 0.0) {
+private class Asker(stored: String? = null) : Reader(stored, 0.0) {
     var stops = 0
     val answeredAfter = mutableListOf<Double>()
 
@@ -58,6 +63,39 @@ class ReadingScreenTest {
         press("‹ Các cấp")
         open()
         rule.onNodeWithText(ASKED).assertIsDisplayed()
+    }
+
+    @Test
+    fun anEarlyLevelSaysWhatToLearnFirstAndStillOpens() {
+        rule.setContent { ReadingScreen(state, reader) {} }
+        // One node, so a screen reader reads the advice with the level.
+        rule.onNodeWithText("6").assert(hasText("Nên học trước: Đọc nốt cấp 1"))
+        rule.onNodeWithText("1").assert(hasText("Chưa học"))
+        press("6")
+        rule.onNodeWithText("Cấp 6 · Thăng và giáng").assertIsDisplayed()
+        press("Bắt đầu")
+        rule.onNodeWithText("0/20").assertIsDisplayed()
+    }
+
+    @Test
+    fun afterAPassTheButtonLeadsToTheOtherExerciseWhoseTurnItIs() {
+        val stored = course(3, 1 to 0, 1 to 0, 1 to 0, 0 to 19, *Array(4) { 0 to 0 })
+        state.saveReading(stored)
+        val almost = Asker(stored)
+        var step: Step? = null
+        rule.setContent { ReadingScreen(state, almost, onStep = { step = it }) {} }
+        press("4")
+        val names = almost.card().names
+        val right = Asker(stored).use {
+            it.start(3u, 0.0)
+            // Any answer gives the right one away.
+            it.answer(0u, 0.0)
+            it.card().solution!!.toInt()
+        }
+        press(names[right])
+        rule.pass(almost.card().showMs.toLong() + 100)
+        press("Quãng · Cấp 1 · Đếm tới 5")
+        assertEquals(Screen.Theory(TheoryTopic.INTERVALS) to 0u, step?.let { it.screen to it.level })
     }
 
     @Test

@@ -11,6 +11,7 @@ pub mod lesson;
 pub mod level;
 pub mod library;
 pub mod notation;
+pub mod path;
 pub mod practice;
 pub mod progress;
 pub mod reading;

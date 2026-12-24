@@ -53,16 +53,20 @@ import kotlinx.coroutines.delay
 import uniffi.tapnotes_ffi.AnswerStaff
 import uniffi.tapnotes_ffi.EarCard
 import uniffi.tapnotes_ffi.EarTrainer
+import uniffi.tapnotes_ffi.Screen
+import uniffi.tapnotes_ffi.Step
 import uniffi.tapnotes_ffi.earPicture
 
 /** `Guide` is the page that explains the level. */
 private enum class Ear { Levels, Guide, Question }
 
-/** Training the ear: pick a level, then name the interval or the chord that is only heard. */
+/** Training the ear: pick a level, or begin with `opening`, then name the interval or the chord that is only heard. */
 @Composable
 fun EarScreen(
     state: AppState,
     trainer: EarTrainer = remember { EarTrainer(state.ear(), Math.random()) },
+    opening: Step? = null,
+    onStep: (Step) -> Unit = {},
     onHome: () -> Unit,
 ) {
     DisposableEffect(Unit) { onDispose { trainer.stop(); trainer.close() } }
@@ -158,6 +162,7 @@ fun EarScreen(
             sounds.stop()
         }
     }
+    LaunchedEffect(Unit) { opening?.let { start(it.level) } }
     BackHandler(shown != Ear.Levels) { toLevels() }
     Box(Modifier.fillMaxSize().background(Ink.bg).pointerInput(Unit) { detectTapGestures { } }) {
         Column(
@@ -169,7 +174,7 @@ fun EarScreen(
             when {
                 shown == Ear.Levels -> {
                     Heading("‹ Trang chủ", "Luyện tai", onHome)
-                    Levels(trainer.levels(), trainer.current().toInt()) { start(it.toUInt()) }
+                    Levels(trainer.levels(state.stored()), trainer.current().toInt()) { start(it.toUInt()) }
                 }
                 shown == Ear.Guide && !silent -> {
                     Heading("‹ Các cấp", card.title, ::toLevels)
@@ -177,7 +182,8 @@ fun EarScreen(
                 }
                 pass != null && !silent -> Passed(
                     pass,
-                    onNext = { start(card.level + 1u) },
+                    remember(card) { trainer.after(state.stored()) },
+                    onNext = { if (it.screen is Screen.Ear) start(it.level) else onStep(it) },
                     onAgain = { start(card.level) },
                     onLevels = ::toLevels,
                 )
