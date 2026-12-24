@@ -15,24 +15,45 @@ $Keystore = $paths.GetUnresolvedProviderPathFromPSPath($Keystore)
 $EnvFile = $paths.GetUnresolvedProviderPathFromPSPath($EnvFile)
 Set-Location $root
 
+# Only the usual key is made when it is missing: a mistyped path must not sign with a new one.
+if ($Keystore -ne (Join-Path $HOME 'tapnotes-release.jks') -and -not (Test-Path $Keystore)) { throw "No key at $Keystore" }
+
 # versionCode is the number of commits: it must count them all, and stand for exactly this code.
 if ((git rev-parse --is-shallow-repository) -ne 'false') { throw 'Shallow clone: run git fetch --unshallow first' }
 if (git status --porcelain) {
     # Beside the repo, because desktop/Cargo.toml finds applog-crate by a relative path.
     $copy = Join-Path (Split-Path -Parent $root) 'tapnotes-release-build'
-    if (Test-Path $copy) { throw "$copy is left from an earlier build: look at it, then run git worktree remove --force $copy" }
+    # Held until this script ends, also when it is stopped: then the copy is left behind, but nobody builds in it.
+    $building = New-Object Threading.Mutex $false, ($copy -replace '[\\:]', '-')
+    $free = try { $building.WaitOne(0) } catch [Threading.AbandonedMutexException] { $true }
+    if (-not $free) { throw 'Another release build is running' }
+    if (Test-Path $copy) {
+        $left = git -C $copy status --porcelain --ignored
+        $own = $LASTEXITCODE -eq 0 -and (git -C $copy rev-parse --show-toplevel) -eq $copy.Replace('\', '/')
+        # What a build makes; anything else, such as a key, is for a person to look at.
+        $other = $left | Where-Object { $_ -notmatch '^!! (target|android/(\.gradle|build|app/build|app/src/main/jniLibs|app/src/main/java/uniffi))/$' }
+        if (-not $own -or $other) { throw "$copy is left from an earlier build and holds more than build output: look at it, then run git worktree remove --force $copy" }
+        Write-Host "Removing $copy, left from a build that was stopped"
+        git worktree remove --force $copy
+        if ($LASTEXITCODE -ne 0) { throw "cannot remove $copy" }
+    }
     Write-Host "There are uncommitted changes: building the last commit, $(git log -1 --format='%h %s')"
     git worktree add --detach $copy HEAD
     if ($LASTEXITCODE -ne 0) { throw 'git worktree add failed' }
+    $targetDir = $env:CARGO_TARGET_DIR
     try {
+        # The libraries are compiled already: 2 minutes instead of 6.
+        if (-not $targetDir) { $env:CARGO_TARGET_DIR = Join-Path $root 'target' }
         & (Join-Path $copy 'scripts\release-android.ps1') -Keystore $Keystore -EnvFile $EnvFile
         $out = Join-Path $root 'android\app\build\outputs\apk\release'
         New-Item -ItemType Directory -Force $out | Out-Null
         Copy-Item (Join-Path $copy 'android\app\build\outputs\apk\release\tapnotes.apk*') $out
         Write-Host "Copied to $out"
     } finally {
+        $env:CARGO_TARGET_DIR = $targetDir
         Set-Location $root
         git worktree remove --force $copy
+        $building.ReleaseMutex()
     }
     return
 }
