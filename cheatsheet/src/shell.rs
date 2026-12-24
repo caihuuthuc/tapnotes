@@ -17,6 +17,7 @@ use windows_sys::Win32::UI::Shell::{
     NIF_ICON, NIF_MESSAGE, NIF_TIP, NIM_ADD, NIM_DELETE, NIM_MODIFY, NOTIFYICONDATAW, Shell_NotifyIconW,
 };
 use windows_sys::Win32::UI::WindowsAndMessaging::*;
+use windows_sys::core::PCWSTR;
 use windows_sys::w;
 
 use tapnotes_core::lookup::Lang;
@@ -24,7 +25,6 @@ use tapnotes_core::lookup::Lang;
 use crate::guide::Guide;
 use crate::settings::Area;
 
-const CLASS: windows_sys::core::PCWSTR = w!("TapNotesCheatsheetShell");
 const SHOW: u32 = WM_APP + 1;
 const TRAY: u32 = WM_APP + 2;
 const SPEAK: u32 = WM_APP + 3;
@@ -44,6 +44,17 @@ static ASKED: Mutex<Option<Guide>> = Mutex::new(None);
 static TASKBAR_CREATED: AtomicU32 = AtomicU32::new(0);
 /// Wakes egui after something changed here.
 static WAKE: std::sync::OnceLock<Box<dyn Fn() + Send + Sync>> = std::sync::OnceLock::new();
+
+/// Whether this is a trial, which runs beside the Cheatsheet of the user: it has names and a hot key,
+/// Ctrl+Alt+9, of its own. `window.ps1` starts it so.
+fn trial() -> bool {
+    std::env::var_os("TAPNOTES_CHEATSHEET_TRIAL").is_some()
+}
+
+/// The class of the hidden window, by which another start finds this one.
+fn class() -> PCWSTR {
+    if trial() { w!("TapNotesTrialShell") } else { w!("TapNotesCheatsheetShell") }
+}
 
 pub fn hot_key_taken() -> bool {
     HOT_KEY_TAKEN.load(SeqCst)
@@ -68,7 +79,7 @@ pub fn set_lang(lang: Lang) {
     ENGLISH.store(lang == Lang::En, SeqCst);
     // SAFETY: there is no other window of this class: only one instance runs. Before it exists nothing is sent.
     unsafe {
-        let shell = FindWindowW(CLASS, null());
+        let shell = FindWindowW(class(), null());
         if !shell.is_null() {
             PostMessageW(shell, SPEAK, 0, 0);
         }
@@ -83,14 +94,15 @@ fn wake() {
 
 /// Whether this is the only Cheatsheet. When it is not, the other one is shown.
 pub fn first_instance() -> bool {
+    let name = if trial() { w!("TapNotesTrial") } else { w!("TapNotesCheatsheet") };
     // SAFETY: plain calls with constant names. The mutex is never closed: it lives as long as the process.
     unsafe {
-        if !CreateMutexW(null(), 0, w!("TapNotesCheatsheet")).is_null() && GetLastError() != ERROR_ALREADY_EXISTS {
+        if !CreateMutexW(null(), 0, name).is_null() && GetLastError() != ERROR_ALREADY_EXISTS {
             return true;
         }
         // The other one may be starting.
         for _ in 0..40 {
-            let other = FindWindowW(CLASS, null());
+            let other = FindWindowW(class(), null());
             if !other.is_null() {
                 let mut process = 0;
                 GetWindowThreadProcessId(other, &mut process);
@@ -190,19 +202,19 @@ fn run() {
         let mut class: WNDCLASSW = std::mem::zeroed();
         class.lpfnWndProc = Some(handle);
         class.hInstance = instance;
-        class.lpszClassName = CLASS;
+        class.lpszClassName = self::class();
         RegisterClassW(&class);
         TASKBAR_CREATED.store(RegisterWindowMessageW(w!("TaskbarCreated")), SeqCst);
         // Not message-only: those do not hear that the taskbar was created.
         let shell = CreateWindowExW(
-            WS_EX_TOOLWINDOW, CLASS, null(), WS_POPUP, 0, 0, 0, 0, null_mut(), null_mut(), instance, null(),
+            WS_EX_TOOLWINDOW, self::class(), null(), WS_POPUP, 0, 0, 0, 0, null_mut(), null_mut(), instance, null(),
         );
         if shell.is_null() {
             applog!(error, WIN, 2, "no window for the hot key and the tray", P1(GetLastError()));
             return;
         }
         add_icon(shell);
-        if RegisterHotKey(shell, 1, MOD_CONTROL | MOD_ALT | MOD_NOREPEAT, b'N' as u32) == 0 {
+        if RegisterHotKey(shell, 1, MOD_CONTROL | MOD_ALT | MOD_NOREPEAT, if trial() { b'9' } else { b'N' } as u32) == 0 {
             applog!(warn, WIN, 3, "hot key taken", P1(GetLastError()));
             HOT_KEY_TAKEN.store(true, SeqCst);
             wake();
