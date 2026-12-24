@@ -16,7 +16,6 @@ import org.robolectric.RuntimeEnvironment
 import uniffi.tapnotes_ffi.Reader
 import uniffi.tapnotes_ffi.Screen
 import uniffi.tapnotes_ffi.Step
-import uniffi.tapnotes_ffi.TheoryTopic
 
 private const val ASKED = "Nốt này tên gì?"
 
@@ -67,6 +66,7 @@ class ReadingScreenTest {
 
     @Test
     fun anEarlyLevelSaysWhatToLearnFirstAndStillOpens() {
+        state.passLessons(4)
         rule.setContent { ReadingScreen(state, reader) {} }
         // One node, so a screen reader reads the advice with the level.
         rule.onNodeWithText("6").assert(hasText("Nên học trước: Đọc nốt cấp 1"))
@@ -78,9 +78,18 @@ class ReadingScreenTest {
     }
 
     @Test
+    fun anEarlyLevelMayAskForALesson() {
+        state.saveReading(storedProgress(3, *Array(4) { 1 to 0 }, *Array(4) { 0 to 0 }))
+        state.passLessons(4)
+        rule.setContent { ReadingScreen(state, reader) {} }
+        rule.onNodeWithText("5").assert(hasText("Nên học trước: bài Nốt đen, hai tay cùng lúc"))
+    }
+
+    @Test
     fun afterAPassTheButtonLeadsToTheOtherExerciseWhoseTurnItIs() {
         val stored = storedProgress(3, 1 to 0, 1 to 0, 1 to 0, 0 to 19, *Array(4) { 0 to 0 })
         state.saveReading(stored)
+        state.passLessons(4)
         val almost = Asker(stored)
         var step: Step? = null
         rule.setContent { ReadingScreen(state, almost, onStep = { step = it }) {} }
@@ -94,8 +103,8 @@ class ReadingScreenTest {
         }
         press(names[right])
         rule.pass(almost.card().showMs.toLong() + 100)
-        press("Quãng · Cấp 1 · Đếm tới 5")
-        assertEquals(Screen.Theory(TheoryTopic.INTERVALS) to 0u, step?.let { it.screen to it.level })
+        press("Luyện nhịp · Nốt đen, hai tay cùng lúc")
+        assertEquals(Screen.Rhythm("Nốt đen, hai tay cùng lúc"), step?.screen)
     }
 
     @Test

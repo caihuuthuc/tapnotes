@@ -3,6 +3,7 @@ package io.tapnotes.app
 import androidx.activity.ComponentActivity
 import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.semantics.SemanticsProperties
+import androidx.compose.ui.test.assert
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.getUnclippedBoundsInRoot
 import androidx.compose.ui.test.hasClickAction
@@ -10,12 +11,14 @@ import androidx.compose.ui.test.hasScrollAction
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import androidx.compose.ui.test.onAllNodesWithText
+import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performSemanticsAction
 import androidx.compose.ui.text.TextLayoutResult
 import androidx.compose.ui.unit.dp
+import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Rule
@@ -53,7 +56,35 @@ class PathTest {
     }
 
     @Test
+    fun theButtonLeadsANewLearnerToTheFirstLesson() {
+        state.practise(0)
+        state.pick("Chùm ba")
+        home()
+        shows("Luyện nhịp · Nốt đen, tay phải")
+        press("Học tiếp")
+        // As when it is picked from the list.
+        shows("Đo độ trễ của máy trước nhé?")
+        press("Bỏ qua")
+        shows("Nốt đen, tay phải")
+        shows("Bắt đầu")
+        assertEquals(70 to null, state.bpm to state.only)
+        back()
+        rule.onNodeWithContentDescription("Chạy").assertIsDisplayed()
+        back()
+        shows("Học tiếp")
+    }
+
+    @Test
+    fun theHomePageCountsNoLessons() {
+        state.passLessons(4)
+        home()
+        rule.onNodeWithText("Đã qua", substring = true).assertDoesNotExist()
+        rule.onNode(hasText("Luyện nhịp") and hasClickAction()).assert(hasText("Gõ theo bài bằng hai tay"))
+    }
+
+    @Test
     fun theButtonOpensThePageOfTheFirstLevelAndBackLeadsThroughTheList() {
+        state.passLessons(4)
         home()
         shows("Đọc nốt · Cấp 1 · Khoá Sol")
         press("Học tiếp")
@@ -70,6 +101,7 @@ class PathTest {
 
     @Test
     fun aLevelLeftHalfDoneKeepsItsPoints() {
+        state.passLessons(32)
         state.saveReading(storedProgress(3, 1 to 0, 2 to 0, 1 to 0, 1 to 0, *Array(4) { 0 to 0 }))
         state.saveTheory(TheoryTopic.INTERVALS, storedProgress(4, 1 to 0, 0 to 7, *Array(5) { 0 to 0 }))
         home()
@@ -86,6 +118,7 @@ class PathTest {
 
     @Test
     fun theButtonAlsoLeadsToEarTraining() {
+        state.passLessons(32)
         state.saveReading(storedProgress(3, *Array(4) { 1 to 0 }, *Array(4) { 0 to 0 }))
         state.saveTheory(TheoryTopic.INTERVALS, storedProgress(1, 1 to 0, 1 to 0, *Array(5) { 0 to 0 }))
         home()

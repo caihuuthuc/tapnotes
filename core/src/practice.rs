@@ -3,7 +3,7 @@
 use crate::clock::{MAX_BPM, MIN_BPM};
 use crate::lesson::{Hand, Lesson, Meter};
 use crate::tap::{HandResult, match_taps, median};
-use crate::timeline::onsets;
+use crate::timeline::{onsets, plays};
 
 const MAX_WINDOW_MS: f64 = 250.0;
 /// A tap this close to its note, early or late, is on time.
@@ -120,8 +120,7 @@ pub fn no_notes_for(lesson: &Lesson, only: Option<Hand>) -> Option<String> {
         Hand::Left => ("trái", Hand::Right, "Phải"),
         Hand::Right => ("phải", Hand::Left, "Trái"),
     };
-    let plays = |hand| onsets(lesson.hand(hand)).iter().any(|(_, pitch, _)| pitch.is_some());
-    (!plays(only?) && plays(other)).then(|| {
+    (!plays(lesson, only?) && plays(lesson, other)).then(|| {
         format!("Bài này không có nốt cho tay {name} nên không chấm được. Chọn {choice} hoặc Hai tay trong Menu.")
     })
 }

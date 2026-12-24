@@ -33,6 +33,7 @@ import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.LifecycleStartEffect
 import uniffi.tapnotes_ffi.LessonPage
 import uniffi.tapnotes_ffi.Session
+import uniffi.tapnotes_ffi.Step
 import uniffi.tapnotes_ffi.strongCount
 
 /** What stands before the lesson: the reminder to calibrate, a calibration, its page. */
@@ -40,7 +41,14 @@ private enum class Before { Reminder, Calibration, Page }
 
 /** The lesson to tap along to, what comes before it and what a run leads to. */
 @Composable
-fun RhythmScreen(state: AppState, run: Runner, menu: Boolean, onMenu: (Boolean) -> Unit, onHome: () -> Unit) {
+fun RhythmScreen(
+    state: AppState,
+    run: Runner,
+    menu: Boolean,
+    onMenu: (Boolean) -> Unit,
+    onStep: (Step) -> Unit,
+    onHome: () -> Unit,
+) {
     var before by rememberSaveable { mutableStateOf<Before?>(null) }
     // The lesson that was opened last.
     var opened by rememberSaveable { mutableStateOf<String?>(null) }
@@ -81,7 +89,7 @@ fun RhythmScreen(state: AppState, run: Runner, menu: Boolean, onMenu: (Boolean) 
                 run.start()
             }
         }
-        else -> Practice(state, run, menu, onMenu, page?.let { { before = Before.Page } }, onHome)
+        else -> Practice(state, run, menu, onMenu, page?.let { { before = Before.Page } }, onStep, onHome)
     }
 }
 
@@ -93,6 +101,7 @@ private fun Practice(
     menu: Boolean,
     onMenu: (Boolean) -> Unit,
     onPage: (() -> Unit)?,
+    onStep: (Step) -> Unit,
     onHome: () -> Unit,
 ) {
     Box(Modifier.fillMaxSize()) {
@@ -103,7 +112,10 @@ private fun Practice(
             val beats = remember(state.lesson) { state.shelf.meta(state.lesson).beats }
             CountOverlay(it, strongCount(beats, it.toUInt()), run.last?.verdict)
         }
-        run.report?.let { ResultsScreen(it, onAgain = run::start) { run.report = null } }
+        run.report?.let {
+            val next = remember(it) { if (it.passed) state.shelf.after(state.lesson, state.stored()) else null }
+            ResultsScreen(it, next, onStep, onAgain = run::start) { run.report = null }
+        }
         run.calibration?.let { calibration ->
             CalibrationScreen(
                 calibration,

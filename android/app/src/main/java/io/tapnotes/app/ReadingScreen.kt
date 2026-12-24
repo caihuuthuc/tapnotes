@@ -56,6 +56,7 @@ import androidx.compose.ui.semantics.role
 import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -311,7 +312,12 @@ fun ColumnScope.Passed(pass: Pass, next: Step?, onNext: (Step) -> Unit, onAgain:
         Text(pass.mean, fontSize = 18.sp)
         pass.hint?.let { Text(it, color = Ink.muted) }
         Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-            next?.let { Button({ onNext(it) }, Modifier.widthIn(min = 200.dp)) { Text(it.text) } }
+            // The name of a lesson may be long; it wraps, so that the other two keep their place.
+            next?.let {
+                Button({ onNext(it) }, Modifier.weight(1f, fill = false).widthIn(min = 200.dp)) {
+                    Text(it.text, textAlign = TextAlign.Center)
+                }
+            }
             OutlinedButton(onAgain) { Text("Làm lại") }
             OutlinedButton(onLevels) { Text("Các cấp") }
         }

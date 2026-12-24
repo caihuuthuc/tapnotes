@@ -56,6 +56,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
@@ -121,7 +122,7 @@ private fun Panel(state: AppState, onPicked: () -> Unit, onCalibrate: () -> Unit
     var doomed by remember { mutableStateOf<String?>(null) }
     // The shelf is not observable, so this is bumped after it changes.
     var version by remember { mutableIntStateOf(0) }
-    val rows = remember(version, state.only) { state.shelf.rows(state.only?.toUInt()) }
+    val rows = remember(version, state.only) { state.shelf.rows(state.only?.toUInt(), state.stored()) }
     var typed by remember(state.bpm) { mutableStateOf(state.bpm.toString()) }
     val beats = remember(state.lesson) { state.shelf.meta(state.lesson).beats }
     val beat = remember(beats) { beatNote(beats) }
@@ -210,10 +211,10 @@ private fun Panel(state: AppState, onPicked: () -> Unit, onCalibrate: () -> Unit
             OutlinedButton(onCalibrate) { Text("Hiệu chỉnh tay") }
             OutlinedButton({ state.setLatency(null) }) { Text("Đặt lại") }
         }
+        Text(remember(version) { state.shelf.passedLabel() }, color = Ink.muted)
         for (row in rows) {
             Row(verticalAlignment = Alignment.CenterVertically) {
-                Text(
-                    row.name,
+                Column(
                     Modifier
                         .weight(1f)
                         .clickable {
@@ -223,9 +224,21 @@ private fun Panel(state: AppState, onPicked: () -> Unit, onCalibrate: () -> Unit
                             onPicked()
                         }
                         .padding(vertical = 12.dp),
-                    fontWeight = if (row.name == state.lesson) FontWeight.Bold else FontWeight.Normal,
-                    color = if (row.name == state.lesson) Ink.blue else Ink.text,
-                )
+                ) {
+                    Text(
+                        row.name,
+                        fontWeight = if (row.name == state.lesson) FontWeight.Bold else FontWeight.Normal,
+                        color = when {
+                            row.name == state.lesson -> Ink.blue
+                            // Not due yet: faded by colour, so that it stays readable, and as easy to open.
+                            row.advice != null -> Ink.muted
+                            else -> Ink.text
+                        },
+                    )
+                    row.advice?.let {
+                        Text(it, fontSize = 12.sp, lineHeight = 15.sp, fontWeight = FontWeight.SemiBold, color = Ink.muted)
+                    }
+                }
                 row.badge?.let { Text(it, color = Ink.muted) }
                 if (row.deletable) TextButton({ doomed = row.name }) { Text("Xoá", color = Ink.danger) }
             }

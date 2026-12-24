@@ -16,8 +16,15 @@ fun passed(count: Int) = storedProgress(0, *Array(count) { 1 to 0 })
 /** The last of `count` levels needs one right answer, the others are passed. */
 fun almost(count: Int) = storedProgress(count - 1, *Array(count - 1) { 1 to 0 }, 0 to 19)
 
+/** The lessons as the menu lists them for both hands. */
+fun AppState.lessons() = shelf.rows(null, stored())
+
+/** The first `count` lessons of the list are passed, slowly. */
+fun AppState.passLessons(count: Int) = lessons().take(count).forEach { shelf.pass(it.name, null, 40u) }
+
 /** Everything on the Path is passed. */
 fun AppState.passAll() {
+    passLessons(32)
     saveReading(passed(8))
     TheoryTopic.entries.forEach { saveTheory(it, passed(7)) }
     saveEar(passed(10))

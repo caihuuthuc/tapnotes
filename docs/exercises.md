@@ -4,23 +4,25 @@ How each exercise works, how it is scored and what its levels ask. Labels are gi
 
 ## The Path (`Lộ trình`)
 
-One order leads a beginner through the levels of all the exercises below but Rhythm practice, which is not on it yet. The filled button `Học tiếp` on the home page names the first level on the Path not passed yet and opens it, with the points it had. When every level is passed, a line says so instead.
+One order leads a beginner through the built-in lessons of Rhythm practice and the levels of all the other exercises below. The filled button `Học tiếp` on the home page names the first of them not passed yet and opens it: a level with the points it had, a lesson at its own BPM and with both hands chosen. When everything is passed, a line says so instead.
 
-| Stage | Levels, in this order |
-|---|---|
-| 1 | Note reading 1–4 |
-| 2 | Intervals 1–2, Ear training 1 |
-| 3 | Note reading 5–6 |
-| 4 | Scales and keys 1 |
-| 5 | Intervals 3–7, Ear training 2–7 |
-| 6 | Note reading 7–8, Scales and keys 2–7 |
-| 7 | Chords 1–7, Ear training 8–10 |
+| Stage | Rhythm practice | Then, in this order |
+|---|---|---|
+| 1 | `Một tay` 1–4 | Note reading 1–4 |
+| 2 | `Từng kiểu nhịp` 1–3 | Intervals 1–2, Ear training 1 |
+| 3 | `Từng kiểu nhịp` 4–6, `Bài dài` 1–2 | Note reading 5–6 |
+| 4 | `Từng kiểu nhịp` 7–8, `Bài dài` 3–4 | Scales and keys 1 |
+| 5 | `Từng kiểu nhịp` 9–10, `Bài dài` 5–8 | Intervals 3–7, Ear training 2–7 |
+| 6 | `Từng kiểu nhịp` 11–12, `Bài dài` 9–12 | Note reading 7–8, Scales and keys 2–7 |
+| 7 | `Bài dài` 13–16 | Chords 1–7, Ear training 8–10 |
 
-**Passed**: one star is enough. Levels passed out of turn count, and so do stars from before there was a Path.
+The numbers of the lessons count within their group, in the order of the lesson list. Imported lessons are not on the Path.
 
-**Early**: a level not passed yet is early when something in an earlier stage, or an earlier level of the same exercise, is not passed. Exercises of the same stage do not hold each other back. An early level is faded in its list and names the first thing to learn, such as `Nên học trước: Đọc nốt cấp 6`. The Path only advises: an early level opens with one press and works like any other.
+**Passed**: for a level one star is enough. A lesson needs one passed run at any BPM with both hands; a lesson for one hand also counts with that hand alone chosen. What was passed out of turn counts, and so do stars and best BPM from before there was a Path.
 
-**After a pass** the main button leads to the next level of the same exercise, or, when that is early or there is none, to the next one on the Path, with the name of the other exercise. When all are passed, the last level of an exercise has no such button.
+**Early**: a level or lesson not passed yet is early when something in an earlier stage, or something before it on the Path in the same exercise, is not passed. Exercises of the same stage do not hold each other back. What is early is faded in its list and names the first thing to learn, such as `Nên học trước: Đọc nốt cấp 6`. The Path only advises: it opens with one press and works like any other.
+
+**After a pass** of a level the main button leads to the next level of the same exercise, or, when that is early or there is none, to the next one on the Path, with the name of the other exercise. When all are passed, the last level of an exercise has no such button. The result of a passed run of a built-in lesson offers the first thing on the Path not passed yet beside `Chạy lại`: `Bài sau` and a lesson, a level with the name of its exercise, or `Hai tay` and the same lesson when it was passed with one hand of two.
 
 ## Rhythm practice (`Luyện nhịp`)
 
@@ -42,7 +44,7 @@ An imported lesson that had the name of a built-in one before the app did is giv
 
 **One hand at a time**: choose `Trái` (Left) or `Phải` (Right) in the drawer; `Hai tay` (Both hands) is the default. Only the chosen hand is scored; the other still sounds but its notes are faded, and taps on that side do not count. When the lesson has no notes for the chosen hand, the Android app says that it cannot be scored and what to choose instead.
 
-**Passing**: at least 80% of the notes tapped right, where every extra tap counts as one more missed note. The lesson list shows the highest BPM passed, separately for `Trái`, `Phải` and `Hai tay`, with a ✓ when it is at or above the lesson's own BPM. Progress is stored on the device in use.
+**Passing**: at least 80% of the notes tapped right, where every extra tap counts as one more missed note. The top of the lesson list says how many built-in lessons are passed, such as `Đã qua 6/32 bài` (see The Path). The list shows the highest BPM passed, separately for `Trái`, `Phải` and `Hai tay`, with a ✓ when it is at or above the lesson's own BPM. Progress is stored on the device in use.
 
 **Click only**: turn on `Chỉ có click` in the drawer and the notes neither sound nor light up, so you have to read the rhythm yourself. Progress is shared with the normal mode.
 

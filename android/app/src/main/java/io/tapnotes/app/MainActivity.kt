@@ -77,14 +77,20 @@ internal fun App(state: AppState, run: Runner) {
 
     var menu by rememberSaveable { mutableStateOf(false) }
     var page by rememberSaveable { mutableStateOf(Page.Home) }
-    // The level the page opens with, instead of its list. Not kept: the page keeps where it is.
+    // The step the page opens with: a level instead of its list. A lesson is chosen in `state`. Not kept: the page keeps where it is.
     var opening by remember { mutableStateOf<Step?>(null) }
     fun open(to: Page, step: Step? = null) {
         opening = step
         page = to
     }
     fun follow(step: Step) {
-        val to = when (step.screen) {
+        // The result it may come from has been seen.
+        run.report = null
+        val to = when (val screen = step.screen) {
+            is Screen.Rhythm -> {
+                state.follow(screen.lesson)
+                Page.Rhythm
+            }
             is Screen.Reading -> Page.Reading
             is Screen.Theory -> Page.Theory
             is Screen.Ear -> Page.Ear
@@ -118,7 +124,7 @@ internal fun App(state: AppState, run: Runner) {
             Page.Reading -> ReadingScreen(state, opening = opening, onStep = ::follow) { page = Page.Home }
             Page.Theory -> TheoryScreen(state, opening = opening, onStep = ::follow) { page = Page.Home }
             Page.Ear -> EarScreen(state, opening = opening, onStep = ::follow) { page = Page.Home }
-            Page.Rhythm -> RhythmScreen(state, run, menu, { menu = it }) { page = Page.Home }
+            Page.Rhythm -> RhythmScreen(state, run, menu, { menu = it }, ::follow) { page = Page.Home }
         }
         run.error?.let { ErrorDialog(it) { run.error = null } }
     }

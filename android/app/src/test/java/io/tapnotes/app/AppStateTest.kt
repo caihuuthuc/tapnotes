@@ -9,6 +9,7 @@ import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.RuntimeEnvironment
+import uniffi.tapnotes_ffi.nextStep
 
 @RunWith(RobolectricTestRunner::class)
 class AppStateTest {
@@ -17,7 +18,7 @@ class AppStateTest {
     @Test
     fun choicesSurviveARestart() {
         val before = AppState(context)
-        val lesson = before.shelf.rows(null)[3]
+        val lesson = before.lessons()[3]
         before.pick(lesson.name)
         assertEquals(lesson.tempo.toInt(), before.bpm)
         before.tempo(77)
@@ -37,7 +38,7 @@ class AppStateTest {
 
     @Test
     fun aDeletedLessonFallsBackToTheFirst() {
-        val first = AppState(context).shelf.rows(null)[0]
+        val first = AppState(context).lessons()[0]
         prefs("tapnotes").putString("tapnotes.lesson", "gone").putString("tapnotes.bpm", "junk").commit()
 
         val state = AppState(context)
@@ -70,7 +71,7 @@ class AppStateTest {
 
         val state = AppState(context)
         assertEquals("Nốt đen, hai tay cùng lúc", state.lesson)
-        assertEquals("✓ 85 BPM", state.shelf.rows(null).single { it.name == state.lesson }.badge)
+        assertEquals("✓ 85 BPM", state.lessons().single { it.name == state.lesson }.badge)
         assertEquals(state.lesson, AppState(context).lesson)
     }
 
@@ -83,7 +84,7 @@ class AppStateTest {
     @Test
     fun anImportedLessonThatMakesWayStaysChosenWithItsProgress() {
         val before = AppState(context)
-        val first = before.shelf.rows(null)[0].name
+        val first = before.lessons()[0].name
         val own = before.shelf.import(File("../../core/tests/data/giai-dieu.tapnotes").readText())
         prefs("tapnotes")
             .putString("tapnotes.lessons", before.shelf.stored().replace(own, first))
@@ -95,10 +96,19 @@ class AppStateTest {
         repeat(2) {
             val state = AppState(context)
             assertEquals("$first (2)", state.lesson)
-            val badges = state.shelf.rows(null).associate { it.name to it.badge }
+            val badges = state.lessons().associate { it.name to it.badge }
             assertEquals(null, badges[first])
             assertTrue(badges.getValue("$first (2)")!!.contains("50 BPM"))
         }
+    }
+
+    @Test
+    fun aBestTempoFromBeforeThePathCountsFromTheFirstStart() {
+        val lessons = AppState(context).lessons().take(4).joinToString(",") { """"${it.name}":[0,0,55]""" }
+        prefs("tapnotes").putString("tapnotes.progress", "{$lessons}").commit()
+        val state = AppState(context)
+        assertEquals("Đã qua 4/32 bài", state.shelf.passedLabel())
+        assertEquals("Đọc nốt · Cấp 1 · Khoá Sol", nextStep(state.stored())?.text)
     }
 
     /** The backup rules leave the file of the device out. */

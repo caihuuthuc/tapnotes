@@ -125,6 +125,8 @@ pub struct Row {
     pub deletable: bool,
     /// The best tempo it was passed at.
     pub badge: Option<String>,
+    /// What to learn before it, when its turn on the Path has not come.
+    pub advice: Option<String>,
 }
 
 #[derive(uniffi::Record)]
@@ -204,18 +206,34 @@ impl Shelf {
     }
 
     /// `only` is the hand practised, 0 (left) or 1 (right), else both.
-    pub fn rows(&self, only: Option<u32>) -> Vec<Row> {
+    pub fn rows(&self, only: Option<u32>, stored: Stored) -> Vec<Row> {
         let only = only.and_then(session::hand_at);
         let library = self.library.lock().unwrap();
         let progress = self.progress.lock().unwrap();
-        let row = |l: &Lesson, deletable| Row {
+        let path = stored.path();
+        let row = |l: &Lesson, deletable, advice| Row {
             name: l.name.clone(),
             tempo: l.tempo as u32,
             deletable,
             badge: progress.badge(l, only),
+            advice,
         };
-        let builtins = library.builtins.iter().map(|l| row(l, false));
-        builtins.chain(library.imported.iter().map(|l| row(l, true))).collect()
+        let advice = |index| path.advice(path::on_path(index));
+        let builtins = library.builtins.iter().enumerate().map(|(i, l)| row(l, false, advice(i)));
+        builtins.chain(library.imported.iter().map(|l| row(l, true, None))).collect()
+    }
+
+    /// How many built-in lessons are passed.
+    pub fn passed_label(&self) -> String {
+        let library = self.library.lock().unwrap();
+        self.progress.lock().unwrap().passed_label(&library.builtins)
+    }
+
+    /// Where to go on once the lesson is passed; `None` at the end of the Path and for an imported lesson.
+    pub fn after(&self, name: String, stored: Stored) -> Option<Step> {
+        let lesson = self.lesson(&name);
+        let index = self.library.lock().unwrap().builtins.iter().position(|l| l.name == lesson.name)?;
+        stored.path().after(path::on_path(index)).map(Step::from)
     }
 
     /// Adds a `.tapnotes` file and returns the name it was saved under.
@@ -356,10 +374,11 @@ mod tests {
     fn shelf_survives_junk() {
         let shelf = Shelf::new(Some("not json".into()), Some("junk".into()), Some("junk".into()));
         assert!(shelf.import("{".into()).is_err());
-        assert_eq!(shelf.meta("gone".into()).name, shelf.rows(None)[0].name);
+        assert_eq!(shelf.meta("gone".into()).name, shelf.rows(None, Stored::default())[0].name);
         assert!(shelf.stored().contains("not json"));
         shelf.pass(shelf.meta("gone".into()).name, Some(1), 80);
-        assert!(shelf.rows(Some(1))[0].badge.is_some() && shelf.rows(None)[0].badge.is_none());
+        let rows = |only| shelf.rows(only, Stored::default());
+        assert!(rows(Some(1))[0].badge.is_some() && rows(None)[0].badge.is_none());
     }
     #[test]
     fn a_renamed_lesson_keeps_its_progress_and_a_page_opens_once() {
@@ -373,7 +392,7 @@ mod tests {
         let shelf = Shelf::new(Some(stored), Some(format!(r#"{{"{name}":[0,0,90]}}"#)), None);
         let new_name = format!("{name} (2)");
         assert_eq!(shelf.renamed(), HashMap::from([(name.clone(), new_name.clone())]));
-        let badge = |name: &str| shelf.rows(None).into_iter().find(|r| r.name == name).unwrap().badge;
+        let badge = |name: &str| shelf.rows(None, Stored::default()).into_iter().find(|r| r.name == name).unwrap().badge;
         assert_eq!((badge(&name), badge(&new_name)), (None, Some("✓ 90 BPM".into())));
         assert!(shelf.page(new_name.clone()).is_none() && !shelf.open_page(new_name));
         // Its owner passed a lesson.
