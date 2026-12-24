@@ -15,7 +15,6 @@ import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawingPadding
 import androidx.compose.foundation.layout.size
@@ -102,17 +101,16 @@ fun TheoryScreen(
             when (val open = topic) {
                 null -> {
                     Heading("‹ Trang chủ", "Nhạc lý", onHome)
-                    Box(Modifier.weight(1f), contentAlignment = Alignment.Center) {
-                        Row(Modifier.heightIn(max = 360.dp), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                            for ((each, trainer) in trainers) {
-                                Card(
-                                    each.title,
-                                    each.about,
-                                    "Đang ở ${trainer.place()}",
-                                    { open(each) },
-                                    Modifier.weight(1f, fill = false).widthIn(max = 360.dp),
-                                ) { TopicPicture(each) }
-                            }
+                    // Each at most 360 dp wide.
+                    Cards(360.dp * trainers.size + CardGap * (trainers.size - 1), Modifier.weight(1f)) { size ->
+                        for ((each, trainer) in trainers) {
+                            Card(
+                                each.title,
+                                each.about,
+                                "Đang ở ${trainer.place()}",
+                                { open(each) },
+                                size,
+                            ) { TopicPicture(each) }
                         }
                     }
                 }
