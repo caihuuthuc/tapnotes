@@ -1,18 +1,26 @@
 package io.tapnotes.app
 
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.test.assert
+import androidx.compose.ui.test.assertHeightIsAtLeast
 import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.assertIsSelected
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.unit.dp
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.RuntimeEnvironment
+import org.robolectric.annotation.Config
+import org.robolectric.annotation.GraphicsMode
 import uniffi.tapnotes_ffi.Reader
 import uniffi.tapnotes_ffi.Screen
 import uniffi.tapnotes_ffi.Step
@@ -136,5 +144,32 @@ class ReadingScreenTest {
         assertEquals(before, reader.stops)
         rule.pass(60_000)
         assertEquals("the device is closed after the sound", before + 1, reader.stops)
+    }
+
+    /** As high as a small phone lying down has it between its system bars. */
+    @Test
+    @Config(qualifiers = "w740dp-h312dp-land", fontScale = 2f)
+    @GraphicsMode(GraphicsMode.Mode.NATIVE)
+    fun withLargeTextTheNamesAreWholeAndLeaveTheStaffRoom() {
+        rule.setContent { ReadingScreen(state, reader) {} }
+        rule.onNodeWithText("6").performClick()
+        press("Bắt đầu")
+        rule.onNodeWithText("Đô").assertHeightIsAtLeast(48.dp)
+        val message = rule.onNodeWithText(ASKED).fetchSemanticsNode().boundsInRoot.top
+        val bar = rule.onNodeWithText("0/20").fetchSemanticsNode().boundsInRoot.bottom
+        assertTrue("the staff has ${message - bar} px", message - bar >= with(rule.density) { 64.dp.toPx() })
+    }
+
+    @Test
+    fun theLevelReachedIsReadOutAsSelected() {
+        rule.setContent { ReadingScreen(state, reader) {} }
+        rule.onNodeWithText("1").assertIsSelected()
+    }
+
+    /** WCAG asks for 4.5 to 1. */
+    @Test
+    fun whiteTextCanBeReadOnBlue() {
+        val contrast = (Color.White.luminance() + 0.05f) / (Ink.blue.luminance() + 0.05f)
+        assertTrue("$contrast", contrast >= 4.5f)
     }
 }

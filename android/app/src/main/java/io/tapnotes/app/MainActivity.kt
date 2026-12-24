@@ -11,7 +11,6 @@ import androidx.activity.enableEdgeToEdge
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.lightColorScheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -45,7 +44,7 @@ class MainActivity : ComponentActivity() {
         val state = AppState(applicationContext)
         val run = Runner(state).also { runner = it }
         setContent {
-            MaterialTheme(colorScheme = lightColorScheme(primary = Ink.blue)) { App(state, run) }
+            MaterialTheme(colorScheme = Ink.scheme) { App(state, run) }
         }
     }
 

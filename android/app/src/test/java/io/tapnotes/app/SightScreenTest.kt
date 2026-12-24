@@ -15,6 +15,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.semantics.SemanticsProperties
+import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.assert
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsNotSelected
@@ -217,6 +218,7 @@ class SightScreenTest {
         openList()
         find("Thêm bài").performClick()
         waitFor("File bị hỏng")
+        rule.onNodeWithText("File bị hỏng", substring = true).assert(SemanticsMatcher.keyIsDefined(SemanticsProperties.LiveRegion))
         hides("Bài đã thêm")
     }
 

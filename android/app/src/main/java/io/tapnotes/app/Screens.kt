@@ -34,13 +34,18 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.TextUnit
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import uniffi.tapnotes_ffi.Report
@@ -48,6 +53,19 @@ import uniffi.tapnotes_ffi.Step
 import uniffi.tapnotes_ffi.clickCounts
 
 private val veil = Color.White.copy(alpha = 0.7f)
+
+/** A size of text that does not follow the text size of the system: for signs, and where there is no room to grow. */
+@Composable
+fun Dp.asText(): TextUnit = with(LocalDensity.current) { toSp() }
+
+/** This size, but never larger than `limit`, for text that cannot scroll. */
+@Composable
+fun TextUnit.atMost(limit: Dp): TextUnit = with(LocalDensity.current) { minOf(toDp(), limit).toSp() }
+
+/** Something that went wrong, which a screen reader tells at once. */
+@Composable
+fun ErrorLine(text: String) =
+    Text(text, Modifier.semantics { liveRegion = LiveRegionMode.Polite }, color = Ink.error)
 
 /** The only way to start: the middle of the screen, while nothing runs. */
 @Composable
@@ -61,7 +79,10 @@ fun StartTarget(onStart: () -> Unit) {
                 .semantics { contentDescription = "Chạy" },
             contentAlignment = Alignment.Center,
         ) {
-            Text("▶", fontSize = 64.sp, color = Ink.text.copy(alpha = 0.25f))
+            // Smaller than what takes the tap, so that it covers no notes.
+            Box(Modifier.size(64.dp).background(Ink.bg, CircleShape), contentAlignment = Alignment.Center) {
+                Text("▶", fontSize = 32.dp.asText(), color = Ink.text)
+            }
         }
     }
 }
@@ -120,8 +141,8 @@ fun MeterSign(state: AppState) {
             .height(48.dp)
             .wrapContentHeight(unbounded = true)
             .clearAndSetSemantics { contentDescription = "Nhịp ${meta.beats}/${meta.unit}" },
-        fontSize = 25.sp,
-        lineHeight = 23.sp,
+        fontSize = 25.dp.asText(),
+        lineHeight = 23.dp.asText(),
         fontWeight = FontWeight.Bold,
         color = Ink.text,
     )
@@ -133,7 +154,7 @@ fun CountOverlay(count: Int, strong: Boolean, last: String?) {
     Box(Modifier.fillMaxSize().background(veil), contentAlignment = Alignment.Center) {
         Text(
             "$count",
-            fontSize = 160.sp,
+            fontSize = 160.dp.asText(),
             fontWeight = if (strong) FontWeight.Black else FontWeight.Normal,
             color = if (strong) Ink.text else Ink.muted,
         )
@@ -278,7 +299,7 @@ fun CalibrationScreen(
                 Text("Đã nhận ${calibration.taps} lần gõ", color = Ink.text)
             }
             // At the bottom, where a tap for the click will not land on it.
-            TextButton(onCancel, Modifier.align(Alignment.BottomCenter).padding(16.dp)) { Text("Huỷ") }
+            TextButton(onCancel, Modifier.align(Alignment.BottomCenter).safeDrawingPadding().padding(16.dp)) { Text("Huỷ") }
         }
         is Calibration.Done -> Overlay {
             val ms = calibration.ms?.let { Math.round(it) }

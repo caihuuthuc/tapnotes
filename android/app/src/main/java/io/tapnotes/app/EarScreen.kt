@@ -198,7 +198,7 @@ fun EarScreen(
                     }
                 }
             }
-            if (!saved) Text("Không lưu được tiến độ trên máy này", color = Ink.error)
+            if (!saved) ErrorLine("Không lưu được tiến độ trên máy này")
         }
     }
 }
@@ -220,13 +220,7 @@ private fun ColumnScope.Question(
             }
         }
     }
-    Text(
-        card.message,
-        Modifier.semantics { liveRegion = LiveRegionMode.Polite },
-        fontSize = 20.sp,
-        fontWeight = FontWeight.SemiBold,
-        color = if (card.wrong != null) Ink.error else Ink.text,
-    )
+    Message(card.message, card.wrong != null)
     Answers(card.options, card.solution, card.wrong, 18.sp, onAnswer)
 }
 

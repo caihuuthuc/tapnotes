@@ -48,6 +48,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.heading
@@ -59,6 +60,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.em
 import androidx.compose.ui.unit.sp
 import kotlinx.coroutines.delay
 import uniffi.tapnotes_ffi.Level
@@ -149,13 +151,7 @@ fun ReadingScreen(
                         shown = Reading.Guide
                     }
                     Shapes(card.shapes, card.width, card.height, Modifier.weight(1f).fillMaxWidth())
-                    Text(
-                        card.message,
-                        Modifier.semantics { liveRegion = LiveRegionMode.Polite },
-                        fontSize = 20.sp,
-                        fontWeight = FontWeight.SemiBold,
-                        color = if (card.missed) Ink.error else Ink.text,
-                    )
+                    Message(card.message, card.missed)
                     card.sign?.let { sign ->
                         Row(Modifier.widthIn(max = 412.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                             for ((label, value) in listOf("♭ Giáng" to -1, "Thường" to 0, "♯ Thăng" to 1)) {
@@ -174,7 +170,7 @@ fun ReadingScreen(
                     }
                     Row(
                         // A share of the height, so that the staff keeps its place on low screens.
-                        Modifier.widthIn(max = 720.dp).weight(if (card.sign == null) 0.7f else 0.75f, fill = false).heightIn(max = 96.dp),
+                        Modifier.widthIn(max = 720.dp).weight(if (card.sign == null) 0.7f else 0.75f, fill = false).heightIn(min = 48.dp, max = 96.dp),
                         horizontalArrangement = Arrangement.spacedBy(6.dp),
                     ) {
                         card.names.forEachIndexed { i, name ->
@@ -196,12 +192,12 @@ fun ReadingScreen(
                                     else -> plain()
                                 },
                                 contentPadding = PaddingValues(0.dp),
-                            ) { Text(name, fontSize = 26.sp, fontWeight = FontWeight.SemiBold, maxLines = 1) }
+                            ) { Text(name, fontSize = 26.sp.atMost(32.dp), lineHeight = 1.2.em, fontWeight = FontWeight.SemiBold, maxLines = 1) }
                         }
                     }
                 }
             }
-            if (!saved) Text("Không lưu được tiến độ trên máy này", color = Ink.error)
+            if (!saved) ErrorLine("Không lưu được tiến độ trên máy này")
         }
     }
 }
@@ -212,16 +208,30 @@ fun filled(color: Color) = ButtonDefaults.outlinedButtonColors(color, Color.Whit
 @Composable
 fun plain() = ButtonDefaults.outlinedButtonColors(contentColor = Ink.text)
 
+/** The question, or what was wrong with the answer. In large text it leaves the staff its room. */
+@Composable
+fun Message(text: String, wrong: Boolean) = Text(
+    text,
+    Modifier.semantics { liveRegion = LiveRegionMode.Polite },
+    fontSize = 20.sp.atMost(28.dp),
+    lineHeight = 1.2.em,
+    fontWeight = FontWeight.SemiBold,
+    color = if (wrong) Ink.error else Ink.text,
+)
+
 @Composable
 fun RowScope.Climb(title: String, points: UInt, goal: UInt) {
     Text(title, Modifier.weight(1f), fontSize = 17.sp, fontWeight = FontWeight.SemiBold)
-    LinearProgressIndicator(
-        { points.toFloat() / goal.toFloat() },
-        Modifier.width(170.dp),
-        color = Ink.blue,
-        trackColor = Ink.bar,
-        drawStopIndicator = {},
-    )
+    // Large text needs its room, and the count says the same.
+    if (LocalDensity.current.fontScale < 1.5f) {
+        LinearProgressIndicator(
+            { points.toFloat() / goal.toFloat() },
+            Modifier.width(170.dp),
+            color = Ink.blue,
+            trackColor = Ink.bar,
+            drawStopIndicator = {},
+        )
+    }
     Text("$points/$goal", color = Ink.muted, fontSize = 14.sp)
 }
 
@@ -254,7 +264,7 @@ fun ColumnScope.Levels(levels: List<Level>, current: Int, onPick: (Int) -> Unit)
                         val early = level.advice != null
                         Surface(
                             { onPick(i) },
-                            Modifier.weight(1f).fillMaxHeight().semantics { role = Role.Button },
+                            Modifier.weight(1f).fillMaxHeight().semantics { role = Role.Button; selected = i == current },
                             shape = RoundedCornerShape(16.dp),
                             color = if (early) Ink.bar else Ink.bg,
                             contentColor = if (early) Ink.muted else Ink.text,
