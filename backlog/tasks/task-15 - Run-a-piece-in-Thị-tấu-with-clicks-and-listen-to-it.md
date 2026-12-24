@@ -1,15 +1,15 @@
 ---
 id: TASK-15
 title: Run a piece in Thị tấu with clicks, and listen to it
-status: In Progress
+status: Done
 assignee:
   - '@claude'
 created_date: '2026-12-24T15:37:10Z'
-updated_date: '2026-12-24T18:48:26Z'
+updated_date: '2026-12-24T19:52:27Z'
 field_updated_at:
-  status: '2026-12-24T18:29:49.079Z'
+  status: '2026-12-24T19:52:27.661Z'
   assignee: '2026-12-24T18:29:49.079Z'
-  content: '2026-12-24T18:48:26.682Z'
+  content: '2026-12-24T19:52:27.661Z'
 labels:
   - ready-for-agent
 dependencies:
@@ -44,6 +44,9 @@ workflow_history:
     status: In Progress
   - at: '2026-12-24T18:48:26Z'
     checked: {ac: [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11]}
+  - at: '2026-12-24T19:52:27Z'
+    from: In Progress
+    status: Done
 ---
 
 ## Description
@@ -89,4 +92,12 @@ Easy to miss:
 
 <!-- SECTION:NOTES:BEGIN -->
 check.ps1 -Android passed on the final code: 83 Kotlin tests, none skipped. On the emulator at 740 x 360 dp Khúc hoan ca (4 lines, 16 bars) ran to its end with both hands; Nghe mẫu was started with one hand, names and text size 2; Home stopped the sound; the count-in came 41 ms after the press for 32 bars in Rhythm practice. While a piece runs the bar on top gives way to a column with stop and count-in, and the sheet is scaled so that two lines fit. Reviewed on standards and spec, findings fixed. Open (AC 12): nobody has listened to it yet, and whether sound and mark agree needs a real phone.
+
+Closed on the user's decision with AC 12 unchecked: the check passed and a piece of more than one screen ran on the emulator, but no listening was reported, nor a comparison of sound and mark on a real phone.
 <!-- SECTION:NOTES:END -->
+
+## Final Summary
+
+<!-- SECTION:FINAL_SUMMARY:BEGIN -->
+Thị tấu runs a piece with only clicks (Chạy) or with its notes (Nghe mẫu). The bar that is due is marked as a whole, two lines are always in view, and the run stops by itself, by the button, by Back or on leaving. No score and no progress.
+<!-- SECTION:FINAL_SUMMARY:END -->
