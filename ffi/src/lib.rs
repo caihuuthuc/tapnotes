@@ -246,6 +246,11 @@ impl Shelf {
         Meta { beats: l.beats, unit: l.meter().unit(), bars: l.bars as u32, tempo: l.tempo as u32, name: l.name }
     }
 
+    /// What to tell before a run that cannot be scored; `only` as in `rows`.
+    pub fn no_notes_for(&self, name: String, only: Option<u32>) -> Option<String> {
+        practice::no_notes_for(&self.lesson(&name), only.and_then(session::hand_at))
+    }
+
     /// What to draw for hand 0 (left) or 1 (right).
     pub fn bars(&self, name: String, hand: u32) -> Vec<Bar> {
         view::bars(&self.lesson(&name), if hand == 0 { Hand::Left } else { Hand::Right })

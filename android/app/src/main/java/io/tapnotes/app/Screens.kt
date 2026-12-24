@@ -19,6 +19,7 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
@@ -61,6 +62,22 @@ fun StartTarget(onStart: () -> Unit) {
             Text("▶", fontSize = 64.sp, color = Ink.text.copy(alpha = 0.25f))
         }
     }
+}
+
+/** Over the zones, which still get the taps that land on it. */
+@Composable
+fun Notice(text: String, modifier: Modifier) {
+    Text(
+        text,
+        modifier
+            .safeDrawingPadding()
+            .padding(8.dp)
+            .clip(RoundedCornerShape(16.dp))
+            .background(Ink.bg)
+            .padding(horizontal = 16.dp, vertical = 8.dp),
+        color = Ink.text,
+        textAlign = TextAlign.Center,
+    )
 }
 
 /** Top left, over everything but the menu itself. */

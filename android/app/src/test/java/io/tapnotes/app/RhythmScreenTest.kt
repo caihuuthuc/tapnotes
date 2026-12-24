@@ -182,6 +182,23 @@ class RhythmScreenTest {
     }
 
     @Test
+    fun aHandWithoutNotesIsTold() {
+        val told = "Bài này không có nốt cho tay trái nên không chấm được. Chọn Phải hoặc Hai tay trong Menu."
+        state.setLatency(80.0)
+        state.practise(0)
+        home()
+        press("Luyện nhịp")
+        whileRunning({ press("Bắt đầu") }) {
+            frames()
+            shows(told)
+        }
+        shows(told)
+        rule.runOnUiThread { state.practise(null) }
+        rule.waitForIdle()
+        hides(told)
+    }
+
+    @Test
     fun whoPassedALessonIsNotReminded() {
         state.shelf.pass("Chùm ba", 0u, 40u)
         home()
