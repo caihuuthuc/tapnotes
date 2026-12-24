@@ -15,14 +15,10 @@ if (-not $env:JAVA_HOME) { $env:JAVA_HOME = 'C:\Program Files\Android\Android St
 cargo build -q -p tapnotes-ffi
 if ($LASTEXITCODE -ne 0) { throw 'Rust library for the Kotlin tests' }
 $filter = if ($Only) { "--tests *$Only*" }
-# The Gradle daemon outlives this script. Started like this it inherits no handle, so a pipe on this script still closes.
 $started = Get-Date
-$log = Join-Path $env:TEMP "tapnotes-kotlin-tests-$PID.log"
-$gradle = Start-Process cmd "/d /c .\android\gradlew.bat -p android -q testDebugUnitTest $filter > ""$log"" 2>&1" -WindowStyle Hidden -PassThru
-$null = $gradle.Handle # without this, ExitCode stays empty
-$gradle.WaitForExit()
-Get-Content $log -Encoding UTF8
-Remove-Item $log
+. (Join-Path $PSScriptRoot 'logged.ps1')
+Wait-Logged (Start-Logged 'kotlin-tests' ".\android\gradlew.bat -p android -q testDebugUnitTest $filter")
+$gradleFailed = $LASTEXITCODE -ne 0
 
 $count = 0
 $skipped = @()
@@ -47,4 +43,4 @@ foreach ($file in $results) {
     }
 }
 Write-Host "Kotlin tests: $count run, $($skipped.Count) of them skipped$(if ($skipped) { ': ' + ($skipped -join ', ') })"
-if ($gradle.ExitCode -ne 0) { throw 'Kotlin tests' }
+if ($gradleFailed) { throw 'Kotlin tests' }

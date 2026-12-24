@@ -82,11 +82,22 @@ pub fn unique_name(name: &str, taken: &[String]) -> String {
         .expect("the sequence is endless")
 }
 
+/// The name of a lesson as a file name, without what Windows forbids in one.
+pub fn file_stem(name: &str) -> String {
+    name.replace(|c: char| c.is_control() || r#"\/:*?"<>|"#.contains(c), "-")
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
     use crate::builtins;
     use crate::lesson::{Element, Item, Pitch, Step};
+
+    #[test]
+    fn a_file_stem_has_nothing_windows_forbids() {
+        assert_eq!(file_stem("Nhịp 3/4: trái phách 1"), "Nhịp 3-4- trái phách 1");
+        assert_eq!(file_stem("a\\b*c?d\"e<f>g|h\ti"), "a-b-c-d-e-f-g-h-i");
+    }
 
     #[test]
     fn round_trip_keeps_pitch() {

@@ -3,6 +3,8 @@
 
 use std::path::PathBuf;
 
+use tapnotes_core::store::Store;
+use tapnotes_core::text;
 use tempfile::TempDir;
 
 use crate::run;
@@ -95,13 +97,22 @@ fn a_taken_name_is_rejected() {
     let s = Sandbox::new();
     let file = s.file("1");
     s.run(&["add", &file, "--name", "A"]).unwrap();
-    for name in ["A", " A ", "Chùm ba"] {
+    for name in ["A", " A ", "Chùm ba", "Jingle Bells"] {
         for command in ["add", "check"] {
             let e = s.run(&[command, &file, "--name", name]).unwrap_err();
             assert!(e.contains("trùng tên"), "{command} {name}: {e}");
         }
     }
     assert_eq!(s.mine().len(), 1);
+}
+
+/// The desktop editor takes the name of a Song.
+#[test]
+fn a_lesson_named_like_a_song_is_the_one_found() {
+    let s = Sandbox::new();
+    let lesson = text::parse("1/F#4", "Jingle Bells", 4, 80).unwrap();
+    Store::open(&s.db()).unwrap().save(None, &lesson).unwrap();
+    assert_eq!(s.run(&["show", "Jingle Bells"]).unwrap(), text::write(&lesson));
 }
 
 #[test]
@@ -178,7 +189,7 @@ fn bad_arguments_are_errors() {
     let s = Sandbox::new();
     let file = s.file("1");
     let out = s.dir.path().join("out").to_str().unwrap().to_string();
-    let cases: [&[&str]; 13] = [
+    let cases: [&[&str]; 15] = [
         &[],
         &["delete", "A"],
         &["add"],
@@ -191,6 +202,8 @@ fn bad_arguments_are_errors() {
         &["show", "no such lesson"],
         &["preview", "Chùm ba"],
         &["preview", "Chùm ba", "--name", "A", "--out", &out],
+        &["preview", "Chùm ba", "--tempo", "60", "--out", &out],
+        &["preview", "Khúc hoan ca", "--beats", "4", "--out", &out],
         &["preview", "no such lesson", "--out", &out],
     ];
     for args in cases {

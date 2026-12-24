@@ -9,6 +9,10 @@ param(
 
 $ErrorActionPreference = 'Stop'
 $root = Split-Path -Parent $PSScriptRoot
+# Full paths before the folder changes: in the temporary checkout a relative one would miss the key and make a new one.
+$paths = $ExecutionContext.SessionState.Path
+$Keystore = $paths.GetUnresolvedProviderPathFromPSPath($Keystore)
+$EnvFile = $paths.GetUnresolvedProviderPathFromPSPath($EnvFile)
 Set-Location $root
 
 # versionCode is the number of commits: it must count them all, and stand for exactly this code.
