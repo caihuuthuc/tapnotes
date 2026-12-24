@@ -5,11 +5,11 @@ status: In Progress
 assignee:
   - '@claude'
 created_date: '2026-12-24T15:37:14Z'
-updated_date: '2026-12-24T20:20:58Z'
+updated_date: '2026-12-24T20:25:35Z'
 field_updated_at:
   status: '2026-12-24T20:15:07.205Z'
   assignee: '2026-12-24T20:15:07.205Z'
-  content: '2026-12-24T20:20:58.071Z'
+  content: '2026-12-24T20:25:35.366Z'
 labels:
   - ready-for-agent
 dependencies:
@@ -20,6 +20,7 @@ documentation:
 modified_files:
   - core/src/songs.rs
   - docs/exercises.md
+  - android/app/src/test/java/io/tapnotes/app/SightScreenTest.kt
 type: feature
 ordinal: 16000
 workflow_history:
@@ -28,6 +29,8 @@ workflow_history:
   - at: '2026-12-24T20:15:07Z'
     from: To Do
     status: In Progress
+  - at: '2026-12-24T20:25:35Z'
+    checked: {ac: [1, 2, 3, 4, 5, 7, 8]}
 ---
 
 ## Description
@@ -47,14 +50,14 @@ Easy to miss:
 
 ## Acceptance Criteria
 <!-- AC:BEGIN -->
-- [ ] #1 Each of the seven Songs is in `Thị tấu`, or was left out for a reason written in the notes of this ticket and told to the user
-- [ ] #2 For each Song, the source of its melody and what shows that it is free to use are noted beside it
-- [ ] #3 Each has the melody in the right hand and a simple left hand, one note at a time, in a key that needs few signs, and is at most 32 bars long
-- [ ] #4 The list of Songs goes from easy to hard
-- [ ] #5 Every Song passes the checks of a lesson and has a name of its own; an imported piece that had the name before keeps its progress under another name
+- [x] #1 Each of the seven Songs is in `Thị tấu`, or was left out for a reason written in the notes of this ticket and told to the user
+- [x] #2 For each Song, the source of its melody and what shows that it is free to use are noted beside it
+- [x] #3 Each has the melody in the right hand and a simple left hand, one note at a time, in a key that needs few signs, and is at most 32 bars long
+- [x] #4 The list of Songs goes from easy to hard
+- [x] #5 Every Song passes the checks of a lesson and has a name of its own; an imported piece that had the name before keeps its progress under another name
 - [ ] #6 The user has listened to every Song and says that the melody is right
-- [ ] #7 docs/exercises.md lists the Songs
-- [ ] #8 `scripts/check.ps1 -Android` passes
+- [x] #7 docs/exercises.md lists the Songs
+- [x] #8 `scripts/check.ps1 -Android` passes
 <!-- AC:END -->
 
 ## Implementation Plan
@@ -75,4 +78,6 @@ Sources differ for: Lý cây xanh (the last bars; the version with "líu lo là 
 Trống cơm was not taken from the 1973 print that names Y Vân as its author, but from one that calls it a folk song.
 Bắc kim thang: the print names Trần Kiết Tường as collector. One researcher thinks the tune may be a Western one; no author was found.
 Cò lả stays in F, which needs no sign because the tune has no B; the others are in C major or have no sign either.
+
+Checks: clippy, all Rust tests, the Android library build and the 83 Kotlin tests pass, run as the separate steps of scripts/check.ps1 -Android. Reviewed once, no changes needed. Open: #6, the user listens to the previews. Not merged into learning-path until then.
 <!-- SECTION:NOTES:END -->
