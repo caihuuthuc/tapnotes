@@ -26,7 +26,7 @@ The latency line in the result tells how far the ms can be trusted:
 
 ## Note reading (`Đọc nốt`)
 
-Choose `Đọc nốt` on the home page, then one of eight levels: the first five notes, the whole staff (treble, bass), ledger lines, sharps and flats, key signatures of up to four signs. Every level is open from the start. Each time a note is shown, press its name; the app plays the note and says at once whether you were right. From level 6, choose `♭ Giáng` (flat), `Thường` (natural) or `♯ Thăng` (sharp) before pressing the name. A right answer gives a point, a wrong one takes a point, and 20 points pass the level. A mean under 3 seconds per note earns two stars, under 1.5 seconds three stars. Notes you just got wrong come up more often. On a computer: keys `1` to `7` for Đô to Si (C to B), and the up and down arrows to change the sign.
+Choose `Đọc nốt` on the home page, then one of eight levels: the first five notes, the whole staff (treble, bass), ledger lines, sharps and flats, key signatures of up to four signs. Every level is open from the start. Each level has a page that explains it, which opens by itself the first time and again with the `?` button (the clock stops while it is open). Each time a note is shown, press its name; the app plays the note and says at once whether you were right. From level 6, choose `♭ Giáng` (flat), `Thường` (natural) or `♯ Thăng` (sharp) before pressing the name. A right answer gives a point, a wrong one takes a point, and 20 points pass the level. A mean under 3 seconds per note earns two stars, under 1.5 seconds three stars. Notes you just got wrong come up more often. On a computer: keys `1` to `7` for Đô to Si (C to B), and the up and down arrows to change the sign.
 
 ## Intervals (`Nhạc lý`, `Quãng`)
 

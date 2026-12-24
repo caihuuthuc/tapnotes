@@ -5,11 +5,12 @@ use std::collections::BTreeSet;
 
 use serde::{Deserialize, Serialize};
 
-use crate::keys::Key;
+use crate::intervals::{Keyboard, Note};
+use crate::keys::{Guide, Key, Sound, pitch};
 use crate::lesson::{Hand, NAMES_VI, Pitch, Step};
 use crate::level::{self, GOAL, LevelRow, Limits, MISSED_WEIGHT, Pass, Progress, pick, title};
 use crate::notation::{bottom_line, ledger_lines, step_offset};
-use crate::view::{Shape, staff};
+use crate::view::{Shape, keyboard, neighbours_keyboard, row, staff};
 
 /// How long to leave a right answer on screen before `next`, in ms.
 pub const SHOW_MS: u32 = 700;
@@ -100,10 +101,100 @@ fn questions(level: usize) -> Vec<Question> {
     }
 }
 
+/// The page that explains a level.
+fn guide(level: usize) -> Guide {
+    // C3 and C4; seven more is an octave up.
+    const LOW: i32 = 21;
+    const C: i32 = 28;
+    let plain = |list: &[i32]| list.iter().map(|&d| (d, 0)).collect::<Vec<Note>>();
+    let (hand, key, notes, text) = match level {
+        0 => (
+            Hand::Right,
+            0,
+            plain(&[C, C + 1, C + 2, C + 3, C + 4]),
+            "Khuông nhạc có năm dòng kẻ. Nốt nằm trên dòng hoặc trong khe, càng cao thì tiếng càng cao. \
+             Đi lên từng bước là Đô, Rê, Mi, Fa, Sol, La, Si, rồi trở lại Đô. \
+             Ký hiệu ở đầu khuông là khoá Sol: dòng thứ hai từ dưới lên là nốt Sol.",
+        ),
+        1 => (
+            Hand::Left,
+            0,
+            plain(&[LOW, LOW + 1, LOW + 2, LOW + 3, LOW + 4]),
+            "Khoá Fa dành cho các nốt thấp, thường do tay trái chơi. \
+             Dòng nằm giữa hai dấu chấm của khoá là nốt Fa. \
+             Thứ tự tên nốt vẫn vậy nhưng chỗ trên khuông thì khác: Đô nằm trong khe thứ hai từ dưới lên.",
+        ),
+        2 => (
+            Hand::Right,
+            0,
+            plain(&[C + 2, C + 4, C + 6, C + 8, C + 10]),
+            "Năm dòng từ dưới lên là Mi, Sol, Si, Rê, Fa. Bốn khe từ dưới lên là Fa, La, Đô, Mi. \
+             Khi chưa nhớ, lấy một nốt đã thuộc làm mốc, như Sol ở dòng thứ hai, rồi đếm từng bước lên hoặc xuống.",
+        ),
+        3 => (
+            Hand::Left,
+            0,
+            plain(&[LOW - 3, LOW - 1, LOW + 1, LOW + 3, LOW + 5]),
+            "Năm dòng từ dưới lên là Sol, Si, Rê, Fa, La. Bốn khe từ dưới lên là La, Đô, Mi, Sol. \
+             Khi chưa nhớ, lấy nốt Fa giữa hai dấu chấm làm mốc rồi đếm từng bước lên hoặc xuống.",
+        ),
+        4 => (
+            Hand::Right,
+            0,
+            plain(&[C - 1, C, C + 1, C + 2]),
+            "Nốt vượt ra ngoài năm dòng thì có thêm những dòng ngắn, gọi là dòng kẻ phụ. \
+             Cứ đếm tiếp từng bước từ mép khuông: dưới dòng Mi là Rê, Đô, Si, La. \
+             Đô ngay dưới khoá Sol và Đô ngay trên khoá Fa là cùng một nốt.",
+        ),
+        5 => (
+            Hand::Right,
+            0,
+            vec![(C + 3, 1), (C + 6, -1)],
+            "Dấu thăng ♯ nâng nốt lên nửa cung, dấu giáng ♭ hạ nốt xuống nửa cung. \
+             Nửa cung là bước sang phím đàn ngay cạnh, tính cả phím đen. \
+             Chọn ♭ Giáng hoặc ♯ Thăng trước rồi mới bấm tên nốt; nốt không có dấu thì để Thường.",
+        ),
+        6 => (
+            Hand::Right,
+            2,
+            vec![(C + 3, 1), (C + 7, 1), (C + 10, 1)],
+            "Hoá biểu là các dấu ♯ hoặc ♭ ở đầu khuông. Mỗi dấu đổi mọi nốt cùng tên, dù ở cao hay thấp. \
+             Ở đây có Fa♯ và Đô♯, nên gặp Fa hay Đô nào cũng chọn ♯ Thăng. \
+             Câu hỏi có nêu tên giọng, như Rê trưởng, nhưng chưa cần nhớ.",
+        ),
+        _ => (
+            Hand::Right,
+            -3,
+            vec![(C + 2, -1), (C + 5, -1), (C + 6, -1)],
+            "Dấu trong hoá biểu luôn thêm theo một thứ tự, nên chỉ cần đếm số dấu. \
+             Dấu thăng: Fa, Đô, Sol, Rê. Dấu giáng: Si, Mi, La, Rê. \
+             Ở đây có ba dấu giáng, nên Si, Mi và La đều là nốt giáng.",
+        ),
+    };
+    let pitches: Vec<_> = notes.iter().copied().map(pitch).collect();
+    let labels: Vec<_> = notes.iter().map(|&(d, alter)| signed(d.rem_euclid(7) as usize, alter)).collect();
+    // What the signature gives has no sign of its own.
+    let written = |&(d, alter): &Note| (step_offset(hand, d), (key == 0 && alter != 0).then_some(alter));
+    let written: Vec<_> = notes.iter().map(written).collect();
+    let neighbours = notes.windows(2).all(|n| n[1].0 == n[0].0 + 1);
+    Guide {
+        staff: row(hand, key, &written, &labels.iter().map(String::as_str).collect::<Vec<_>>()),
+        keyboard: Keyboard {
+            drawing: if neighbours { neighbours_keyboard(&pitches) } else { keyboard(&pitches) },
+            caption: "Các nốt này trên phím đàn".into(),
+        },
+        text,
+        sound: Sound { notes: (0..).zip(pitches).collect(), secs: 0.4 },
+    }
+}
+
 #[derive(Serialize, Deserialize)]
 struct Stored {
     level: usize,
     levels: [Progress; LEVELS.len()],
+    /// Whether the page of the level was opened; earlier versions had no pages.
+    #[serde(default)]
+    seen: [bool; LEVELS.len()],
 }
 
 #[derive(Clone, Copy, PartialEq)]
@@ -119,6 +210,7 @@ enum State {
 pub struct Reading {
     level: usize,
     levels: [Progress; LEVELS.len()],
+    seen: [bool; LEVELS.len()],
     /// Named wrongly since the level was opened.
     missed: BTreeSet<Question>,
     note: Option<Question>,
@@ -144,11 +236,13 @@ impl Reading {
     /// `random` here is in `0.0..1.0`.
     pub fn load(stored: Option<&str>, random: f64) -> Reading {
         let stored = stored.and_then(|s| serde_json::from_str(s).ok());
-        let Stored { level, mut levels } = stored.unwrap_or(Stored { level: 0, levels: Default::default() });
+        let Stored { level, mut levels, seen } =
+            stored.unwrap_or(Stored { level: 0, levels: Default::default(), seen: Default::default() });
         levels = levels.map(Progress::checked);
         let mut out = Reading {
             level: 0,
             levels,
+            seen,
             missed: BTreeSet::new(),
             note: None,
             sign: 0,
@@ -160,7 +254,7 @@ impl Reading {
     }
 
     pub fn to_stored(&self) -> String {
-        let stored = Stored { level: self.level, levels: self.levels };
+        let stored = Stored { level: self.level, levels: self.levels, seen: self.seen };
         serde_json::to_string(&stored).expect("numbers always serialize")
     }
 
@@ -170,6 +264,15 @@ impl Reading {
         self.missed.clear();
         self.pass = None;
         self.ask(random);
+    }
+
+    /// Whether the page of the open level is still to be shown. `false` from then on.
+    pub fn see(&mut self) -> bool {
+        !std::mem::replace(&mut self.seen[self.level], true)
+    }
+
+    pub fn guide(&self) -> Guide {
+        guide(self.level)
     }
 
     pub fn level(&self) -> usize {
@@ -465,10 +568,34 @@ mod tests {
             r#"{{"level":1,"levels":[{{"points":0,"stars":2,"answers":0,"ms":0.0}},{{"points":7,"stars":0,"answers":9,"ms":21000.5}},{}]}}"#,
             [zero; 6].join(","),
         );
-        let r = Reading::load(Some(&stored), 0.0);
+        let mut r = Reading::load(Some(&stored), 0.0);
         let states: Vec<_> = r.rows().into_iter().map(|l| l.state).collect();
         assert_eq!(states[..3], ["★★☆", "Đang học 7/20", "Chưa học"]);
-        assert_eq!((r.summary().as_str(), r.to_stored()), ("Đang ở cấp 2/8", stored));
+        assert_eq!(r.summary(), "Đang ở cấp 2/8");
+        // The page of a level is new to them, once.
+        assert!(r.see() && !r.see());
+        let mut back = Reading::load(Some(&r.to_stored()), 0.0);
+        assert_eq!((back.levels, back.see()), (r.levels, false));
+        back.start(0, 0.0);
+        assert!(back.see());
+    }
+
+    #[test]
+    fn a_page_shows_names_and_plays_notes_of_its_level() {
+        for level in 0..LEVELS.len() {
+            let guide = guide(level);
+            assert!((3..=4).contains(&guide.text.matches(". ").count().saturating_add(1)), "{}", guide.text);
+            let texts = |d: &crate::view::Drawing| {
+                let text = |s: &Shape| if let Shape::Text { text, .. } = s { Some(text.clone()) } else { None };
+                d.shapes.iter().filter_map(text).collect::<Vec<_>>()
+            };
+            let sounding = |p: &Pitch| p.name_vi().trim_end_matches(|c: char| c.is_ascii_digit()).to_string();
+            let heard: Vec<_> = guide.sound.notes.iter().map(|n| sounding(&n.1)).collect();
+            assert_eq!(texts(&guide.staff), heard, "{level}");
+            assert_eq!(texts(&guide.keyboard.drawing), heard, "{level}");
+            let asked: Vec<_> = questions(level).iter().map(|q| Pitch::from_diatonic(q.d, q.alter())).collect();
+            assert!(guide.sound.notes.iter().any(|n| asked.contains(&n.1)), "{level}");
+        }
     }
 
     #[test]

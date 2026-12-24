@@ -502,9 +502,21 @@ pub fn keyboard(notes: &[Pitch]) -> Drawing {
     }
     let back = pushed / named.len() as f64;
     for (x, p) in named {
-        let text = p.name_vi().trim_end_matches(|c: char| c.is_ascii_digit()).to_string();
-        shapes.push(Shape::Text { x: x - back, y: 73.0, size: NAME_SIZE, text });
+        shapes.push(Shape::Text { x: x - back, y: 73.0, size: NAME_SIZE, text: key_name(p) });
     }
+    piano_drawing(shapes)
+}
+
+/// "Fa♯", without the octave.
+fn key_name(p: Pitch) -> String {
+    p.name_vi().trim_end_matches(|c: char| c.is_ascii_digit()).to_string()
+}
+
+/// `keyboard` for white keys next to each other: the names are small, each right under its key.
+pub fn neighbours_keyboard(notes: &[Pitch]) -> Drawing {
+    let (mut shapes, at) = piano(notes);
+    let name = |(x, &p): (f64, &Pitch)| Shape::Text { x, y: 71.0, size: 7.5, text: key_name(p) };
+    shapes.extend(at.into_iter().zip(notes).map(name));
     piano_drawing(shapes)
 }
 

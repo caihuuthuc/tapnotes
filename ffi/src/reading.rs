@@ -5,8 +5,10 @@ use std::sync::{Arc, Mutex};
 use tapnotes_core::audio::Playback;
 use tapnotes_core::level::{self, GOAL, LevelRow};
 use tapnotes_core::reading::{Reading, SHOW_MS};
-use tapnotes_core::render::render_note;
+use tapnotes_core::render::{render_note, render_notes};
 use tapnotes_core::view::{STAFF_HEIGHT, STAFF_WIDTH, Shape};
+
+use crate::theory::Guide;
 
 /// A level in the list.
 #[derive(uniffi::Record)]
@@ -73,6 +75,15 @@ pub struct Reader {
     sound: Mutex<Option<Playback>>,
 }
 
+impl Reader {
+    fn play(&self, make: impl FnOnce(u32) -> Vec<f32>) {
+        let mut sound = self.sound.lock().unwrap();
+        // Close the old stream before opening a new one. Without sound there is still the text.
+        *sound = None;
+        *sound = Playback::start(make).ok();
+    }
+}
+
 #[uniffi::export]
 impl Reader {
     #[uniffi::constructor]
@@ -119,8 +130,24 @@ impl Reader {
         self.reading.lock().unwrap().to_stored()
     }
 
-    pub fn start(&self, level: u32, random: f64) {
-        self.reading.lock().unwrap().start(level as usize, random);
+    /// `true` the first time: the page of the level comes before the note.
+    pub fn start(&self, level: u32, random: f64) -> bool {
+        self.stop();
+        let mut r = self.reading.lock().unwrap();
+        r.start(level as usize, random);
+        r.see()
+    }
+
+    /// The page of the level that is open.
+    pub fn guide(&self) -> Guide {
+        self.reading.lock().unwrap().guide().into()
+    }
+
+    /// Plays the notes on that page. How long to wait before `stop`, in ms.
+    pub fn play_guide(&self) -> u32 {
+        let sound = self.reading.lock().unwrap().guide().sound;
+        self.play(|sample_rate| render_notes(&sound.notes, sound.secs, sample_rate));
+        sound.ms()
     }
 
     pub fn choose_sign(&self, sign: i32) {
@@ -135,20 +162,21 @@ impl Reader {
             return false;
         }
         r.answer(name, ms);
-        let mut sound = self.sound.lock().unwrap();
-        // Close the old stream before opening a new one. Without sound there is still the text.
-        *sound = None;
-        *sound = Playback::start(|sample_rate| render_note(r.pitch(), sample_rate)).ok();
+        self.play(|sample_rate| render_note(r.pitch(), sample_rate));
         true
     }
 
-    /// Ends the sound, and goes on if this note was named right.
+    /// Goes on if this note was named right.
     pub fn next(&self, random: f64) -> bool {
-        *self.sound.lock().unwrap() = None;
         let mut r = self.reading.lock().unwrap();
         let right = r.is_right();
         r.next(random);
         right
+    }
+
+    /// Ends the sound. Until then the device is kept open, even when all was heard.
+    pub fn stop(&self) {
+        *self.sound.lock().unwrap() = None;
     }
 }
 
@@ -168,7 +196,7 @@ mod tests {
         assert!(!r.answer(1, 100.0));
         assert!(r.next(0.5));
         assert_eq!((r.card().solution, r.card().sign, r.card().names.len()), (None, None, 7));
-        r.start(5, 0.0);
+        assert!(r.start(5, 0.0) && !r.start(5, 0.0));
         r.choose_sign(-1);
         assert_eq!((r.card().sign, r.current(), r.levels().len()), (Some(-1), 5, 8));
     }

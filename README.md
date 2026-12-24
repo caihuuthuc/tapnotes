@@ -16,11 +16,11 @@ How each exercise works, its scoring and its levels: [docs/exercises.md](docs/ex
 |---|---|
 | ![Home screen with four cards: rhythm, note reading, theory and ear training](docs/images/android-home.png) | ![A 6/8 lesson playing, the left hand on blue and the right hand on pink, the notes due now in blue](docs/images/android-rhythm.png) |
 | **Result of a run, note by note** | **Note reading** |
-| ![Result of a run: 69%, each note green, early, or missed, with its error in ms](docs/images/android-rhythm-result.png) | ![A note on the treble staff and seven buttons with note names](docs/images/android-reading.png) |
+| ![Result of a run: 60%, each note green, early, or missed, with its error in ms](docs/images/android-rhythm-result.png) | ![A note on the treble staff and seven buttons with note names](docs/images/android-reading.png) |
 | **Intervals, after a wrong answer** | **Scales and keys, the page of a level** |
-| ![Two notes on the bass staff, the right answer in green, and a keyboard with both notes marked](docs/images/android-intervals.png) | ![The B minor scale with its degrees, a keyboard with the steps between the notes, and an explanation](docs/images/android-scales.png) |
+| ![Two notes on the treble staff, the right answer in green, and a keyboard with both notes marked](docs/images/android-intervals.png) | ![The B minor scale with its degrees, a keyboard with the steps between the notes, and an explanation](docs/images/android-scales.png) |
 | **Chords, after a wrong answer** | **Ear training on chords** |
-| ![An E minor chord in first inversion with a keyboard beside it](docs/images/android-chords.png) | ![The chosen chord and the right one side by side, each on its own staff](docs/images/android-ear.png) |
+| ![A D diminished chord in first inversion with a keyboard beside it](docs/images/android-chords.png) | ![The chosen chord and the right one side by side, each on its own staff](docs/images/android-ear.png) |
 | **The levels of a topic** | |
 | ![Seven chord levels, one of them passed with three stars](docs/images/android-levels.png) | |
 

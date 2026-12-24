@@ -38,6 +38,7 @@ import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -59,26 +60,44 @@ import uniffi.tapnotes_ffi.Level
 import uniffi.tapnotes_ffi.Pass
 import uniffi.tapnotes_ffi.Reader
 
+/** `Guide` is the page that explains the level. */
+private enum class Reading { Levels, Guide, Question }
+
 /** Reading notes: pick a level, then name one note on a staff after another. */
 @Composable
-fun ReadingScreen(state: AppState, onHome: () -> Unit) {
-    val reader = remember { Reader(state.reading(), Math.random()) }
-    DisposableEffect(Unit) { onDispose { reader.close() } }
-    // A level is open, not the list.
-    var open by rememberSaveable { mutableStateOf(false) }
+fun ReadingScreen(
+    state: AppState,
+    reader: Reader = remember { Reader(state.reading(), Math.random()) },
+    onHome: () -> Unit,
+) {
+    DisposableEffect(Unit) { onDispose { reader.stop(); reader.close() } }
+    var shown by rememberSaveable { mutableStateOf(Reading.Levels) }
     var card by remember { mutableStateOf(reader.card()) }
     var askedAt by remember { mutableLongStateOf(SystemClock.uptimeMillis()) }
+    // How long the note had been on screen when the page covered it.
+    var spent by remember { mutableLongStateOf(0L) }
     var answers by remember { mutableIntStateOf(0) }
     var saved by remember { mutableStateOf(true) }
+    val scope = rememberCoroutineScope()
+    val sounds = remember { Sounds(scope, reader::stop) }
     fun keep() {
         saved = state.saveReading(reader.stored())
         card = reader.card()
     }
+    fun ask() {
+        sounds.stop()
+        askedAt = SystemClock.uptimeMillis() - spent
+        shown = Reading.Question
+    }
     fun start(level: UInt) {
-        reader.start(level, Math.random())
-        askedAt = SystemClock.uptimeMillis()
+        val first = reader.start(level, Math.random())
+        spent = 0
         keep()
-        open = true
+        if (first) shown = Reading.Guide else ask()
+    }
+    fun toLevels() {
+        sounds.stop()
+        shown = Reading.Levels
     }
     // After each answer: let the note sound, then go on if it was right.
     LaunchedEffect(answers) {
@@ -87,9 +106,10 @@ fun ReadingScreen(state: AppState, onHome: () -> Unit) {
         if (reader.next(Math.random())) {
             card = reader.card()
             askedAt = SystemClock.uptimeMillis()
+            spent = 0
         }
     }
-    BackHandler(open) { open = false }
+    BackHandler(shown != Reading.Levels) { toLevels() }
     Box(Modifier.fillMaxSize().background(Ink.bg).pointerInput(Unit) { detectTapGestures { } }) {
         Column(
             Modifier.fillMaxSize().safeDrawingPadding().padding(8.dp),
@@ -98,24 +118,24 @@ fun ReadingScreen(state: AppState, onHome: () -> Unit) {
         ) {
             val pass = card.pass
             when {
-                !open -> {
+                shown == Reading.Levels -> {
                     Heading("‹ Trang chủ", "Đọc nốt", onHome)
                     Levels(reader.levels(), reader.current().toInt()) { start(it.toUInt()) }
+                }
+                shown == Reading.Guide -> {
+                    Heading("‹ Các cấp", card.title, ::toLevels)
+                    GuidePage(remember(card.level) { reader.guide() }, { sounds.play(reader::playGuide) }, ::ask)
                 }
                 pass != null -> Passed(
                     pass,
                     onNext = { start(card.level + 1u) },
                     onAgain = { start(card.level) },
-                    onLevels = { open = false },
+                    onLevels = ::toLevels,
                 )
                 else -> {
-                    Row(
-                        Modifier.widthIn(max = 720.dp).fillMaxWidth(),
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(16.dp),
-                    ) {
-                        OutlinedButton({ open = false }) { Text("‹ Các cấp") }
-                        Climb(card.title, card.points, card.goal)
+                    LevelBar(card.title, card.points, card.goal, ::toLevels) {
+                        spent = SystemClock.uptimeMillis() - askedAt
+                        shown = Reading.Guide
                     }
                     Shapes(card.shapes, card.width, card.height, Modifier.weight(1f).fillMaxWidth())
                     Text(
@@ -149,7 +169,10 @@ fun ReadingScreen(state: AppState, onHome: () -> Unit) {
                         card.names.forEachIndexed { i, name ->
                             OutlinedButton(
                                 {
-                                    if (reader.answer(i.toUInt(), (SystemClock.uptimeMillis() - askedAt).toDouble())) {
+                                    val ms = (SystemClock.uptimeMillis() - askedAt).toDouble()
+                                    // It plays the note, for as long as it is shown.
+                                    val taken = sounds.play({ if (reader.answer(i.toUInt(), ms)) card.showMs else null })
+                                    if (taken != null) {
                                         keep()
                                         answers++
                                     }

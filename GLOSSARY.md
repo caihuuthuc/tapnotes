@@ -31,6 +31,10 @@ _Avoid_: Using it for the number of beats in a bar
 One step of an exercise, passed by collecting points. Levels are numbered 1, 2, 3 and any of them may be opened at any time.
 _Avoid_: Bậc, which is a **Degree**
 
+**Path** (lộ trình):
+The one order in which the app advises a beginner to learn, across the exercises: their **Levels** and the **Built-in lessons**. It never locks: what is not due yet still opens.
+_Avoid_: Mở khoá, khoá cấp
+
 **Interval** (quãng):
 The distance between two notes: a number counted in note names, both ends included, and a quality (đúng, trưởng, thứ, tăng, giảm).
 _Avoid_: Khoảng cách
