@@ -45,7 +45,7 @@ Xong khi đã tự đi qua phần vừa sửa và lệnh sau không in lỗi nà
 python .claude/skills/run-tapnotes-android/phone.py start
 ```
 
-5. Màn hình trong ảnh của `README.md` đã đổi: chụp lại đúng ảnh đó vào `docs/images`, rồi xem lại. Tên là phần cuối của `android-<tên>.png`; không ghi tên thì chụp cả chín ảnh, khoảng bốn phút:
+5. Màn hình trong ảnh của `README.md` đã đổi: chụp lại đúng ảnh đó vào `docs/images`, rồi xem lại. Tên là phần cuối của `android-<tên>.png`; không ghi tên thì chụp cả mười ảnh, khoảng bốn phút:
 
 ```powershell
 python .claude/skills/run-tapnotes-android/phone.py readme home

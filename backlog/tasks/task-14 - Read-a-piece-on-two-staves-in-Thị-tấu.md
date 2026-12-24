@@ -1,9 +1,14 @@
 ---
 id: TASK-14
 title: Read a piece on two staves in Thị tấu
-status: To Do
-assignee: []
+status: In Progress
+assignee:
+  - '@claude'
 created_date: '2026-12-24T15:37:07Z'
+updated_date: '2026-12-24T17:38:18Z'
+field_updated_at:
+  status: '2026-12-24T17:38:18.645Z'
+  assignee: '2026-12-24T17:38:18.645Z'
 labels:
   - ready-for-agent
 dependencies:
@@ -17,6 +22,9 @@ ordinal: 14000
 workflow_history:
   - at: '2026-12-24T15:37:10Z'
     status: To Do
+  - at: '2026-12-24T17:38:18Z'
+    from: To Do
+    status: In Progress
 ---
 
 ## Description

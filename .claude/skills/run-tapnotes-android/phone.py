@@ -11,7 +11,7 @@ python phone.py pass ear 3            level 3 played from 19 points to its pass,
                                       also "intervals", "keys", "chords" and "reading". Overwrites its progress
 python phone.py start                 how long the longest lesson takes from ▶ to its count-in, three times; fails over 500 ms.
                                       Puts the progress on the emulator back at the end
-python phone.py readme [home ear]     the Android pictures of README.md taken again, all nine or those named, by the end
+python phone.py readme [home ear]     the Android pictures of README.md taken again, all ten or those named, by the end
                                       of docs/images/android-*.png; all take about four minutes.
                                       Puts the progress on the emulator back at the end
 python phone.py save progress.xml     the progress on the emulator copied to a file
@@ -367,7 +367,7 @@ def start():
         sys.exit("too slow: over 500 ms")
 
 
-PICTURES = ["home", "reading", "levels", "scales", "intervals", "chords", "ear", "rhythm", "rhythm-result"]
+PICTURES = ["home", "reading", "levels", "scales", "intervals", "chords", "ear", "rhythm", "rhythm-result", "sheet"]
 
 
 def readme(wanted):
@@ -421,6 +421,12 @@ def readme(wanted):
                 level(key, number)
                 miss()
                 save(key)
+        if "sheet" in wanted:
+            open_app()
+            for text in ["Thực hành", "Thị tấu", "Khúc hoan ca"]:
+                tap(text)
+            nodes()
+            save("sheet")
         if "rhythm" in wanted or "rhythm-result" in wanted:
             play_lesson(save)
     finally:
