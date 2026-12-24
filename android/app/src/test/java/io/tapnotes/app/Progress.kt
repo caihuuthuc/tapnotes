@@ -3,7 +3,7 @@ package io.tapnotes.app
 import uniffi.tapnotes_ffi.TheoryTopic
 
 /** Progress as an exercise stores it: (stars, points) of each level, every page seen. */
-fun course(level: Int, vararg levels: Pair<Int, Int>): String {
+fun storedProgress(level: Int, vararg levels: Pair<Int, Int>): String {
     val each = levels.joinToString(",") { (stars, points) ->
         """{"points":$points,"stars":$stars,"answers":$points,"ms":0.0}"""
     }
@@ -11,10 +11,10 @@ fun course(level: Int, vararg levels: Pair<Int, Int>): String {
 }
 
 /** `count` levels passed. */
-fun passed(count: Int) = course(0, *Array(count) { 1 to 0 })
+fun passed(count: Int) = storedProgress(0, *Array(count) { 1 to 0 })
 
 /** The last of `count` levels needs one right answer, the others are passed. */
-fun almost(count: Int) = course(count - 1, *Array(count - 1) { 1 to 0 }, 0 to 19)
+fun almost(count: Int) = storedProgress(count - 1, *Array(count - 1) { 1 to 0 }, 0 to 19)
 
 /** Everything on the Path is passed. */
 fun AppState.passAll() {

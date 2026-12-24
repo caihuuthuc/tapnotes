@@ -4,9 +4,9 @@ title: Put rhythm lessons on the Path
 status: To Do
 assignee: []
 created_date: '2026-12-24T03:25:07Z'
-updated_date: '2026-12-24T03:40:07Z'
+updated_date: '2026-12-24T04:58:21Z'
 field_updated_at:
-  content: '2026-12-24T03:40:07.021Z'
+  content: '2026-12-24T04:58:21.263Z'
 labels:
   - ready-for-agent
 dependencies:
@@ -53,4 +53,5 @@ Easy to miss:
 - [ ] #11 `scripts/check.ps1 -Android` passes, and going from a lesson to a Level and back to a lesson was tried on the emulator
 - [ ] #12 The card of Rhythm practice on the home page says how many Built-in lessons are passed, such as `Đã qua 6/32 bài`, instead of naming a lesson
 - [ ] #13 The buttons of the result stay in view at the bottom while the bars scroll; after a failed Run `Chạy lại` stays the main button
+- [ ] #14 GLOSSARY.md: **Step** and **Early** also cover Built-in lessons
 <!-- AC:END -->

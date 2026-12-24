@@ -112,7 +112,7 @@ fn guide(level: usize) -> Guide {
             Hand::Right,
             0,
             plain(&[C, C + 1, C + 2, C + 3, C + 4]),
-            "Khuông nhạc có năm dòng kẻ. Nốt nằm trên dòng hoặc trong khe, càng cao thì tiếng càng cao. \
+            "Khuông nhạc có năm dòng kẻ; nốt nằm trên dòng hoặc trong khe, càng cao thì tiếng càng cao. \
              Đi lên từng bước là Đô, Rê, Mi, Fa, Sol, La, Si, rồi trở lại Đô. \
              Ký hiệu ở đầu khuông là khoá Sol: dòng thứ hai từ dưới lên là nốt Sol.",
         ),
@@ -142,7 +142,7 @@ fn guide(level: usize) -> Guide {
             Hand::Right,
             0,
             plain(&[C - 1, C, C + 1, C + 2]),
-            "Nốt vượt ra ngoài năm dòng thì có thêm những dòng ngắn, gọi là dòng kẻ phụ. \
+            "Nốt ở xa khuông cần thêm những dòng ngắn, gọi là dòng kẻ phụ; nốt sát mép khuông như Rê thì chưa cần. \
              Cứ đếm tiếp từng bước từ mép khuông: dưới dòng Mi là Rê, Đô, Si, La. \
              Đô ngay dưới khoá Sol và Đô ngay trên khoá Fa là cùng một nốt.",
         ),
@@ -158,7 +158,7 @@ fn guide(level: usize) -> Guide {
             Hand::Right,
             2,
             vec![(C + 3, 1), (C + 7, 1), (C + 10, 1)],
-            "Hoá biểu là các dấu ♯ hoặc ♭ ở đầu khuông. Mỗi dấu đổi mọi nốt cùng tên, dù ở cao hay thấp. \
+            "Hoá biểu là các dấu ♯ hoặc ♭ ở đầu khuông; mỗi dấu đổi mọi nốt cùng tên, dù ở cao hay thấp. \
              Ở đây có Fa♯ và Đô♯, nên gặp Fa hay Đô nào cũng chọn ♯ Thăng. \
              Câu hỏi có nêu tên giọng, như Rê trưởng, nhưng chưa cần nhớ.",
         ),
@@ -167,7 +167,7 @@ fn guide(level: usize) -> Guide {
             -3,
             vec![(C + 2, -1), (C + 5, -1), (C + 6, -1)],
             "Dấu trong hoá biểu luôn thêm theo một thứ tự, nên chỉ cần đếm số dấu. \
-             Dấu thăng: Fa, Đô, Sol, Rê. Dấu giáng: Si, Mi, La, Rê. \
+             Dấu thăng: Fa, Đô, Sol, Rê; dấu giáng: Si, Mi, La, Rê. \
              Ở đây có ba dấu giáng, nên Si, Mi và La đều là nốt giáng.",
         ),
     };
@@ -584,7 +584,7 @@ mod tests {
     fn a_page_shows_names_and_plays_notes_of_its_level() {
         for level in 0..LEVELS.len() {
             let guide = guide(level);
-            assert!((3..=4).contains(&guide.text.matches(". ").count().saturating_add(1)), "{}", guide.text);
+            assert!((2..=3).contains(&(guide.text.matches(". ").count() + 1)), "{}", guide.text);
             let texts = |d: &crate::view::Drawing| {
                 let text = |s: &Shape| if let Shape::Text { text, .. } = s { Some(text.clone()) } else { None };
                 d.shapes.iter().filter_map(text).collect::<Vec<_>>()

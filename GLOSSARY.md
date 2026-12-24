@@ -38,6 +38,10 @@ _Avoid_: Mở khoá, khoá cấp
 **Stage** (chặng):
 One of the seven parts of the **Path**, taken in order. Exercises that share a stage do not wait for each other.
 
+**Step** (bước):
+One item of the **Path**: a **Level** of an exercise. `Học tiếp` opens the first one not passed yet.
+_Avoid_: Using it for a **Half step** or **whole step**, always written with its first word, or for the letter of a note, which only the code calls a step
+
 **Early** (chưa tới lượt):
 Said of a **Level** not passed yet, while something of an earlier **Stage** or an earlier **Level** of its exercise is not passed. It still opens; the app says what to learn first.
 _Avoid_: Khoá. A tap before its note is early too (sớm), which has nothing to do with the **Path**

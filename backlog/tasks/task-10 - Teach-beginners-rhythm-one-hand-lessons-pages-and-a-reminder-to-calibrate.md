@@ -4,9 +4,9 @@ title: 'Teach beginners rhythm: one-hand lessons, pages and a reminder to calibr
 status: To Do
 assignee: []
 created_date: '2026-12-24T03:24:57Z'
-updated_date: '2026-12-24T03:40:04Z'
+updated_date: '2026-12-24T04:58:18Z'
 field_updated_at:
-  content: '2026-12-24T03:40:04.768Z'
+  content: '2026-12-24T04:58:18.635Z'
 labels:
   - ready-for-agent
 dependencies: []
@@ -32,7 +32,8 @@ This is the second of three tickets from doc-2, under "Rhythm for beginners". It
 Easy to miss:
 - Scoring, and the notes and order of the 28 lessons there are, do not change.
 - The new lessons come first in the list, so the first Built-in lesson changes for everything that falls back to it.
-- Page and reminder both come before the first Run: the reminder, then the lesson with its page.
+- Page and reminder both come before the first Run: the reminder when the lesson is opened, then its page, then the count-in.
+- Entering Rhythm practice with a lesson already chosen opens it too: a new learner finds the first one chosen and must still see its page.
 - The work is done on the shared branch `learning-path`, not on develop: start this ticket on a branch from it and merge back into it. CI does not run there, so `scripts/check.ps1 -Android` must pass here before merging.
 <!-- SECTION:DESCRIPTION:END -->
 
@@ -41,10 +42,10 @@ Easy to miss:
 - [ ] #1 A group `Một tay` comes first with four lessons: quarter notes, half and whole notes for the right hand; quarter rests, eighth notes for the left; each can be played and passed
 - [ ] #2 A new learner finds the first of them chosen; a learner from before keeps their lesson, best BPM and ✓
 - [ ] #3 An imported lesson with the name of a new one gets another name, keeps its progress and still opens
-- [ ] #4 Every lesson of `Một tay` and `Từng kiểu nhịp`, and the first long ones with 2/4, 6/8 and ties, has a page with the notes, their Counts, a few sentences and `Nghe thử`
-- [ ] #5 The page opens by itself the first time the lesson is opened, also after a restart no second time, and again with `?` while the lesson is stopped
+- [ ] #4 Every lesson of `Một tay` and `Từng kiểu nhịp`, and the first long ones with 2/4, 6/8, eighth rests, dotted eighths and ties, has a page with the notes, their Counts, a few sentences and `Nghe thử`
+- [ ] #5 The page opens by itself the first time the lesson is opened, also when it was already chosen on entering Rhythm practice; after a restart no second time; and again with `?` while the lesson is stopped
 - [ ] #6 Lessons without a page, imported ones among them, open as before
-- [ ] #7 Before the first Built-in lesson is run a reminder offers to calibrate or skip, once; both lead on to that lesson
+- [ ] #7 When the first Built-in lesson is opened, before its page, a reminder offers to calibrate or skip, once; both lead on to that lesson
 - [ ] #8 There is no reminder when the device is calibrated or any lesson was passed, and that it was shown stays out of the backup
 - [ ] #9 Tests cover the lessons, names and pages in core, and the page and the reminder on Compose screens
 - [ ] #10 GLOSSARY.md has the third group of Built-in lessons, docs/exercises.md the lessons, pages and reminder, and the README pictures match the screens
