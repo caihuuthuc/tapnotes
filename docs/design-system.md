@@ -2,7 +2,7 @@
 
 Source of truth for the Android app; its colours are in `Zones.kt`. The web app is deprecated, so its notes below are history.
 
-The drawings are `docs/design/*.figcraft`. Once one is changed and saved, `scripts/export-design.ps1 mobile-home` renews the picture of that page beside it; name every page changed. In FigCraft, read one page at a time: `page.select`, then `inspect_document` with `outline: true`, then `get_node` for one frame. All pages at once is over 100,000 characters. Look commands up with `list_commands` and `brief: true`.
+The drawings are `docs/design/*.figcraft`, each page with a picture beside it. To read or change one, follow `.claude/skills/draw-tapnotes-design/SKILL.md`.
 
 ## Principles
 
