@@ -8,6 +8,7 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
+import androidx.compose.foundation.layout.IntrinsicSize
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -15,6 +16,7 @@ import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawingPadding
 import androidx.compose.foundation.layout.size
@@ -41,14 +43,13 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.input.pointer.pointerInput
-import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.contentDescription
-import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.TextUnit
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.em
 import androidx.compose.ui.unit.sp
 import kotlinx.coroutines.delay
 import uniffi.tapnotes_ffi.Drawing
@@ -217,7 +218,7 @@ private fun ColumnScope.Topic(
             }
         }
     }
-    if (!saved) Text("Không lưu được tiến độ trên máy này", color = Ink.error)
+    if (!saved) ErrorLine("Không lưu được tiến độ trên máy này")
 }
 
 /** The top row of a question: the way back, how far the level is, and its page again. */
@@ -248,13 +249,7 @@ private fun ColumnScope.Question(card: TheoryCard, onAnswer: (UInt) -> Unit) {
         Picture(card.staff, Modifier.weight(1.3f).fillMaxHeight())
         Box(Modifier.weight(1f)) { card.keyboard?.let { Piano(it, Modifier.height(100.dp)) } }
     }
-    Text(
-        card.message,
-        Modifier.semantics { liveRegion = LiveRegionMode.Polite },
-        fontSize = 20.sp,
-        fontWeight = FontWeight.SemiBold,
-        color = if (card.wrong != null) Ink.error else Ink.text,
-    )
+    Message(card.message, card.wrong != null)
     val size = when {
         card.counting -> 24.sp
         // "Sol trưởng" has to fit, seven in a row.
@@ -277,11 +272,11 @@ fun Answers(
     val many = options.size > 8
     Column(Modifier.widthIn(max = 720.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
         options.withIndex().chunked(if (many) (options.size + 1) / 2 else options.size).forEach { row ->
-            Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+            Row(Modifier.height(IntrinsicSize.Min), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                 for ((i, name) in row) {
                     OutlinedButton(
                         { onAnswer(i.toUInt()) },
-                        Modifier.weight(1f).height(if (many) 52.dp else 72.dp),
+                        Modifier.weight(1f).fillMaxHeight().heightIn(min = if (many) 52.dp else 72.dp),
                         shape = RoundedCornerShape(24.dp),
                         colors = when (i.toUInt()) {
                             solution -> filled(Ink.good)
@@ -293,12 +288,13 @@ fun Answers(
                         Column(horizontalAlignment = Alignment.CenterHorizontally) {
                             Text(
                                 name,
-                                fontSize = if (many) 15.sp else size,
+                                fontSize = (if (many) 15.sp else size).let { it.atMost(it.value.dp * 1.4f) },
+                                lineHeight = 1.2.em,
                                 fontWeight = FontWeight.SemiBold,
                                 textAlign = TextAlign.Center,
                                 maxLines = if (many) 2 else 1,
                             )
-                            symbols.getOrNull(i)?.let { Text(it, fontSize = 15.sp, lineHeight = 18.sp) }
+                            symbols.getOrNull(i)?.let { Text(it, fontSize = 15.sp.atMost(21.dp), lineHeight = 1.2.em) }
                         }
                     }
                 }

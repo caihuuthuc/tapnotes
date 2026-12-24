@@ -18,6 +18,7 @@ import androidx.compose.foundation.layout.only
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawing
 import androidx.compose.foundation.layout.windowInsetsPadding
+import androidx.compose.material3.lightColorScheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
@@ -59,7 +60,7 @@ object Ink {
     val text = Color(0xFF111111)
     val muted = Color(0xFF5F6368)
     val outline = Color(0xFFC4C7CC)
-    val blue = Color(0xFF1677FF)
+    val blue = Color(0xFF126FF0)
     val sounding = Color(0xFF0A64E0)
     val downbeat = Color(0xFF7C3AED)
     val left = Color(0xFFE3EFFF)
@@ -71,6 +72,14 @@ object Ink {
     val late = Color(0xFFB0216B)
     val missed = Color(0xFF70757A)
     val staff = Color(0xFF8A8F94)
+
+    /** What Material fills by itself: what is chosen, and dialogs. Its own colours are tinted violet, which is the downbeat. */
+    val scheme = lightColorScheme(
+        primary = blue,
+        secondaryContainer = blue,
+        onSecondaryContainer = bg,
+        surfaceContainerHigh = bg,
+    )
 }
 
 /** The two halves of the screen, one per hand, told apart by their backgrounds. */

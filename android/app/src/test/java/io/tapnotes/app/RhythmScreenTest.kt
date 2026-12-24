@@ -4,6 +4,9 @@ import android.content.Context
 import androidx.activity.ComponentActivity
 import androidx.compose.ui.test.assert
 import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.assertIsSelected
+import androidx.compose.ui.test.assertWidthIsAtLeast
+import androidx.compose.ui.test.getUnclippedBoundsInRoot
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.StateRestorationTester
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
@@ -11,6 +14,8 @@ import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.height
 import java.io.File
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -22,6 +27,7 @@ import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.RuntimeEnvironment
 import org.robolectric.annotation.Config
+import org.robolectric.annotation.GraphicsMode
 import uniffi.tapnotes_ffi.Column
 import uniffi.tapnotes_ffi.Report
 
@@ -374,5 +380,24 @@ class RhythmScreenTest {
             showsPage(lesson.name)
             press("‹ Luyện nhịp")
         }
+    }
+
+    @Test
+    @Config(fontScale = 2f)
+    @GraphicsMode(GraphicsMode.Mode.NATIVE)
+    fun withLargeTextTheMenuKeepsItsButtonsWhole() {
+        state.pick("Chùm ba")
+        // What comes before a lesson the first time has been seen.
+        state.remind()
+        state.openPage()
+        home()
+        openRhythm()
+        touch("Menu")
+        for (name in listOf("Giảm nhịp độ", "Tăng nhịp độ")) rule.onNodeWithContentDescription(name).assertWidthIsAtLeast(48.dp)
+        for (chip in listOf("Hai tay", "Chỉ có click")) {
+            val height = rule.onNodeWithText(chip).performScrollTo().getUnclippedBoundsInRoot().height
+            assertTrue("$chip is $height high", height <= 56.dp)
+        }
+        rule.onNodeWithText("Chùm ba").performScrollTo().assertIsSelected()
     }
 }

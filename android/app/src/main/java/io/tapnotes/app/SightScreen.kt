@@ -132,7 +132,7 @@ private fun ColumnScope.Pieces(state: AppState, scroll: ScrollState, onOpen: (St
         Group("Bài hát", songs, state.piece, onOpen)
         if (imported.isNotEmpty()) Group("Bài đã thêm", imported, state.piece, onOpen)
         OutlinedButton(import, Modifier.padding(top = 8.dp)) { Text("Thêm bài") }
-        error?.let { Text(it, color = Ink.error) }
+        error?.let { ErrorLine(it) }
     }
 }
 

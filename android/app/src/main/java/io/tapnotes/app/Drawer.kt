@@ -13,6 +13,7 @@ import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.Row
@@ -48,9 +49,12 @@ import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalFocusManager
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.ImeAction
@@ -165,6 +169,13 @@ fun Drawer(
     }
 }
 
+/** Side by side, on the next line when large text leaves no room. */
+@Composable
+private fun Choices(content: @Composable () -> Unit) = FlowRow(
+    horizontalArrangement = Arrangement.spacedBy(12.dp),
+    itemVerticalAlignment = Alignment.CenterVertically,
+) { content() }
+
 @Composable
 private fun Panel(state: AppState, onPicked: () -> Unit, onCalibrate: () -> Unit, onBack: () -> Unit) {
     val focus = LocalFocusManager.current
@@ -201,7 +212,7 @@ private fun Panel(state: AppState, onPicked: () -> Unit, onCalibrate: () -> Unit
         verticalArrangement = Arrangement.spacedBy(12.dp),
     ) {
         OutlinedButton(onBack, Modifier.fillMaxWidth()) { Text("‹ Thực hành") }
-        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+        Choices {
             Column {
                 Text("BPM")
                 Row(Modifier.clearAndSetSemantics { }, verticalAlignment = Alignment.CenterVertically) {
@@ -209,29 +220,32 @@ private fun Panel(state: AppState, onPicked: () -> Unit, onCalibrate: () -> Unit
                     Text(" =")
                 }
             }
-            StepButton(up = false) { commit(); state.tempo(stepBpm(state.bpm.toUInt(), false).toInt()) }
-            OutlinedTextField(
-                typed,
-                { typed = it },
-                Modifier
-                    .width(80.dp)
-                    .onFocusChanged { if (!it.isFocused) commit() }
-                    .semantics { contentDescription = tempoLabel(beats) },
-                singleLine = true,
-                keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number, imeAction = ImeAction.Done),
-                keyboardActions = KeyboardActions(onDone = { commit(); focus.clearFocus() }),
-            )
-            StepButton(up = true) { commit(); state.tempo(stepBpm(state.bpm.toUInt(), true).toInt()) }
+            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                StepButton(up = false) { commit(); state.tempo(stepBpm(state.bpm.toUInt(), false).toInt()) }
+                OutlinedTextField(
+                    typed,
+                    { typed = it },
+                    Modifier
+                        // Three digits, also in large text.
+                        .width(80.dp * LocalDensity.current.fontScale.coerceIn(1f, 1.4f))
+                        .onFocusChanged { if (!it.isFocused) commit() }
+                        .semantics { contentDescription = tempoLabel(beats) },
+                    singleLine = true,
+                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number, imeAction = ImeAction.Done),
+                    keyboardActions = KeyboardActions(onDone = { commit(); focus.clearFocus() }),
+                )
+                StepButton(up = true) { commit(); state.tempo(stepBpm(state.bpm.toUInt(), true).toInt()) }
+            }
         }
-        Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+        Choices {
             HandChips(state.only, state::practise)
         }
-        Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+        Choices {
             FilterChip(state.looping, { state.loop(!state.looping) }, { Text("Lặp bài") })
             FilterChip(state.clicksOnly, { state.clicks(!state.clicksOnly) }, { Text("Chỉ có click") })
         }
         Text("Độ trễ: " + latencyLabel(state.manualMs))
-        Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+        Choices {
             OutlinedButton(onCalibrate) { Text("Hiệu chỉnh tay") }
             OutlinedButton({ state.setLatency(null) }) { Text("Đặt lại") }
         }
@@ -241,7 +255,8 @@ private fun Panel(state: AppState, onPicked: () -> Unit, onCalibrate: () -> Unit
                 Column(
                     Modifier
                         .weight(1f)
-                        .clickable {
+                        .semantics { selected = row.name == state.lesson }
+                        .clickable(role = Role.Button) {
                             // Else what was typed would replace this lesson's tempo on close.
                             typed = ""
                             state.pick(row.name)
@@ -268,7 +283,7 @@ private fun Panel(state: AppState, onPicked: () -> Unit, onCalibrate: () -> Unit
             }
         }
         OutlinedButton(import) { Text("Thêm bài") }
-        error?.let { Text(it, color = Ink.error) }
+        error?.let { ErrorLine(it) }
     }
 
     doomed?.let { name ->

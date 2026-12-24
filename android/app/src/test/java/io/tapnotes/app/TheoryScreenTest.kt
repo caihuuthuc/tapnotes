@@ -1,16 +1,27 @@
 package io.tapnotes.app
 
+import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.junit4.createComposeRule
+import androidx.compose.ui.test.onAllNodesWithText
+import androidx.compose.ui.test.onFirst
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performScrollTo
+import androidx.compose.ui.test.performSemanticsAction
+import androidx.compose.ui.text.TextLayoutResult
+import androidx.compose.ui.unit.dp
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.RuntimeEnvironment
+import org.robolectric.annotation.Config
+import org.robolectric.annotation.GraphicsMode
 import uniffi.tapnotes_ffi.TheoryTopic
 import uniffi.tapnotes_ffi.TheoryTrainer
 
@@ -206,5 +217,31 @@ class TheoryScreenTest {
         press("‹ Các cấp")
         press("‹ Nhạc lý")
         rule.onNodeWithText("Hai nốt cách nhau bao xa").assertIsDisplayed()
+    }
+
+    /** The room of a small phone lying down, between its system bars and beside its camera. */
+    @Test
+    @Config(qualifiers = "w640dp-h308dp-land", fontScale = 2f)
+    @GraphicsMode(GraphicsMode.Mode.NATIVE)
+    fun withLargeTextTheAnswersFitTheirButtonsAndLeaveTheStaffRoom() {
+        toLevels("Gam và giọng")
+        val keys = trainers.getValue(TheoryTopic.KEYS)
+        for (level in 1..7) {
+            rule.onNodeWithText("$level").performScrollTo().performClick()
+            press("Bắt đầu")
+            for (text in keys.card().options + keys.card().symbols) {
+                val layouts = mutableListOf<TextLayoutResult>()
+                rule.onAllNodesWithText(text, useUnmergedTree = true).onFirst()
+                    .performSemanticsAction(SemanticsActions.GetTextLayoutResult) { it(layouts) }
+                val layout = layouts.single()
+                assertFalse("level $level cuts $text", layout.didOverflowHeight)
+                val breaks = (1 until layout.lineCount).map { text[layout.getLineStart(it) - 1] }
+                assertTrue("level $level breaks a word of $text", breaks.all { it == ' ' })
+            }
+            val message = rule.onNodeWithText(keys.card().message).fetchSemanticsNode().boundsInRoot.top
+            val bar = rule.onNodeWithText("0/20").fetchSemanticsNode().boundsInRoot.bottom
+            assertTrue("level $level: the staff has ${message - bar} px", message - bar >= with(rule.density) { 48.dp.toPx() })
+            press("‹ Các cấp")
+        }
     }
 }
