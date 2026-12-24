@@ -136,7 +136,7 @@ internal fun App(state: AppState, run: Runner) {
                 onHome = ::leave,
             )
             Page.Reading -> ReadingScreen(state, opening = opening, onStep = ::follow, onBack = ::leave)
-            Page.Sight -> SightScreen(state, onBack = ::leave)
+            Page.Sight -> SightScreen(state, run, onBack = ::leave)
             Page.Theory -> TheoryScreen(state, opening = opening, onStep = ::follow, onHome = ::leave)
             Page.Ear -> EarScreen(state, opening = opening, onStep = ::follow, onBack = ::leave)
             Page.Rhythm -> RhythmScreen(state, run, menu, { menu = it }, ::follow, ::leave)

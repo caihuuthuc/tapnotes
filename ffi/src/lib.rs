@@ -159,6 +159,10 @@ pub struct Piece {
     pub name: String,
     /// Its meter and number of bars.
     pub about: String,
+    /// Its own BPM.
+    pub tempo: u32,
+    /// The upper number of its meter.
+    pub beats: u8,
     /// Whether it is a Song, else it was imported.
     pub song: bool,
 }
@@ -177,6 +181,11 @@ impl Shelf {
     pub(crate) fn lesson(&self, name: &str) -> Lesson {
         let library = self.library.lock().unwrap();
         library.find(name).unwrap_or(&library.builtins[0]).clone()
+    }
+
+    /// The piece for Sight-reading called `name`.
+    pub(crate) fn piece(&self, name: &str) -> Option<Lesson> {
+        self.library.lock().unwrap().piece(name).cloned()
     }
 }
 
@@ -266,6 +275,8 @@ impl Shelf {
         let piece = |l: &Lesson, song| Piece {
             name: l.name.clone(),
             about: format!("{} · {} ô nhịp", l.meter(), l.bars),
+            tempo: l.tempo as u32,
+            beats: l.beats,
             song,
         };
         let songs = library.songs.iter().map(|l| piece(l, true));
@@ -437,6 +448,7 @@ mod tests {
         let songs = shelf.pieces();
         assert!(songs.iter().all(|p| p.song));
         assert_eq!((songs[0].name.as_str(), songs[0].about.as_str()), ("Kìa con bướm vàng", "4/4 · 8 ô nhịp"));
+        assert_eq!((songs[1].tempo, songs[1].beats), (90, 4));
         // The Songs are neither in the list of Rhythm practice nor in its count.
         let rows = shelf.rows(None, Stored::default());
         assert!(rows.len() == 32 && songs.iter().all(|p| rows.iter().all(|r| r.name != p.name)));

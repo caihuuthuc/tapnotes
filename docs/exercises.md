@@ -66,13 +66,15 @@ Choose `Thực hành` on the home page, then `Đọc nốt` and one of eight lev
 
 ## Sight-reading (`Thực hành`, `Thị tấu`)
 
-Android only. Read a piece from both staves, pitch and duration together, and play it on your own instrument or in your head, at your own pace. The app listens to nothing and gives no score, and nothing here counts for the Path.
+Android only. Read a piece from both staves, pitch and duration together, and play it on your own instrument or in your head, at your own pace or along with the clicks. The app listens to nothing and gives no score, and nothing here counts for the Path.
 
 Choose `Thực hành` on the home page, then `Thị tấu` and a piece. The list has the Songs, easy ones first, then the imported pieces under `Bài đã thêm`, each with its meter and number of bars; the one read last is marked `Đọc gần nhất`. `Thêm bài` imports a `.tapnotes` file, which is then also in the list of Rhythm practice. The built-in lessons are not in this list, and the Songs are not in that of Rhythm practice.
 
 **Songs**: three familiar tunes free of copyright, with the melody in the right hand and a simple left hand: `Kìa con bướm vàng`, `Twinkle Twinkle Little Star` and `Khúc hoan ca`. Where each comes from is noted beside it in `core/src/songs.rs`. An imported piece with the name of a Song is given another, such as `Khúc hoan ca (2)`.
 
 **The staves**: the whole piece, to scroll through. A lesson has no key signature: ♯ and ♭ stand before the notes, hold for the rest of their bar, and ♮ cancels them. `Trái`, `Phải` and `Hai tay` choose what is shown; one hand alone is larger. `Tên nốt` writes the names under the notes, but not again under a tied one; they are hidden at first. The hands and the names are remembered, apart from the hand chosen in Rhythm practice.
+
+**Running and listening**: `Chạy` counts in and then plays only a click on every count, so that you keep going instead of stopping to correct; `Nghe mẫu` does the same and also plays the notes of the hands shown, to compare with what you played. In both the bar that is due is marked as a whole, never a single note. The sheet gets smaller so that two lines always fit, and moves on by one line at a time: the next bar is in view before it begins. A piece opens at its own BPM; `−` and `+` change it, from 40 to 200, until the piece is closed. The mark follows the calibrated latency of Rhythm practice. The `■` button and Back stop it, and it stops by itself at the end, without a result. The screen stays on meanwhile, and leaving the app stops the sound.
 
 ## Intervals (`Nhạc lý`, `Quãng`)
 

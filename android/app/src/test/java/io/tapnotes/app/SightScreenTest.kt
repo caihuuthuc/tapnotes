@@ -1,26 +1,39 @@
 package io.tapnotes.app
 
 import android.net.Uri
+import android.view.View
+import android.view.ViewGroup
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.LocalActivityResultRegistryOwner
 import androidx.activity.result.ActivityResultRegistry
 import androidx.activity.result.ActivityResultRegistryOwner
 import androidx.activity.result.contract.ActivityResultContract
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.test.assert
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsNotSelected
 import androidx.compose.ui.test.assertIsSelected
+import androidx.compose.ui.test.getUnclippedBoundsInRoot
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import androidx.compose.ui.test.onAllNodesWithContentDescription
 import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
+import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
+import androidx.compose.ui.unit.dp
 import androidx.core.app.ActivityOptionsCompat
 import java.io.File
+import org.json.JSONArray
+import org.json.JSONObject
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
@@ -28,10 +41,47 @@ import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.RuntimeEnvironment
 import org.robolectric.annotation.Config
+import uniffi.tapnotes_ffi.Frame
+import uniffi.tapnotes_ffi.SessionInterface
+import uniffi.tapnotes_ffi.Shelf
 
 private const val SONG = "Khúc hoan ca"
 private const val LAST = "Đọc gần nhất"
 private const val BUILT_IN = "Nốt đen, tay phải"
+
+private const val RUNS = "Dừng"
+
+/** A device whose sound and clock are held: a test says what is heard. */
+private class HeldSession(private val sounds: Boolean = true) : SessionInterface {
+    var frame: Frame = Frame.Idle
+
+    /** What was asked for: piece, BPM, hand, and whether its notes sound. */
+    val asked = mutableListOf<List<Any?>>()
+    var stopped = 0
+
+    override fun readThrough(shelf: Shelf, name: String, bpm: UInt, only: UInt?, notes: Boolean): Boolean {
+        asked += listOf(name, bpm.toInt(), only?.toInt(), notes)
+        frame = if (sounds) Frame.Reading(3u, 0u) else Frame.Idle
+        return sounds
+    }
+
+    override fun frame(manualMs: Double?): Frame {
+        val now = frame
+        // As the real one: an end is told once.
+        if (now is Frame.Ended || now is Frame.Failed) frame = Frame.Idle
+        return now
+    }
+
+    override fun stop() {
+        frame = Frame.Idle
+        stopped++
+    }
+
+    override fun start(shelf: Shelf, name: String, bpm: UInt, only: UInt?, clicksOnly: Boolean) = error("not a piece")
+    override fun listen(shelf: Shelf, name: String) = error("not a piece")
+    override fun calibrate() = error("not a piece")
+    override fun tap(hand: UInt, ageMs: Long) = error("nothing to tap")
+}
 
 /** Sight-reading, from the home page. */
 @RunWith(RobolectricTestRunner::class)
@@ -41,6 +91,9 @@ class SightScreenTest {
     val rule = createAndroidComposeRule<ComponentActivity>()
 
     private val state = AppState(RuntimeEnvironment.getApplication())
+
+    private var session = HeldSession()
+    private val run by lazy { Runner(state, session) }
 
     /** The file the learner picks. */
     private var picked: File? = null
@@ -53,9 +106,9 @@ class SightScreenTest {
         }
     }
 
-    private fun openList(state: AppState = this.state) {
+    private fun openList() {
         rule.setContent {
-            CompositionLocalProvider(LocalActivityResultRegistryOwner provides files) { App(state, Runner(state)) }
+            CompositionLocalProvider(LocalActivityResultRegistryOwner provides files) { App(state, run) }
         }
         press("Thực hành")
         press("Thị tấu")
@@ -162,12 +215,189 @@ class SightScreenTest {
         hides("Bài đã thêm")
     }
 
+    private fun touch(name: String) = rule.onNodeWithContentDescription(name).performClick()
+
+    /** A running piece is followed frame by frame, so the screen is never idle: the clock is held. */
+    private fun start(button: String) {
+        rule.waitForIdle()
+        rule.mainClock.autoAdvance = false
+        press(button)
+        frames()
+    }
+
+    private fun frames() = repeat(8) {
+        rule.mainClock.advanceTimeBy(100)
+        rule.waitForIdle()
+    }
+
+    /** What is heard now, and the screen after it. */
+    private fun hear(frame: Frame) {
+        session.frame = frame
+        frames()
+    }
+
+    /** What the tests hold is let go. */
+    private fun stopped() {
+        frames()
+        rule.mainClock.autoAdvance = true
+        rule.waitForIdle()
+        assertFalse(run.running)
+        shows("Chạy")
+        shows("Nghe mẫu")
+    }
+
+    private fun marks(bar: Int) = rule.onNodeWithContentDescription("Đang ở ô nhịp $bar").assertExists()
+
+    private fun keepsScreenOn(view: View = rule.activity.window.decorView): Boolean =
+        view.keepScreenOn || view is ViewGroup && (0 until view.childCount).any { keepsScreenOn(view.getChildAt(it)) }
+
+    /** The line with `bar` and the one after it are whole on the screen. */
+    private fun twoLinesInView(bar: Int) {
+        val screen = rule.onRoot().getUnclippedBoundsInRoot()
+        val lines = rule.onAllNodesWithContentDescription("Ô nhịp", substring = true)
+        val bars = lines.fetchSemanticsNodes().map { node ->
+            Regex("\\d+").findAll(node.config[SemanticsProperties.ContentDescription].single()).map { it.value.toInt() }.toList()
+        }
+        val line = bars.indexOfFirst { bar in it.first()..it.last() }
+        for (i in line..minOf(line + 1, bars.lastIndex)) {
+            val bounds = lines[i].getUnclippedBoundsInRoot()
+            assertTrue("bar $bar: line $i at $bounds in $screen", bounds.top >= 0.dp && bounds.bottom <= screen.bottom)
+        }
+    }
+
+    @Test
+    fun aPieceRunsWithClicksOrWithItsNotesAndStops() {
+        openList()
+        find(SONG).performClick()
+        val before = state.stored()
+        for ((button, notes) in listOf("Chạy" to false, "Nghe mẫu" to true)) {
+            for (stop in listOf({ touch(RUNS) }, { rule.runOnUiThread { rule.activity.onBackPressedDispatcher.onBackPressed() } })) {
+                start(button)
+                assertEquals(listOf(SONG, 100, null, notes), session.asked.last())
+                shows("3")
+                marks(1)
+                assertTrue(keepsScreenOn())
+                // Nothing else is offered meanwhile.
+                listOf("Chạy", "Nghe mẫu", "Trái", "Phải", "Hai tay", "Tên nốt", "‹ Thị tấu").forEach(::hides)
+                rule.onNodeWithContentDescription("Tăng nhịp độ").assertDoesNotExist()
+                hear(Frame.Reading(null, 1u))
+                hides("3")
+                marks(2)
+                stop()
+                stopped()
+                shows(SONG)
+                assertEquals(Frame.Idle, session.frame)
+                assertFalse(keepsScreenOn())
+            }
+        }
+        assertEquals(before, state.stored())
+    }
+
+    @Test
+    fun atTheEndItStopsByItselfWithoutAResult() {
+        openList()
+        find(SONG).performClick()
+        val before = state.stored()
+        start("Chạy")
+        hear(Frame.Ended)
+        stopped()
+        assertEquals(null, run.report)
+        assertEquals(null, run.error)
+        assertEquals(before, state.stored())
+        back()
+        shows("Bài hát")
+    }
+
+    @Test
+    fun theNextBarIsInViewBeforeItBeginsInAPieceOf32Bars() {
+        val file = JSONObject(File("../../core/tests/data/giai-dieu.tapnotes").readText())
+        val lesson = file.getJSONObject("lesson")
+        val times = 32 / lesson.getInt("bars")
+        for (hand in listOf("left", "right")) {
+            val items = lesson.getJSONArray(hand)
+            val all = JSONArray()
+            repeat(times) { for (i in 0 until items.length()) all.put(items.get(i)) }
+            lesson.put(hand, all)
+        }
+        lesson.put("bars", 32)
+        val name = state.shelf.import(file.toString())
+        openList()
+        find(name).performClick()
+        for (hand in listOf("Hai tay", "Phải")) {
+            press(hand)
+            start("Chạy")
+            for (bar in 1..32) {
+                hear(Frame.Reading(null, (bar - 1).toUInt()))
+                marks(bar)
+                twoLinesInView(bar)
+            }
+            touch(RUNS)
+            stopped()
+        }
+    }
+
+    @Test
+    fun aPieceOpensAtItsOwnBpmWhichCanBeChanged() {
+        openList()
+        find(SONG).performClick()
+        rule.onNodeWithContentDescription("100", substring = true).assertIsDisplayed()
+        repeat(2) { touch("Giảm nhịp độ") }
+        press("Phải")
+        start("Nghe mẫu")
+        assertEquals(listOf(SONG, 80, 1, true), session.asked.last())
+        touch(RUNS)
+        stopped()
+        // It is still there for the next time, down to the slowest there is.
+        repeat(9) { touch("Giảm nhịp độ") }
+        rule.onNodeWithContentDescription("40", substring = true).assertIsDisplayed()
+        back()
+        find(SONG).performClick()
+        rule.onNodeWithContentDescription("100", substring = true).assertIsDisplayed()
+    }
+
+    @Test
+    fun leavingTheScreenStopsTheSound() {
+        var shown by mutableStateOf(true)
+        rule.setContent {
+            CompositionLocalProvider(LocalActivityResultRegistryOwner provides files) { if (shown) SightScreen(state, run) {} }
+        }
+        find(SONG).performClick()
+        start("Chạy")
+        assertTrue(run.running)
+        val before = session.stopped
+        rule.runOnUiThread { shown = false }
+        frames()
+        assertTrue(!run.running && session.stopped > before)
+        assertFalse(keepsScreenOn())
+    }
+
+    @Test
+    fun aDeviceWithoutSoundSaysSo() {
+        session = HeldSession(sounds = false)
+        openList()
+        find(SONG).performClick()
+        press("Chạy")
+        shows("Không phát được âm thanh")
+        assertFalse(run.running)
+    }
+
+    @Test
+    fun soundThatFailsOnTheWaySaysSo() {
+        openList()
+        find(SONG).performClick()
+        start("Chạy")
+        hear(Frame.Failed)
+        rule.mainClock.autoAdvance = true
+        shows("Không phát được âm thanh")
+        assertFalse(run.running)
+    }
+
     @Test
     @Config(fontScale = 2f)
     fun withLargeTextThePieceAndItsButtonsStayInReach() {
         openList()
         find(SONG).performClick()
-        listOf("‹ Thị tấu", "Trái", "Phải", "Hai tay", "Tên nốt").forEach(::shows)
+        listOf("‹ Thị tấu", "Trái", "Phải", "Hai tay", "Tên nốt", "Nghe mẫu", "Chạy").forEach(::shows)
         rule.onNodeWithContentDescription("Ô nhịp 1 đến 4").performScrollTo().assertIsDisplayed()
     }
 }

@@ -1,9 +1,15 @@
 ---
 id: TASK-15
 title: Run a piece in Thị tấu with clicks, and listen to it
-status: To Do
-assignee: []
+status: In Progress
+assignee:
+  - '@claude'
 created_date: '2026-12-24T15:37:10Z'
+updated_date: '2026-12-24T18:29:49Z'
+field_updated_at:
+  status: '2026-12-24T18:29:49.079Z'
+  assignee: '2026-12-24T18:29:49.079Z'
+  content: '2026-12-24T18:29:49.079Z'
 labels:
   - ready-for-agent
 dependencies:
@@ -16,6 +22,9 @@ ordinal: 15000
 workflow_history:
   - at: '2026-12-24T15:37:13Z'
     status: To Do
+  - at: '2026-12-24T18:29:49Z'
+    from: To Do
+    status: In Progress
 ---
 
 ## Description
@@ -47,3 +56,12 @@ Easy to miss:
 - [ ] #11 docs/exercises.md and docs/design-system.md describe running and listening
 - [ ] #12 `scripts/check.ps1 -Android` passes, and a piece of more than one screen was run and listened to on the emulator; that sound and mark agree on a real phone is left to the user and said so
 <!-- AC:END -->
+
+## Implementation Plan
+
+<!-- SECTION:PLAN:BEGIN -->
+1. core: Mix for chosen hands; Run tells the bar that is due
+2. ffi: Session.play_piece; frames Reading and Ended, no report
+3. Android: Runner plays a piece; the bar of a piece has Chạy, Nghe mẫu and BPM; while running, a side column (stop, count) and the sheet scaled so that two lines always fit, scrolled by whole lines
+4. Docs, design drawing, pictures; emulator; check.ps1 -Android; review; merge into learning-path
+<!-- SECTION:PLAN:END -->

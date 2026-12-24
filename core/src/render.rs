@@ -1,7 +1,7 @@
 //! Mixes lessons, notes and clicks to samples.
 
 use crate::clock::{MAX_BPM, TICKS_PER_QUARTER, Transport};
-use crate::lesson::{Lesson, Pitch};
+use crate::lesson::{Hand, Lesson, Pitch};
 use crate::practice::{CALIBRATION_CLICKS, CALIBRATION_GAP_SECS, CALIBRATION_WARMUP};
 use crate::schedule::{Event, EventKind, Score};
 use crate::synth::{RELEASE_SECS, click, note_sample};
@@ -80,11 +80,13 @@ impl Mix {
     /// The count-in, then `lesson` with a click on every whole count.
     /// `clicks_only` leaves its notes out, to be read rather than echoed.
     pub fn lesson(lesson: &Lesson, bpm: f64, sample_rate: u32, clicks_only: bool) -> Mix {
+        Mix::hands(lesson, bpm, sample_rate, if clicks_only { &[] } else { &[Hand::Left, Hand::Right] })
+    }
+
+    /// As `lesson`, with the notes of `hands` alone; only clicks when there are none.
+    pub fn hands(lesson: &Lesson, bpm: f64, sample_rate: u32, hands: &[Hand]) -> Mix {
         let meter = lesson.meter();
-        let mut score = Score::from_lesson(lesson, true);
-        if clicks_only {
-            score.events.retain(|e| matches!(e.kind, EventKind::Click { .. }));
-        }
+        let score = Score::of_hands(lesson, true, hands);
         let mut mix = Mix::score(&score, &meter.transport(bpm, meter.count_in_secs(bpm)), sample_rate);
         mix.voices.extend((0..meter.count_in()).map(|i| {
             // In 6/8 it sounds like a bar of the lesson; the 3 2 1 of the others has no accent.
@@ -160,7 +162,7 @@ pub fn render_notes(notes: &[(u32, Pitch)], secs: f64, sample_rate: u32) -> Vec<
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::builtins;
+    use crate::{builtins, songs};
     use crate::lesson::{Duration, Element, Item, Lesson, Step};
 
     const SR: u32 = 48_000;
@@ -254,6 +256,22 @@ mod tests {
         let rest = Item::Single { dur: Duration::Whole, elem: Element::Rest };
         (lesson.left, lesson.right) = (vec![rest.clone(); 2], vec![rest; 2]);
         assert_eq!(clicks, render(&lesson, 60.0, SR, false));
+    }
+
+    #[test]
+    fn only_the_hands_asked_for_sound() {
+        let lesson = &songs::all()[2];
+        let of = |hands: &[Hand]| Mix::hands(lesson, 120.0, SR, hands).samples();
+        // The same piece with nothing written for the other hand.
+        let alone = |silent: Hand| {
+            let mut one = lesson.clone();
+            *one.hand_mut(silent) = vec![Item::Single { dur: Duration::Whole, elem: Element::Rest }; lesson.bars as usize];
+            render(&one, 120.0, SR, false)
+        };
+        assert!(of(&[Hand::Right]) == alone(Hand::Left));
+        assert!(of(&[Hand::Left]) == alone(Hand::Right));
+        assert!(of(&[Hand::Left, Hand::Right]) == render(lesson, 120.0, SR, false));
+        assert!(of(&[]) == render(lesson, 120.0, SR, true));
     }
 
     #[test]
