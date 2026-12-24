@@ -1,12 +1,15 @@
 ---
 id: TASK-16
 title: Add the other seven Songs
-status: To Do
-assignee: []
+status: In Progress
+assignee:
+  - '@claude'
 created_date: '2026-12-24T15:37:14Z'
-updated_date: '2026-12-24T15:37:27Z'
+updated_date: '2026-12-24T20:20:58Z'
 field_updated_at:
-  content: '2026-12-24T15:37:27.543Z'
+  status: '2026-12-24T20:15:07.205Z'
+  assignee: '2026-12-24T20:15:07.205Z'
+  content: '2026-12-24T20:20:58.071Z'
 labels:
   - ready-for-agent
 dependencies:
@@ -14,11 +17,17 @@ dependencies:
 documentation:
   - doc-3
   - GLOSSARY.md
+modified_files:
+  - core/src/songs.rs
+  - docs/exercises.md
 type: feature
 ordinal: 16000
 workflow_history:
   - at: '2026-12-24T15:37:16Z'
     status: To Do
+  - at: '2026-12-24T20:15:07Z'
+    from: To Do
+    status: In Progress
 ---
 
 ## Description
@@ -47,3 +56,23 @@ Easy to miss:
 - [ ] #7 docs/exercises.md lists the Songs
 - [ ] #8 `scripts/check.ps1 -Android` passes
 <!-- AC:END -->
+
+## Implementation Plan
+
+<!-- SECTION:PLAN:BEGIN -->
+1. For each tune: read a notated source, note where it comes from and why it is free to use.
+2. One Song at a time in core/src/songs.rs: a failing test with the tune in degrees, then the Song with our own left hand.
+3. Update docs/exercises.md.
+4. scripts/check.ps1 -Android, review, then the user listens to all seven before the merge into learning-path.
+<!-- SECTION:PLAN:END -->
+
+## Implementation Notes
+
+<!-- SECTION:NOTES:BEGIN -->
+All seven Songs are written; none was left out. The source and what shows each is free to use stand beside it in core/src/songs.rs.
+Order: Inh lả ơi and Lý cây xanh have only quarters and eighths, so they come before Đêm thánh vô cùng.
+Sources differ for: Lý cây xanh (the last bars; the version with "líu lo là líu lo" was taken), Trống cơm (small turns; six quick notes before the end became four), Cò lả (grace notes left out, first verse only).
+Trống cơm was not taken from the 1973 print that names Y Vân as its author, but from one that calls it a folk song.
+Bắc kim thang: the print names Trần Kiết Tường as collector. One researcher thinks the tune may be a Western one; no author was found.
+Cò lả stays in F, which needs no sign because the tune has no B; the others are in C major or have no sign either.
+<!-- SECTION:NOTES:END -->

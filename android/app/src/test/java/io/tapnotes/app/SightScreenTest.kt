@@ -144,8 +144,8 @@ class SightScreenTest {
     fun theListHasTheSongsAndLeadsToAPieceAndBack() {
         openList()
         for (leave in listOf(::back, { press("‹ Thị tấu") })) {
-            shows("Bài hát")
-            shows("Kìa con bướm vàng")
+            find("Bài hát").assertIsDisplayed()
+            find("Kìa con bướm vàng").assertIsDisplayed()
             find(SONG).assert(hasText("4/4 · 16 ô nhịp")).performClick()
             hides("Thêm bài")
             shows(SONG)

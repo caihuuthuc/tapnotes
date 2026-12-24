@@ -70,7 +70,7 @@ Android only. Read a piece from both staves, pitch and duration together, and pl
 
 Choose `Thực hành` on the home page, then `Thị tấu` and a piece. The list has the Songs, easy ones first, then the imported pieces under `Bài đã thêm`, each with its meter and number of bars; the one read last is marked `Đọc gần nhất`. `Thêm bài` imports a `.tapnotes` file, which is then also in the list of Rhythm practice. The built-in lessons are not in this list, and the Songs are not in that of Rhythm practice.
 
-**Songs**: three familiar tunes free of copyright, with the melody in the right hand and a simple left hand: `Kìa con bướm vàng`, `Twinkle Twinkle Little Star` and `Khúc hoan ca`. Where each comes from is noted beside it in `core/src/songs.rs`. An imported piece with the name of a Song is given another, such as `Khúc hoan ca (2)`.
+**Songs**: ten familiar tunes free of copyright, with the melody in the right hand and a simple left hand. From easy to hard: `Kìa con bướm vàng`, `Twinkle Twinkle Little Star`, `Khúc hoan ca`, `Jingle Bells`, `Inh lả ơi`, `Lý cây xanh`, `Đêm thánh vô cùng`, `Bắc kim thang`, `Cò lả` and `Trống cơm`. Where each comes from is noted beside it in `core/src/songs.rs`. An imported piece with the name of a Song is given another, such as `Khúc hoan ca (2)`.
 
 **The staves**: the whole piece, to scroll through. A lesson has no key signature: ♯ and ♭ stand before the notes, hold for the rest of their bar, and ♮ cancels them. `Trái`, `Phải` and `Hai tay` choose what is shown; one hand alone is larger. `Tên nốt` writes the names under the notes, but not again under a tied one; they are hidden at first. The hands and the names are remembered, apart from the hand chosen in Rhythm practice.
 
