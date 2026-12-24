@@ -84,6 +84,6 @@ fn main() -> eframe::Result {
 mod tests {
     #[test]
     fn log_ids_unique() {
-        applog::assert_unique_ids("src");
+        applog::assert_unique_ids(concat!(env!("CARGO_MANIFEST_DIR"), "/src"));
     }
 }

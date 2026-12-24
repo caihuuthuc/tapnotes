@@ -40,4 +40,5 @@ powershell -ExecutionPolicy Bypass -File .claude/skills/run-tapnotes-desktop/win
 ## Gotchas
 
 - Khuông nhạc là hình vẽ, không có nút: `tap` không chọn được ô hay nốt. Cần một bài cụ thể thì thêm bằng `tapnotes-cli` với `$env:APPDATA = "$env:TEMP\tapnotes-desktop-test"`, rồi mở lại app.
+- Cần cuộn khuông, bấm ô nhịp, đặt nốt hay dùng menu chuột phải: viết test với `Screen` trong `desktop/src/app.rs`, theo mẫu `a_whole_song_is_scrolled_through_lengthened_and_saved`.
 - Log của lần chạy nằm trong `%TEMP%\tapnotes-desktop-test\TapNotes\logs`.

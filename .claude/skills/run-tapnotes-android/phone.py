@@ -9,7 +9,10 @@ python phone.py walk out.png "Nhạc lý" + "Quãng" +
 python phone.py up                    emulator started, app built, installed and opened; ends once the app stays on screen
 python phone.py pass ear 3            level 3 played from 19 points to its pass, by guessing;
                                       also "intervals", "keys", "chords" and "reading". Overwrites its progress
-python phone.py readme                the Android pictures of README.md taken again, about four minutes.
+python phone.py start                 how long the longest lesson takes from ▶ to its count-in, three times; fails over 500 ms.
+                                      Puts the progress on the emulator back at the end
+python phone.py readme [home ear]     the Android pictures of README.md taken again, all nine or those named, by the end
+                                      of docs/images/android-*.png; all take about four minutes.
                                       Puts the progress on the emulator back at the end
 python phone.py save progress.xml     the progress on the emulator copied to a file
 python phone.py restore progress.xml  the progress put back from that file
@@ -219,6 +222,11 @@ def write_prefs(xml):
     adb("shell", "sync")  # else it is lost when the emulator is shut down right after
 
 
+def prefs_xml(prefs):
+    entries = "".join(f'<string name="tapnotes.{key}">{escape(value)}</string>' for key, value in prefs.items())
+    return f"<?xml version='1.0' encoding='utf-8' standalone='yes' ?><map>{entries}</map>"
+
+
 def almost(key, level):
     """Stores 19 points for the level."""
     xml = read_prefs()
@@ -318,9 +326,57 @@ def play_lesson(save):
     save("rhythm-result")
 
 
-def readme():
+def start():
+    """Times the start of 32 bars at 40 BPM, the longest a lesson can be."""
+    def note(step, octave, dur):
+        return {"single": {"dur": dur, "elem": {"note": {"step": step, "octave": octave, "alter": 0}}}}
+
+    lesson = {
+        "name": "Dài nhất", "beats": 4, "bars": 32, "tempo": 40,
+        "left": [note("C", 3, "quarter")] * 128, "right": [note("E", 4, "eighth")] * 256,
+    }
+    file = json.dumps({"format": "tapnotes", "version": 1, "lesson": lesson}, ensure_ascii=False)
+    before = read_prefs()
+    try:
+        write_prefs(prefs_xml({**README_PREFS, "lessons": json.dumps([file], ensure_ascii=False), "lesson": lesson["name"], "bpm": "40"}))
+        open_app()
+        tap("Thực hành")
+        tap("Luyện nhịp")
+        times = []
+        for _ in range(3):
+            adb("logcat", "-c")
+            tap("▶")
+            for _ in range(40):
+                log = adb("logcat", "-d", "-v", "raw", "-s", "TapNotes:I").decode("utf8")
+                found = re.search(r"count-in after (\d+) ms", log)
+                if found:
+                    break
+                time.sleep(0.5)
+            else:
+                sys.exit("no count-in after 20 s")
+            called = re.search(r"(.+): session\.start took (\d+) ms", log)
+            if called[1] != lesson["name"]:
+                sys.exit(f"the app started {called[1]}, not the lesson of 32 bars")
+            times.append(int(found[1]))
+            print(f"session.start took {called[2]} ms, count-in after {found[1]} ms", flush=True)
+            adb("shell", "input", "keyevent", "4")  # Back ends the run
+            time.sleep(1)
+    finally:
+        write_prefs(before)
+    if max(times) > 500:
+        sys.exit("too slow: over 500 ms")
+
+
+PICTURES = ["home", "reading", "levels", "scales", "intervals", "chords", "ear", "rhythm", "rhythm-result"]
+
+
+def readme(wanted):
     from PIL import Image
 
+    unknown = [name for name in wanted if name not in PICTURES]
+    if unknown:
+        sys.exit(f"no picture {', '.join(unknown)}; there are {', '.join(PICTURES)}")
+    wanted = wanted or PICTURES
     shots = {}
 
     def save(name):
@@ -341,32 +397,38 @@ def readme():
     demo("battery", "-e", "level", "100", "-e", "plugged", "false")
     demo("notifications", "-e", "visible", "false")
     try:
-        entries = "".join(f'<string name="tapnotes.{key}">{escape(value)}</string>' for key, value in README_PREFS.items())
-        write_prefs(f"<?xml version='1.0' encoding='utf-8' standalone='yes' ?><map>{entries}</map>")
-        open_app()
-        nodes()
-        save("home")
-        level("reading", 3)
-        save("reading")
-        open_app()
-        tap("Nhạc lý")
-        tap("Hợp âm")
-        nodes()
-        save("levels")
-        level("keys", 6)
-        tap("?")
-        nodes()
-        save("scales")
+        write_prefs(prefs_xml(README_PREFS))
+        if "home" in wanted:
+            open_app()
+            nodes()
+            save("home")
+        if "reading" in wanted:
+            level("reading", 3)
+            save("reading")
+        if "levels" in wanted:
+            open_app()
+            tap("Nhạc lý")
+            tap("Hợp âm")
+            nodes()
+            save("levels")
+        if "scales" in wanted:
+            level("keys", 6)
+            tap("?")
+            nodes()
+            save("scales")
         for key, number in [("intervals", 4), ("chords", 4), ("ear", 9)]:
-            level(key, number)
-            miss()
-            save(key)
-        play_lesson(save)
+            if key in wanted:
+                level(key, number)
+                miss()
+                save(key)
+        if "rhythm" in wanted or "rhythm-result" in wanted:
+            play_lesson(save)
     finally:
         demo("exit")
         write_prefs(before)
     # Only now, so that a run that fails halfway changes no picture.
-    for name, shot in shots.items():
+    for name in wanted:
+        shot = shots[name]
         shot.resize((1200, 1200 * shot.height // shot.width), Image.LANCZOS).save(f"{ROOT}/docs/images/android-{name}.png", optimize=True)
 
 
@@ -387,8 +449,10 @@ def main(command):
         case ["pass", key, level] if key in WAYS:
             play(key, int(level))
             print(*(n[0] for n in nodes()), sep="\n")
-        case ["readme"]:
-            readme()
+        case ["start"]:
+            start()
+        case ["readme", *names]:
+            readme(names)
         case ["save", path]:
             # Read first, so that a failure leaves an earlier file as it was.
             xml = read_prefs()

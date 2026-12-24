@@ -39,13 +39,19 @@ Xong khi đã tự đi qua phần vừa sửa và lệnh sau không in lỗi nà
 & "$env:LOCALAPPDATA\Android\Sdk\platform-tools\adb.exe" -e logcat -d -s AndroidRuntime:E
 ```
 
-4. Màn hình trong ảnh của `README.md` đã đổi: chụp lại cả chín ảnh Android vào `docs/images`, rồi xem lại từng ảnh. Mất khoảng bốn phút:
+4. Đã sửa phần phát âm thanh, `Session.start` hoặc giới hạn độ dài bài: đo thời gian từ lúc bấm ▶ tới lúc đếm vào với bài dài nhất. Quá 500 ms thì lệnh báo lỗi; máy ảo vừa bật có thể chậm riêng lần đầu, nên chạy lại một lần:
 
 ```powershell
-python .claude/skills/run-tapnotes-android/phone.py readme
+python .claude/skills/run-tapnotes-android/phone.py start
 ```
 
-5. Tắt máy ảo nếu chính bạn đã mở:
+5. Màn hình trong ảnh của `README.md` đã đổi: chụp lại đúng ảnh đó vào `docs/images`, rồi xem lại. Tên là phần cuối của `android-<tên>.png`; không ghi tên thì chụp cả chín ảnh, khoảng bốn phút:
+
+```powershell
+python .claude/skills/run-tapnotes-android/phone.py readme home
+```
+
+6. Tắt máy ảo nếu chính bạn đã mở:
 
 ```powershell
 & "$env:LOCALAPPDATA\Android\Sdk\platform-tools\adb.exe" -e emu kill
