@@ -4,8 +4,11 @@
 
 mod app;
 mod look;
+mod paint;
 mod settings;
 mod shell;
+mod tabs;
+mod widgets;
 
 use applog::applog;
 use eframe::egui;

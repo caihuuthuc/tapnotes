@@ -3,6 +3,9 @@
 use std::path::Path;
 
 use serde::{Deserialize, Serialize};
+use tapnotes_core::lookup::Notes;
+
+use crate::app::Tab;
 
 /// A rectangle in pixels of all screens together.
 #[derive(Clone, Copy, Debug, PartialEq)]
@@ -23,11 +26,13 @@ pub struct Settings {
     pub size: (f32, f32),
     /// Whether it stays above other windows.
     pub pinned: bool,
+    pub tab: Tab,
+    pub notes: Notes,
 }
 
 impl Default for Settings {
     fn default() -> Settings {
-        Settings { position: None, size: (420.0, 600.0), pinned: true }
+        Settings { position: None, size: (420.0, 600.0), pinned: true, tab: Tab::Notes, notes: Notes::default() }
     }
 }
 
@@ -93,7 +98,13 @@ mod tests {
     fn what_was_saved_is_there_again() {
         let dir = tempfile::tempdir().unwrap();
         let file = dir.path().join("cheatsheet.json");
-        let settings = Settings { position: Some((-1200, 40)), size: (500.0, 700.5), pinned: false };
+        let settings = Settings {
+            position: Some((-1200, 40)),
+            size: (500.0, 700.5),
+            pinned: false,
+            tab: Tab::Notes,
+            notes: Notes { note: Some(33), names: true },
+        };
         settings.save(&file).unwrap();
         settings.save(&file).unwrap();
         assert_eq!(Settings::load(&file), settings);

@@ -142,15 +142,19 @@ The mean time per question must be under the limit. First guesses, to be tuned a
 | Token | Hex | Use |
 |---|---|---|
 | ink / muted | `#1A1A1A` / `#5D5B54` | notes and text / labels and explanations |
-| border | `#E5E3DF` | outlines, the line under the tabs |
+| line | `#787671` | lines of the staff, a switch that is off |
+| border / canvas | `#E5E3DF` / `#F6F5F4` | outlines, the line under the tabs / behind what is not chosen |
 | accent on tint | `#5645D4` on `#E6E0F5` | what is chosen |
 | landmark on tint | `#793400` on `#FFE8D4` | landmark notes, and a notice |
 
-Corners: 8 for buttons, 10 for notices, 12 for cards. Segoe UI, Semibold for what stands out; 12 is the smallest text.
+Corners: 8 for buttons, 10 for notices, 12 for cards. Segoe UI, Semibold for what stands out; 12 is the smallest text, 11 under narrow keys.
 
 | Component | Spec |
 |---|---|
 | **Window** | "TapNotes · Bảng tra", 420 × 600 at first, at least 380 × 420, white, above other windows; at the right of the main screen until it is moved. |
+| **Tabs** | "Nốt": 14, `muted`; the open one Semibold `ink` with a 2 px line under it. The keys 1, 2, … open them from left to right. The page below scrolls. |
+| **Nốt** | the hint and the switch "Hiện hết tên", off at first; the treble staff from Đô giữa to La, the bass staff from Mi to Đô giữa, each in a card; then what is said about the note, and the keyboard. Landmarks are `landmark`, their names and keys on its tint; the note looked up is `accent` on `tint` from top to bottom, on both staves when it is Đô giữa. Pointing shows a note for as long as it lasts, a click keeps it. The card says "La", "Trên Sol một bậc", "Khe 2, khoá Sol", or "Chưa chọn nốt nào." on `canvas`. |
+| **Mẹo nhớ** | the last row of every tab, folded; what each line is about is Semibold. |
 | **Pin** | top right, 30 square: `accent` on `tint` when the window stays above others, else outlined. Its tooltip is "Luôn nằm trên cùng". |
 | **Notice** | on top of the page while another program holds the hot key: "Ctrl+Alt+N đang được chương trình khác dùng." in `landmark` Semibold, "Mở bảng tra bằng biểu tượng ở khay hệ thống." under it. |
 | **Tray** | the icon of the app; a click shows the window, a right click opens "Hiện" and "Thoát". |
