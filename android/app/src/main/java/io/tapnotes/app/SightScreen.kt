@@ -101,7 +101,7 @@ private fun ColumnScope.OpenPiece(state: AppState, run: Runner, piece: Piece, on
     val scroll = rememberScrollState()
     if (run.running) {
         BackHandler(onBack = run::stop)
-        Running(state, run, piece)
+        ReadThrough(state, run, piece)
     } else {
         BackHandler(onBack = onBack)
         PieceBar(piece.name, onBack, onListen = { run.readThrough(piece.name, bpm, notes = true) }) {
@@ -249,11 +249,11 @@ private fun Line(system: StaffSystem, modifier: Modifier, due: Int? = null) {
 }
 
 /**
- * A piece while it runs. It has the lines it had while stopped, but small enough for any two of them to fit: the
+ * The read-through of a piece. It has the lines it had while stopped, but small enough for any two of them to fit: the
  * one with the bar that is due stands on top, so the bar after it is always in view.
  */
 @Composable
-private fun ColumnScope.Running(state: AppState, run: Runner, piece: Piece) {
+private fun ColumnScope.ReadThrough(state: AppState, run: Runner, piece: Piece) {
     val view = LocalView.current
     DisposableEffect(view) {
         view.keepScreenOn = true

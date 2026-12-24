@@ -5,7 +5,7 @@ use eframe::egui::{self, Button, Color32, Frame, RichText, Stroke, Ui, vec2};
 use tapnotes_core::audio::{AudioError, Playback};
 use tapnotes_core::builtins;
 use tapnotes_core::clock::{TICKS_PER_QUARTER, Transport};
-use tapnotes_core::file::{to_json, unique_name};
+use tapnotes_core::file::{file_stem, to_json, unique_name};
 use tapnotes_core::lesson::{Duration, Hand, Lesson, Meter, Pitch};
 use tapnotes_core::practice::tempo_label;
 use tapnotes_core::render::Mix;
@@ -87,12 +87,6 @@ fn beat_equals(ui: &mut Ui, meter: Meter) {
     draw::beat_note(ui.painter(), rect.center(), meter.beat());
     note.on_hover_text(tempo_label(meter));
     ui.label("=");
-}
-
-/// The file name offered on export: a lesson name may hold what Windows forbids in one.
-fn export_file_name(name: &str) -> String {
-    let forbidden = |c: char| c.is_control() || r#"\/:*?"<>|"#.contains(c);
-    format!("{}.tapnotes", name.replace(forbidden, "-"))
 }
 
 /// Which lesson to show.
@@ -291,7 +285,7 @@ impl TapNotesApp {
         }
         let Some(path) = rfd::FileDialog::new()
             .set_title("Xuất bài TapNotes")
-            .set_file_name(export_file_name(&self.open.lesson.name))
+            .set_file_name(format!("{}.tapnotes", file_stem(&self.open.lesson.name)))
             .add_filter("Bài TapNotes", &["tapnotes"])
             .save_file()
         else {
@@ -1179,12 +1173,6 @@ mod tests {
             let l = Lesson { beats: 6, tempo, ..empty_lesson("T".into()) };
             assert!((preview_transport(&l).tick_at(PREVIEW_LEAD_SECS + bar) - 36.0).abs() < 1e-6);
         }
-    }
-
-    #[test]
-    fn export_name_has_nothing_windows_forbids() {
-        assert_eq!(export_file_name("Nhịp 3/4: trái phách 1"), "Nhịp 3-4- trái phách 1.tapnotes");
-        assert_eq!(export_file_name("a\\b*c?d\"e<f>g|h\ti"), "a-b-c-d-e-f-g-h-i.tapnotes");
     }
 
     /// The window without a window: what is on it, and the mouse and keys that a person would use.
