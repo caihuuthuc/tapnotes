@@ -135,6 +135,26 @@ The mean time per question must be under the limit. First guesses, to be tuned a
 | Hợp âm | 6–7 | 10 s | 5 s |
 | Luyện tai | 1–10 | 5 s | 2.5 s |
 
+## Cheatsheet (Windows)
+
+`cheatsheet/`, drawn in `desktop-cheatsheet.png`. It has colours of its own, after Notion; they are in `cheatsheet/src/look.rs`.
+
+| Token | Hex | Use |
+|---|---|---|
+| ink / muted | `#1A1A1A` / `#5D5B54` | notes and text / labels and explanations |
+| border | `#E5E3DF` | outlines, the line under the tabs |
+| accent on tint | `#5645D4` on `#E6E0F5` | what is chosen |
+| landmark on tint | `#793400` on `#FFE8D4` | landmark notes, and a notice |
+
+Corners: 8 for buttons, 10 for notices, 12 for cards. Segoe UI, Semibold for what stands out; 12 is the smallest text.
+
+| Component | Spec |
+|---|---|
+| **Window** | "TapNotes · Bảng tra", 420 × 600 at first, at least 380 × 420, white, above other windows; at the right of the main screen until it is moved. |
+| **Pin** | top right, 30 square: `accent` on `tint` when the window stays above others, else outlined. Its tooltip is "Luôn nằm trên cùng". |
+| **Notice** | on top of the page while another program holds the hot key: "Ctrl+Alt+N đang được chương trình khác dùng." in `landmark` Semibold, "Mở bảng tra bằng biểu tượng ở khay hệ thống." under it. |
+| **Tray** | the icon of the app; a click shows the window, a right click opens "Hiện" and "Thoát". |
+
 ## Cross-platform
 
 Desktop (`desktop/`) and the launcher icon (`docs/images/tapnotes-icon.*`) are not covered here. Align their palette to these tokens in a follow-up.

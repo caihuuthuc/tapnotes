@@ -1,12 +1,15 @@
 ---
 id: TASK-17
 title: Float a Cheatsheet window that a hot key shows and hides
-status: To Do
-assignee: []
+status: In Progress
+assignee:
+  - '@claude'
 created_date: '2026-12-24T20:45:07Z'
-updated_date: '2026-12-24T20:53:06Z'
+updated_date: '2026-12-24T21:23:10Z'
 field_updated_at:
-  content: '2026-12-24T20:53:06.489Z'
+  content: '2026-12-24T21:23:10.771Z'
+  status: '2026-12-24T21:23:10.771Z'
+  assignee: '2026-12-24T21:23:10.771Z'
 labels:
   - ready-for-agent
 dependencies: []
@@ -18,6 +21,10 @@ ordinal: 17000
 workflow_history:
   - at: '2026-12-24T20:45:10Z'
     status: To Do
+  - at: '2026-12-24T21:23:10Z'
+    from: To Do
+    status: In Progress
+    checked: {ac: [1, 3, 4, 5, 6, 7, 8, 9, 10]}
 ---
 
 ## Description
@@ -38,16 +45,16 @@ Easy to miss:
 
 ## Acceptance Criteria
 <!-- AC:BEGIN -->
-- [ ] #1 A new crate in the workspace builds `tapnotes-cheatsheet.exe`: a light window of about 420 × 600 that can be resized and stays above other windows, also after another app is clicked
+- [x] #1 A new crate in the workspace builds `tapnotes-cheatsheet.exe`: a light window of about 420 × 600 that can be resized and stays above other windows, also after another app is clicked
 - [ ] #2 `Ctrl+Alt+N` pressed in another app shows the window when hidden and hides it when shown, also after it has been hidden for some minutes; `Esc` hides it while it has the focus
-- [ ] #3 When another program holds `Ctrl+Alt+N`, the window says so and the tray still works
-- [ ] #4 X hides the window; the tray icon has a menu with `Hiện` and `Thoát`, and `Thoát` ends the process
-- [ ] #5 Starting the program a second time shows the window that is there, and only one process is left
-- [ ] #6 A pin button turns staying on top off and on
-- [ ] #7 Position, size and pin are the same after a restart; a missing or damaged file gives the defaults, and a position on no present screen opens on the main one
-- [ ] #8 It does not start with Windows by itself
-- [ ] #9 Tests without a real window cover `Esc`, the damaged and the missing file, and the position on a screen that is gone
-- [ ] #10 GLOSSARY.md has Cheatsheet; the README says how to build, run and use it; docs/design-system.md describes the window
+- [x] #3 When another program holds `Ctrl+Alt+N`, the window says so and the tray still works
+- [x] #4 X hides the window; the tray icon has a menu with `Hiện` and `Thoát`, and `Thoát` ends the process
+- [x] #5 Starting the program a second time shows the window that is there, and only one process is left
+- [x] #6 A pin button turns staying on top off and on
+- [x] #7 Position, size and pin are the same after a restart; a missing or damaged file gives the defaults, and a position on no present screen opens on the main one
+- [x] #8 It does not start with Windows by itself
+- [x] #9 Tests without a real window cover `Esc`, the damaged and the missing file, and the position on a screen that is gone
+- [x] #10 GLOSSARY.md has Cheatsheet; the README says how to build, run and use it; docs/design-system.md describes the window
 - [ ] #11 `scripts/check.ps1` passes, and hot key, tray, second start, pin and X were tried by hand on the real program
 <!-- AC:END -->
 
@@ -60,4 +67,7 @@ Look chosen by the user on 2026-12-25: the drawing docs/design/desktop-cheatshee
 - Landmark #793400 on #FFE8D4: landmark notes and keys, and the notice that the hot key is taken.
 - Failure notice #A02E6D on #FDE0EC. Open tab: ink text with an ink underline.
 - Corners: 8 for buttons, 10 for notices, 12 for cards. Font Segoe UI.
+
+Proof on the real program (2026-12-25): shown at start, topmost also when another window has the focus, hidden and shown after 150 s hidden with 0 CPU, Esc, X, second start, tray menu and click, Thoát while hidden and shown, hot key held by another program, same place after a restart. scripts/check.ps1 passed.
+Open: the PC was locked, so Ctrl+Alt+N was sent to the program as the message Windows sends (WM_HOTKEY), not pressed on a keyboard. Press it once in another app to close #2 and #11.
 <!-- SECTION:NOTES:END -->

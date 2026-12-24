@@ -5,7 +5,9 @@
 #   window.ps1 shot out.png            picture of the window alone
 #   window.ps1 down                    app closed
 #   window.ps1 readme                  the desktop picture of README.md taken again, from empty data
+# With -Cheatsheet all of them but readme are about the Cheatsheet.
 param([Parameter(Mandatory)][ValidateSet('up', 'show', 'tap', 'shot', 'down', 'readme')][string]$Command,
+    [switch]$Cheatsheet,
     [Parameter(ValueFromRemainingArguments)][string[]]$Rest)
 
 $ErrorActionPreference = 'Stop'
@@ -25,9 +27,10 @@ public static class Win {
 '@
 [void][Win]::SetProcessDPIAware()
 $root = Resolve-Path (Join-Path $PSScriptRoot '..\..\..')
-$test = Join-Path $env:TEMP 'tapnotes-desktop-test'
+$name = if ($Cheatsheet) { 'cheatsheet' } else { 'desktop' }
+$test = Join-Path $env:TEMP "tapnotes-$name-test"
 $pidFile = Join-Path $test 'pid'
-$exe = Join-Path $root 'target\debug\tapnotes.exe'
+$exe = Join-Path $root "target\debug\$(if ($Cheatsheet) { 'tapnotes-cheatsheet' } else { 'tapnotes' }).exe"
 
 # Only the app this script started: the user may have their own open.
 function Get-App {
@@ -35,14 +38,16 @@ function Get-App {
     Get-Process -Id (Get-Content $pidFile) -ErrorAction SilentlyContinue | Where-Object { $_.Path -eq $exe }
 }
 
-# The debug build has a console too, so the window is found by its name.
+# The debug build has a console too, so the window is found by its name, or the class of an egui window:
+# Windows PowerShell reads this file as ANSI, and the Cheatsheet has a Vietnamese name.
 function Get-Window {
     $app = Get-App
     if (-not $app) { throw 'The app is not open: run window.ps1 up' }
     $ae = [Windows.Automation.AutomationElement]
     $mine = New-Object Windows.Automation.AndCondition(
         (New-Object Windows.Automation.PropertyCondition($ae::ProcessIdProperty, $app.Id)),
-        (New-Object Windows.Automation.PropertyCondition($ae::NameProperty, 'TapNotes')))
+        $(if ($Cheatsheet) { New-Object Windows.Automation.PropertyCondition($ae::ClassNameProperty, 'Window Class') }
+            else { New-Object Windows.Automation.PropertyCondition($ae::NameProperty, 'TapNotes') }))
     for ($i = 0; $i -lt 60; $i++) {
         $window = $ae::RootElement.FindFirst('Children', $mine)
         if ($window) {
@@ -74,7 +79,7 @@ function Get-Items {
 function Open-App([string]$Data) {
     if (Get-App) { throw 'Already open: run window.ps1 down first' }
     Push-Location $root
-    try { cargo build -q -p tapnotes-desktop } finally { Pop-Location }
+    try { cargo build -q -p "tapnotes-$name" } finally { Pop-Location }
     if ($LASTEXITCODE -ne 0) { throw 'build failed' }
     New-Item -ItemType Directory -Force $test, $Data | Out-Null
     $env:APPDATA = $Data
@@ -88,11 +93,15 @@ function Close-App {
 }
 
 function Invoke-Button([string]$Text) {
+    $invoke = [Windows.Automation.InvokePattern]::Pattern
+    $toggle = [Windows.Automation.TogglePattern]::Pattern
     $items = Get-Items
     $hit = @($items | Where-Object { $_.Current.Name -eq $Text }) + @($items | Where-Object { $_.Current.Name.Contains($Text) }) |
-        Where-Object { $_.GetSupportedPatterns() -contains [Windows.Automation.InvokePattern]::Pattern } | Select-Object -First 1
+        Where-Object { $_.GetSupportedPatterns() | Where-Object { $_ -in $invoke, $toggle } } | Select-Object -First 1
     if (-not $hit) { Write-Host "No button '$Text' in:"; Show-Items | Write-Host; throw "No button '$Text'" }
-    $hit.GetCurrentPattern([Windows.Automation.InvokePattern]::Pattern).Invoke()
+    # A button that stays chosen can only be toggled.
+    if ($hit.GetSupportedPatterns() -contains $invoke) { $hit.GetCurrentPattern($invoke).Invoke() }
+    else { $hit.GetCurrentPattern($toggle).Toggle() }
     Start-Sleep -Milliseconds 500
 }
 

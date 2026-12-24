@@ -36,6 +36,10 @@ _Avoid_: Using it for a **Built-in lesson**, which **Sight-reading** does not li
 One go at a piece in **Sight-reading**, from the count-in to the last bar, with only clicks (`Chạy`) or with its notes too (`Nghe mẫu`). It takes no taps and leaves no result.
 _Avoid_: **Run**, which is tapped and scored
 
+**Cheatsheet** (bảng tra):
+Where the learner looks up a note on the staff, an **Interval**, a **Scale**, a **Key** or a **Chord**: they choose one and see it. It asks no questions, gives no score and does not teach from the beginning.
+_Avoid_: **Lecture**, which teaches a topic from the beginning
+
 **Calibration**:
 Tapping along to clicks to measure the device's delay, which later **Runs** take off.
 
