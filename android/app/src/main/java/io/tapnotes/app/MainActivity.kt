@@ -86,16 +86,16 @@ internal fun App(state: AppState, run: Runner) {
     fun follow(step: Step) {
         // The result it may come from has been seen.
         run.report = null
-        val page = when (val to = step.screen) {
+        val to = when (val screen = step.screen) {
             is Screen.Rhythm -> {
-                state.follow(to.lesson)
+                state.follow(screen.lesson)
                 Page.Rhythm
             }
             is Screen.Reading -> Page.Reading
             is Screen.Theory -> Page.Theory
             is Screen.Ear -> Page.Ear
         }
-        open(page, step)
+        open(to, step)
     }
 
     BackHandler(page != Page.Home) { page = Page.Home }

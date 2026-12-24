@@ -211,7 +211,7 @@ private fun Panel(state: AppState, onPicked: () -> Unit, onCalibrate: () -> Unit
             OutlinedButton(onCalibrate) { Text("Hiệu chỉnh tay") }
             OutlinedButton({ state.setLatency(null) }) { Text("Đặt lại") }
         }
-        Text(remember(version) { state.shelf.count() }, color = Ink.muted)
+        Text(remember(version) { state.shelf.passedLabel() }, color = Ink.muted)
         for (row in rows) {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Column(

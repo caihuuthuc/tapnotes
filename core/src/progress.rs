@@ -56,7 +56,7 @@ impl Progress {
     }
 
     /// What stands above the lesson list: how many of `lessons` are passed.
-    pub fn count(&self, lessons: &[Lesson]) -> String {
+    pub fn passed_label(&self, lessons: &[Lesson]) -> String {
         let passed = lessons.iter().filter(|l| self.passed(l)).count();
         format!("Đã qua {passed}/{} bài", lessons.len())
     }
@@ -108,12 +108,12 @@ mod tests {
     fn the_count_leaves_out_what_does_not_pass_a_lesson() {
         let all = builtins::all();
         let mut p = Progress::default();
-        assert_eq!(p.count(&all), "Đã qua 0/32 bài");
+        assert_eq!(p.passed_label(&all), "Đã qua 0/32 bài");
         p.pass(&all[0].name, Some(Hand::Right), 40);
         p.pass(&all[4].name, None, 40);
         p.pass(&all[5].name, Some(Hand::Left), 40);
         p.pass("Của tôi", None, 40);
-        assert_eq!(p.count(&all), "Đã qua 2/32 bài");
+        assert_eq!(p.passed_label(&all), "Đã qua 2/32 bài");
     }
 
     #[test]

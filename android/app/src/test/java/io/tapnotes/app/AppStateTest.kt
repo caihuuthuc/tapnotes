@@ -107,7 +107,7 @@ class AppStateTest {
         val lessons = AppState(context).lessons().take(4).joinToString(",") { """"${it.name}":[0,0,55]""" }
         prefs("tapnotes").putString("tapnotes.progress", "{$lessons}").commit()
         val state = AppState(context)
-        assertEquals("Đã qua 4/32 bài", state.shelf.count())
+        assertEquals("Đã qua 4/32 bài", state.shelf.passedLabel())
         assertEquals("Đọc nốt · Cấp 1 · Khoá Sol", nextStep(state.stored())?.text)
     }
 

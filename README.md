@@ -3,7 +3,7 @@
 An app for learning to read rhythm with both hands: the right hand follows the treble staff, the left hand follows the bass staff. The app itself is in Vietnamese.
 
 - **Desktop (Windows)**: write lessons. Enter notes, listen to them, save, and export a `.tapnotes` file to share.
-- **Android**: practise by tapping along with a lesson, and train note reading, music theory and the ear, with one path for beginners through the last three.
+- **Android**: practise by tapping along with a lesson, and train note reading, music theory and the ear, with one path for beginners through all of them.
 - **Web**: deprecated; use the Android app.
 
 How each exercise works, its scoring and its levels: [docs/exercises.md](docs/exercises.md).

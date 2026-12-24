@@ -177,7 +177,7 @@ mod tests {
         let rows = shelf.rows(Some(0), s());
         assert_eq!((rows[4].advice.as_deref(), rows[5].advice.as_deref()), (None, Some("Nên học trước: Đọc nốt cấp 1")));
         assert_eq!((&rows[32].name, rows[32].advice.as_deref()), (&own, None));
-        assert_eq!(shelf.count(), "Đã qua 5/32 bài");
+        assert_eq!(shelf.passed_label(), "Đã qua 5/32 bài");
 
         let after = shelf.after("Móc đơn, tay trái".into(), s()).unwrap();
         assert_eq!((after.screen, after.level), (Screen::Reading, 0));
