@@ -1,5 +1,7 @@
 package io.tapnotes.app
 
+import android.graphics.Bitmap
+import android.graphics.Canvas
 import android.net.Uri
 import android.view.View
 import android.view.ViewGroup
@@ -41,6 +43,7 @@ import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.RuntimeEnvironment
 import org.robolectric.annotation.Config
+import org.robolectric.annotation.GraphicsMode
 import uniffi.tapnotes_ffi.Frame
 import uniffi.tapnotes_ffi.SessionInterface
 import uniffi.tapnotes_ffi.Shelf
@@ -49,7 +52,7 @@ private const val SONG = "Khúc hoan ca"
 private const val LAST = "Đọc gần nhất"
 private const val BUILT_IN = "Nốt đen, tay phải"
 
-private const val RUNS = "Dừng"
+private const val STOP = "Dừng"
 
 /** A device whose sound and clock are held: a test says what is heard. */
 private class HeldSession(private val sounds: Boolean = true) : SessionInterface {
@@ -58,14 +61,16 @@ private class HeldSession(private val sounds: Boolean = true) : SessionInterface
     /** What was asked for: piece, BPM, hand, and whether its notes sound. */
     val asked = mutableListOf<List<Any?>>()
     var stopped = 0
+    var delay: Double? = null
 
     override fun readThrough(shelf: Shelf, name: String, bpm: UInt, only: UInt?, notes: Boolean): Boolean {
         asked += listOf(name, bpm.toInt(), only?.toInt(), notes)
-        frame = if (sounds) Frame.Reading(3u, 0u) else Frame.Idle
+        frame = if (sounds) Frame.ReadThrough(3u, 0u) else Frame.Idle
         return sounds
     }
 
     override fun frame(manualMs: Double?): Frame {
+        delay = manualMs
         val now = frame
         // As the real one: an end is told once.
         if (now is Frame.Ended || now is Frame.Failed) frame = Frame.Idle
@@ -236,7 +241,7 @@ class SightScreenTest {
         frames()
     }
 
-    /** What the tests hold is let go. */
+    /** Lets the clock go: nothing runs, and both buttons are back. */
     private fun stopped() {
         frames()
         rule.mainClock.autoAdvance = true
@@ -271,7 +276,7 @@ class SightScreenTest {
         find(SONG).performClick()
         val before = state.stored()
         for ((button, notes) in listOf("Chạy" to false, "Nghe mẫu" to true)) {
-            for (stop in listOf({ touch(RUNS) }, { rule.runOnUiThread { rule.activity.onBackPressedDispatcher.onBackPressed() } })) {
+            for (stop in listOf({ touch(STOP) }, { rule.runOnUiThread { rule.activity.onBackPressedDispatcher.onBackPressed() } })) {
                 start(button)
                 assertEquals(listOf(SONG, 100, null, notes), session.asked.last())
                 shows("3")
@@ -280,7 +285,7 @@ class SightScreenTest {
                 // Nothing else is offered meanwhile.
                 listOf("Chạy", "Nghe mẫu", "Trái", "Phải", "Hai tay", "Tên nốt", "‹ Thị tấu").forEach(::hides)
                 rule.onNodeWithContentDescription("Tăng nhịp độ").assertDoesNotExist()
-                hear(Frame.Reading(null, 1u))
+                hear(Frame.ReadThrough(null, 1u))
                 hides("3")
                 marks(2)
                 stop()
@@ -291,6 +296,43 @@ class SightScreenTest {
             }
         }
         assertEquals(before, state.stored())
+    }
+
+    /** The columns of the first line that are marked, each from the top to the bottom; `null` when none is. */
+    private fun mark(): IntRange? {
+        val box = rule.onNodeWithContentDescription("Ô nhịp 1 đến 4").fetchSemanticsNode().boundsInWindow
+        // `captureToImage` waits for a frame, which the held clock never gives.
+        val window = rule.runOnUiThread {
+            val view = rule.activity.window.decorView
+            Bitmap.createBitmap(view.width, view.height, Bitmap.Config.ARGB_8888).also { view.draw(Canvas(it)) }
+        }
+        val image = Bitmap.createBitmap(window, box.left.toInt(), box.top.toInt(), box.width.toInt(), box.height.toInt())
+        val pastel = 0xFFE3EFFF.toInt()
+        val columns = (0 until image.width).filter { x -> image.getPixel(x, 1) == pastel && image.getPixel(x, image.height - 2) == pastel }
+        // Nothing of it elsewhere.
+        val any = (0 until image.width).filter { x -> (0 until image.height).any { image.getPixel(x, it) == pastel } }
+        assertEquals(any, columns)
+        return if (columns.isEmpty()) null else columns.first()..columns.last()
+    }
+
+    @Test
+    @GraphicsMode(GraphicsMode.Mode.NATIVE)
+    fun theWholeBarIsMarkedOnBothStaves() {
+        state.setLatency(80.0)
+        openList()
+        find(SONG).performClick()
+        rule.waitForIdle()
+        assertEquals(null, mark())
+        start("Chạy")
+        assertEquals(80.0, session.delay)
+        val first = mark()!!
+        hear(Frame.ReadThrough(null, 1u))
+        val second = mark()!!
+        assertTrue("$first then $second", second.first in first.last..first.last + 2 && second.last > second.first + 50)
+        hear(Frame.ReadThrough(null, 4u))
+        rule.onNodeWithContentDescription("Đang ở ô nhịp 5").assertExists()
+        touch(STOP)
+        stopped()
     }
 
     @Test
@@ -327,11 +369,11 @@ class SightScreenTest {
             press(hand)
             start("Chạy")
             for (bar in 1..32) {
-                hear(Frame.Reading(null, (bar - 1).toUInt()))
+                hear(Frame.ReadThrough(null, (bar - 1).toUInt()))
                 marks(bar)
                 twoLinesInView(bar)
             }
-            touch(RUNS)
+            touch(STOP)
             stopped()
         }
     }
@@ -345,7 +387,7 @@ class SightScreenTest {
         press("Phải")
         start("Nghe mẫu")
         assertEquals(listOf(SONG, 80, 1, true), session.asked.last())
-        touch(RUNS)
+        touch(STOP)
         stopped()
         // It is still there for the next time, down to the slowest there is.
         repeat(9) { touch("Giảm nhịp độ") }

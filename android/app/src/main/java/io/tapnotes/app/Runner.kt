@@ -58,8 +58,8 @@ class Runner(private val state: AppState, private val session: SessionInterface 
         Log.i(LOG, "${state.lesson}: session.start took ${SystemClock.uptimeMillis() - pressed} ms")
     }
 
-    /** Runs a piece of Sight-reading with the clicks, and with its `notes` to listen to it. */
-    fun read(piece: String, bpm: Int, notes: Boolean) {
+    /** Starts the read-through of a piece with the clicks, and with its `notes` to listen to it. */
+    fun readThrough(piece: String, bpm: Int, notes: Boolean) {
         stop()
         began(session.readThrough(state.shelf, piece, bpm.toUInt(), state.pieceHand?.toUInt(), notes))
     }
@@ -118,7 +118,7 @@ class Runner(private val state: AppState, private val session: SessionInterface 
                 // Not running if there is no loop, or no sound for it.
                 if (running) last = f.report else report = f.report
             }
-            is Frame.Reading -> {
+            is Frame.ReadThrough -> {
                 count = f.count?.toInt()
                 bar = f.bar.toInt()
             }

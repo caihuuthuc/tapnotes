@@ -8,7 +8,7 @@ use tapnotes_core::clock::{MAX_BPM, MIN_BPM};
 use tapnotes_core::lesson::{Hand, Lesson};
 use tapnotes_core::practice::{self, Latency, Source};
 use tapnotes_core::render::{Mix, Sound, calibration_clicks};
-use tapnotes_core::run::{Calibration, CalibrationFrame, ReadFrame, ReadThrough, Run, RunFrame};
+use tapnotes_core::run::{Calibration, CalibrationFrame, ReadThroughFrame, ReadThrough, Run, RunFrame};
 use tapnotes_core::tap::HandResult;
 use tapnotes_core::view::{Bar, marked_bars};
 
@@ -21,7 +21,7 @@ pub enum Frame {
     Playing { count: Option<u32>, tick: Option<f64> },
     Done { report: Report },
     /// A piece of Sight-reading: `count` as in `Playing`, `bar` the one that is due, from 0.
-    Reading { count: Option<u32>, bar: u32 },
+    ReadThrough { count: Option<u32>, bar: u32 },
     /// The piece is over. There is nothing to report.
     Ended,
     /// `click` counts the clicks heard, warm-up included; `taps` those on the clicks to tap.
@@ -86,8 +86,8 @@ impl Active {
     fn frame(&self, heard_secs: f64, manual_ms: Option<f64>) -> Frame {
         match self {
             Active::ReadThrough(read) => match read.frame(heard_secs, manual_ms.unwrap_or(0.0)) {
-                ReadFrame::Playing { count, bar } => Frame::Reading { count, bar },
-                ReadFrame::Over => Frame::Ended,
+                ReadThroughFrame::Playing { count, bar } => Frame::ReadThrough { count, bar },
+                ReadThroughFrame::Over => Frame::Ended,
             },
             Active::Run(run) => {
                 // The player already accounts for the output delay, so only a calibrated one is left.
@@ -178,15 +178,12 @@ impl Session {
         running.as_ref().map(|(playback, _)| (playback.duration_secs() * 1000.0) as u32)
     }
 
-    /// Runs a piece of Sight-reading: with `notes` those of the hand `only`, or of both, sound too,
+    /// Starts the read-through of a piece: with `notes` those of the hand `only`, or of both, sound too,
     /// else only the clicks. `false` when there is no such piece or no sound can be played.
     pub fn read_through(&self, shelf: Arc<Shelf>, name: String, bpm: u32, only: Option<u32>, notes: bool) -> bool {
         let Some(piece) = shelf.piece(&name) else { return false };
-        let hands = match only.and_then(hand_at) {
-            _ if !notes => vec![],
-            Some(hand) => vec![hand],
-            None => vec![Hand::Left, Hand::Right],
-        };
+        let shown = only.and_then(hand_at).map_or(vec![Hand::Left, Hand::Right], |hand| vec![hand]);
+        let hands = if notes { shown } else { vec![] };
         let bpm = bpm.clamp(MIN_BPM as u32, MAX_BPM as u32) as f64;
         self.run(
             |sample_rate| Mix::hands(&piece, bpm, sample_rate, &hands),
@@ -221,7 +218,7 @@ impl Session {
         } else {
             active.frame(playback.heard_secs(Duration::ZERO), manual_ms)
         };
-        if !matches!(frame, Frame::Playing { .. } | Frame::Reading { .. } | Frame::Calibrating { .. }) {
+        if !matches!(frame, Frame::Playing { .. } | Frame::ReadThrough { .. } | Frame::Calibrating { .. }) {
             *running = None;
         }
         frame
@@ -262,9 +259,9 @@ mod tests {
         let piece = Shelf::new(None, None, None).piece("Khúc hoan ca").unwrap();
         let mut r = Active::ReadThrough(ReadThrough::new(piece, 60.0, 67.5));
         r.tap(1, 3.0); // there is nothing to tap
-        assert!(matches!(r.frame(0.5, None), Frame::Reading { count: Some(3), bar: 0 }));
-        assert!(matches!(r.frame(7.1, None), Frame::Reading { count: None, bar: 1 }));
-        assert!(matches!(r.frame(7.1, Some(200.0)), Frame::Reading { count: None, bar: 0 }));
+        assert!(matches!(r.frame(0.5, None), Frame::ReadThrough { count: Some(3), bar: 0 }));
+        assert!(matches!(r.frame(7.1, None), Frame::ReadThrough { count: None, bar: 1 }));
+        assert!(matches!(r.frame(7.1, Some(200.0)), Frame::ReadThrough { count: None, bar: 0 }));
         assert!(matches!(r.frame(68.1, None), Frame::Ended));
     }
 

@@ -22,7 +22,7 @@ The drawings are `docs/design/*.figcraft`, each page with a picture beside it. T
 | `grey-400` | `#C4C7CC` | outlines |
 | `grey-700` | `#5F6368` | secondary text |
 | `ink-900` | `#111111` | notes and primary text |
-| `blue-pastel` | `#E3EFFF` | left hand's half, a marked piano key |
+| `blue-pastel` | `#E3EFFF` | left hand's half, a marked piano key, the bar of a piece that is due |
 | `pink-pastel` | `#FFE5EF` | right hand's half |
 | `blue-500` | `#1677FF` | idle panel, primary action, active pip |
 | `blue-700` | `#0A64E0` | sounding note, dot on a marked piano key |

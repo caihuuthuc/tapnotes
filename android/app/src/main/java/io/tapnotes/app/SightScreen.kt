@@ -104,8 +104,8 @@ private fun ColumnScope.OpenPiece(state: AppState, run: Runner, piece: Piece, on
         Running(state, run, piece)
     } else {
         BackHandler(onBack = onBack)
-        PieceBar(piece.name, onBack, onListen = { run.read(piece.name, bpm, notes = true) }) {
-            run.read(piece.name, bpm, notes = false)
+        PieceBar(piece.name, onBack, onListen = { run.readThrough(piece.name, bpm, notes = true) }) {
+            run.readThrough(piece.name, bpm, notes = false)
         }
         BoxWithConstraints(Modifier.weight(1f).fillMaxWidth()) {
             val systems = systems(state, piece, maxWidth)
@@ -267,7 +267,8 @@ private fun ColumnScope.Running(state: AppState, run: Runner, piece: Piece) {
         val line = systems.indexOfFirst { system -> system.bars.any { it.bar.toInt() == bar } }
         val top = with(LocalDensity.current) { (width * height(systems.take(line))).roundToPx() }
         val scroll = rememberScrollState()
-        LaunchedEffect(line) { scroll.animateScrollTo(top, tween(500)) }
+        // Also when the window changes its size.
+        LaunchedEffect(top) { scroll.animateScrollTo(top, tween(500)) }
         Row(Modifier.fillMaxSize()) {
             Column(Modifier.width(SIDE), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 OutlinedButton(
