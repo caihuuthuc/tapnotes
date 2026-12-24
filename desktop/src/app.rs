@@ -8,7 +8,7 @@ use tapnotes_core::clock::{TICKS_PER_QUARTER, Transport};
 use tapnotes_core::file::{to_json, unique_name};
 use tapnotes_core::lesson::{Duration, Hand, Lesson, Meter, Pitch};
 use tapnotes_core::practice::tempo_label;
-use tapnotes_core::render::render_score;
+use tapnotes_core::render::Mix;
 use tapnotes_core::schedule::{Event, EventKind, Score};
 use tapnotes_core::store::{LessonId, Store};
 use tapnotes_core::timeline::fill_rests;
@@ -63,7 +63,7 @@ pub const MUSIC_FONT: &str = "music";
 const PREVIEW_LEAD_SECS: f64 = 0.2;
 
 fn play(score: Score, transport: Transport) -> Result<Playback, AudioError> {
-    Playback::start(|sample_rate| render_score(&score, &transport, sample_rate))
+    Playback::start(|sample_rate| Mix::score(&score, &transport, sample_rate))
 }
 
 /// The time of a preview: what is heard and what lights up.

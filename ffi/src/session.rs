@@ -7,7 +7,7 @@ use tapnotes_core::audio::Playback;
 use tapnotes_core::clock::{MAX_BPM, MIN_BPM};
 use tapnotes_core::lesson::{Hand, Lesson};
 use tapnotes_core::practice::{self, Latency, Source};
-use tapnotes_core::render::{calibration_clicks, render};
+use tapnotes_core::render::{Mix, Sound, calibration_clicks};
 use tapnotes_core::run::{Calibration, CalibrationFrame, Run, RunFrame};
 use tapnotes_core::tap::HandResult;
 use tapnotes_core::view::{Bar, marked_bars};
@@ -119,11 +119,11 @@ pub struct Session {
 
 impl Session {
     /// `active` is given the length of the sound.
-    fn run(&self, samples: impl FnOnce(u32) -> Vec<f32>, active: impl FnOnce(f64) -> Active) -> bool {
+    fn run<S: Sound + 'static>(&self, sound: impl FnOnce(u32) -> S, active: impl FnOnce(f64) -> Active) -> bool {
         let mut running = self.running.lock().unwrap();
         // Close the old stream before opening a new one.
         *running = None;
-        match Playback::start(samples) {
+        match Playback::start(sound) {
             Ok(playback) => {
                 let active = active(playback.duration_secs());
                 *running = Some((playback, active));
@@ -155,7 +155,7 @@ impl Session {
         let lesson = shelf.lesson(&name);
         let bpm = bpm.clamp(MIN_BPM as u32, MAX_BPM as u32) as f64;
         self.run(
-            |sample_rate| render(&lesson, bpm, sample_rate, clicks_only),
+            |sample_rate| Mix::lesson(&lesson, bpm, sample_rate, clicks_only),
             |sound_secs| Active::Run(Run::new(lesson.clone(), only, bpm, sound_secs)),
         )
     }

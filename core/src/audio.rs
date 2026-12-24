@@ -1,4 +1,4 @@
-//! Plays a finished buffer through cpal. Frames played are the master clock.
+//! Plays a sound through cpal. Frames played are the master clock.
 
 use std::fmt;
 use std::sync::atomic::{AtomicBool, Ordering};
@@ -7,6 +7,8 @@ use std::time::{Duration, Instant};
 
 use cpal::ErrorKind;
 use cpal::traits::{DeviceTrait, HostTrait, StreamTrait};
+
+use crate::render::Sound;
 
 #[derive(Debug)]
 pub enum AudioError {
@@ -43,14 +45,18 @@ fn ends_stream(kind: ErrorKind) -> bool {
     !matches!(kind, ErrorKind::Xrun | ErrorKind::RealtimeDenied | ErrorKind::DeviceChanged)
 }
 
-/// Copies `samples`, from frame `first`, to every channel of `out`; silence past the end.
-fn fill(samples: &[f32], first: usize, out: &mut [f32], channels: usize) {
-    for (i, frame) in out.chunks_mut(channels).enumerate() {
-        frame.fill(samples.get(first + i).copied().unwrap_or(0.0));
+/// Writes `sound`, from frame `first`, to every channel of `out`; silence past the end.
+fn fill(sound: &impl Sound, first: usize, out: &mut [f32], channels: usize) {
+    let frames = out.len() / channels;
+    sound.read(first, &mut out[..frames]);
+    // Spread from the last frame on, so that none is overwritten before it is read.
+    for i in (0..frames).rev() {
+        let sample = out[i];
+        out[i * channels..][..channels].fill(sample);
     }
 }
 
-/// A finished buffer being played. Dropping it stops the sound.
+/// A sound being played. Dropping it stops the sound.
 pub struct Playback {
     shared: Arc<Shared>,
     duration_secs: f64,
@@ -58,8 +64,8 @@ pub struct Playback {
 }
 
 impl Playback {
-    /// `make` gets the device's sample rate and returns mono samples.
-    pub fn start(make: impl FnOnce(u32) -> Vec<f32>) -> Result<Playback, AudioError> {
+    /// `make` gets the device's sample rate and returns the sound.
+    pub fn start<S: Sound + 'static>(make: impl FnOnce(u32) -> S) -> Result<Playback, AudioError> {
         let device = cpal::default_host()
             .default_output_device()
             .ok_or(AudioError::NoDevice)?;
@@ -69,8 +75,8 @@ impl Playback {
             .config();
         let sample_rate = config.sample_rate;
         let channels = config.channels as usize;
-        let samples = make(sample_rate);
-        let duration_secs = samples.len() as f64 / sample_rate as f64;
+        let sound = make(sample_rate);
+        let duration_secs = sound.frames() as f64 / sample_rate as f64;
 
         let shared = Arc::new(Shared {
             anchor: Mutex::new(None),
@@ -85,7 +91,7 @@ impl Playback {
                 host: Instant::now() + latency,
                 stream_secs: first as f64 / sample_rate as f64,
             });
-            fill(&samples, first, out, channels);
+            fill(&sound, first, out, channels);
             first += out.len() / channels;
         };
         let err_shared = Arc::clone(&shared);
@@ -103,7 +109,7 @@ impl Playback {
         Ok(Playback { shared, duration_secs, _stream: stream })
     }
 
-    /// Seconds of the buffer that were being heard `age` ago; 0 before the first callback.
+    /// Seconds of the sound that were being heard `age` ago; 0 before the first callback.
     pub fn heard_secs(&self, age: Duration) -> f64 {
         let Some(a) = *self.shared.anchor.lock().unwrap() else {
             return 0.0;
@@ -143,7 +149,7 @@ mod tests {
     #[test]
     fn fill_copies_to_every_channel_and_pads_with_silence() {
         let mut out = [9.0f32; 6];
-        fill(&[0.1, 0.2], 1, &mut out, 2);
-        assert_eq!(out, [0.2, 0.2, 0.0, 0.0, 0.0, 0.0]);
+        fill(&vec![0.1, 0.2, 0.3], 1, &mut out, 2);
+        assert_eq!(out, [0.2, 0.2, 0.3, 0.3, 0.0, 0.0]);
     }
 }

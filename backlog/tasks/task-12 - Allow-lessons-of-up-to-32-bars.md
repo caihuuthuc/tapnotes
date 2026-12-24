@@ -1,9 +1,14 @@
 ---
 id: TASK-12
 title: Allow lessons of up to 32 bars
-status: To Do
-assignee: []
+status: In Progress
+assignee:
+  - '@claude'
 created_date: '2026-12-24T15:37:02Z'
+updated_date: '2026-12-24T16:27:21Z'
+field_updated_at:
+  status: '2026-12-24T16:27:21.063Z'
+  assignee: '2026-12-24T16:27:21.063Z'
 labels:
   - ready-for-agent
 dependencies: []
@@ -15,6 +20,9 @@ ordinal: 12000
 workflow_history:
   - at: '2026-12-24T15:37:04Z'
     status: To Do
+  - at: '2026-12-24T16:27:21Z'
+    from: To Do
+    status: In Progress
 ---
 
 ## Description
