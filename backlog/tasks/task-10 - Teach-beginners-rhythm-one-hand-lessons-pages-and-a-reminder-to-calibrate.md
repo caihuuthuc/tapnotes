@@ -5,11 +5,11 @@ status: Done
 assignee:
   - '@claude'
 created_date: '2026-12-24T03:24:57Z'
-updated_date: '2026-12-24T13:44:43Z'
+updated_date: '2026-12-24T14:35:23Z'
 field_updated_at:
   status: '2026-12-24T13:44:43.187Z'
   assignee: '2026-12-24T13:11:38.747Z'
-  content: '2026-12-24T13:44:43.187Z'
+  content: '2026-12-24T14:35:23.033Z'
 labels:
   - ready-for-agent
 dependencies: []
@@ -103,7 +103,7 @@ Easy to miss:
 ## Implementation Notes
 
 <!-- SECTION:NOTES:BEGIN -->
-Review found and fixed: the menu opened during the reminder's calibration let the lesson page open under it; a calibration started from the menu right after the chosen lesson was deleted was covered by the reminder or page; who had only imported a lesson was taken for a new learner. Left as it is: with the other hand chosen, a one-hand lesson has nothing to score and cannot be passed, and the app does not say so. The Android pictures of the README were retaken and show the same screens, so the earlier ones stay. Not checked: how the example sounds, which needs a real phone.
+Review found and fixed: the menu opened during the reminder's calibration let the lesson page open under it; a calibration started from the menu right after the chosen lesson was deleted was covered by the reminder or page; who had only imported a lesson was taken for a new learner. With the other hand chosen, a one-hand lesson has nothing to score and cannot be passed; since 7f2b283 the app says so and what to choose instead. The Android pictures of the README were retaken and show the same screens, so the earlier ones stay. Not checked: how the example sounds, which needs a real phone.
 <!-- SECTION:NOTES:END -->
 
 ## Final Summary
