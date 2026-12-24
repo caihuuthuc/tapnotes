@@ -115,6 +115,13 @@ private fun Practice(
                 onCancel = run::stop,
             )
         }
+        if (run.report == null && run.calibration == null) {
+            // Also during a run: the page of a lesson starts one without the stopped lesson.
+            val notice = remember(state.lesson, state.only) {
+                state.shelf.noNotesFor(state.lesson, state.only?.toUInt())
+            }
+            notice?.let { Notice(it, Modifier.align(Alignment.BottomCenter)) }
+        }
         MeterSign(state)
         if (stopped && onPage != null) PageButton(Modifier.align(Alignment.TopEnd), onPage)
         MenuButton {

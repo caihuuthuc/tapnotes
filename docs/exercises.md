@@ -40,7 +40,7 @@ An imported lesson that had the name of a built-in one before the app did is giv
 
 **The reminder to calibrate** (Android) comes once, when the first built-in lesson is opened, before its page. `Hiệu chỉnh` and `Bỏ qua` both lead on to the lesson. It stays away when the device is calibrated or any lesson was passed. That it was shown belongs to the device, like the delay, and is not in the backup.
 
-**One hand at a time**: choose `Trái` (Left) or `Phải` (Right) in the drawer; `Hai tay` (Both hands) is the default. Only the chosen hand is scored; the other still sounds but its notes are faded, and taps on that side do not count.
+**One hand at a time**: choose `Trái` (Left) or `Phải` (Right) in the drawer; `Hai tay` (Both hands) is the default. Only the chosen hand is scored; the other still sounds but its notes are faded, and taps on that side do not count. When the lesson has no notes for the chosen hand, the Android app says that it cannot be scored and what to choose instead.
 
 **Passing**: at least 80% of the notes tapped right, where every extra tap counts as one more missed note. The lesson list shows the highest BPM passed, separately for `Trái`, `Phải` and `Hai tay`, with a ✓ when it is at or above the lesson's own BPM. Progress is stored on the device in use.
 

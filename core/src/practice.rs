@@ -113,6 +113,19 @@ pub fn tempo_label(meter: Meter) -> String {
     format!("Nhịp độ, số {beat} mỗi phút")
 }
 
+/// What to tell the learner before a run that cannot be scored: the lesson has notes, but none
+/// for `only`, the hand practised.
+pub fn no_notes_for(lesson: &Lesson, only: Option<Hand>) -> Option<String> {
+    let (name, other, choice) = match only? {
+        Hand::Left => ("trái", Hand::Right, "Phải"),
+        Hand::Right => ("phải", Hand::Left, "Trái"),
+    };
+    let plays = |hand| onsets(lesson.hand(hand)).iter().any(|(_, pitch, _)| pitch.is_some());
+    (!plays(only?) && plays(other)).then(|| {
+        format!("Bài này không có nốt cho tay {name} nên không chấm được. Chọn {choice} hoặc Hai tay trong Menu.")
+    })
+}
+
 /// How a note was played.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Grade {
@@ -241,6 +254,25 @@ mod tests {
         use Grade::*;
         let grades = [Some(40.4), Some(-40.4), Some(41.0), Some(-41.0), None].map(grade);
         assert_eq!(grades, [Good, Good, Late, Early, Missed]);
+    }
+
+    #[test]
+    fn a_lesson_without_notes_for_the_hand_chosen_says_so() {
+        let all = crate::builtins::all();
+        let for_the_right = all.iter().find(|l| l.name == "Nốt đen, tay phải").unwrap();
+        assert_eq!(
+            no_notes_for(for_the_right, Some(Hand::Left)).as_deref(),
+            Some("Bài này không có nốt cho tay trái nên không chấm được. Chọn Phải hoặc Hai tay trong Menu.")
+        );
+        assert_eq!(no_notes_for(for_the_right, Some(Hand::Right)), None);
+        assert_eq!(no_notes_for(for_the_right, None), None);
+
+        let for_the_left = all.iter().find(|l| l.name == "Móc đơn, tay trái").unwrap();
+        let told = no_notes_for(for_the_left, Some(Hand::Right)).unwrap();
+        assert!(told.contains("tay phải") && told.contains("Chọn Trái"));
+
+        let for_both = all.iter().find(|l| l.name == "Chùm ba").unwrap();
+        assert_eq!(no_notes_for(for_both, Some(Hand::Left)), None);
     }
 
     #[test]
