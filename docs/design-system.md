@@ -2,6 +2,8 @@
 
 Source of truth for the Android app; its colours are in `Zones.kt`. The web app is deprecated, so its notes below are history.
 
+The drawings are `docs/design/*.figcraft`. Once one is changed and saved, `scripts/export-design.ps1` renews the pictures beside it. In FigCraft, `inspect_document` with `outline: true` lists a page cheaply.
+
 ## Principles
 
 1. **White page, black notes.** Like printed music; colour only for actions and the sounding note.

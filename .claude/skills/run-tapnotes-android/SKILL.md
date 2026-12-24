@@ -21,7 +21,13 @@ python .claude/skills/run-tapnotes-android/phone.py tap "Nhạc lý" "Quãng"
 
 `show` chỉ đọc màn hình. `shot <file.png>` chụp ảnh; lưu ngoài repo. Cần xem nhiều màn hình: `walk <file.png> "Nhạc lý" + "Quãng" +` bấm lần lượt, chụp ở mỗi `+` và ghép thành một ảnh (cần Pillow).
 
-3. Cần thấy một cấp được qua: `pass` đặt cấp ở 19 điểm rồi đoán tới khi đúng, khoảng nửa phút mỗi lần đoán, nên chạy nền với cấp nhiều đáp án. Nó ghi đè tiến độ của cấp đó trên máy ảo. Bài tập là `ear`, `intervals`, `keys`, `chords` hoặc `reading`:
+Màn hình có chữ dài hoặc bố cục mới: xem thêm ở chữ lớn và máy nhỏ. `--font` và `--size` (dp) chỉ có tác dụng trong lệnh đó, app mở lại từ đầu:
+
+```powershell
+python .claude/skills/run-tapnotes-android/phone.py --font 2 --size 740x360 walk <file.png> "Nhạc lý" +
+```
+
+3. Cần thấy một cấp được qua: `pass` đặt cấp ở 19 điểm rồi đoán tới khi đúng, khoảng nửa phút mỗi lần đoán, nên chạy nền với cấp nhiều đáp án. Nó ghi đè tiến độ của cấp đó trên máy ảo, nên chạy `save <file.xml>` trước và `restore <file.xml>` sau. Bài tập là `ear`, `intervals`, `keys`, `chords` hoặc `reading`:
 
 ```powershell
 python .claude/skills/run-tapnotes-android/phone.py pass ear 3

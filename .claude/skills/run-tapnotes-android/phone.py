@@ -10,7 +10,15 @@ python phone.py pass ear 3            level 3 played from 19 points to its pass,
                                       also "intervals", "keys", "chords" and "reading". Overwrites its progress
 python phone.py readme                the Android pictures of README.md taken again, about four minutes.
                                       Puts the progress on the emulator back at the end
+python phone.py save progress.xml     the progress on the emulator copied to a file
+python phone.py restore progress.xml  the progress put back from that file
+
+--font 2 and --size 740x360 (dp, lying down) before show, tap, shot or walk: the app opened again with
+that text size or screen, for this one command:
+python phone.py --font 2 --size 740x360 walk out.png "Nhạc lý" +
 """
+import argparse
+import contextlib
 import io
 import json
 import os
@@ -90,6 +98,27 @@ def open_app():
     adb("shell", "am", "force-stop", APP)
     adb("shell", "am", "start", "-W", "-n", f"{APP}/.MainActivity")
     time.sleep(1)
+
+
+@contextlib.contextmanager
+def screen_as(font, size):
+    """The app opened with this text size and screen size in dp; both are reset at the end."""
+    if not font and not size:
+        yield
+        return
+    try:
+        if font:
+            adb("shell", "settings", "put", "system", "font_scale", font)
+        if size:
+            long, short = sorted((int(n) for n in size.split("x")), reverse=True)
+            adb("shell", "wm", "size", f"{short * 3}x{long * 3}")
+            adb("shell", "wm", "density", "480")
+        open_app()
+        yield
+    finally:
+        adb("shell", "settings", "put", "system", "font_scale", "1.0")
+        adb("shell", "wm", "size", "reset")
+        adb("shell", "wm", "density", "reset")
 
 
 def up():
@@ -275,9 +304,8 @@ def readme():
         shot.resize((1200, 1200 * shot.height // shot.width), Image.LANCZOS).save(f"{ROOT}/docs/images/android-{name}.png", optimize=True)
 
 
-if __name__ == "__main__":
-    sys.stdout.reconfigure(encoding="utf8")
-    match sys.argv[1:]:
+def main(command):
+    match command:
         case ["shot", path]:
             with open(path, "wb") as f:
                 f.write(screenshot())
@@ -295,7 +323,24 @@ if __name__ == "__main__":
             print(*(n[0] for n in nodes()), sep="\n")
         case ["readme"]:
             readme()
+        case ["save", path]:
+            with open(path, "w", encoding="utf8", newline="") as f:
+                f.write(read_prefs())
+        case ["restore", path]:
+            with open(path, encoding="utf8", newline="") as f:
+                write_prefs(f.read())
         case ["show"]:
             print(*(n[0] for n in nodes()), sep="\n")
         case _:
             sys.exit(__doc__)
+
+
+if __name__ == "__main__":
+    sys.stdout.reconfigure(encoding="utf8")
+    options = argparse.ArgumentParser(usage=__doc__, add_help=False)
+    options.add_argument("--font")
+    options.add_argument("--size")
+    options.add_argument("command", nargs=argparse.REMAINDER)
+    args = options.parse_args()
+    with screen_as(args.font, args.size):
+        main(args.command)
