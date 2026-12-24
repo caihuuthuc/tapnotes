@@ -2,4 +2,9 @@
 # CI checks what goes into develop; nothing else checks what goes into learning-path.
 # Git runs this only for a merge that makes a commit by itself: not a fast-forward (use --no-ff), nor one with conflicts.
 [ "$(git branch --show-current)" = learning-path ] || exit 0
-exec powershell -NoProfile -ExecutionPolicy Bypass -File scripts/check.ps1 -Android
+powershell -NoProfile -ExecutionPolicy Bypass -File scripts/check.ps1 -Android || exit 1
+# A warning only. MERGE_HEAD does not exist yet; git names what is merged in GITHEAD_<commit>.
+for merged in $(env | sed -n 's/^GITHEAD_\([0-9a-f]*\)=.*/\1/p'); do
+    powershell -NoProfile -ExecutionPolicy Bypass -File scripts/unreviewed.ps1 -Base HEAD -To "$merged"
+done
+exit 0

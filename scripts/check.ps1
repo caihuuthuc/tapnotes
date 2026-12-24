@@ -1,6 +1,6 @@
-# Runs clippy and the tests; -Android also builds and tests the Kotlin app. The web app is deprecated and left out.
+# Runs clippy, the tests and a test of the release script; -Android also builds and tests the Kotlin app. The web app is deprecated and left out.
 # Runs every step even after one failed, and names the failed ones at the end.
-# The Android half runs beside the Rust half; its output comes after it.
+# The Android half and the release script test run beside the Rust half; their output comes after it.
 # Run from anywhere: powershell -ExecutionPolicy Bypass -File scripts/check.ps1 [-Android]
 param([switch]$Android)
 
@@ -11,6 +11,7 @@ try { [Console]::OutputEncoding = [Text.Encoding]::UTF8 } catch {}
 $failed = @()
 . (Join-Path $PSScriptRoot 'logged.ps1')
 
+$release = Start-Logged 'check-release' "powershell -NoProfile -ExecutionPolicy Bypass -File ""$PSScriptRoot\test-release.ps1"""
 if ($Android) {
     $steps = "& '$PSScriptRoot\build-android.ps1'; & '$PSScriptRoot\test-kotlin.ps1'"
     $half = Start-Logged 'check-android' "powershell -NoProfile -ExecutionPolicy Bypass -Command ""$steps"""
@@ -23,6 +24,9 @@ if ($LASTEXITCODE -ne 0) { $failed += 'cargo clippy' }
 cargo test --workspace --exclude tapnotes-web --no-fail-fast -q |
     Where-Object { $_ -and $_ -notmatch '^running 0 tests|^test result: ok\. 0 passed' }
 if ($LASTEXITCODE -ne 0) { $failed += 'cargo test' }
+
+Wait-Logged $release
+if ($LASTEXITCODE -ne 0) { $failed += 'release script' }
 
 if ($Android) {
     Wait-Logged $half
