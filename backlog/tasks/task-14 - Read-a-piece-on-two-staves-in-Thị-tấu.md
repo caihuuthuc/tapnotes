@@ -1,15 +1,15 @@
 ---
 id: TASK-14
 title: Read a piece on two staves in Thị tấu
-status: In Progress
+status: Done
 assignee:
   - '@claude'
 created_date: '2026-12-24T15:37:07Z'
-updated_date: '2026-12-24T18:12:02Z'
+updated_date: '2026-12-24T18:16:36Z'
 field_updated_at:
-  status: '2026-12-24T17:38:18.645Z'
+  status: '2026-12-24T18:16:36.126Z'
   assignee: '2026-12-24T17:38:18.645Z'
-  content: '2026-12-24T18:12:02.078Z'
+  content: '2026-12-24T18:16:36.126Z'
 labels:
   - ready-for-agent
 dependencies:
@@ -58,6 +58,9 @@ workflow_history:
     checked: {ac: [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11]}
   - at: '2026-12-24T18:12:02Z'
     checked: {ac: [12]}
+  - at: '2026-12-24T18:16:36Z'
+    from: In Progress
+    status: Done
 ---
 
 ## Description
@@ -97,4 +100,12 @@ Easy to miss:
 Core lays the piece out (core/src/sheet.rs) and holds the three Songs (core/src/songs.rs, sources in comments); ffi passes it on; Android paints it (SightScreen.kt). check.ps1 -Android passed on the final code: 303 Rust tests and 75 Kotlin tests, none skipped. Looked at on the emulator at 740 x 360 dp: the list, both hands, one hand, names, and text size 2. Reviewed against the standards and the spec; the 3 of a triplet no longer stands on a rest. Open: the user's word on the pictures (AC 12), and the user listening to the three Songs.
 
 2026-12-25: the user was shown the emulator pictures and each Song in full, and finds the staff readable. Still open: the user listening to the three Songs, which doc-3 asks for before they count as done.
+
+2026-12-25: the user approved the three Songs after being sent recordings of them, and asked to close and merge.
 <!-- SECTION:NOTES:END -->
+
+## Final Summary
+
+<!-- SECTION:FINAL_SUMMARY:BEGIN -->
+Thực hành has a fourth card, Thị tấu: a list of three Songs and the imported pieces, each opening on two staves with a choice of hand and note names. Core lays out the drawing, ffi passes it on, Android paints it. check.ps1 -Android passed on the final code (75 Kotlin tests, none skipped); looked at on the emulator at 740 x 360 dp. Reviewed on standards and spec, findings fixed. Known: the desktop editor and tapnotes-cli accept a Song's name for a lesson; Android renames it on import.
+<!-- SECTION:FINAL_SUMMARY:END -->
