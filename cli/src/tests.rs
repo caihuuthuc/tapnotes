@@ -149,10 +149,36 @@ fn a_name_must_fit_on_one_line() {
 }
 
 #[test]
+fn preview_writes_what_is_seen_and_heard() {
+    let s = Sandbox::new();
+    let out = s.dir.path().join("out");
+    let file = s.file("R: 1/F#4 2/r 3/G4\nL: 1/C3");
+    s.run(&["add", &file, "--name", "Hỏi: 3/4?"]).unwrap();
+    let cases = [
+        ("Khúc hoan ca", "Khúc hoan ca", "Sol"),
+        ("Hỏi: 3/4?", "Hỏi- 3-4-", "Fa♯"),
+        (file.as_str(), "bai", "Fa♯"),
+    ];
+    for (source, name, note) in cases {
+        let printed = s.run(&["preview", source, "--out", out.to_str().unwrap()]).unwrap();
+        let (svg, wav) = (out.join(format!("{name}.svg")), out.join(format!("{name}.wav")));
+        assert_eq!(printed, format!("{}\n{}", svg.display(), wav.display()));
+        let svg = std::fs::read_to_string(svg).unwrap();
+        assert!(svg.contains(&format!(">{note}</text>")), "{svg}");
+        let wav = std::fs::read(wav).unwrap();
+        let number = |at: usize| u32::from_le_bytes(wav[at..at + 4].try_into().unwrap()) as usize;
+        assert_eq!((&wav[..4], &wav[8..16], &wav[36..40]), (&b"RIFF"[..], &b"WAVEfmt "[..], &b"data"[..]));
+        assert_eq!((number(4), number(40)), (wav.len() - 8, wav.len() - 44));
+        assert!(wav[44..].iter().any(|&b| b != 0));
+    }
+}
+
+#[test]
 fn bad_arguments_are_errors() {
     let s = Sandbox::new();
     let file = s.file("1");
-    let cases: [&[&str]; 9] = [
+    let out = s.dir.path().join("out").to_str().unwrap().to_string();
+    let cases: [&[&str]; 13] = [
         &[],
         &["delete", "A"],
         &["add"],
@@ -161,7 +187,11 @@ fn bad_arguments_are_errors() {
         &["add", &file, "--beats", "x"],
         &["add", &file, "--tempo", "300"],
         &["add", &file, "--force"],
+        &["add", &file, "--out", "x"],
         &["show", "no such lesson"],
+        &["preview", "Chùm ba"],
+        &["preview", "Chùm ba", "--name", "A", "--out", &out],
+        &["preview", "no such lesson", "--out", &out],
     ];
     for args in cases {
         assert!(s.run(args).is_err(), "{args:?}");
@@ -172,7 +202,7 @@ fn bad_arguments_are_errors() {
 #[test]
 fn help_names_every_command() {
     let out = Sandbox::new().run(&["--help"]).unwrap();
-    for command in ["list", "show", "check", "add", "docs/score-text-format.md"] {
+    for command in ["list", "show", "preview", "check", "add", "docs/score-text-format.md"] {
         assert!(out.contains(command), "{out}");
     }
 }

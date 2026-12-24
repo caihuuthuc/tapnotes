@@ -33,7 +33,7 @@ How each exercise works, its scoring and its levels: [docs/exercises.md](docs/ex
 | Folder | Contents |
 |---|---|
 | `core/` | Shared Rust code: the lesson model, file format, SQLite storage, sound |
-| `cli/` | `tapnotes-cli`: show, check and add lessons from text files |
+| `cli/` | `tapnotes-cli`: show, preview, check and add lessons from text files |
 | `desktop/` | The lesson editor (egui); its executable is `tapnotes` |
 | `web/` | The web app (Leptos), deprecated |
 | `ffi/` | The Rust bridge for the Android app (UniFFI) |
@@ -92,7 +92,7 @@ taskkill /IM tapnotes.exe /F
 
 ## CLI
 
-`tapnotes-cli` lists, shows, checks and adds lessons in the data of the desktop app:
+`tapnotes-cli` lists, shows, previews, checks and adds lessons in the data of the desktop app:
 
 ```powershell
 cargo run -q -p tapnotes-cli -- --help
