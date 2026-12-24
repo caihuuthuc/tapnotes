@@ -27,11 +27,25 @@ class AppState(context: Context) {
         }
     }
 
-    val shelf = Shelf(prefs.getString("tapnotes.lessons", null), prefs.getString("tapnotes.progress", null))
+    val shelf = Shelf(
+        prefs.getString("tapnotes.lessons", null),
+        prefs.getString("tapnotes.progress", null),
+        prefs.getString("tapnotes.pages", null),
+    )
 
-    // A saved name that no longer exists falls back to the first built-in lesson.
-    var lesson by mutableStateOf(shelf.meta(prefs.getString("tapnotes.lesson", null) ?: "").name)
+    var lesson by mutableStateOf(chosen())
         private set
+
+    init {
+        // Kept from the first start on: progress alone would later pass for that of an earlier build.
+        val edit = prefs.edit().putString("tapnotes.lesson", lesson)
+        if (shelf.renamed().isNotEmpty()) {
+            // In one go, so that no lesson loses its progress.
+            edit.putString("tapnotes.lessons", shelf.stored()).putString("tapnotes.progress", shelf.progress())
+        }
+        edit.commit()
+    }
+
     var bpm by mutableIntStateOf(
         prefs.getString("tapnotes.bpm", null)?.let(::parseBpm)?.toInt()
             ?: shelf.meta(lesson).tempo.toInt()
@@ -55,6 +69,29 @@ class AppState(context: Context) {
 
     /** The calibrated delay, if there is one. */
     val manualMs: Double? get() = latency.takeUnless { it.isNaN() }
+
+    /** The lesson of last time. A name that no longer exists falls back to the first built-in lesson. */
+    private fun chosen(): String {
+        val saved = prefs.getString("tapnotes.lesson", null)
+        if (saved != null) return shelf.meta(shelf.renamed()[saved] ?: saved).name
+        // Earlier builds stored it only when it was picked, but these tell that there was practice.
+        val practised = listOf("progress", "bpm", "hand", "loop", "clicks").any { prefs.contains("tapnotes.$it") }
+        return shelf.first(practised || device.contains("tapnotes.latency_ms"))
+    }
+
+    /** Whether the page of the lesson is to open by itself, which is once. */
+    fun openPage(): Boolean {
+        if (!shelf.openPage(lesson)) return false
+        put("tapnotes.pages", shelf.pages())
+        return true
+    }
+
+    /** Whether to remind of calibrating before the lesson opens, which is once on each phone. */
+    fun remind(): Boolean {
+        if (!shelf.reminds(lesson, manualMs != null, device.contains("tapnotes.reminded"))) return false
+        device.edit().putString("tapnotes.reminded", "1").commit()
+        return true
+    }
 
     private fun put(key: String, value: String): Boolean =
         prefs.edit().putString(key, value).commit()

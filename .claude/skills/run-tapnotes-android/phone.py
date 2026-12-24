@@ -202,6 +202,7 @@ def course(level, *levels):
 NEW = (0, 0)
 README_PREFS = {
     "lesson": "Nhịp 6/8, 4 ô",
+    "pages": json.dumps(["Nhịp 6/8, 4 ô"], ensure_ascii=False),
     "bpm": "60",
     "reading": course(2, (3, 0), (2, 0), (0, 6), *[NEW] * 5),
     "intervals": course(3, (3, 0), (3, 0), (2, 0), (0, 8), *[NEW] * 3),

@@ -62,7 +62,11 @@ class Runner(private val state: AppState) {
 
     private fun began(ok: Boolean) {
         running = ok
-        if (!ok) error = NO_SOUND
+        if (!ok) silent()
+    }
+
+    fun silent() {
+        error = NO_SOUND
     }
 
     fun stop() {
@@ -102,7 +106,7 @@ class Runner(private val state: AppState) {
             }
             is Frame.Failed -> {
                 stop()
-                error = NO_SOUND
+                silent()
             }
         }
     }

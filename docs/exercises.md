@@ -28,6 +28,18 @@ Choose a lesson, set the BPM, press `Chạy` (Run) and tap along. On Android, wh
 
 The left half of the screen is the left hand, the right half is the right hand; on a computer use the `F` and `J` keys. After each run the score is shown with every note coloured: green is right (off by at most 40 ms), orange is early, magenta is late, grey is missed. Notes that were not right have their error in ms underneath (negative is early). Imported lessons are stored on the device in use.
 
+**Built-in lessons**: 32, in three groups.
+
+- `Một tay` (one hand), four bars each, the other hand only rests: quarter notes, then half and whole notes for the right hand; quarter rests, then eighth notes for the left. A new learner finds the first of them chosen.
+- `Từng kiểu nhịp`: twelve short ones for both hands, one rhythm each.
+- `Bài dài`: sixteen longer ones that mix them.
+
+An imported lesson that had the name of a built-in one before the app did is given another, such as `Móc đơn, tay trái (2)`, and keeps its progress.
+
+**The page of a lesson** (Android): every lesson of the first two groups has a page with its notes, their Counts underneath (`và` is the "and" between two numbers), a few sentences, and `Nghe thử`, which plays the lesson at its own BPM. So do the first long ones with something new: 2/4, 6/8, eighth rests, dotted eighths and ties. It opens by itself the first time the lesson is opened, and again with `?` while the lesson is stopped. `Bắt đầu` runs the lesson at once, with its count-in; Back leads to the stopped lesson. Which pages were seen is part of the progress.
+
+**The reminder to calibrate** (Android) comes once, when the first built-in lesson is opened, before its page. `Hiệu chỉnh` and `Bỏ qua` both lead on to the lesson. It stays away when the device is calibrated or any lesson was passed. That it was shown belongs to the device, like the delay, and is not in the backup.
+
 **One hand at a time**: choose `Trái` (Left) or `Phải` (Right) in the drawer; `Hai tay` (Both hands) is the default. Only the chosen hand is scored; the other still sounds but its notes are faded, and taps on that side do not count.
 
 **Passing**: at least 80% of the notes tapped right, where every extra tap counts as one more missed note. The lesson list shows the highest BPM passed, separately for `Trái`, `Phải` and `Hai tay`, with a ✓ when it is at or above the lesson's own BPM. Progress is stored on the device in use.

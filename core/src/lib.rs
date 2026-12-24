@@ -8,6 +8,7 @@ pub mod file;
 pub mod intervals;
 pub mod keys;
 pub mod lesson;
+pub mod lesson_page;
 pub mod level;
 pub mod library;
 pub mod notation;

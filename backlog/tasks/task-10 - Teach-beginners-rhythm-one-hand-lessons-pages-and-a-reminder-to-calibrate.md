@@ -1,12 +1,15 @@
 ---
 id: TASK-10
 title: 'Teach beginners rhythm: one-hand lessons, pages and a reminder to calibrate'
-status: To Do
-assignee: []
+status: In Progress
+assignee:
+  - '@claude'
 created_date: '2026-12-24T03:24:57Z'
-updated_date: '2026-12-24T04:58:18Z'
+updated_date: '2026-12-24T13:16:33Z'
 field_updated_at:
-  content: '2026-12-24T04:58:18.635Z'
+  status: '2026-12-24T13:11:38.747Z'
+  assignee: '2026-12-24T13:11:38.747Z'
+  content: '2026-12-24T13:16:33.978Z'
 labels:
   - ready-for-agent
 dependencies: []
@@ -20,6 +23,9 @@ ordinal: 10000
 workflow_history:
   - at: '2026-12-24T03:24:58Z'
     status: To Do
+  - at: '2026-12-24T13:11:38Z'
+    from: To Do
+    status: In Progress
 ---
 
 ## Description
@@ -52,3 +58,12 @@ Easy to miss:
 - [ ] #11 `scripts/check.ps1 -Android` passes, and a one-hand lesson, a page and the reminder were tried on the emulator
 - [ ] #12 The main button of a lesson page, `Bắt đầu`, closes the page and runs the lesson at once with its count-in; Back leads to the stopped lesson
 <!-- AC:END -->
+
+## Implementation Plan
+
+<!-- SECTION:PLAN:BEGIN -->
+1. core: group Một tay in builtins, rename of imported lessons on load, module lesson_page (excerpt, Counts, text), pages seen, rule for the reminder
+2. ffi: Shelf gives pages, renames and the reminder; Session.listen plays a lesson
+3. Android: page and reminder before the first Run, ? button; the reminder flag stays in the device prefs
+4. Docs, README pictures, emulator, check.ps1 -Android, review, merge into learning-path
+<!-- SECTION:PLAN:END -->

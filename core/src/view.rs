@@ -2,6 +2,7 @@
 //! and a piano for the exercises.
 
 use std::collections::BTreeSet;
+use std::ops::Range;
 
 use crate::lesson::{Hand, Lesson, Meter, Pitch};
 use crate::notation::{beam_groups, elements, ledger_lines};
@@ -42,6 +43,11 @@ pub struct Glyph {
     pub x: f64,
 }
 
+/// Where a note stands that starts `tick` into the `ticks` a row shows.
+fn across(tick: u32, ticks: u32) -> f64 {
+    14.0 + tick as f64 / ticks as f64 * (WIDTH - 28.0)
+}
+
 pub fn layout(lesson: &Lesson, hand: Hand) -> Vec<Glyph> {
     let bar_ticks = lesson.bar_ticks();
     elements(lesson.hand(hand))
@@ -52,7 +58,7 @@ pub fn layout(lesson: &Lesson, hand: Hand) -> Vec<Glyph> {
             rest: el.pitch.is_none(),
             tied: el.tied,
             bar: el.tick / bar_ticks,
-            x: 14.0 + (el.tick % bar_ticks) as f64 / bar_ticks as f64 * (WIDTH - 28.0),
+            x: across(el.tick % bar_ticks, bar_ticks),
         })
         .collect()
 }
@@ -582,26 +588,47 @@ pub fn bars(lesson: &Lesson, hand: Hand) -> Vec<Bar> {
     let glyphs = layout(lesson, hand);
     let beams = beams(lesson, hand, &glyphs);
     let mut out = vec![Bar::default(); lesson.bars as usize];
-    for (i, &g) in glyphs.iter().enumerate() {
-        let shapes = if g.rest {
-            rest_shape(g, g.x, HEAD_Y - 15.0)
-        } else {
-            let beamed = beams.iter().any(|b| b.notes.len() >= 2 && b.notes.contains(&i));
-            note_shape(g, g.x, HEAD_Y, !beamed)
-        };
-        out[g.bar as usize].notes.push(Note {
-            start: g.start,
-            end: g.start + g.ticks,
-            rest: g.rest,
-            downbeat: g.x == 14.0,
-            grade: None,
-            shapes,
-        });
+    for (i, g) in glyphs.iter().enumerate() {
+        out[g.bar as usize].notes.push(ungraded(&glyphs, &beams, i));
     }
     for (bar, _, shape) in joins(&glyphs, &beams) {
         out[bar as usize].beams.push(shape);
     }
     out
+}
+
+fn ungraded(glyphs: &[Glyph], beams: &[Beam], i: usize) -> Note {
+    let g = glyphs[i];
+    let shapes = if g.rest {
+        rest_shape(g, g.x, HEAD_Y - 15.0)
+    } else {
+        let beamed = beams.iter().any(|b| b.notes.len() >= 2 && b.notes.contains(&i));
+        note_shape(g, g.x, HEAD_Y, !beamed)
+    };
+    Note { start: g.start, end: g.start + g.ticks, rest: g.rest, downbeat: g.x == 14.0, grade: None, shapes }
+}
+
+/// Where `excerpt` puts what starts at `tick`.
+pub fn excerpt_x(ticks: &Range<u32>, tick: u32) -> f64 {
+    across(tick - ticks.start, ticks.end - ticks.start)
+}
+
+/// The notes of one hand that start in `ticks`, spread over the width of one bar, with a line
+/// between bars. `ticks` cuts no beam and no tie.
+pub fn excerpt(lesson: &Lesson, hand: Hand, ticks: Range<u32>) -> Bar {
+    let mut glyphs = layout(lesson, hand);
+    let shown: Vec<usize> = (0..glyphs.len()).filter(|&i| ticks.contains(&glyphs[i].start)).collect();
+    for &i in &shown {
+        glyphs[i].x = excerpt_x(&ticks, glyphs[i].start);
+    }
+    let beams = beams(lesson, hand, &glyphs);
+    let notes = shown.iter().map(|&i| ungraded(&glyphs, &beams, i)).collect();
+    let joined = joins(&glyphs, &beams).into_iter().filter(|(_, notes, _)| notes.iter().all(|i| shown.contains(i)));
+    let barlines = ticks.clone().skip(1).filter(|t| t % lesson.bar_ticks() == 0).map(|t| {
+        let x = excerpt_x(&ticks, t) - 15.0;
+        line(x, HEAD_Y - STEM, x, HEAD_Y + 5.0, 1.0)
+    });
+    Bar { notes, beams: joined.map(|(_, _, shape)| shape).chain(barlines).collect() }
 }
 
 /// The bars of a hand that was played: each note graded, with its offset under it unless it was
@@ -653,7 +680,7 @@ mod tests {
 
     #[test]
     fn bars_split_notes_and_beams_by_bar() {
-        let lesson = &builtins::all()[0];
+        let lesson = &builtins::all()[4];
         let out = bars(lesson, Hand::Right);
         assert_eq!(out.len(), lesson.bars as usize);
         let first = &out[0].notes[0];
@@ -664,7 +691,7 @@ mod tests {
 
     #[test]
     fn marks_skip_rests_and_notes_on_time() {
-        let lesson = &builtins::all()[3]; // quarter, quarter rest, ...
+        let lesson = &builtins::all()[7]; // quarter, quarter rest, ...
         let out = marked_bars(lesson, Hand::Right, &[Some(5.0), Some(-62.0), None, Some(50.0)]);
         let notes: Vec<&Note> = out.iter().flat_map(|b| &b.notes).collect();
         let grades: Vec<_> = notes.iter().map(|n| n.grade).collect();
@@ -724,7 +751,7 @@ mod tests {
 
     #[test]
     fn layout_places_notes_by_time_within_each_bar() {
-        let lesson = &builtins::all()[0];
+        let lesson = &builtins::all()[4];
         let g = layout(lesson, Hand::Right);
         assert_eq!(g.len(), onsets(&lesson.right).len());
         let second_bar = g.iter().find(|n| n.bar == 1).unwrap();
@@ -736,7 +763,7 @@ mod tests {
     fn short_notes_of_a_beat_share_a_beam() {
         use crate::lesson::{Duration::*, Element, Item, Pitch, Step};
         let note = |dur| Item::Single { dur, elem: Element::Note(Pitch { step: Step::C, octave: 4, alter: 0 }) };
-        let mut lesson = builtins::all()[0].clone();
+        let mut lesson = builtins::all()[4].clone();
         // Beat 1: eighth, two sixteenths. Beat 2: a triplet with one rest. Then a lone eighth.
         let c = Element::Note(Pitch { step: Step::C, octave: 4, alter: 0 });
         lesson.right = vec![
@@ -970,7 +997,7 @@ mod tests {
     fn a_lone_sixteenth_beside_a_longer_note_gets_a_stub() {
         use crate::lesson::{Duration::*, Element, Item, Pitch, Step};
         let note = |dur| Item::Single { dur, elem: Element::Note(Pitch { step: Step::C, octave: 4, alter: 0 }) };
-        let mut lesson = builtins::all()[0].clone();
+        let mut lesson = builtins::all()[4].clone();
         lesson.right = vec![note(DottedEighth), note(Sixteenth)];
         let glyphs = layout(&lesson, Hand::Right);
         let g = beams(&lesson, Hand::Right, &glyphs);

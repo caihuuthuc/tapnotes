@@ -9,7 +9,7 @@ One play-through of a lesson, from the count-in to the results.
 _Avoid_: Take, session
 
 **Built-in lesson** (bài luyện nhịp):
-A lesson that ships with the app and cannot be changed. There are two groups: one rhythm each (từng kiểu nhịp), then longer ones that mix them (bài dài).
+A lesson that ships with the app and cannot be changed. There are three groups: for one hand alone (một tay), then one rhythm each for both hands (từng kiểu nhịp), then longer ones that mix them (bài dài).
 _Avoid_: Bài có sẵn
 
 **Calibration**:

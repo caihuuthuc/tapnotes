@@ -1,6 +1,7 @@
 package io.tapnotes.app
 
 import android.graphics.Paint
+import android.graphics.Typeface
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.Canvas
@@ -44,6 +45,7 @@ import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import uniffi.tapnotes_ffi.Bar
+import uniffi.tapnotes_ffi.Count
 import uniffi.tapnotes_ffi.Geometry
 import uniffi.tapnotes_ffi.Grade
 import uniffi.tapnotes_ffi.Shape
@@ -144,12 +146,13 @@ private fun BarRow(bar: Bar, place: Int, tick: Double?) {
     }
 }
 
-/** One bar of the results, each note in the colour of its grade. */
+/** One bar of the results, each note in the colour of its grade; without `marks` there is no room for them. */
 @Composable
-fun MarkedBar(bar: Bar) {
+fun MarkedBar(bar: Bar, marks: Boolean = true) {
     val g = remember { geometry() }
     val paths = remember(bar) { HashMap<String, Path>() }
-    Canvas(Modifier.fillMaxWidth().aspectRatio((g.width / g.markedRow).toFloat())) {
+    val height = if (marks) g.markedRow else g.row - g.markedTop
+    Canvas(Modifier.fillMaxWidth().aspectRatio((g.width / height).toFloat())) {
         scale(size.width / g.width.toFloat(), pivot = Offset.Zero) {
             translate(0f, -g.markedTop.toFloat()) {
                 for (note in bar.notes) {
@@ -163,6 +166,26 @@ fun MarkedBar(bar: Bar) {
                     note.shapes.forEach { draw(it, color, paths) }
                 }
                 bar.beams.forEach { draw(it, Ink.text, paths) }
+            }
+        }
+    }
+}
+
+/** How high the row of `Counts` is, where a bar is as wide as `geometry` says. */
+private const val COUNTS_ROW = 22.0
+
+/** The Counts under the notes of a page: those on a beat stand out. */
+@Composable
+fun Counts(counts: List<Count>, modifier: Modifier) {
+    val g = remember { geometry() }
+    val spoken = "Đếm: " + counts.joinToString(" ") { it.label }
+    Canvas(
+        modifier.fillMaxWidth().aspectRatio((g.width / COUNTS_ROW).toFloat()).semantics { contentDescription = spoken }
+    ) {
+        scale(size.width / g.width.toFloat(), pivot = Offset.Zero) {
+            for (count in counts) {
+                val color = if (count.strong) Ink.text else Ink.muted
+                write(count.label, count.x, COUNTS_ROW - 7, 15.0, color, bold = count.strong)
             }
         }
     }
@@ -235,13 +258,18 @@ private fun DrawScope.draw(shape: Shape, color: Color, paths: HashMap<String, Pa
             shape.r.toFloat(),
             Offset(shape.cx.toFloat(), shape.cy.toFloat()),
         )
-        is Shape.Text -> drawIntoCanvas {
-            val paint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-                this.color = color.toArgb()
-                textSize = shape.size.toFloat()
-                textAlign = Paint.Align.CENTER
-            }
-            it.nativeCanvas.drawText(shape.text, shape.x.toFloat(), shape.y.toFloat(), paint)
-        }
+        is Shape.Text -> write(shape.text, shape.x, shape.y, shape.size, color)
     }
 }
+
+/** Centred on `x`, the baseline at `y`. */
+private fun DrawScope.write(text: String, x: Double, y: Double, size: Double, color: Color, bold: Boolean = false) =
+    drawIntoCanvas {
+        val paint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+            this.color = color.toArgb()
+            textSize = size.toFloat()
+            textAlign = Paint.Align.CENTER
+            if (bold) typeface = Typeface.DEFAULT_BOLD
+        }
+        it.nativeCanvas.drawText(text, x.toFloat(), y.toFloat(), paint)
+    }
