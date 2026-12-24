@@ -132,10 +132,6 @@ impl Reader {
         self.reading.lock().unwrap().current() as u32
     }
 
-    pub fn summary(&self) -> String {
-        self.reading.lock().unwrap().summary()
-    }
-
     pub fn stored(&self) -> String {
         self.reading.lock().unwrap().to_stored()
     }
