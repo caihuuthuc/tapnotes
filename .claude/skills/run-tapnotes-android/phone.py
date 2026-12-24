@@ -2,10 +2,11 @@
 
 python phone.py show                  text on screen, one item per line
 python phone.py tap "Nhạc lý" "Quãng"  tap in order, then show
+                                      A text further down a list is scrolled to
 python phone.py shot out.png          screenshot
 python phone.py walk out.png "Nhạc lý" + "Quãng" +
                                       tap in order, a screenshot at every "+", all on one sheet
-python phone.py up                    emulator started, app built, installed and opened
+python phone.py up                    emulator started, app built, installed and opened; ends once the app stays on screen
 python phone.py pass ear 3            level 3 played from 19 points to its pass, by guessing;
                                       also "intervals", "keys", "chords" and "reading". Overwrites its progress
 python phone.py readme                the Android pictures of README.md taken again, about four minutes.
@@ -27,7 +28,9 @@ import statistics
 import subprocess
 import sys
 import time
+import typing
 from html import escape, unescape
+from xml.etree import ElementTree
 
 SDK = os.path.expandvars(r"%LOCALAPPDATA%\Android\Sdk")
 ADB = SDK + r"\platform-tools\adb.exe"
@@ -42,8 +45,20 @@ def adb(*args):
     return subprocess.run([ADB, "-e", *args], capture_output=True, check=True).stdout
 
 
-def nodes():
-    """(text, x, y) of everything on screen that has text; x, y is its centre."""
+class Node(typing.NamedTuple):
+    text: str
+    app: str
+    box: tuple  # x1, y1, x2, y2 of the part that the list around it shows
+    scrolls: bool
+
+    def seen(self):
+        """Whether enough of it shows to be tapped; a list keeps a sliver of the next row at its edge."""
+        x1, y1, x2, y2 = self.box
+        return x2 - x1 >= 20 and y2 - y1 >= 20
+
+
+def dump():
+    """Every node on screen."""
     for _ in range(8):
         # The dump fails while the screen animates; without rm, cat would return the previous one.
         xml = adb("shell", f"rm -f {DUMP}; uiautomator dump {DUMP} >/dev/null 2>&1; cat {DUMP} 2>/dev/null; true").decode("utf8")
@@ -52,21 +67,55 @@ def nodes():
     else:
         sys.exit("cannot read the screen")
     found = []
-    for node in re.findall(r"<node [^>]*>", xml):
-        attr = dict(re.findall(r'([\w-]+)="([^"]*)"', node))
-        text = unescape(attr.get("text") or attr.get("content-desc") or "")
-        if text:
-            x1, y1, x2, y2 = map(int, re.findall(r"\d+", attr["bounds"]))
-            found.append((text, (x1 + x2) // 2, (y1 + y2) // 2))
+
+    def add(node, frame):
+        x1, y1, x2, y2 = map(int, re.findall(r"-?\d+", node.get("bounds")))
+        if frame:
+            x1, y1, x2, y2 = max(x1, frame[0]), max(y1, frame[1]), min(x2, frame[2]), min(y2, frame[3])
+        box, scrolls = (x1, y1, x2, y2), node.get("scrollable") == "true"
+        found.append(Node(node.get("text") or node.get("content-desc") or "", node.get("package"), box, scrolls))
+        for child in node:
+            add(child, box if scrolls else frame)
+
+    for node in ElementTree.fromstring(xml):
+        add(node, None)
     return found
 
 
+def nodes():
+    """(text, x, y) of everything on screen that has text; x, y is its centre."""
+    return [(n.text, (n.box[0] + n.box[2]) // 2, (n.box[1] + n.box[3]) // 2) for n in dump() if n.text]
+
+
+def find(text, screen):
+    seen = [n for n in screen if n.text and n.seen()]
+    return next((n for n in seen if n.text == text), None) or next((n for n in seen if text in n.text), None)
+
+
+def scroll_to(text, screen):
+    """Scrolls every list on screen to its ends until the text shows."""
+    for x1, y1, x2, y2 in [n.box for n in screen if n.scrolls and n.seen()]:
+        x, y, dx, dy = (x1 + x2) // 2, (y1 + y2) // 2, (x2 - x1) * 2 // 5, (y2 - y1) * 2 // 5
+        moved = False
+        # Back to the start first, which is one swipe where a list was just opened.
+        for sx, sy in [(0, -dy), (0, dy), (-dx, 0), (dx, 0)]:
+            if sx and moved:
+                break  # it goes up and down, so not sideways
+            for _ in range(30):
+                adb("shell", "input", "swipe", *map(str, (x + sx, y + sy, x - sx, y - sy, 400)))
+                before, screen = screen, dump()
+                if hit := find(text, screen):
+                    return hit
+                if screen == before:
+                    break
+                moved = moved or bool(sy)
+    sys.exit(f"{text!r} is not on screen, nor further along a list: {[n.text for n in screen if n.text]}")
+
+
 def tap(text):
-    screen = nodes()
-    hits = [n for n in screen if n[0] == text] or [n for n in screen if text in n[0]]
-    if not hits:
-        sys.exit(f"{text!r} is not on screen: {[n[0] for n in screen]}")
-    adb("shell", "input", "tap", str(hits[0][1]), str(hits[0][2]))
+    screen = dump()
+    x1, y1, x2, y2 = (find(text, screen) or scroll_to(text, screen)).box
+    adb("shell", "input", "tap", str((x1 + x2) // 2), str((y1 + y2) // 2))
     time.sleep(0.5)
 
 
@@ -142,6 +191,18 @@ def up():
     env = {"JAVA_HOME": r"C:\Program Files\Android\Android Studio\jbr", "ANDROID_HOME": SDK, **os.environ}
     subprocess.run([ROOT + r"\android\gradlew.bat", "-p", "android", "-q", "installDebug"], cwd=ROOT, env=env, check=True)
     open_app()
+    # A phone that has just started may still put its launcher over the app.
+    steady = 0
+    for _ in range(30):
+        if any(n.app == APP for n in dump()):
+            steady += 1
+            if steady == 4:
+                return
+            time.sleep(2)
+        else:
+            steady = 0
+            open_app()
+    sys.exit("the app does not stay on screen")
 
 
 PREFS = "shared_prefs/tapnotes.xml"
@@ -155,6 +216,7 @@ def read_prefs():
 def write_prefs(xml):
     adb("shell", "am", "force-stop", APP)
     subprocess.run([ADB, "-e", "shell", f"run-as {APP} sh -c 'cat > {PREFS}'"], input=xml.encode("utf8"), check=True)
+    adb("shell", "sync")  # else it is lost when the emulator is shut down right after
 
 
 def almost(key, level):
