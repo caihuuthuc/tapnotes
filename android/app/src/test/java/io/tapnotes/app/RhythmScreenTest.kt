@@ -13,6 +13,7 @@ import java.io.File
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
+import org.junit.Assume.assumeTrue
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -80,6 +81,12 @@ class RhythmScreenTest {
         rule.waitForIdle()
     }
 
+    /** Lets the screen follow while the clock is held. */
+    private fun frames() {
+        rule.waitForIdle()
+        rule.mainClock.advanceTimeBy(500)
+    }
+
     /** A computer without sound says so instead. */
     private fun began() = run.running || run.error != null
 
@@ -120,6 +127,39 @@ class RhythmScreenTest {
         whileRunning({ press("Hiệu chỉnh") }) { assertTrue(began()) }
         showsPage(FIRST)
         assertFalse(state.remind())
+    }
+
+    @Test
+    fun theMenuOverTheCalibrationHoldsThePageBack() {
+        home()
+        press("Luyện nhịp")
+        whileRunning({ press("Hiệu chỉnh") }) {
+            assumeTrue("this computer has sound", run.calibration != null)
+            frames()
+            touch("Menu")
+        }
+        rule.onNodeWithText("Hiệu chỉnh tay").assertExists()
+        hides("Bắt đầu")
+        back()
+        showsPage(FIRST)
+    }
+
+    /** The menu stays open when the lesson chosen is deleted, and another one takes its place. */
+    @Test
+    fun calibratingFromTheMenuComesBeforeThePage() {
+        state.pick("Đảo phách, 4 ô")
+        home()
+        press("Luyện nhịp")
+        touch("Menu")
+        rule.runOnUiThread { state.pick(FIRST) }
+        rule.onNodeWithText("Hiệu chỉnh tay").performScrollTo()
+        whileRunning({ press("Hiệu chỉnh tay") }) {
+            assumeTrue("this computer has sound", run.calibration != null)
+            frames()
+            shows("Huỷ")
+            hides(REMINDER)
+        }
+        showsPage(FIRST)
     }
 
     @Test

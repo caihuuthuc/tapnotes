@@ -75,6 +75,12 @@ class AppStateTest {
     }
 
     @Test
+    fun whoOnlyImportedALessonIsFromBeforeToo() {
+        prefs("tapnotes").putString("tapnotes.lessons", "[]").commit()
+        assertEquals("Nốt đen, hai tay cùng lúc", AppState(context).lesson)
+    }
+
+    @Test
     fun anImportedLessonThatMakesWayStaysChosenWithItsProgress() {
         val before = AppState(context)
         val first = before.shelf.rows(null)[0].name

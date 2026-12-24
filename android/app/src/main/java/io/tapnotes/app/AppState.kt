@@ -74,9 +74,9 @@ class AppState(context: Context) {
     private fun chosen(): String {
         val saved = prefs.getString("tapnotes.lesson", null)
         if (saved != null) return shelf.meta(shelf.renamed()[saved] ?: saved).name
-        // Earlier builds stored it only when it was picked, but these tell that there was practice.
-        val practised = listOf("progress", "bpm", "hand", "loop", "clicks").any { prefs.contains("tapnotes.$it") }
-        return shelf.first(practised || device.contains("tapnotes.latency_ms"))
+        // Earlier builds stored it only when it was picked, but these tell of a learner from before.
+        val kept = listOf("lessons", "progress", "bpm", "hand", "loop", "clicks").any { prefs.contains("tapnotes.$it") }
+        return shelf.first(kept || device.contains("tapnotes.latency_ms"))
     }
 
     /** Whether the page of the lesson is to open by itself, which is once. */

@@ -35,7 +35,7 @@ import uniffi.tapnotes_ffi.LessonPage
 import uniffi.tapnotes_ffi.Session
 import uniffi.tapnotes_ffi.strongCount
 
-/** What stands before the lesson: the reminder to calibrate, the calibration it led to, its page. */
+/** What stands before the lesson: the reminder to calibrate, a calibration, its page. */
 private enum class Before { Reminder, Calibration, Page }
 
 /** The lesson to tap along to, what comes before it and what a run leads to. */
@@ -52,11 +52,16 @@ fun RhythmScreen(state: AppState, run: Runner, menu: Boolean, onMenu: (Boolean) 
     LaunchedEffect(state.lesson, menu) {
         if (menu || opened == state.lesson) return@LaunchedEffect
         opened = state.lesson
-        if (state.remind()) before = Before.Reminder else toLesson()
+        when {
+            // Started from the menu that closed just now.
+            run.calibration != null -> before = Before.Calibration
+            state.remind() -> before = Before.Reminder
+            else -> toLesson()
+        }
     }
-    // However the calibration ended, the lesson comes next.
-    LaunchedEffect(before, run.calibration == null) {
-        if (before == Before.Calibration && run.calibration == null) toLesson()
+    // However the calibration ended, the lesson comes next, once the menu is closed.
+    LaunchedEffect(before, run.calibration == null, menu) {
+        if (!menu && before == Before.Calibration && run.calibration == null) toLesson()
     }
     when {
         before == Before.Reminder -> {

@@ -12,6 +12,10 @@ _Avoid_: Take, session
 A lesson that ships with the app and cannot be changed. There are three groups: for one hand alone (một tay), then one rhythm each for both hands (từng kiểu nhịp), then longer ones that mix them (bài dài).
 _Avoid_: Bài có sẵn
 
+**Lesson page** (giải thích):
+Explains the rhythm of a **Built-in lesson** before its first **Run**: the notes with their **Counts**, a few sentences and how it sounds. Not every lesson has one.
+_Avoid_: Using it for the page before a **Level** of an exercise, which is the explanation page
+
 **Calibration**:
 Tapping along to clicks to measure the device's delay, which later **Runs** take off.
 
