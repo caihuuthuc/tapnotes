@@ -134,7 +134,7 @@ impl Scale {
         })
     }
 
-    fn pitches(self, hand: Hand) -> Vec<Pitch> {
+    pub fn pitches(self, hand: Hand) -> Vec<Pitch> {
         self.notes(hand).iter().map(|&(note, _)| pitch(note)).collect()
     }
 
@@ -253,12 +253,12 @@ pub struct Sound {
 }
 
 impl Sound {
-    fn pair(notes: [Note; 2]) -> Sound {
+    pub(crate) fn pair(notes: [Note; 2]) -> Sound {
         Sound { notes: vec![(0, pitch(notes[0])), (1, pitch(notes[1]))], secs: 0.4 }
     }
 
     /// One after the other, with a rest between them.
-    fn scales(scales: &[Vec<Pitch>]) -> Sound {
+    pub(crate) fn scales(scales: &[Vec<Pitch>]) -> Sound {
         let at = |(i, scale): (usize, &Vec<Pitch>)| {
             let first = i as u32 * 9;
             (first..).zip(scale.iter().copied()).collect::<Vec<_>>()

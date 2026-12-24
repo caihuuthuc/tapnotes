@@ -27,6 +27,10 @@ pub const CANVAS: Color32 = rgb(0xf6f5f4);
 pub const LANDMARK: Color32 = rgb(0x793400);
 pub const LANDMARK_TINT: Color32 = rgb(0xffe8d4);
 
+/// Something went wrong.
+pub const FAILURE: Color32 = rgb(0xa02e6d);
+pub const FAILURE_TINT: Color32 = rgb(0xfde0ec);
+
 const STRONG: &str = "strong";
 
 pub fn font(size: f32) -> FontId {

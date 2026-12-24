@@ -7,6 +7,7 @@ mod look;
 mod paint;
 mod settings;
 mod shell;
+mod sound;
 mod tabs;
 mod widgets;
 

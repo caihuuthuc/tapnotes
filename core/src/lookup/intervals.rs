@@ -4,7 +4,7 @@ use serde::{Deserialize, Serialize};
 
 use super::{Aid, Choice, Piano, Picture, Tone, names, sign_for, signs, staff_of, text};
 use crate::intervals::{INTERVALS, Note};
-use crate::keys::{note_name, pitch};
+use crate::keys::{Sound, note_name, pitch};
 use crate::notation::{bottom_line, ledger_lines, step_offset};
 use crate::view::{STAFF_Y, empty_staff_at, whole_note};
 
@@ -123,6 +123,11 @@ impl Intervals {
         out
     }
 
+    /// The lower note, then the other.
+    pub fn sound(self) -> Sound {
+        Sound::pair(self.notes())
+    }
+
     pub fn piano(self) -> Picture {
         let notes = self.notes();
         // 1 đúng is one key.
@@ -230,6 +235,8 @@ mod tests {
             let names = [note_name(low), note_name(high)];
             assert_eq!(words(&x.staff()).iter().map(|w| w.0).collect::<Vec<_>>(), names);
             assert_eq!(words(&x.piano()).len(), told.len());
+            let heard: Vec<_> = x.sound().notes.iter().map(|&(at, p)| (at, p.midi() - pitch(low).midi())).collect();
+            assert_eq!(heard, [(0, 0), (1, semitones)]);
             check(&x.staff(), &format!("{x:?}"));
             check(&x.piano(), &format!("{x:?}"));
         }

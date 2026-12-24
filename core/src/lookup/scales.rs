@@ -4,7 +4,7 @@ use serde::{Deserialize, Serialize};
 
 use super::{Aid, Choice, Piano, Picture, Tone, names, sign_for, signs, staff_of, text};
 use crate::intervals::Note;
-use crate::keys::{KIND_NAMES, Kind, SCALE_DEGREES, SIGNATURES, Scale, note_name, pitch};
+use crate::keys::{KIND_NAMES, Kind, SCALE_DEGREES, SIGNATURES, Scale, Sound, note_name, pitch};
 use crate::notation::{ledger_lines, step_offset};
 use crate::view::{STAFF_Y, empty_staff_at, signature, step_text, whole_note};
 
@@ -120,6 +120,11 @@ impl Scales {
         out
     }
 
+    /// The notes from low to high.
+    pub fn sound(self) -> Sound {
+        Sound::scales(&[self.scale().pitches(staff_of(self.bass))])
+    }
+
     /// The keys of the notes, and between them the size of each step.
     pub fn piano(self) -> Picture {
         let notes = self.scale().notes(staff_of(self.bass)).map(|n| n.0);
@@ -222,6 +227,8 @@ mod tests {
             let notes = x.scale().notes(staff_of(x.bass)).map(|n| n.0);
             let keys = marked_keys(&x.piano(), notes[0]);
             assert_eq!(keys, notes.map(|n| pitch(n).midi() - pitch(notes[0]).midi()), "{x:?}");
+            let heard: Vec<_> = x.sound().notes.iter().map(|&(at, p)| (at, p.midi() - pitch(notes[0]).midi())).collect();
+            assert_eq!(heard, (0..).zip(keys).collect::<Vec<_>>());
             // Without a sign before it, a note has what the signature gives.
             for ((d, alter), sign) in x.scale().notes(staff_of(x.bass)) {
                 assert_eq!(alter, sign.unwrap_or(key_alter(x.scale().signature, d.rem_euclid(7) as usize)));
