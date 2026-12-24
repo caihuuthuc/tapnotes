@@ -4467,6 +4467,21 @@ dependencies = [
 ]
 
 [[package]]
+name = "tapnotes-cheatsheet"
+version = "0.1.0"
+dependencies = [
+ "applog",
+ "eframe",
+ "embed-resource",
+ "raw-window-handle",
+ "serde",
+ "serde_json",
+ "tapnotes-core",
+ "tempfile",
+ "windows-sys 0.61.2",
+]
+
+[[package]]
 name = "tapnotes-cli"
 version = "0.1.0"
 dependencies = [
