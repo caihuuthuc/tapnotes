@@ -287,7 +287,7 @@ mod tests {
 
     #[test]
     fn note_times_skip_rests() {
-        let lesson = &crate::builtins::all()[3]; // quarter, quarter rest, ...
+        let lesson = &crate::builtins::all()[7]; // quarter, quarter rest, ...
         let t = note_times_ms(lesson, Hand::Right, 60.0);
         assert_eq!(&t[..2], &[0.0, 2000.0]);
     }

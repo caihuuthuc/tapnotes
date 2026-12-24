@@ -23,7 +23,6 @@ import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Modifier
 import uniffi.tapnotes_ffi.Screen
 import uniffi.tapnotes_ffi.Step
-import uniffi.tapnotes_ffi.strongCount
 
 class MainActivity : ComponentActivity() {
     private var runner: Runner? = null
@@ -122,50 +121,5 @@ internal fun App(state: AppState, run: Runner) {
             Page.Rhythm -> RhythmScreen(state, run, menu, { menu = it }) { page = Page.Home }
         }
         run.error?.let { ErrorDialog(it) { run.error = null } }
-    }
-}
-
-/** The lesson to tap along to, and what a run leads to. */
-@Composable
-private fun RhythmScreen(state: AppState, run: Runner, menu: Boolean, onMenu: (Boolean) -> Unit, onHome: () -> Unit) {
-    Box(Modifier.fillMaxSize()) {
-        Zones(state, run.tick, run::tap)
-        if (!run.running && run.report == null && run.calibration == null) StartTarget(run::start)
-        run.count?.let {
-            val beats = remember(state.lesson) { state.shelf.meta(state.lesson).beats }
-            CountOverlay(it, strongCount(beats, it.toUInt()), run.last?.verdict)
-        }
-        run.report?.let { ResultsScreen(it, onAgain = run::start) { run.report = null } }
-        run.calibration?.let { calibration ->
-            CalibrationScreen(
-                calibration,
-                onSave = { ms ->
-                    if (!state.setLatency(ms)) run.error = "Không lưu được độ trễ trên máy này"
-                    run.stop()
-                },
-                onRetry = run::calibrate,
-                onCancel = run::stop,
-            )
-        }
-        MeterSign(state)
-        MenuButton {
-            run.stop()
-            onMenu(true)
-        }
-        Drawer(
-            menu,
-            state,
-            onClose = { onMenu(false) },
-            onPicked = { onMenu(false) },
-            onCalibrate = {
-                onMenu(false)
-                run.calibrate()
-            },
-            onHome = {
-                onMenu(false)
-                run.report = null
-                onHome()
-            },
-        )
     }
 }

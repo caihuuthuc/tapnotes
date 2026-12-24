@@ -310,18 +310,31 @@ fun Answers(
 /** Explains the level: a picture, a few sentences, and what it sounds like. */
 @Composable
 fun ColumnScope.GuidePage(guide: Guide, onPlay: () -> Unit, onStart: () -> Unit) {
+    GuidePage(guide.text, onPlay, onStart) {
+        Column(it, verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            Picture(guide.staff, Modifier.weight(1.2f).fillMaxWidth())
+            Piano(guide.keyboard, Modifier.weight(1f))
+        }
+    }
+}
+
+/** A page that explains something: `picture` on the left half, the text and the buttons on the right. */
+@Composable
+fun ColumnScope.GuidePage(
+    text: String,
+    onPlay: () -> Unit,
+    onStart: () -> Unit,
+    picture: @Composable (Modifier) -> Unit,
+) {
     Row(
         Modifier.weight(1f).widthIn(max = 720.dp).fillMaxWidth(),
         horizontalArrangement = Arrangement.spacedBy(24.dp),
     ) {
-        Column(Modifier.weight(1f).fillMaxHeight(), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-            Picture(guide.staff, Modifier.weight(1.2f).fillMaxWidth())
-            Piano(guide.keyboard, Modifier.weight(1f))
-        }
+        picture(Modifier.weight(1f).fillMaxHeight())
         Column(Modifier.weight(1f).fillMaxHeight(), verticalArrangement = Arrangement.spacedBy(8.dp)) {
             Box(Modifier.weight(1f), contentAlignment = Alignment.CenterStart) {
                 Text(
-                    guide.text,
+                    text,
                     Modifier.verticalScroll(rememberScrollState()),
                     fontSize = 17.sp,
                     lineHeight = 25.sp,

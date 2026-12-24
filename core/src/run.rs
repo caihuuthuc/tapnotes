@@ -132,7 +132,7 @@ mod tests {
     use crate::builtins;
 
     fn run() -> Run {
-        Run::new(builtins::all()[0].clone(), None, 60.0, 10.0)
+        Run::new(builtins::all()[4].clone(), None, 60.0, 10.0)
     }
 
     fn playing(count: Option<u32>, tick: Option<f64>) -> RunFrame {
@@ -176,7 +176,7 @@ mod tests {
 
     #[test]
     fn only_the_practised_hand_is_scored() {
-        let run = |only| Run::new(builtins::all()[0].clone(), Some(only), 60.0, 10.0);
+        let run = |only| Run::new(builtins::all()[4].clone(), Some(only), 60.0, 10.0);
         let mut r = run(Hand::Right);
         r.tap(Hand::Left, 3.0);
         r.tap(Hand::Right, 3.0);

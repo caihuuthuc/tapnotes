@@ -160,6 +160,14 @@ impl Session {
         )
     }
 
+    /// Plays the lesson at its own tempo, to listen to. How long that takes in ms; `None` without sound.
+    pub fn listen(&self, shelf: Arc<Shelf>, name: String) -> Option<u32> {
+        let tempo = shelf.lesson(&name).tempo as u32;
+        self.start(shelf, name, tempo, None, false).then_some(())?;
+        let running = self.running.lock().unwrap();
+        running.as_ref().map(|(playback, _)| (playback.duration_secs() * 1000.0) as u32)
+    }
+
     pub fn calibrate(&self) -> bool {
         self.run(calibration_clicks, |secs| Active::Calibration(Calibration::new(secs)))
     }
@@ -201,7 +209,7 @@ mod tests {
     use tapnotes_core::practice::CALIBRATION_LEAD_SECS;
 
     fn run() -> Active {
-        Active::Run(Run::new(builtins::all()[0].clone(), None, 60.0, 10.0))
+        Active::Run(Run::new(builtins::all()[4].clone(), None, 60.0, 10.0))
     }
 
     #[test]

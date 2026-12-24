@@ -22,6 +22,7 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
+import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
@@ -34,6 +35,7 @@ import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
@@ -63,19 +65,26 @@ fun StartTarget(onStart: () -> Unit) {
 
 /** Top left, over everything but the menu itself. */
 @Composable
-fun MenuButton(onClick: () -> Unit) {
+fun MenuButton(onClick: () -> Unit) = RoundButton("≡", "Menu", Modifier, onClick)
+
+/** Opens the page of the lesson, while nothing runs. */
+@Composable
+fun PageButton(modifier: Modifier, onClick: () -> Unit) = RoundButton("?", "Xem lại giải thích", modifier, onClick)
+
+@Composable
+private fun RoundButton(sign: String, name: String, modifier: Modifier, onClick: () -> Unit) {
     Box(
-        Modifier
+        modifier
             .safeDrawingPadding()
             .padding(8.dp)
             .size(48.dp)
             .clip(CircleShape)
             .background(Ink.bg)
             .clickable(role = Role.Button, onClick = onClick)
-            .semantics { contentDescription = "Menu" },
+            .semantics { contentDescription = name },
         contentAlignment = Alignment.Center,
     ) {
-        Text("≡", fontSize = 24.sp, color = Ink.text)
+        Text(sign, fontSize = 24.sp, color = Ink.text)
     }
 }
 
@@ -123,7 +132,7 @@ fun CountOverlay(count: Int, strong: Boolean, last: String?) {
 
 /** A page over the zones; touches stop here. */
 @Composable
-private fun Overlay(content: @Composable () -> Unit) {
+private fun Overlay(place: Alignment.Vertical = Alignment.Top, content: @Composable () -> Unit) {
     Box(Modifier.fillMaxSize().background(Ink.bg).pointerInput(Unit) { detectTapGestures { } }) {
         Column(
             Modifier
@@ -132,7 +141,7 @@ private fun Overlay(content: @Composable () -> Unit) {
                 .verticalScroll(rememberScrollState())
                 .padding(start = 16.dp, end = 16.dp, top = 64.dp, bottom = 16.dp),
             horizontalAlignment = Alignment.CenterHorizontally,
-            verticalArrangement = Arrangement.spacedBy(12.dp),
+            verticalArrangement = Arrangement.spacedBy(12.dp, place),
         ) { content() }
     }
 }
@@ -241,6 +250,33 @@ fun CalibrationScreen(
             }
             TextButton(onCancel) { Text("Huỷ") }
         }
+    }
+}
+
+/** Comes once, before the first lesson. Both buttons lead on to it. */
+@Composable
+fun ReminderScreen(onCalibrate: () -> Unit, onSkip: () -> Unit) {
+    Overlay(Alignment.CenterVertically) {
+        Text(
+            "Đo độ trễ của máy trước nhé?",
+            Modifier.semantics { heading() },
+            fontSize = 24.sp,
+            fontWeight = FontWeight.SemiBold,
+            color = Ink.text,
+            textAlign = TextAlign.Center,
+        )
+        Text(
+            "Máy nào cũng phát tiếng và nhận chạm chậm một chút.\nĐo một lần để gõ đúng không bị chấm sai.",
+            fontSize = 17.sp,
+            lineHeight = 25.sp,
+            color = Ink.text,
+            textAlign = TextAlign.Center,
+        )
+        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+            Primary("Hiệu chỉnh", onCalibrate)
+            OutlinedButton(onSkip, Modifier.heightIn(min = 48.dp)) { Text("Bỏ qua") }
+        }
+        Text("Bỏ qua thì vẫn đo được sau: Menu › Hiệu chỉnh tay", color = Ink.muted, textAlign = TextAlign.Center)
     }
 }
 

@@ -1,11 +1,13 @@
 //! What the Android app sees of `tapnotes-core`. Kotlin draws and takes touches; every rule is here
 //! or in core.
 
+use std::collections::HashMap;
 use std::fmt;
 use std::sync::{Arc, Mutex};
 
 use tapnotes_core::file::FileError;
 use tapnotes_core::lesson::{Hand, Lesson, Meter};
+use tapnotes_core::lesson_page::{self, Count, SeenPages};
 use tapnotes_core::library::Library;
 use tapnotes_core::practice::{self, Grade};
 use tapnotes_core::progress::Progress;
@@ -71,6 +73,24 @@ pub struct Bar {
     pub beams: Vec<Shape>,
 }
 
+/// A label under the notes of a page.
+#[uniffi::remote(Record)]
+pub struct Count {
+    pub x: f64,
+    pub label: String,
+    pub strong: bool,
+}
+
+/// The page that explains a lesson.
+#[derive(uniffi::Record)]
+pub struct LessonPage {
+    /// `None` for a hand that only rests.
+    pub left: Option<Bar>,
+    pub right: Option<Bar>,
+    pub counts: Vec<Count>,
+    pub text: String,
+}
+
 #[uniffi::remote(Record)]
 pub struct Look {
     pub y: f64,
@@ -117,12 +137,13 @@ pub struct Meta {
     pub bars: u32,
 }
 
-/// The lessons on this device and how far the learner got with them. Kotlin keeps `stored()` and
-/// `progress()` and hands them back to `new`.
+/// The lessons on this device and how far the learner got with them. Kotlin keeps `stored()`,
+/// `progress()` and `pages()` and hands them back to `new`.
 #[derive(uniffi::Object)]
 pub struct Shelf {
     library: Mutex<Library>,
     progress: Mutex<Progress>,
+    pages: Mutex<SeenPages>,
 }
 
 impl Shelf {
@@ -136,11 +157,50 @@ impl Shelf {
 #[uniffi::export]
 impl Shelf {
     #[uniffi::constructor]
-    pub fn new(stored: Option<String>, progress: Option<String>) -> Arc<Shelf> {
+    pub fn new(stored: Option<String>, progress: Option<String>, pages: Option<String>) -> Arc<Shelf> {
+        let library = Library::load(stored.as_deref());
+        let mut progress = Progress::load(progress.as_deref());
+        for (from, to) in &library.renamed {
+            progress.rename(from, to);
+        }
         Arc::new(Shelf {
-            library: Mutex::new(Library::load(stored.as_deref())),
-            progress: Mutex::new(Progress::load(progress.as_deref())),
+            library: Mutex::new(library),
+            progress: Mutex::new(progress),
+            pages: Mutex::new(SeenPages::load(pages.as_deref())),
         })
+    }
+
+    /// The lessons that got another name in `new`, old name to new. When there are any, `stored()`
+    /// and `progress()` are to be kept together.
+    pub fn renamed(&self) -> HashMap<String, String> {
+        self.library.lock().unwrap().renamed.clone().into_iter().collect()
+    }
+
+    /// The lesson for a learner who never chose one.
+    pub fn first(&self, practised_before: bool) -> String {
+        self.library.lock().unwrap().first(practised_before).name.clone()
+    }
+
+    /// The page that explains the lesson, if there is one.
+    pub fn page(&self, name: String) -> Option<LessonPage> {
+        let page = lesson_page::page(&self.lesson(&name))?;
+        Some(LessonPage { left: page.left, right: page.right, counts: page.counts, text: page.text.into() })
+    }
+
+    /// `true` when the page is to open by itself, which is once.
+    pub fn open_page(&self, name: String) -> bool {
+        self.pages.lock().unwrap().open(&self.lesson(&name))
+    }
+
+    pub fn pages(&self) -> String {
+        self.pages.lock().unwrap().to_stored()
+    }
+
+    /// Whether the reminder to calibrate comes before the lesson. `reminded` is whether it came before.
+    pub fn reminds(&self, name: String, calibrated: bool, reminded: bool) -> bool {
+        let lesson = self.lesson(&name);
+        let (library, progress) = (self.library.lock().unwrap(), self.progress.lock().unwrap());
+        lesson_page::reminds(&library, &lesson, &progress, calibrated, reminded)
     }
 
     /// `only` is the hand practised, 0 (left) or 1 (right), else both.
@@ -289,11 +349,34 @@ mod tests {
 
     #[test]
     fn shelf_survives_junk() {
-        let shelf = Shelf::new(Some("not json".into()), Some("junk".into()));
+        let shelf = Shelf::new(Some("not json".into()), Some("junk".into()), Some("junk".into()));
         assert!(shelf.import("{".into()).is_err());
         assert_eq!(shelf.meta("gone".into()).name, shelf.rows(None)[0].name);
         assert!(shelf.stored().contains("not json"));
         shelf.pass(shelf.meta("gone".into()).name, Some(1), 80);
         assert!(shelf.rows(Some(1))[0].badge.is_some() && shelf.rows(None)[0].badge.is_none());
+    }
+    #[test]
+    fn a_renamed_lesson_keeps_its_progress_and_a_page_opens_once() {
+        let shelf = Shelf::new(None, None, None);
+        let name = shelf.first(false);
+        let mut own = shelf.lesson("");
+        own.name = "Của tôi".into();
+        shelf.import(tapnotes_core::file::to_json(&own)).unwrap();
+        // As the file of an earlier version had it.
+        let stored = shelf.stored().replace("Của tôi", &name);
+        let shelf = Shelf::new(Some(stored), Some(format!(r#"{{"{name}":[0,0,90]}}"#)), None);
+        let new_name = format!("{name} (2)");
+        assert_eq!(shelf.renamed(), HashMap::from([(name.clone(), new_name.clone())]));
+        let badge = |name: &str| shelf.rows(None).into_iter().find(|r| r.name == name).unwrap().badge;
+        assert_eq!((badge(&name), badge(&new_name)), (None, Some("✓ 90 BPM".into())));
+        assert!(shelf.page(new_name.clone()).is_none() && !shelf.open_page(new_name));
+        // Its owner passed a lesson.
+        assert!(!shelf.reminds(name.clone(), false, false));
+
+        assert!(shelf.open_page(name.clone()));
+        let after = Shelf::new(None, None, Some(shelf.pages()));
+        assert!(!after.open_page(name.clone()) && after.page(name.clone()).is_some());
+        assert!(after.reminds(name, false, false));
     }
 }

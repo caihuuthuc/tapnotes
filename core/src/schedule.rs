@@ -58,7 +58,7 @@ mod tests {
 
     #[test]
     fn lesson_score_plays_both_hands_at_once() {
-        let s = Score::from_lesson(&builtins::all()[0], false);
+        let s = Score::from_lesson(&builtins::all()[4], false);
         let first: Vec<_> = s.events.iter().filter(|e| e.tick == 0).collect();
         assert_eq!(first.len(), 2);
         assert!(first.iter().all(|e| matches!(e.kind, EventKind::Note { .. })));
@@ -66,7 +66,7 @@ mod tests {
 
     #[test]
     fn rests_make_no_events() {
-        let mut l = builtins::all()[0].clone();
+        let mut l = builtins::all()[4].clone();
         l.left = vec![Item::Single { dur: Duration::Whole, elem: Element::Rest }; 2];
         let s = Score::from_lesson(&l, false);
         assert_eq!(s.events.len(), l.right.len());
@@ -74,7 +74,7 @@ mod tests {
 
     #[test]
     fn lesson_metronome_accents_bar_start() {
-        let l = builtins::all()[0].clone(); // 4/4, 2 bars
+        let l = builtins::all()[4].clone(); // 4/4, 2 bars
         let s = Score::from_lesson(&l, true);
         let clicks: Vec<_> = s
             .events

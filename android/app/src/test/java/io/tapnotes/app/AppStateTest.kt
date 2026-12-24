@@ -1,8 +1,10 @@
 package io.tapnotes.app
 
 import android.content.Context
+import java.io.File
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
+import org.junit.Assert.assertTrue
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
@@ -51,6 +53,61 @@ class AppStateTest {
         assertEquals(85.0, AppState(context).manualMs!!, 0.0)
         assertFalse(context.getSharedPreferences("tapnotes", Context.MODE_PRIVATE).contains("tapnotes.latency_ms"))
         assertEquals(85.0, AppState(context).manualMs!!, 0.0)
+    }
+
+    @Test
+    fun aNewLearnerStartsWithOneHandAndStaysThere() {
+        assertEquals("Nốt đen, tay phải", AppState(context).lesson)
+        // The progress of a new learner does not make one from before.
+        AppState(context).pass(70)
+        assertEquals("Nốt đen, tay phải", AppState(context).lesson)
+    }
+
+    /** Earlier builds stored no lesson until one was picked. */
+    @Test
+    fun aLearnerFromBeforeKeepsTheLessonNeverPicked() {
+        prefs("tapnotes").putString("tapnotes.progress", """{"Nốt đen, hai tay cùng lúc":[0,0,85]}""").commit()
+
+        val state = AppState(context)
+        assertEquals("Nốt đen, hai tay cùng lúc", state.lesson)
+        assertEquals("✓ 85 BPM", state.shelf.rows(null).single { it.name == state.lesson }.badge)
+        assertEquals(state.lesson, AppState(context).lesson)
+    }
+
+    @Test
+    fun whoOnlyImportedALessonIsFromBeforeToo() {
+        prefs("tapnotes").putString("tapnotes.lessons", "[]").commit()
+        assertEquals("Nốt đen, hai tay cùng lúc", AppState(context).lesson)
+    }
+
+    @Test
+    fun anImportedLessonThatMakesWayStaysChosenWithItsProgress() {
+        val before = AppState(context)
+        val first = before.shelf.rows(null)[0].name
+        val own = before.shelf.import(File("../../core/tests/data/giai-dieu.tapnotes").readText())
+        prefs("tapnotes")
+            .putString("tapnotes.lessons", before.shelf.stored().replace(own, first))
+            .putString("tapnotes.progress", """{"$first":[0,0,50]}""")
+            .putString("tapnotes.lesson", first)
+            .commit()
+
+        // The second start reads what the first one stored.
+        repeat(2) {
+            val state = AppState(context)
+            assertEquals("$first (2)", state.lesson)
+            val badges = state.shelf.rows(null).associate { it.name to it.badge }
+            assertEquals(null, badges[first])
+            assertTrue(badges.getValue("$first (2)")!!.contains("50 BPM"))
+        }
+    }
+
+    /** The backup rules leave the file of the device out. */
+    @Test
+    fun theReminderIsRememberedOnThisDeviceOnly() {
+        assertTrue(AppState(context).remind())
+        assertFalse(AppState(context).remind())
+        assertTrue(context.getSharedPreferences("tapnotes_device", Context.MODE_PRIVATE).contains("tapnotes.reminded"))
+        assertFalse(context.getSharedPreferences("tapnotes", Context.MODE_PRIVATE).contains("tapnotes.reminded"))
     }
 
     private fun prefs(name: String) = context.getSharedPreferences(name, Context.MODE_PRIVATE).edit()

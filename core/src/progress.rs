@@ -36,6 +36,17 @@ impl Progress {
         self.best.remove(name);
     }
 
+    pub fn rename(&mut self, from: &str, to: &str) {
+        if let Some(best) = self.best.remove(from) {
+            self.best.insert(to.to_string(), best);
+        }
+    }
+
+    /// Whether any lesson was passed, with any choice of hands.
+    pub fn any(&self) -> bool {
+        self.best.values().flatten().any(|&bpm| bpm > 0)
+    }
+
     /// What the lesson list says: the best tempo, ticked once it reaches the lesson's own.
     pub fn badge(&self, lesson: &Lesson, only: Option<Hand>) -> Option<String> {
         let bpm = self.best.get(&lesson.name)?[slot(only)];
@@ -51,7 +62,7 @@ mod tests {
 
     #[test]
     fn keeps_the_fastest_pass_of_each_choice_of_hands() {
-        let lesson = &builtins::all()[0]; // 80 BPM
+        let lesson = &builtins::all()[4]; // 80 BPM
         let mut p = Progress::default();
         p.pass(&lesson.name, None, 70);
         p.pass(&lesson.name, None, 60);
@@ -60,6 +71,21 @@ mod tests {
         assert_eq!(p.badge(lesson, None).as_deref(), Some("70 BPM"));
         assert_eq!(p.badge(lesson, Some(Hand::Left)).as_deref(), Some("✓ 80 BPM"));
         assert_eq!(p.badge(lesson, Some(Hand::Right)), None);
+    }
+
+    #[test]
+    fn a_renamed_lesson_takes_its_progress_along() {
+        let mut p = Progress::default();
+        assert!(!p.any());
+        p.pass("A", Some(Hand::Left), 80);
+        let mut lesson = builtins::all()[4].clone();
+        p.rename("A", "A (2)");
+        p.rename("B", "B (2)");
+        lesson.name = "A".into();
+        assert_eq!(p.badge(&lesson, Some(Hand::Left)), None);
+        lesson.name = "A (2)".into();
+        assert_eq!(p.badge(&lesson, Some(Hand::Left)).as_deref(), Some("✓ 80 BPM"));
+        assert!(p.any());
     }
 
     #[test]

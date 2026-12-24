@@ -167,7 +167,7 @@ mod tests {
 
     #[test]
     fn notes_start_after_the_count_in() {
-        let lesson = &builtins::all()[0]; // quarter notes from the first beat
+        let lesson = &builtins::all()[4]; // quarter notes from the first beat
         let (with, without) = (render(lesson, 60.0, SR, false), render(&silent(), 60.0, SR, false));
         let beat = SR as usize;
         assert_eq!(with[..3 * beat], without[..3 * beat]);
@@ -177,7 +177,7 @@ mod tests {
 
     #[test]
     fn clicks_only_leaves_the_notes_out() {
-        let mut lesson = builtins::all()[0].clone();
+        let mut lesson = builtins::all()[4].clone();
         let clicks = render(&lesson, 60.0, SR, true);
         assert_ne!(clicks, render(&lesson, 60.0, SR, false));
         // The same two bars, with nothing written in them.

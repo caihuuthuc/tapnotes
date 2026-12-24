@@ -93,6 +93,9 @@ The web and Android apps share these.
 | **Zones** | two equal halves, the two tap targets: left `blue-pastel`, right `pink-pastel`, no divider. The hand not practised has its notes at opacity .3. |
 | **Rows** | one row per bar, all the same size: the one before (opacity .55), current (1), then two more (.75, .39). Geometry in `core/src/view.rs`. |
 | **Menu button** | 48 dp white circle, top left. |
+| **Page button** | Android: "?" in a 48 dp white circle, top right ("Xem lại giải thích"), only while nothing runs or is shown over the zones, and only on a lesson with a page. |
+| **Lesson page** | Android, as Explanation page: "‹ Luyện nhịp" and the lesson; on the left a box, radius 16, for each hand that plays, the right hand (`pink-pastel`) above the left (`blue-pastel`), its name in 14 SemiBold and up to two bars across its width. Under them one row of Counts, inside the box when there is one hand: on a beat bold, `ink-900`; between them ("và", "e", "a", "la", "li", and 2, 3, 5, 6 of 6/8) regular, `grey-700`. On the right the text, "Nghe thử" and "Bắt đầu". With large text each half scrolls. |
+| **Reminder to calibrate** | Android, full screen, centred: "Đo độ trễ của máy trước nhé?" 24 SemiBold, two lines on why, the filled "Hiệu chỉnh" and "Bỏ qua", and in `text-muted` where to find it later. Back skips it. |
 | **Start** | Android: faint ▶ in a 128 dp circle at the centre, Back stops. Web: a "Chạy" / "Dừng" button next to the menu button. |
 | **Results** | the verdict (green when passed), then the bars of each practised hand, notes coloured by grade (a beam or tie too when its notes share one, else `ink-900`), the offset in ms (or "bỏ") under those not on time; then "Chạy lại" and "Đóng". Column at most 600 dp. |
 | **Time signature** | two digits, 25 bold, line height 23, `ink-900`, no background; right of the run button (web) or the menu button (Android), on every lesson, also while it runs. Takes no taps. Read out as "Nhịp 6/8". |
