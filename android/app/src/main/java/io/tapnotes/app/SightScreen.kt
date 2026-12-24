@@ -56,7 +56,7 @@ fun SightScreen(state: AppState, onBack: () -> Unit) {
             null -> {
                 Heading("‹ Thực hành", "Thị tấu", onBack)
                 Pieces(state, scroll) {
-                    state.read(it)
+                    state.openPiece(it)
                     open = it
                 }
             }
@@ -128,9 +128,7 @@ private fun PieceBar(state: AppState, piece: String, onBack: () -> Unit) {
     @Composable
     fun Choices() {
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            for ((label, hand) in listOf("Trái" to 0, "Phải" to 1, "Hai tay" to null)) {
-                FilterChip(state.pieceHand == hand, { state.readHand(hand) }, { Text(label) })
-            }
+            HandChips(state.pieceHand, state::showHand)
             FilterChip(state.noteNames, { state.nameNotes(!state.noteNames) }, { Text("Tên nốt") })
         }
     }

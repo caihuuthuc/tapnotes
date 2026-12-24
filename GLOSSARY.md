@@ -28,6 +28,10 @@ _Avoid_: Using it for **Ear training**, or for naming one note at a time, which 
 A familiar tune that ships with the app for **Sight-reading**, with the melody in the right hand and a simple accompaniment in the left.
 _Avoid_: Using it for a **Built-in lesson**, which is there for its rhythm
 
+**Piece** (bài):
+What **Sight-reading** opens: a **Song**, or a lesson the learner imported, which rhythm practice has too.
+_Avoid_: Using it for a **Built-in lesson**, which **Sight-reading** does not list
+
 **Calibration**:
 Tapping along to clicks to measure the device's delay, which later **Runs** take off.
 

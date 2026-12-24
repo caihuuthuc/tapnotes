@@ -2,6 +2,7 @@
 //! systems (lines of music) of whole bars, as in printed music.
 
 use std::collections::BTreeMap;
+use std::ops::Range;
 
 use crate::lesson::{Hand, Lesson};
 use crate::notation::{elements, ledger_lines, shown_accidentals, stem_up, step_offset};
@@ -73,14 +74,14 @@ struct Part {
 }
 
 /// A bar before it is spread over its line.
-struct Measure {
+struct BarSpacing {
     /// From the barline to the first column.
     lead: f64,
     /// The ticks in the bar where something starts, each with the least room up to the next one.
     columns: Vec<(u32, f64)>,
 }
 
-impl Measure {
+impl BarSpacing {
     fn gaps(&self) -> f64 {
         self.columns.iter().map(|c| c.1).sum()
     }
@@ -119,8 +120,7 @@ impl Part {
             }
             let mut joined = stem(&offsets, offsets.iter().sum::<i32>() < 4 * offsets.len() as i32);
             if beam.triplet.is_some() && offsets.len() < 3 {
-                // Clear of the rest under it.
-                joined.tip = if joined.up { joined.tip.min(MIDDLE - 18.0) } else { joined.tip.max(MIDDLE + 19.0) };
+                joined = clear_of_rest(joined);
             }
             for i in beam.notes {
                 part.stems[i] = joined;
@@ -136,7 +136,12 @@ impl Part {
 
     /// The stem that tells where the number of a triplet stands.
     fn triplet_stem(&self, beam: &Beam) -> Stem {
-        beam.notes.first().map_or(Stem { up: true, tip: TOP }, |&i| self.stems[i])
+        match beam.notes[..] {
+            [] => Stem { up: true, tip: TOP },
+            // The stem of a single note keeps its length; only the number moves.
+            [i] => clear_of_rest(self.stems[i]),
+            [i, ..] => self.stems[i],
+        }
     }
 
     /// How far note or rest `i` reaches to the left and to the right of the middle of its head.
@@ -162,15 +167,15 @@ impl Part {
         if ledger_lines(self.offsets[i]).is_empty() { head } else { head + 4.2 }
     }
 
-    /// The highest and the lowest that is drawn in the bars `from..to`, but for the names.
-    fn extent(&self, lesson: &Lesson, from: u32, to: u32) -> (f64, f64) {
+    /// The highest and the lowest that is drawn in `bars`, but for the names.
+    fn extent(&self, lesson: &Lesson, bars: &Range<u32>) -> (f64, f64) {
         // Of the staff with its clef.
         let (mut top, mut bottom): (f64, f64) = if self.hand == Hand::Right { (-62.0, 18.0) } else { (-42.0, 3.0) };
         let mut include = |y1: f64, y2: f64| {
             top = top.min(y1);
             bottom = bottom.max(y2);
         };
-        let here = |g: &Glyph| (from..to).contains(&g.bar);
+        let here = |g: &Glyph| bars.contains(&g.bar);
         for (i, _) in self.glyphs.iter().enumerate().filter(|(_, g)| here(g) && !g.rest) {
             let y = step_y(0.0, self.offsets[i]);
             // A flat reaches highest, a tie lowest.
@@ -180,16 +185,16 @@ impl Part {
                 include(tip - 3.0, tip + 3.0);
             }
         }
-        for beam in self.beams(lesson).iter().filter(|b| b.triplet.is_some() && (from..to).contains(&b.bar)) {
+        for beam in self.beams(lesson).iter().filter(|b| b.triplet.is_some() && bars.contains(&b.bar)) {
             let y = three_y(self.triplet_stem(beam));
             include(y - 14.0, y + 4.0);
         }
         (top, bottom)
     }
 
-    /// Draws the bars `from..to` on a staff whose bottom line is at `bottom`, `end` being where the staff ends.
-    fn draw(&self, lesson: &Lesson, (from, to): (u32, u32), bottom: f64, end: f64, out: &mut Vec<Shape>) {
-        let here = |bar: u32| (from..to).contains(&bar);
+    /// Draws `bars` on a staff whose bottom line is at `bottom`, `end` being where the staff ends.
+    fn draw(&self, lesson: &Lesson, bars: &Range<u32>, bottom: f64, end: f64, out: &mut Vec<Shape>) {
+        let here = |bar: u32| bars.contains(&bar);
         for (i, g) in self.glyphs.iter().enumerate().filter(|(_, g)| here(g.bar)) {
             if g.rest {
                 out.extend(rest_shape(*g, g.x, bottom + MIDDLE));
@@ -263,13 +268,19 @@ fn stem(offsets: &[i32], up: bool) -> Stem {
     Stem { up, tip }
 }
 
+/// `stem` made long enough for what stands at its tip to clear a rest beside it.
+fn clear_of_rest(stem: Stem) -> Stem {
+    let tip = if stem.up { stem.tip.min(MIDDLE - 18.0) } else { stem.tip.max(MIDDLE + 19.0) };
+    Stem { tip, ..stem }
+}
+
 /// The baseline of the number of a triplet, beyond the tip of its stems.
 fn three_y(stem: Stem) -> f64 {
     if stem.up { stem.tip - 5.0 } else { stem.tip + 16.0 }
 }
 
 /// Which ticks of bar `bar` something starts at, and the room it needs.
-fn measure(parts: &[Part], bar: u32, bar_ticks: u32) -> Measure {
+fn bar_spacing(parts: &[Part], bar: u32, bar_ticks: u32) -> BarSpacing {
     let mut reaches: BTreeMap<u32, (f64, f64)> = BTreeMap::new();
     for part in parts {
         for (i, g) in part.glyphs.iter().enumerate().filter(|(_, g)| g.bar == bar) {
@@ -284,10 +295,11 @@ fn measure(parts: &[Part], bar: u32, bar_ticks: u32) -> Measure {
         let room = reaches[&tick].1 + next.map_or(BAR_END, |n| APART + reaches[&n].0);
         (tick, room.max(natural(next.unwrap_or(bar_ticks) - tick)))
     });
-    Measure { lead: LEAD + reaches[&0].0, columns: columns.collect() }
+    BarSpacing { lead: LEAD + reaches[&0].0, columns: columns.collect() }
 }
 
-fn head_end(first_bar: u32) -> f64 {
+/// Where bar `first_bar` begins as the first of its line.
+fn first_bar_x(first_bar: u32) -> f64 {
     if first_bar == 0 { METER_END } else { CLEF_END }
 }
 
@@ -297,28 +309,28 @@ pub fn sheet(lesson: &Lesson, only: Option<Hand>, names: bool, width: f64) -> Ve
     let hands = only.map_or(vec![Hand::Right, Hand::Left], |hand| vec![hand]);
     let mut parts: Vec<Part> = hands.iter().map(|&hand| Part::new(lesson, hand, names)).collect();
     let bars = lesson.bars as u32;
-    let measures: Vec<Measure> = (0..bars).map(|bar| measure(&parts, bar, lesson.bar_ticks())).collect();
+    let spacings: Vec<BarSpacing> = (0..bars).map(|bar| bar_spacing(&parts, bar, lesson.bar_ticks())).collect();
     // A bar too wide for the screen makes the whole piece smaller, so that every bar stays whole.
-    let widest = (0..bars).map(|bar| head_end(bar) + measures[bar as usize].width() + EDGE).fold(0.0, f64::max);
+    let widest = (0..bars).map(|bar| first_bar_x(bar) + spacings[bar as usize].width() + EDGE).fold(0.0, f64::max);
     let width = widest.max(width / if only.is_some() { ONE_HAND } else { BOTH_HANDS });
 
     let mut systems = Vec::new();
     let mut stretch = LOOSE;
     let mut from = 0;
     while from < bars {
-        let start = head_end(from);
+        let start = first_bar_x(from);
         let room = width - EDGE - start;
         let mut to = from + 1;
-        let mut used = measures[from as usize].width();
-        while to < bars && used + measures[to as usize].width() <= room {
-            used += measures[to as usize].width();
+        let mut used = spacings[from as usize].width();
+        while to < bars && used + spacings[to as usize].width() <= room {
+            used += spacings[to as usize].width();
             to += 1;
         }
-        let line = &measures[from as usize..to as usize];
-        let full = 1.0 + (room - used) / line.iter().map(Measure::gaps).sum::<f64>();
+        let line = &spacings[from as usize..to as usize];
+        let full = 1.0 + (room - used) / line.iter().map(BarSpacing::gaps).sum::<f64>();
         // The last line may be short; its notes then stand no wider than those before it.
         stretch = if to < bars { full } else { full.min(stretch) };
-        systems.push(system(lesson, &mut parts, line, (from, to), stretch, width));
+        systems.push(system(lesson, &mut parts, from..to, line, stretch, width));
         from = to;
     }
     systems
@@ -340,22 +352,22 @@ pub fn picture() -> Drawing {
     sheet(&song, None, false, 0.0).swap_remove(0).drawing
 }
 
-/// Draws one line: the bars `from..to`, `line`, with the room between their notes times `stretch`.
+/// Draws one line: `bars`, spaced as in `spacings`, with the room between their notes times `stretch`.
 fn system(
     lesson: &Lesson,
     parts: &mut [Part],
-    line_bars: &[Measure],
-    (from, to): (u32, u32),
+    bars: Range<u32>,
+    spacings: &[BarSpacing],
     stretch: f64,
     width: f64,
 ) -> StaffSystem {
     let bar_ticks = lesson.bar_ticks();
     let mut areas = Vec::new();
-    let mut x = head_end(from);
-    for (bar, measure) in (from..to).zip(line_bars) {
-        let mut at = x + measure.lead;
+    let mut x = first_bar_x(bars.start);
+    for (bar, spacing) in bars.clone().zip(spacings) {
+        let mut at = x + spacing.lead;
         let mut columns = BTreeMap::new();
-        for &(tick, room) in &measure.columns {
+        for &(tick, room) in &spacing.columns {
             columns.insert(tick, at);
             at += room * stretch;
         }
@@ -373,17 +385,17 @@ fn system(
     let mut y = MARGIN;
     let mut staves = Vec::new();
     for part in parts.iter() {
-        let (top, low) = part.extent(lesson, from, to);
+        let (top, low) = part.extent(lesson, &bars);
         let bottom = y - top;
         staves.push(bottom);
         shapes.extend(empty_staff_at(part.hand, end + EDGE, bottom));
-        if from == 0 {
+        if bars.start == 0 {
             let digits = [(lesson.meter().0, MIDDLE), (lesson.meter().unit(), 0.0)];
             shapes.extend(digits.map(|(n, y)| Shape::Text { x: 54.0, y: bottom + y, size: 28.0, text: n.to_string() }));
         }
-        part.draw(lesson, (from, to), bottom, end, &mut shapes);
+        part.draw(lesson, &bars, bottom, end, &mut shapes);
         y = bottom + low;
-        let named = part.names.iter().zip(&part.glyphs).filter(|(_, g)| (from..to).contains(&g.bar));
+        let named = part.names.iter().zip(&part.glyphs).filter(|(_, g)| bars.contains(&g.bar));
         let names: Vec<Shape> = named
             .filter_map(|(name, g)| name.clone().map(|text| Shape::Text { x: g.x, y: y + 11.0, size: NAME_SIZE, text }))
             .collect();
@@ -398,7 +410,7 @@ fn system(
         shapes.push(line(EDGE, top, EDGE, bottom, 1.0));
     }
     shapes.extend(areas.iter().map(|a| a.x + a.width).filter(|&x| x < end).map(|x| line(x, top, x, bottom, 1.0)));
-    if to == lesson.bars as u32 {
+    if bars.end == lesson.bars as u32 {
         shapes.push(line(end - 5.0, top, end - 5.0, bottom, 1.0));
         shapes.push(line(end - 1.5, top, end - 1.5, bottom, 3.0));
     } else {
@@ -579,6 +591,22 @@ mod tests {
             let systems = right(score);
             let threes = all_shapes(&systems).filter(|s| matches!(s, Shape::Text { text, .. } if text == "3")).count();
             assert_eq!(threes, 1, "{score}");
+        }
+    }
+
+    #[test]
+    fn the_number_of_a_triplet_clears_its_rests() {
+        for note in ["C4", "A4", "B4", "A5", "B5", "C6"] {
+            for triplet in [format!("1/{note} la/r li/r"), format!("1/r la/r li/{note}")] {
+                let systems = right(&format!("R: {triplet} 2/r"));
+                let is_three = |s: &&Shape| matches!(s, Shape::Text { text, .. } if text == "3");
+                let three = bounds(all_shapes(&systems).find(is_three).unwrap());
+                for shape in all_shapes(&systems).filter(|s| !is_three(s) && !matches!(s, Shape::StaffLine { .. })) {
+                    let b = bounds(shape);
+                    let apart = b.2 <= three.0 || three.2 <= b.0 || b.3 <= three.1 || three.3 <= b.1;
+                    assert!(apart, "{triplet}: {three:?} on {b:?}");
+                }
+            }
         }
     }
 

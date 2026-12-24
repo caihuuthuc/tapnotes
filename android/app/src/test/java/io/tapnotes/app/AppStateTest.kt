@@ -107,8 +107,8 @@ class AppStateTest {
     fun howPiecesAreReadSurvivesARestart() {
         val before = AppState(context)
         assertEquals(Triple(null, null, false), Triple(before.piece, before.pieceHand, before.noteNames))
-        before.read("Khúc hoan ca")
-        before.readHand(0)
+        before.openPiece("Khúc hoan ca")
+        before.showHand(0)
         before.nameNotes(true)
 
         val after = AppState(context)
@@ -117,7 +117,7 @@ class AppStateTest {
         assertEquals(null, after.only)
         val backedUp = context.getSharedPreferences("tapnotes", Context.MODE_PRIVATE)
         assertTrue(listOf("piece", "piece_hand", "piece_names").all { backedUp.contains("tapnotes.$it") })
-        after.readHand(null)
+        after.showHand(null)
         assertEquals(null, AppState(context).pieceHand)
     }
 

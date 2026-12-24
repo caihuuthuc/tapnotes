@@ -71,6 +71,14 @@ import uniffi.tapnotes_ffi.tempoLabel
 private const val SAVE_FAILED = "Không lưu được bài trên máy này"
 private const val MAX_FILE = 1 shl 20
 
+/** The choice of a hand, 0 (left) or 1 (right), or `null` for both. */
+@Composable
+fun HandChips(chosen: Int?, onPick: (Int?) -> Unit) {
+    for ((label, hand) in listOf("Trái" to 0, "Phải" to 1, "Hai tay" to null)) {
+        FilterChip(chosen == hand, { onPick(hand) }, { Text(label) })
+    }
+}
+
 /** The file's text; `null` when it cannot be read or is too big to be a lesson. */
 private fun readText(context: Context, uri: Uri): String? = runCatching {
     context.contentResolver.openInputStream(uri)?.use { input ->
@@ -209,9 +217,7 @@ private fun Panel(state: AppState, onPicked: () -> Unit, onCalibrate: () -> Unit
             ) { Text("+") }
         }
         Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-            for ((label, hand) in listOf("Trái" to 0, "Phải" to 1, "Hai tay" to null)) {
-                FilterChip(state.only == hand, { state.practise(hand) }, { Text(label) })
-            }
+            HandChips(state.only, state::practise)
         }
         Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
             FilterChip(state.looping, { state.loop(!state.looping) }, { Text("Lặp bài") })

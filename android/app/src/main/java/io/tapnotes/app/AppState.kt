@@ -54,7 +54,7 @@ class AppState(context: Context) {
         private set
 
     /** The hand practised, 0 (left) or 1 (right); `null` for both. */
-    var only by mutableStateOf(prefs.getString("tapnotes.hand", null)?.toIntOrNull()?.takeIf { it in 0..1 })
+    var only by mutableStateOf(savedHand("tapnotes.hand"))
         private set
 
     /** Play the lesson again and again until stopped. */
@@ -66,11 +66,11 @@ class AppState(context: Context) {
         private set
 
     /** The piece read last in Sight-reading; `null` before the first. */
-    var piece by mutableStateOf(prefs.getString("tapnotes.piece", null)?.let { shelf.renamed()[it] ?: it })
+    var piece by mutableStateOf(prefs.getString("tapnotes.piece", null))
         private set
 
     /** The hand shown in Sight-reading, as `only`. */
-    var pieceHand by mutableStateOf(prefs.getString("tapnotes.piece_hand", null)?.toIntOrNull()?.takeIf { it in 0..1 })
+    var pieceHand by mutableStateOf(savedHand("tapnotes.piece_hand"))
         private set
 
     /** The names of the notes are shown in Sight-reading. */
@@ -82,6 +82,8 @@ class AppState(context: Context) {
 
     /** The calibrated delay, if there is one. */
     val manualMs: Double? get() = latency.takeUnless { it.isNaN() }
+
+    private fun savedHand(key: String): Int? = prefs.getString(key, null)?.toIntOrNull()?.takeIf { it in 0..1 }
 
     /** The lesson of last time. A name that no longer exists falls back to the first built-in lesson. */
     private fun chosen(): String {
@@ -142,12 +144,12 @@ class AppState(context: Context) {
         put("tapnotes.clicks", if (only) "1" else "")
     }
 
-    fun read(name: String) {
+    fun openPiece(name: String) {
         piece = name
         put("tapnotes.piece", name)
     }
 
-    fun readHand(hand: Int?) {
+    fun showHand(hand: Int?) {
         pieceHand = hand
         put("tapnotes.piece_hand", hand?.toString() ?: "")
     }

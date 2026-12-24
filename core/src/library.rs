@@ -72,12 +72,7 @@ impl Library {
 
     /// A piece for Sight-reading.
     pub fn piece(&self, name: &str) -> Option<&Lesson> {
-        self.pieces().find(|l| l.name == name)
-    }
-
-    /// The Songs, then the imported lessons.
-    pub fn pieces(&self) -> impl Iterator<Item = &Lesson> {
-        self.songs.iter().chain(&self.imported)
+        self.songs.iter().chain(&self.imported).find(|l| l.name == name)
     }
 
     pub fn to_stored(&self) -> String {

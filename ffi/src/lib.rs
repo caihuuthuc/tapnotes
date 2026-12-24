@@ -263,13 +263,13 @@ impl Shelf {
     /// What there is to read in Sight-reading: the Songs, then what was imported.
     pub fn pieces(&self) -> Vec<Piece> {
         let library = self.library.lock().unwrap();
-        let songs = library.songs.len();
-        let piece = |(i, l): (usize, &Lesson)| Piece {
+        let piece = |l: &Lesson, song| Piece {
             name: l.name.clone(),
             about: format!("{} · {} ô nhịp", l.meter(), l.bars),
-            song: i < songs,
+            song,
         };
-        library.pieces().enumerate().map(piece).collect()
+        let songs = library.songs.iter().map(|l| piece(l, true));
+        songs.chain(library.imported.iter().map(|l| piece(l, false))).collect()
     }
 
     /// The systems of a piece, from the first to the last; none when there is no such piece. `only` is as in `rows`,
