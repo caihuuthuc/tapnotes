@@ -732,7 +732,7 @@ mod tests {
     fn a_tie_goes_on_over_the_end_of_a_line() {
         let ties = |s: &StaffSystem| s.drawing.shapes.iter().filter(|s| matches!(s, Shape::Stroke { .. })).count();
         assert_eq!(right("R: 1/G4 3/t").iter().map(ties).collect::<Vec<_>>(), [1]);
-        let bars = vec!["1/t"; 11].join(" | ");
+        let bars = ["1/t"; 11].join(" | ");
         let systems = right(&format!("R: 1/G4 | {bars}"));
         assert!(systems.len() > 1);
         // A tie from bar to bar, and both halves of each that is cut.

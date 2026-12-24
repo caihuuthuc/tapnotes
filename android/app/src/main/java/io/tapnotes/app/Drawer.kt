@@ -86,6 +86,33 @@ private fun readText(context: Context, uri: Uri): String? = runCatching {
     }
 }.getOrNull()
 
+/** Lets the learner pick a `.tapnotes` file and adds it; `onDone` gets what went wrong, or `null`. */
+@Composable
+fun rememberImport(state: AppState, onDone: (String?) -> Unit): () -> Unit {
+    val context = LocalContext.current
+    val scope = rememberCoroutineScope()
+    val picker = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
+        if (uri == null) return@rememberLauncherForActivityResult
+        scope.launch {
+            val text = withContext(Dispatchers.IO) { readText(context, uri) }
+            onDone(
+                try {
+                    when {
+                        text == null -> "Không đọc được file"
+                        else -> {
+                            state.shelf.import(text)
+                            if (state.saveLessons()) null else SAVE_FAILED
+                        }
+                    }
+                } catch (e: FfiException.BadFile) {
+                    e.reason
+                }
+            )
+        }
+    }
+    return { picker.launch(arrayOf("*/*")) }
+}
+
 /** The slide-out panel: tempo, hands, loop and lessons. */
 @Composable
 fun Drawer(
@@ -115,8 +142,6 @@ fun Drawer(
 
 @Composable
 private fun Panel(state: AppState, onPicked: () -> Unit, onCalibrate: () -> Unit, onBack: () -> Unit) {
-    val context = LocalContext.current
-    val scope = rememberCoroutineScope()
     val focus = LocalFocusManager.current
     var error by remember { mutableStateOf<String?>(null) }
     var doomed by remember { mutableStateOf<String?>(null) }
@@ -135,23 +160,9 @@ private fun Panel(state: AppState, onPicked: () -> Unit, onCalibrate: () -> Unit
     val commitOnClose by rememberUpdatedState(::commit)
     DisposableEffect(Unit) { onDispose { commitOnClose() } }
 
-    val picker = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
-        if (uri == null) return@rememberLauncherForActivityResult
-        scope.launch {
-            val text = withContext(Dispatchers.IO) { readText(context, uri) }
-            error = null
-            if (text == null) {
-                error = "Không đọc được file"
-                return@launch
-            }
-            try {
-                state.shelf.import(text)
-                version++
-                if (!state.saveLessons()) error = SAVE_FAILED
-            } catch (e: FfiException.BadFile) {
-                error = e.reason
-            }
-        }
+    val import = rememberImport(state) {
+        error = it
+        version++
     }
 
     Column(
@@ -243,7 +254,7 @@ private fun Panel(state: AppState, onPicked: () -> Unit, onCalibrate: () -> Unit
                 if (row.deletable) TextButton({ doomed = row.name }) { Text("Xoá", color = Ink.danger) }
             }
         }
-        OutlinedButton({ picker.launch(arrayOf("*/*")) }) { Text("Thêm bài") }
+        OutlinedButton(import) { Text("Thêm bài") }
         error?.let { Text(it, color = Ink.error) }
     }
 

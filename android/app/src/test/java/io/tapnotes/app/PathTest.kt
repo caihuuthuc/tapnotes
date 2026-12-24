@@ -142,7 +142,7 @@ class PathTest {
         shows("Thực hành")
     }
 
-    /** The page between the home page and the three exercises. */
+    /** The page between the home page and the four exercises. */
     private fun showsPractice() {
         shows("‹ Trang chủ")
         cards.keys.forEach(::shows)
@@ -170,7 +170,6 @@ class PathTest {
         press("‹ Trang chủ")
         press("Thực hành")
         showsPractice()
-        rule.onNodeWithText("Thị tấu").assertDoesNotExist()
         back()
         shows("Học tiếp")
     }
@@ -239,12 +238,13 @@ class PathTest {
         rule.onNode(hasScrollAction()).fetchSemanticsNode().config[SemanticsProperties.VerticalScrollAxisRange].maxValue() > 0f
 
     private val groups = mapOf(
-        "Thực hành" to "Nhịp, đọc nốt, luyện tai",
+        "Thực hành" to "Nhịp, đọc nốt, thị tấu, luyện tai",
         "Nhạc lý" to "Quãng, gam, hợp âm",
     )
     private val cards = mapOf(
         "Luyện nhịp" to "Gõ theo bài bằng hai tay",
         "Đọc nốt" to "Nhìn khuông, gọi tên nốt",
+        "Thị tấu" to "Đọc bài hát trên hai khuông",
         "Luyện tai" to "Nghe quãng và hợp âm",
     )
     private val topics = mapOf(

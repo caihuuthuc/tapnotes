@@ -42,6 +42,7 @@ class AppState(context: Context) {
         if (shelf.renamed().isNotEmpty()) {
             // In one go, so that no lesson loses its progress.
             edit.putString("tapnotes.lessons", shelf.stored()).putString("tapnotes.progress", shelf.progress())
+            prefs.getString("tapnotes.piece", null)?.let { shelf.renamed()[it] }?.let { edit.putString("tapnotes.piece", it) }
         }
         edit.commit()
     }
@@ -62,6 +63,18 @@ class AppState(context: Context) {
 
     /** The notes neither sound nor light up: the learner has to read them. */
     var clicksOnly by mutableStateOf(prefs.getString("tapnotes.clicks", null) == "1")
+        private set
+
+    /** The piece read last in Sight-reading; `null` before the first. */
+    var piece by mutableStateOf(prefs.getString("tapnotes.piece", null)?.let { shelf.renamed()[it] ?: it })
+        private set
+
+    /** The hand shown in Sight-reading, as `only`. */
+    var pieceHand by mutableStateOf(prefs.getString("tapnotes.piece_hand", null)?.toIntOrNull()?.takeIf { it in 0..1 })
+        private set
+
+    /** The names of the notes are shown in Sight-reading. */
+    var noteNames by mutableStateOf(prefs.getString("tapnotes.piece_names", null) == "1")
         private set
     private var latency by mutableDoubleStateOf(
         device.getString("tapnotes.latency_ms", null)?.toDoubleOrNull() ?: Double.NaN
@@ -127,6 +140,21 @@ class AppState(context: Context) {
     fun clicks(only: Boolean) {
         clicksOnly = only
         put("tapnotes.clicks", if (only) "1" else "")
+    }
+
+    fun read(name: String) {
+        piece = name
+        put("tapnotes.piece", name)
+    }
+
+    fun readHand(hand: Int?) {
+        pieceHand = hand
+        put("tapnotes.piece_hand", hand?.toString() ?: "")
+    }
+
+    fun nameNotes(on: Boolean) {
+        noteNames = on
+        put("tapnotes.piece_names", if (on) "1" else "")
     }
 
     /** The lesson was passed at `bpm`; `false` when that could not be written. */

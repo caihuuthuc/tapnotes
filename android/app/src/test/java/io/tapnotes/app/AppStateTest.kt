@@ -102,6 +102,36 @@ class AppStateTest {
         }
     }
 
+    /** The file of these is in the backup, that of the device is not. */
+    @Test
+    fun howPiecesAreReadSurvivesARestart() {
+        val before = AppState(context)
+        assertEquals(Triple(null, null, false), Triple(before.piece, before.pieceHand, before.noteNames))
+        before.read("Khúc hoan ca")
+        before.readHand(0)
+        before.nameNotes(true)
+
+        val after = AppState(context)
+        assertEquals(Triple("Khúc hoan ca", 0, true), Triple(after.piece, after.pieceHand, after.noteNames))
+        // Rhythm practice has a choice of hands of its own.
+        assertEquals(null, after.only)
+        val backedUp = context.getSharedPreferences("tapnotes", Context.MODE_PRIVATE)
+        assertTrue(listOf("piece", "piece_hand", "piece_names").all { backedUp.contains("tapnotes.$it") })
+        after.readHand(null)
+        assertEquals(null, AppState(context).pieceHand)
+    }
+
+    @Test
+    fun aPieceThatMakesWayForASongStaysTheLastOne() {
+        val before = AppState(context)
+        val own = before.shelf.import(File("../../core/tests/data/giai-dieu.tapnotes").readText())
+        prefs("tapnotes")
+            .putString("tapnotes.lessons", before.shelf.stored().replace(own, "Khúc hoan ca"))
+            .putString("tapnotes.piece", "Khúc hoan ca")
+            .commit()
+        repeat(2) { assertEquals("Khúc hoan ca (2)", AppState(context).piece) }
+    }
+
     @Test
     fun aBestTempoFromBeforeThePathCountsFromTheFirstStart() {
         val lessons = AppState(context).lessons().take(4).joinToString(",") { """"${it.name}":[0,0,55]""" }
