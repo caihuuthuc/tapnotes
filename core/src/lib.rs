@@ -19,6 +19,8 @@ pub mod reading;
 pub mod render;
 pub mod run;
 pub mod schedule;
+pub mod sheet;
+pub mod songs;
 #[cfg(feature = "store")]
 pub mod store;
 pub mod synth;

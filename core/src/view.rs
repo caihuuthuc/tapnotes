@@ -12,10 +12,10 @@ pub const WIDTH: f64 = 300.0;
 pub const ROW: f64 = 60.0;
 /// Note heads sit this far below the top of their row.
 const HEAD_Y: f64 = 45.0;
-const STEM: f64 = 35.0;
-const STEM_WIDTH: f64 = 1.4;
+pub(crate) const STEM: f64 = 35.0;
+pub(crate) const STEM_WIDTH: f64 = 1.4;
 /// From the middle of a head to its stem.
-const STEM_DX: f64 = 5.6;
+pub(crate) const STEM_DX: f64 = 5.6;
 /// The next bar starts to glide in this long before its first beat, so that it is halfway on the beat.
 const LEAD_SECS: f64 = 0.25;
 /// From the middle of one bar to the next.
@@ -171,7 +171,12 @@ const NATURAL: &str = "M-2.7,-9H-1.8V4.4H-2.7ZM1.8,-4.4H2.7V9H1.8ZM-2.7,-2.4L2.7
 const KEY_SHARPS: [i32; 4] = [8, 5, 9, 6];
 const KEY_FLATS: [i32; 4] = [4, 7, 3, 6];
 
-fn dotted(ticks: u32) -> bool {
+/// The flags of a stem that points down.
+const FLAG_DOWN: &str = "M-0.7,0L0.7,0C1.5,-8 14,-10 7,-23L6,-22.6C10,-12 3.5,-11 -0.7,-7Z";
+const DOUBLE_FLAG_DOWN: &str = "M-0.7,0L0.7,0C1.5,-6 12,-7 9,-17C11,-21 9,-25 7,-28L6,-27.6\
+    C11,-18 3.5,-17 -0.7,-14L-0.7,-8C1,-11 5,-12 8,-15.5C8,-10 3,-9 -0.7,-6Z";
+
+pub(crate) fn dotted(ticks: u32) -> bool {
     matches!(ticks, 36 | 18 | 9)
 }
 
@@ -224,11 +229,11 @@ pub struct Bar {
     pub beams: Vec<Shape>,
 }
 
-fn dot(cx: f64, cy: f64, r: f64) -> Shape {
+pub(crate) fn dot(cx: f64, cy: f64, r: f64) -> Shape {
     Shape::Dot { cx, cy, r }
 }
 
-fn line(x1: f64, y1: f64, x2: f64, y2: f64, width: f64) -> Shape {
+pub(crate) fn line(x1: f64, y1: f64, x2: f64, y2: f64, width: f64) -> Shape {
     Shape::Line { x1, y1, x2, y2, width }
 }
 
@@ -236,15 +241,15 @@ fn block(x: f64, y: f64) -> Shape {
     Shape::Rect { x, y, w: 12.0, h: 5.0 }
 }
 
-fn fill(d: String, x: f64, y: f64) -> Shape {
+pub(crate) fn fill(d: String, x: f64, y: f64) -> Shape {
     Shape::Fill { d, x, y }
 }
 
-fn stroke(d: &str, x: f64, y: f64, width: f64) -> Shape {
+pub(crate) fn stroke(d: &str, x: f64, y: f64, width: f64) -> Shape {
     Shape::Stroke { d: d.to_string(), x, y, width }
 }
 
-fn rest_shape(g: Glyph, x: f64, cy: f64) -> Vec<Shape> {
+pub(crate) fn rest_shape(g: Glyph, x: f64, cy: f64) -> Vec<Shape> {
     let mut out = Vec::new();
     match g.ticks {
         // A whole rest hangs, a half rest sits.
@@ -270,26 +275,34 @@ fn rest_shape(g: Glyph, x: f64, cy: f64) -> Vec<Shape> {
     out
 }
 
-fn note_shape(g: Glyph, x: f64, cy: f64, flagged: bool) -> Vec<Shape> {
-    let head = match g.ticks {
+/// The outline of a note head.
+pub(crate) fn head(ticks: u32) -> String {
+    match ticks {
         48.. => WHOLE.to_string(),
         24..48 => format!("{HEAD}{HALF_HOLE}"),
         _ => HEAD.to_string(),
-    };
-    let mut out = vec![fill(head, x, cy)];
+    }
+}
+
+/// The outline of the flags of a note outside a beam, from the tip of its stem.
+pub(crate) fn flag(ticks: u32, up: bool) -> Option<&'static str> {
+    match ticks {
+        3 => Some(if up { DOUBLE_FLAG } else { DOUBLE_FLAG_DOWN }),
+        // A triplet note is written as an eighth.
+        4 | 6 | 9 => Some(if up { FLAG } else { FLAG_DOWN }),
+        _ => None,
+    }
+}
+
+fn note_shape(g: Glyph, x: f64, cy: f64, flagged: bool) -> Vec<Shape> {
+    let mut out = vec![fill(head(g.ticks), x, cy)];
     if dotted(g.ticks) {
         out.push(dot(x + 13.0, cy, 1.8));
     }
     if g.ticks < 48 {
         let (sx, tip) = (x + STEM_DX, cy - STEM);
         out.push(line(sx, cy - 1.6, sx, tip, STEM_WIDTH));
-        let flag = match g.ticks {
-            3 => Some(DOUBLE_FLAG),
-            // A triplet note is written as an eighth.
-            4 | 6 | 9 => Some(FLAG),
-            _ => None,
-        };
-        if let Some(d) = flag.filter(|_| flagged) {
+        if let Some(d) = flag(g.ticks, true).filter(|_| flagged) {
             out.push(fill(d.to_string(), sx, tip));
         }
     }
@@ -307,10 +320,15 @@ pub fn beat_note(meter: Meter) -> Vec<Shape> {
 }
 
 fn offset_y(offset: i32) -> f64 {
-    STAFF_Y - offset as f64 * 5.0
+    step_y(STAFF_Y, offset)
 }
 
-fn sign_glyph(sign: i8) -> String {
+/// Where a note stands `offset` steps above the bottom line, which is at `bottom`.
+pub(crate) fn step_y(bottom: f64, offset: i32) -> f64 {
+    bottom - offset as f64 * 5.0
+}
+
+pub(crate) fn sign_glyph(sign: i8) -> String {
     match sign {
         1.. => SHARP,
         0 => NATURAL,
@@ -321,14 +339,20 @@ fn sign_glyph(sign: i8) -> String {
 
 /// The five lines and the clef.
 fn empty_staff(hand: Hand, width: f64) -> Vec<Shape> {
-    let staff_line = |o| Shape::StaffLine { x1: 4.0, x2: width - 4.0, y: offset_y(o), width: 0.8 };
+    empty_staff_at(hand, width, STAFF_Y)
+}
+
+/// `empty_staff` with its bottom line at `bottom`.
+pub(crate) fn empty_staff_at(hand: Hand, width: f64, bottom: f64) -> Vec<Shape> {
+    let y = |offset| step_y(bottom, offset);
+    let staff_line = |o| Shape::StaffLine { x1: 4.0, x2: width - 4.0, y: y(o), width: 0.8 };
     let mut out: Vec<Shape> = (0..=8).step_by(2).map(staff_line).collect();
     // The treble clef curls round the G line, the dots of the bass clef sit round the F line.
     match hand {
-        Hand::Right => out.push(fill(TREBLE.to_string(), 24.0, offset_y(2))),
+        Hand::Right => out.push(fill(TREBLE.to_string(), 24.0, y(2))),
         Hand::Left => {
-            out.push(fill(BASS.to_string(), 24.0, offset_y(6)));
-            out.extend([-5.0, 5.0].map(|dy| dot(37.0, offset_y(6) + dy, 1.9)));
+            out.push(fill(BASS.to_string(), 24.0, y(6)));
+            out.extend([-5.0, 5.0].map(|dy| dot(37.0, y(6) + dy, 1.9)));
         }
     }
     out
@@ -514,7 +538,7 @@ pub fn keyboard(notes: &[Pitch]) -> Drawing {
 }
 
 /// "Fa♯", without the octave.
-fn key_name(p: Pitch) -> String {
+pub(crate) fn key_name(p: Pitch) -> String {
     p.name_vi().trim_end_matches(|c: char| c.is_ascii_digit()).to_string()
 }
 

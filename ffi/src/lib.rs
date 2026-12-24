@@ -11,6 +11,7 @@ use tapnotes_core::lesson_page::{self, Count, SeenPages};
 use tapnotes_core::library::Library;
 use tapnotes_core::practice::{self, Grade};
 use tapnotes_core::progress::Progress;
+use tapnotes_core::sheet::{self, BarArea, StaffSystem};
 use tapnotes_core::view::{self, Bar, Drawing, Look, Note, Shape};
 
 #[cfg(target_os = "android")]
@@ -92,6 +93,19 @@ pub struct LessonPage {
 }
 
 #[uniffi::remote(Record)]
+pub struct BarArea {
+    pub bar: u32,
+    pub x: f64,
+    pub width: f64,
+}
+
+#[uniffi::remote(Record)]
+pub struct StaffSystem {
+    pub drawing: Drawing,
+    pub bars: Vec<BarArea>,
+}
+
+#[uniffi::remote(Record)]
 pub struct Look {
     pub y: f64,
     pub opacity: f64,
@@ -137,6 +151,16 @@ pub struct Meta {
     pub beats: u8,
     pub unit: u8,
     pub bars: u32,
+}
+
+/// A piece in the list of Sight-reading.
+#[derive(uniffi::Record)]
+pub struct Piece {
+    pub name: String,
+    /// Its meter and number of bars.
+    pub about: String,
+    /// Whether it is a Song, else it was imported.
+    pub song: bool,
 }
 
 /// The lessons on this device and how far the learner got with them. Kotlin keeps `stored()`,
@@ -234,6 +258,26 @@ impl Shelf {
         let lesson = self.lesson(&name);
         let index = self.library.lock().unwrap().builtins.iter().position(|l| l.name == lesson.name)?;
         stored.path().after(path::on_path(index)).map(Step::from)
+    }
+
+    /// What there is to read in Sight-reading: the Songs, then what was imported.
+    pub fn pieces(&self) -> Vec<Piece> {
+        let library = self.library.lock().unwrap();
+        let songs = library.songs.len();
+        let piece = |(i, l): (usize, &Lesson)| Piece {
+            name: l.name.clone(),
+            about: format!("{} · {} ô nhịp", l.meter(), l.bars),
+            song: i < songs,
+        };
+        library.pieces().enumerate().map(piece).collect()
+    }
+
+    /// The systems of a piece, from the first to the last; none when there is no such piece. `only` is as in `rows`,
+    /// `names` whether the notes are named, `width` that of the screen in dp.
+    pub fn sheet(&self, name: String, only: Option<u32>, names: bool, width: f64) -> Vec<StaffSystem> {
+        let only = only.and_then(session::hand_at);
+        let library = self.library.lock().unwrap();
+        library.piece(&name).map_or_else(Vec::new, |piece| sheet::sheet(piece, only, names, width))
     }
 
     /// Adds a `.tapnotes` file and returns the name it was saved under.
@@ -366,6 +410,12 @@ pub fn ear_picture() -> Drawing {
     tapnotes_core::ear::picture()
 }
 
+/// The start of a Song on two staves, for sight-reading.
+#[uniffi::export]
+pub fn sheet_picture() -> Drawing {
+    sheet::picture()
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -380,6 +430,48 @@ mod tests {
         let rows = |only| shelf.rows(only, Stored::default());
         assert!(rows(Some(1))[0].badge.is_some() && rows(None)[0].badge.is_none());
     }
+
+    #[test]
+    fn pieces_are_the_songs_and_what_was_imported() {
+        let shelf = Shelf::new(None, None, None);
+        let songs = shelf.pieces();
+        assert!(songs.iter().all(|p| p.song));
+        assert_eq!((songs[0].name.as_str(), songs[0].about.as_str()), ("Kìa con bướm vàng", "4/4 · 8 ô nhịp"));
+        // The Songs are neither in the list of Rhythm practice nor in its count.
+        let rows = shelf.rows(None, Stored::default());
+        assert!(rows.len() == 32 && songs.iter().all(|p| rows.iter().all(|r| r.name != p.name)));
+        assert_eq!(shelf.passed_label(), "Đã qua 0/32 bài");
+
+        let mut own = shelf.lesson("");
+        own.name = songs[0].name.clone();
+        let name = shelf.import(tapnotes_core::file::to_json(&own)).unwrap();
+        assert_eq!(name, "Kìa con bướm vàng (2)");
+        let pieces = shelf.pieces();
+        assert_eq!(pieces.len(), songs.len() + 1);
+        assert!(pieces.last().is_some_and(|p| p.name == name && !p.song));
+        let bars = |systems: Vec<StaffSystem>| systems.iter().map(|s| s.bars.len()).sum::<usize>();
+        assert_eq!(bars(shelf.sheet(name, None, false, 700.0)), 4);
+    }
+
+    #[test]
+    fn the_sheet_follows_the_hand_the_names_and_the_width() {
+        let shelf = Shelf::new(None, None, None);
+        let sheet = |only, names, width| shelf.sheet("Khúc hoan ca".into(), only, names, width);
+        let lines = |only| {
+            let shapes = &sheet(only, false, 700.0)[0].drawing.shapes;
+            shapes.iter().filter(|s| matches!(s, Shape::StaffLine { .. })).count()
+        };
+        assert_eq!([None, Some(0), Some(1)].map(lines), [10, 5, 5]);
+        assert_ne!(sheet(Some(0), false, 700.0), sheet(Some(1), false, 700.0));
+        let named = |names| {
+            let is_name = |s: &Shape| matches!(s, Shape::Text { text, .. } if text == "Mi");
+            sheet(None, names, 700.0)[0].drawing.shapes.iter().any(is_name)
+        };
+        assert!(named(true) && !named(false));
+        assert!(sheet(None, false, 400.0).len() > sheet(None, false, 700.0).len());
+        assert!(shelf.sheet("gone".into(), None, false, 700.0).is_empty());
+    }
+
     #[test]
     fn a_renamed_lesson_keeps_its_progress_and_a_page_opens_once() {
         let shelf = Shelf::new(None, None, None);
