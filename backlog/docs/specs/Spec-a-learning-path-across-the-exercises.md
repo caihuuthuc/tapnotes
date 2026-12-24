@@ -2,7 +2,7 @@
 id: doc-2
 title: 'Spec: a learning path across the exercises'
 created_date: ''
-updated_date: '2026-12-24T04:58:12Z'
+updated_date: '2026-12-24T13:09:53Z'
 labels:
   - spec
   - ready-for-agent
@@ -102,7 +102,7 @@ The Path:
 - The page of a passed Level takes its main button from the Path: the next Level of the same exercise when it is not early, else the next item. The result of a passed Run gains the same button for the next item. With `Lặp bài` on nothing changes: the lesson goes on until it is stopped.
 - Fading never disables a press, and there is no dialog about it.
 - The home page keeps its cards. `Học tiếp` is the one filled button there; when the Path is finished a short line takes its place.
-- The card of Rhythm practice says how many Built-in lessons are passed, such as `Đã qua 6/32 bài`, instead of naming a lesson: that name could differ from the one on `Học tiếp`.
+- The lesson list of Rhythm practice says at its top how many Built-in lessons are passed, such as `Đã qua 6/32 bài`. The cards of the home page show no progress and name no lesson.
 - The buttons of the result stay in view at the bottom while the bars scroll. After a failed Run `Chạy lại` stays the main button.
 
 Rhythm for beginners:
@@ -142,7 +142,7 @@ Words:
 ## Further Notes
 
 - Agreed with the user: advice instead of locks; one Path across the exercises; one star is enough; Rhythm practice is on the Path, mixed in, with one-hand lessons and pages; a lesson is passed at 80% with both hands at any BPM; one reminder to calibrate that can be skipped; which lessons go in which stage.
-- Agreed with the user after the design: the count of passed lessons on the home page, the buttons of the result that stay in view, and `Bắt đầu` that runs the lesson. The screens are drawn in `docs/design/mobile-path.png`.
+- Agreed with the user after the design: the count of passed lessons, the buttons of the result that stay in view, and `Bắt đầu` that runs the lesson. The screens are drawn in `docs/design/mobile-path.png`. Later the user took progress off the cards of the home page and moved that count to the top of the lesson list; the drawing still shows it on the cards.
 - Worked out while writing, not discussed one by one: which hand each new lesson is for; pages for the long lessons with 2/4, 6/8, eighth rests, dotted eighths and ties; the buttons after a pass; the line when the Path is finished.
 - This is more than one ticket. The Path over the five exercises with Levels works without the rhythm part, and the pages, the one-hand lessons and the reminder are useful without the Path. Lessons join the Path last.
 - It builds on the pages that explain the Levels of Note reading, which are on `learning-path`. All three tickets are merged into that shared branch, and it goes into `develop` once they are done.
