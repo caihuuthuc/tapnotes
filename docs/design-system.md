@@ -145,6 +145,7 @@ The mean time per question must be under the limit. First guesses, to be tuned a
 | line | `#787671` | lines of the staff, a switch that is off |
 | border / canvas | `#E5E3DF` / `#F6F5F4` | outlines, the line under the tabs / behind what is not chosen |
 | accent on tint | `#5645D4` on `#E6E0F5` | what is chosen |
+| failure on tint | `#A02E6D` on `#FDE0EC` | a notice that something went wrong |
 | landmark on tint | `#793400` on `#FFE8D4` | landmark notes, and a notice |
 
 Corners: 8 for buttons, 10 for notices, 12 for cards. Segoe UI, Semibold for what stands out; 12 is the smallest text, 11 under narrow keys.
@@ -155,13 +156,14 @@ Corners: 8 for buttons, 10 for notices, 12 for cards. Segoe UI, Semibold for wha
 | **Tabs** | "Nốt", "Quãng", "Gam", "Giọng", "Hợp âm": 14, `muted`; the open one Semibold `ink` with a 2 px line under it. The keys 1 to 5 open them from left to right. The page below scrolls. |
 | **Nốt** | the hint and the switch "Hiện hết tên", off at first; the treble staff from Đô giữa to La, the bass staff from Mi to Đô giữa, each in a card; then what is said about the note, and the keyboard. Landmarks are `landmark`, their names and keys on its tint; the note looked up is `accent` on `tint` from top to bottom, on both staves when it is Đô giữa. Pointing shows a note for as long as it lasts, a click keeps it. The card says "La", "Trên Sol một bậc", "Khe 2, khoá Sol", or "Chưa chọn nốt nào." on `canvas`. |
 | **Choices** | rows of buttons as wide as each other, 30 high, under a label of 12 in `muted`: on `canvas`; the chosen one Semibold `accent` on `tint` with an `accent` outline; one that does not go with the other choices `#A4A097` on white, outlined, and cannot be clicked. The seven names with ♭ ♮ ♯ beside them stand first; a name is never faded, it takes the sign that goes with it. |
-| **Quãng** | "Nốt dưới", then the 14 intervals in two rows; a card with "Khoá Sol" / "Khoá Fa", the two notes and their names on the staff, and right of it "Mi♭ lên Sol" 20 Semibold, "Quãng 3 trưởng", "4 nửa cung"; the keyboard with both names. |
-| **Gam** | "Nốt chủ", "Loại gam", the name of the scale 20 Semibold; a card with the choice of staff and the eight notes under their key signature, names and degrees below, the raised VII `accent`; the keyboard with "1", "½" or "1½" between the notes, and in words what VII is raised from. |
+| **Quãng** | "Nốt dưới", then the 14 intervals in two rows; a card with "Khoá Sol" / "Khoá Fa", the two notes and their names on the staff, and right of it "Mi♭ lên Sol" 20 Semibold, "Quãng 3 trưởng", "4 nửa cung" and "Nghe"; the keyboard with both names. |
+| **Gam** | "Nốt chủ", "Loại gam", the name of the scale 20 Semibold with "Nghe" at the right; a card with the choice of staff and the eight notes under their key signature, names and degrees below, the raised VII `accent`; the keyboard with "1", "½" or "1½" between the notes, and in words what VII is raised from. |
 | **Giọng** | "Hoá biểu", 4♭ to 4♯; a card with the signature on the staff, "Hai dấu giáng" and "Si♭, Mi♭"; then a card for the major key and one for the minor, side by side: name 17 Semibold with its symbol, a button of 31 for each of I, IV and V, and "Song song: Sol thứ" or "Bậc VII nâng: Fa♯". A chord opens in "Hợp âm". |
-| **Hợp âm** | "Nốt gốc", "Loại hợp âm", "Thể"; a card as in "Quãng" with the notes over each other, their names right of the staff from high to low, the root `accent`, and "La thứ (Am)", "Đảo 1, Đô thấp nhất", "4 + 5 nửa cung"; the keyboard with the names. |
+| **Hợp âm** | "Nốt gốc", "Loại hợp âm", "Thể"; a card as in "Quãng" with the notes over each other, their names right of the staff from high to low, the root `accent`, and "La thứ (Am)", "Đảo 1, Đô thấp nhất", "4 + 5 nửa cung" and "Nghe"; the keyboard with the names. |
 | **Mẹo nhớ** | the last row of every tab, folded; what each line is about is Semibold. |
+| **Nghe** | the only filled button: white on `accent`, 100 × 34, with ▶. It plays what the tab shows: two notes one after the other, a scale upwards, a chord note by note and then together. Nothing plays by itself; another choice, another tab or hiding the window stops it, a second press starts it anew. |
 | **Pin** | top right, 30 square: `accent` on `tint` when the window stays above others, else outlined. Its tooltip is "Luôn nằm trên cùng". |
-| **Notice** | on top of the page while another program holds the hot key: "Ctrl+Alt+N đang được chương trình khác dùng." in `landmark` Semibold, "Mở bảng tra bằng biểu tượng ở khay hệ thống." under it. |
+| **Notice** | on top of the page while another program holds the hot key: "Ctrl+Alt+N đang được chương trình khác dùng." in `landmark` Semibold, "Mở bảng tra bằng biểu tượng ở khay hệ thống." under it. In `failure` after "Nghe" could not play, until something else is chosen: "Máy không phát được tiếng.", "Kiểm tra loa hoặc tai nghe rồi bấm Nghe lại." |
 | **Tray** | the icon of the app; a click shows the window, a right click opens "Hiện" and "Thoát". |
 
 ## Cross-platform

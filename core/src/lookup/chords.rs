@@ -4,9 +4,9 @@ use serde::{Deserialize, Serialize};
 
 use super::intervals::named_piano;
 use super::{Aid, Choice, Picture, Tone, names, sign_for, signs, staff_of, text};
-use crate::chords::{Chord, INVERSION_NAMES, Kind};
+use crate::chords::{Chord, INVERSION_NAMES, Kind, spread};
 use crate::intervals::Note;
-use crate::keys::{note_name, pitch};
+use crate::keys::{Sound, note_name, pitch};
 use crate::notation::{bottom_line, step_offset};
 use crate::view::{STAFF_Y, chord, empty_staff_at};
 
@@ -169,6 +169,11 @@ impl Chords {
         out
     }
 
+    /// The notes one by one, then together.
+    pub fn sound(self) -> Sound {
+        spread([self.chord()])
+    }
+
     pub fn piano(self) -> Picture {
         named_piano(&self.chord().notes(), |note| self.tone(note))
     }
@@ -256,6 +261,11 @@ mod tests {
             let notes = x.chord().notes();
             let midi: Vec<_> = notes.iter().map(|&n| pitch(n).midi()).collect();
             assert_eq!(marked_keys(&x.piano(), notes[0]), midi.iter().map(|m| m - midi[0]).collect::<Vec<_>>(), "{x:?}");
+            let last = midi.len() as u32;
+            let heard: Vec<_> = x.sound().notes.iter().map(|&(at, p)| (at, p.midi())).collect();
+            let (one_by_one, together) = heard.split_at(midi.len());
+            assert_eq!(one_by_one, (0..).zip(midi.iter().copied()).collect::<Vec<_>>());
+            assert_eq!(together, midi.iter().map(|&m| (last, m)).collect::<Vec<_>>());
             for picture in [x.staff(), x.piano()] {
                 check(&picture, &format!("{x:?}"));
                 let root = note_name(x.chord().root);

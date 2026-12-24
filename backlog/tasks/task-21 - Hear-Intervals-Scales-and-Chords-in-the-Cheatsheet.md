@@ -1,12 +1,15 @@
 ---
 id: TASK-21
 title: Hear Intervals, Scales and Chords in the Cheatsheet
-status: To Do
-assignee: []
+status: In Progress
+assignee:
+  - '@claude'
 created_date: '2026-12-24T20:45:26Z'
-updated_date: '2026-12-24T20:53:14Z'
+updated_date: '2026-12-24T22:02:01Z'
 field_updated_at:
-  content: '2026-12-24T20:53:14.409Z'
+  content: '2026-12-24T22:02:01.850Z'
+  status: '2026-12-24T22:02:01.849Z'
+  assignee: '2026-12-24T22:02:01.850Z'
 labels:
   - ready-for-agent
 dependencies:
@@ -19,6 +22,10 @@ ordinal: 21000
 workflow_history:
   - at: '2026-12-24T20:45:29Z'
     status: To Do
+  - at: '2026-12-24T22:02:01Z'
+    from: To Do
+    status: In Progress
+    checked: {ac: [1, 2, 3, 4, 5, 6, 7]}
 ---
 
 ## Description
@@ -37,13 +44,13 @@ Easy to miss:
 
 ## Acceptance Criteria
 <!-- AC:BEGIN -->
-- [ ] #1 `Nghe` in `Quãng`, `Gam` and `Hợp âm` plays the notes shown: the two notes of the Interval one after the other, the Scale upwards, the Chord note by note and then together
-- [ ] #2 Nothing sounds without `Nghe`
-- [ ] #3 Changing the choice or the tab, or hiding the window, stops the sound; pressing `Nghe` again starts it anew
-- [ ] #4 When there is no working sound device the window says so and everything else keeps working
-- [ ] #5 Tests in core cover that the notes that sound are those shown
-- [ ] #6 docs/design-system.md, the drawing in docs/design and the README show `Nghe`
-- [ ] #7 `scripts/check.ps1` passes
+- [x] #1 `Nghe` in `Quãng`, `Gam` and `Hợp âm` plays the notes shown: the two notes of the Interval one after the other, the Scale upwards, the Chord note by note and then together
+- [x] #2 Nothing sounds without `Nghe`
+- [x] #3 Changing the choice or the tab, or hiding the window, stops the sound; pressing `Nghe` again starts it anew
+- [x] #4 When there is no working sound device the window says so and everything else keeps working
+- [x] #5 Tests in core cover that the notes that sound are those shown
+- [x] #6 docs/design-system.md, the drawing in docs/design and the README show `Nghe`
+- [x] #7 `scripts/check.ps1` passes
 - [ ] #8 The user has listened to an Interval, a Scale and a Chord, and used the window beside their own music app
 <!-- AC:END -->
 
@@ -51,4 +58,7 @@ Easy to miss:
 
 <!-- SECTION:NOTES:BEGIN -->
 Look: follow the drawing docs/design/desktop-cheatsheet.png; its colours are listed in the notes of TASK-17.
+
+Proof (2026-12-25): core tests compare what sounds with staff and piano for every choice; app tests cover no sound without Nghe, stopping with choice, tab, staff and window, starting anew, no device and a device that goes away. The real output device was opened and played to its end with silence only: it was 5 am and the speakers were at full volume. So nobody has heard Nghe yet.
+Open: #8, for the user.
 <!-- SECTION:NOTES:END -->

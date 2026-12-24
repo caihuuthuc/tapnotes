@@ -119,6 +119,27 @@ pub fn entry(ui: &mut Ui, place: &str, name: &str, symbol: &str) -> Response {
     response
 }
 
+/// The only filled button of a tab.
+pub fn listen(ui: &mut Ui) -> Response {
+    const NAME: &str = "Nghe";
+    let (rect, response) = ui.allocate_exact_size(vec2(100.0, 34.0), Sense::click());
+    let fill = if response.is_pointer_button_down_on() {
+        ACCENT.gamma_multiply(0.75)
+    } else if response.hovered() {
+        ACCENT.gamma_multiply(0.88)
+    } else {
+        ACCENT
+    };
+    let p = ui.painter();
+    p.rect_filled(rect, 8.0, fill);
+    let at = |x: f32, y: f32| rect.center() + vec2(x - 19.0, y);
+    p.add(Shape::convex_polygon(vec![at(-4.0, -6.0), at(6.0, 0.0), at(-4.0, 6.0)], Color32::WHITE, Stroke::NONE));
+    p.text(at(12.0, 0.0), Align2::LEFT_CENTER, NAME, strong(14.0), Color32::WHITE);
+    focus_ring(ui, &response, 8.0);
+    response.widget_info(|| WidgetInfo::labeled(Role::Button, true, NAME));
+    response
+}
+
 /// Lesser words.
 pub fn small(ui: &mut Ui, text: impl Into<String>) {
     egui::Label::new(egui::RichText::new(text).font(font(12.0)).color(MUTED)).ui(ui);

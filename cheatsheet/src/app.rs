@@ -5,12 +5,13 @@ use std::time::{Duration, Instant};
 
 use applog::applog;
 use eframe::egui::{self, Color32, Frame, Key, Margin, RichText, Ui, ViewportCommand, WindowLevel};
-
 use serde::{Deserialize, Serialize};
+use tapnotes_core::keys::Sound;
 
-use crate::look::{self, BORDER, INK, LANDMARK, LANDMARK_TINT};
+use crate::look::{self, BORDER, FAILURE, FAILURE_TINT, INK, LANDMARK, LANDMARK_TINT};
 use crate::paint::Masks;
 use crate::settings::Settings;
+use crate::sound::{Player, device};
 use crate::{shell, widgets};
 
 /// How long after the last change to write the settings: moving the window changes them all the time.
@@ -45,6 +46,7 @@ pub struct Cheatsheet {
     pub masks: Masks,
     /// The note pointed at, which is shown instead of the chosen one.
     pub pointed: Option<i32>,
+    pub player: Player,
     /// Whether the memory aids are unfolded.
     aids: bool,
     /// As in the file, and when `settings` last became different from them.
@@ -56,7 +58,33 @@ pub struct Cheatsheet {
 
 impl Cheatsheet {
     pub fn new(settings: Settings, file: PathBuf, hide: fn()) -> Cheatsheet {
-        Cheatsheet { saved: settings.clone(), settings, masks: Masks::default(), pointed: None, aids: false, changed: None, file, hide }
+        Cheatsheet {
+            saved: settings.clone(),
+            settings,
+            masks: Masks::default(),
+            pointed: None,
+            player: Player::new(device),
+            aids: false,
+            changed: None,
+            file,
+            hide,
+        }
+    }
+
+    /// What `Nghe` plays; `None` in a tab without it.
+    fn sound(&self) -> Option<Sound> {
+        match self.settings.tab {
+            Tab::Notes | Tab::Keys => None,
+            Tab::Intervals => Some(self.settings.intervals.sound()),
+            Tab::Scales => Some(self.settings.scales.sound()),
+            Tab::Chords => Some(self.settings.chords.sound()),
+        }
+    }
+
+    /// Once the window is out of sight.
+    fn hidden(&mut self) {
+        self.player.stop();
+        self.save();
     }
 
     fn save(&mut self) {
@@ -123,9 +151,14 @@ impl Cheatsheet {
         if shell::hot_key_taken() {
             notice(
                 ui,
+                (LANDMARK, LANDMARK_TINT),
                 "Ctrl+Alt+N đang được chương trình khác dùng.",
                 "Mở bảng tra bằng biểu tượng ở khay hệ thống.",
             );
+        }
+        if self.player.failed() {
+            let what = "Kiểm tra loa hoặc tai nghe rồi bấm Nghe lại.";
+            notice(ui, (FAILURE, FAILURE_TINT), "Máy không phát được tiếng.", what);
         }
         let aids = match self.settings.tab {
             Tab::Notes => self.notes(ui),
@@ -134,6 +167,7 @@ impl Cheatsheet {
             Tab::Keys => self.keys_of(ui),
             Tab::Chords => self.chords(ui),
         };
+        self.player.keep(ui.ctx(), self.sound());
         ui.add_space(4.0);
         widgets::aids(ui, &mut self.aids, aids);
     }
@@ -157,7 +191,7 @@ impl eframe::App for Cheatsheet {
             ctx.send_viewport_cmd(ViewportCommand::CancelClose);
             (self.hide)();
         }
-        if shell::visible() { self.save_later(ctx) } else { self.save() }
+        if shell::visible() { self.save_later(ctx) } else { self.hidden() }
     }
 
     fn ui(&mut self, ui: &mut Ui, _: &mut eframe::Frame) {
@@ -177,25 +211,54 @@ impl eframe::App for Cheatsheet {
     }
 }
 
-fn notice(ui: &mut Ui, title: &str, text: &str) {
-    Frame::new().fill(LANDMARK_TINT).corner_radius(10).inner_margin(Margin::symmetric(16, 9)).show(ui, |ui| {
+fn notice(ui: &mut Ui, (color, tint): (Color32, Color32), title: &str, text: &str) {
+    Frame::new().fill(tint).corner_radius(10).inner_margin(Margin::symmetric(16, 9)).show(ui, |ui| {
         ui.set_width(ui.available_width());
         ui.spacing_mut().item_spacing.y = 2.0;
-        ui.label(RichText::new(title).font(look::strong(14.0)).color(LANDMARK));
+        ui.label(RichText::new(title).font(look::strong(14.0)).color(color));
         ui.label(RichText::new(text).font(look::font(12.5)).color(INK));
     });
 }
 
 #[cfg(test)]
 mod tests {
+    use std::cell::Cell;
+
     use eframe::egui::{Event, Pos2, vec2};
+    use tapnotes_core::audio::AudioError;
+    use tapnotes_core::lookup::Notes;
 
     use super::*;
     use crate::paint::spot_id;
-    use tapnotes_core::lookup::Notes;
-    use std::cell::Cell;
+    use crate::sound::Playing;
 
-    thread_local!(static HIDDEN: Cell<u32> = const { Cell::new(0) });
+    thread_local! {
+        static HIDDEN: Cell<u32> = const { Cell::new(0) };
+        /// Whether there is no sound device.
+        static BROKEN: Cell<bool> = const { Cell::new(false) };
+        /// Sounds ever started, and those there are now.
+        static STARTED: Cell<u32> = const { Cell::new(0) };
+        static PLAYING: Cell<u32> = const { Cell::new(0) };
+        static OVER: Cell<bool> = const { Cell::new(false) };
+    }
+
+    struct Fake;
+
+    impl Playing for Fake {
+        fn over(&self) -> bool {
+            OVER.get()
+        }
+
+        fn failed(&self) -> bool {
+            BROKEN.get()
+        }
+    }
+
+    impl Drop for Fake {
+        fn drop(&mut self) {
+            PLAYING.set(PLAYING.get() - 1);
+        }
+    }
 
     /// The window without a window.
     struct Screen {
@@ -208,10 +271,24 @@ mod tests {
 
     impl Screen {
         fn new() -> Screen {
+            // Where the log goes: not into the repository.
+            static ELSEWHERE: std::sync::Once = std::sync::Once::new();
+            ELSEWHERE.call_once(|| {
+                let dir = std::env::temp_dir().join("tapnotes-cheatsheet-unit-tests");
+                std::fs::create_dir_all(&dir).and_then(|_| std::env::set_current_dir(&dir)).unwrap();
+            });
             HIDDEN.set(0);
             let ctx = egui::Context::default();
             look::configure(&ctx);
-            let app = Cheatsheet::new(Settings::default(), PathBuf::new(), || HIDDEN.set(HIDDEN.get() + 1));
+            let mut app = Cheatsheet::new(Settings::default(), PathBuf::new(), || HIDDEN.set(HIDDEN.get() + 1));
+            app.player = Player::new(|_| {
+                if BROKEN.get() {
+                    return Err(AudioError::NoDevice);
+                }
+                STARTED.set(STARTED.get() + 1);
+                PLAYING.set(PLAYING.get() + 1);
+                Ok(Box::new(Fake))
+            });
             let mut screen = Screen { app, ctx, frame: eframe::Frame::_new_kittest(), texts: vec![] };
             screen.step(vec![]);
             screen
@@ -362,5 +439,66 @@ mod tests {
         assert!(screen.sees("Si♭, Mi♭"));
         screen.press(Key::Num5);
         assert!(screen.sees("Đảo 1, Fa♯ thấp nhất"));
+    }
+
+    #[test]
+    fn a_sound_starts_when_asked_for_and_goes_with_its_choice() {
+        let mut screen = Screen::new();
+        for tab in [Key::Num1, Key::Num2, Key::Num3, Key::Num4, Key::Num5] {
+            screen.press(tab);
+        }
+        assert_eq!(STARTED.get(), 0);
+        type Leave = fn(&mut Screen);
+        let leaves: [Leave; 5] = [
+            |s| s.tap("Rê"),
+            |s| s.tap("Khoá Fa"),
+            |s| s.press(Key::Num4),
+            |s| s.press(Key::Num2),
+            |s| s.app.hidden(),
+        ];
+        for (i, leave) in leaves.into_iter().enumerate() {
+            screen.press(Key::Num5);
+            screen.tap("Nghe");
+            assert_eq!(PLAYING.get(), 1, "{i}");
+            // Neither time nor the mouse stops it.
+            screen.point(Pos2::new(1.0, 1.0));
+            assert_eq!(PLAYING.get(), 1, "{i}");
+            leave(&mut screen);
+            assert_eq!(PLAYING.get(), 0, "{i}");
+        }
+        for tab in [Key::Num2, Key::Num3] {
+            screen.press(tab);
+            let before = STARTED.get();
+            screen.tap("Nghe");
+            screen.tap("Nghe");
+            assert_eq!((STARTED.get() - before, PLAYING.get()), (2, 1));
+        }
+        OVER.set(true);
+        screen.step(vec![]);
+        assert_eq!(PLAYING.get(), 0);
+        assert!(!screen.app.player.failed());
+    }
+
+    #[test]
+    fn without_a_sound_device_the_window_says_so_and_keeps_working() {
+        const FAILED: &str = "Máy không phát được tiếng.";
+        let mut screen = Screen::new();
+        screen.press(Key::Num2);
+        BROKEN.set(true);
+        screen.tap("Nghe");
+        assert!(screen.sees(FAILED));
+        screen.tap("Rê");
+        assert!(screen.sees("Rê lên Fa♯") && !screen.sees(FAILED));
+        // One that is unplugged while it sounds.
+        BROKEN.set(false);
+        screen.tap("Nghe");
+        assert!(!screen.sees(FAILED));
+        BROKEN.set(true);
+        screen.step(vec![]);
+        screen.step(vec![]);
+        assert!(screen.sees(FAILED) && PLAYING.get() == 0);
+        BROKEN.set(false);
+        screen.tap("Nghe");
+        assert!(!screen.sees(FAILED) && PLAYING.get() == 1);
     }
 }

@@ -120,7 +120,7 @@ impl Cheatsheet {
                     ui.add_space(12.0);
                     ui.vertical(|ui| {
                         ui.spacing_mut().item_spacing.y = 4.0;
-                        ui.add_space(38.0);
+                        ui.add_space(12.0);
                         words(ui);
                     });
                     clicked.inner
@@ -187,14 +187,20 @@ impl Cheatsheet {
         });
 
         let [notes, interval, semitones] = now.words();
+        let mut listen = false;
         self.beside(ui, now.bass(), &now.staff(), |ui| {
             title(ui, &notes);
             ui.label(RichText::new(interval).font(font(14.0)).color(INK));
             ui.label(RichText::new(semitones).font(font(14.0)).color(MUTED));
+            ui.add_space(4.0);
+            listen = widgets::listen(ui).clicked();
         })
         .into_iter()
         .for_each(|bass| next.choose_staff(bass));
         self.picture(ui, &now.piano());
+        if listen {
+            self.player.start(now.sound());
+        }
         self.settings.intervals = next;
         Intervals::AIDS
     }
@@ -207,8 +213,14 @@ impl Cheatsheet {
         sign.into_iter().for_each(|i| next.choose_sign(i));
         row(ui, "Loại gam", &now.kinds()).into_iter().for_each(|i| next.choose_kind(i));
 
-        ui.add_space(2.0);
-        title(ui, &now.title());
+        ui.horizontal(|ui| {
+            title(ui, &now.title());
+            ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
+                if widgets::listen(ui).clicked() {
+                    self.player.start(now.sound());
+                }
+            });
+        });
         card().show(ui, |ui| {
             ui.add_space(4.0);
             staff_choice(ui, now.bass()).into_iter().for_each(|bass| next.choose_staff(bass));
@@ -230,6 +242,7 @@ impl Cheatsheet {
         row(ui, "Hoá biểu", &now.signatures()).into_iter().for_each(|i| next.choose_signature(i));
         let [count, signs] = now.words();
         self.beside(ui, now.bass(), &now.staff(), |ui| {
+            ui.add_space(26.0);
             ui.label(RichText::new(count).font(strong(16.0)).color(INK));
             ui.label(RichText::new(signs).font(font(14.0)).color(MUTED));
         })
@@ -262,15 +275,21 @@ impl Cheatsheet {
         row(ui, "Loại hợp âm", &now.kinds()).into_iter().for_each(|i| next.choose_kind(i));
         row(ui, "Thể", &now.inversions()).into_iter().for_each(|i| next.choose_inversion(i));
         let [name, lowest, semitones] = now.words();
+        let mut listen = false;
         self.beside(ui, now.bass(), &now.staff(), |ui| {
             title(ui, &name);
             ui.label(RichText::new(lowest).font(font(14.0)).color(INK));
             ui.label(RichText::new(semitones).font(font(14.0)).color(MUTED));
+            ui.add_space(4.0);
+            listen = widgets::listen(ui).clicked();
         })
         .into_iter()
         .for_each(|bass| next.choose_staff(bass));
         self.picture(ui, &now.piano());
         widgets::small(ui, Chords::ROOT);
+        if listen {
+            self.player.start(now.sound());
+        }
         self.settings.chords = next;
         Chords::AIDS
     }
