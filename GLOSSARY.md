@@ -35,6 +35,13 @@ _Avoid_: Bậc, which is a **Degree**
 The one order in which the app advises a beginner to learn, across the exercises: their **Levels** and the **Built-in lessons**. It never locks: what is not due yet still opens.
 _Avoid_: Mở khoá, khoá cấp
 
+**Stage** (chặng):
+One of the seven parts of the **Path**, taken in order. Exercises that share a stage do not wait for each other.
+
+**Early** (chưa tới lượt):
+Said of a **Level** not passed yet, while something of an earlier **Stage** or an earlier **Level** of its exercise is not passed. It still opens; the app says what to learn first.
+_Avoid_: Khoá. A tap before its note is early too (sớm), which has nothing to do with the **Path**
+
 **Interval** (quãng):
 The distance between two notes: a number counted in note names, both ends included, and a quality (đúng, trưởng, thứ, tăng, giảm).
 _Avoid_: Khoảng cách

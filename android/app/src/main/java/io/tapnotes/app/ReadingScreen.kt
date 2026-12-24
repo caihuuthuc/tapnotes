@@ -7,8 +7,10 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
+import androidx.compose.foundation.layout.IntrinsicSize
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.RowScope
@@ -16,6 +18,7 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawingPadding
@@ -236,53 +239,55 @@ fun Heading(back: String, title: String, onBack: () -> Unit) {
 
 @Composable
 fun ColumnScope.Levels(levels: List<Level>, current: Int, onPick: (Int) -> Unit) {
-    Column(
-        Modifier.weight(1f, fill = false).heightIn(max = 400.dp).widthIn(max = 720.dp),
-        verticalArrangement = Arrangement.spacedBy(10.dp),
-    ) {
+    BoxWithConstraints(Modifier.weight(1f, fill = false).heightIn(max = 400.dp).widthIn(max = 720.dp)) {
         // Two rows, so that ten levels are as high as eight.
         val columns = maxOf(4, (levels.size + 1) / 2)
-        levels.withIndex().chunked(columns).forEach { row ->
-            Row(Modifier.weight(1f), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                for ((i, level) in row) {
-                    // Not due yet: faded by colour, so that it stays readable, and as easy to open.
-                    val early = level.advice != null
-                    Surface(
-                        { onPick(i) },
-                        Modifier.weight(1f).fillMaxHeight().semantics { role = Role.Button },
-                        shape = RoundedCornerShape(16.dp),
-                        color = if (early) Ink.bar else Ink.bg,
-                        contentColor = if (early) Ink.muted else Ink.text,
-                        border = when {
-                            i == current -> BorderStroke(2.dp, Ink.blue)
-                            early -> null
-                            else -> BorderStroke(1.dp, Ink.outline)
-                        },
-                    ) {
-                        Column(Modifier.padding(horizontal = 12.dp, vertical = 6.dp)) {
-                            Row(verticalAlignment = Alignment.CenterVertically) {
-                                Text("${i + 1}", Modifier.weight(1f), fontSize = 20.sp, lineHeight = 24.sp, fontWeight = FontWeight.Bold)
-                                // The advice takes the place of the state.
-                                if (early) level.points?.let { Text(it, fontSize = 13.sp, lineHeight = 17.sp) }
+        val rows = levels.withIndex().chunked(columns)
+        // They fill the height. Large text makes them higher, and then the list scrolls.
+        val height = (maxHeight - 10.dp * (rows.size - 1)) / rows.size
+        Column(Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+            rows.forEach { row ->
+                Row(Modifier.heightIn(min = height).height(IntrinsicSize.Min), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                    for ((i, level) in row) {
+                        // Not due yet: faded by colour, so that it stays readable, and as easy to open.
+                        val early = level.advice != null
+                        Surface(
+                            { onPick(i) },
+                            Modifier.weight(1f).fillMaxHeight().semantics { role = Role.Button },
+                            shape = RoundedCornerShape(16.dp),
+                            color = if (early) Ink.bar else Ink.bg,
+                            contentColor = if (early) Ink.muted else Ink.text,
+                            border = when {
+                                i == current -> BorderStroke(2.dp, Ink.blue)
+                                early -> null
+                                else -> BorderStroke(1.dp, Ink.outline)
+                            },
+                        ) {
+                            Column(Modifier.padding(horizontal = 12.dp, vertical = 6.dp)) {
+                                Row(verticalAlignment = Alignment.CenterVertically) {
+                                    Text("${i + 1}", Modifier.weight(1f), fontSize = 20.sp, lineHeight = 24.sp, fontWeight = FontWeight.Bold)
+                                    // The advice takes the place of the state.
+                                    if (early) level.points?.let { Text(it, fontSize = 13.sp, lineHeight = 17.sp) }
+                                }
+                                Text(level.title, fontSize = 15.sp, lineHeight = 20.sp, fontWeight = FontWeight.SemiBold)
+                                Text(
+                                    level.about,
+                                    fontSize = 13.sp,
+                                    lineHeight = 17.sp,
+                                    color = Ink.muted,
+                                    maxLines = if (early) 1 else 2,
+                                    overflow = TextOverflow.Ellipsis,
+                                )
+                                Spacer(Modifier.weight(1f))
+                                level.advice?.let {
+                                    Text(it, fontSize = 12.sp, lineHeight = 15.sp, fontWeight = FontWeight.SemiBold, maxLines = 3)
+                                } ?: Text(level.state, fontSize = 14.sp, lineHeight = 18.sp, color = Ink.muted)
                             }
-                            Text(level.title, fontSize = 15.sp, lineHeight = 20.sp, fontWeight = FontWeight.SemiBold)
-                            Text(
-                                level.about,
-                                fontSize = 13.sp,
-                                lineHeight = 17.sp,
-                                color = Ink.muted,
-                                maxLines = if (early) 1 else Int.MAX_VALUE,
-                                overflow = TextOverflow.Ellipsis,
-                            )
-                            Spacer(Modifier.weight(1f))
-                            level.advice?.let {
-                                Text(it, fontSize = 12.sp, lineHeight = 15.sp, fontWeight = FontWeight.SemiBold, maxLines = 3)
-                            } ?: Text(level.state, fontSize = 14.sp, lineHeight = 18.sp, color = Ink.muted)
                         }
                     }
+                    // Cards of a short row stay as wide as the others.
+                    repeat(columns - row.size) { Spacer(Modifier.weight(1f)) }
                 }
-                // Cards of a short row stay as wide as the others.
-                repeat(columns - row.size) { Spacer(Modifier.weight(1f)) }
             }
         }
     }

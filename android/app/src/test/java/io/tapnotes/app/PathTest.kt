@@ -66,6 +66,17 @@ class PathTest {
     }
 
     @Test
+    fun theButtonAlsoLeadsToEarTraining() {
+        state.saveReading(course(3, *Array(4) { 1 to 0 }, *Array(4) { 0 to 0 }))
+        state.saveTheory(TheoryTopic.INTERVALS, course(1, 1 to 0, 1 to 0, *Array(5) { 0 to 0 }))
+        home()
+        shows("Luyện tai · Cấp 1 · Lên hay xuống")
+        press("Học tiếp")
+        shows("Cấp 1 · Lên hay xuống")
+        shows("Bắt đầu")
+    }
+
+    @Test
     fun aLineTakesThePlaceOfTheButtonAtTheEnd() {
         state.passAll()
         home()
