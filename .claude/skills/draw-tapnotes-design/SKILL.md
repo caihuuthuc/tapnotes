@@ -21,6 +21,19 @@ powershell -ExecutionPolicy Bypass -File scripts/export-design.ps1 mobile-home
 
 Xong khi dòng của màn hình đó trong `docs/design-system.md`, bản vẽ và ảnh cùng khớp với app.
 
+## Trang Cheatsheet
+
+Trang này vẽ bằng script: sửa `cheatsheet.py`, rồi thay cả tám khung.
+
+1. Lấy id các khung hiện có: `inspect_document` với `depth: 1` ở trang Cheatsheet.
+2. Chạy script với thư mục nằm trong repo (FigCraft chỉ đọc được ở đó) và các id ấy:
+
+```powershell
+python .claude/skills/draw-tapnotes-design/cheatsheet.py target/cheatsheet-drawing 4009 4292
+```
+
+3. Đưa JSON in ra vào `commands` của `batch`, rồi làm tiếp từ bước 5 ở trên. Nhãn trên mỗi khung là bản sao riêng, sửa bằng `instance.setProperties`.
+
 ## Gotchas
 
 - `cx`, `cy` của `transform.scale` là tọa độ của trang, còn `x`, `y` của `node.set` tính từ khung cha.

@@ -1,6 +1,6 @@
 ---
 name: run-tapnotes-desktop
-description: Build, mở và bấm thử app desktop TapNotes; đọc chữ trong cửa sổ, chụp ảnh. Use when a change must be seen or tried in the desktop editor, "chạy thử app desktop", "chụp màn hình desktop".
+description: Build, mở và bấm thử app desktop TapNotes hoặc bảng tra (Cheatsheet); đọc chữ trong cửa sổ, chụp ảnh. Use when a change must be seen or tried in the desktop editor or the Cheatsheet, "chạy thử app desktop", "chụp màn hình desktop".
 ---
 
 # Chạy app desktop
@@ -39,10 +39,22 @@ powershell -ExecutionPolicy Bypass -File .claude/skills/run-tapnotes-desktop/win
 
 ## Bảng tra (Cheatsheet)
 
-Thêm `-Cheatsheet` vào sau tên lệnh ở mọi bước; ảnh của `README.md` là `docs/images/cheatsheet.png`; dữ liệu nằm trong `%TEMP%\tapnotes-cheatsheet-test`. Tắt bảng tra người dùng đang mở thì phải hỏi họ: chỉ một bảng tra chạy được, `up` khi đã có một cái sẽ chỉ hiện cái đó lên.
+Thêm `-Cheatsheet` vào sau tên lệnh ở mọi bước; ảnh của `README.md` là `docs/images/cheatsheet.png`; dữ liệu nằm trong `%TEMP%\tapnotes-cheatsheet-test`. Bản mở bằng script chạy được bên cạnh bảng tra người dùng đang mở; phím tắt của nó là `Ctrl+Alt+9`.
 
 ```powershell
 powershell -ExecutionPolicy Bypass -File .claude/skills/run-tapnotes-desktop/window.ps1 up -Cheatsheet
+```
+
+Xem một trạng thái: viết phần cần chọn vào file JSON, tên trường như `cheatsheet/src/settings.rs`, ví dụ `cheatsheet-readme.json` cạnh script. Lệnh tự mở, chụp và đóng, không hiện lên màn hình:
+
+```powershell
+powershell -ExecutionPolicy Bypass -File .claude/skills/run-tapnotes-desktop/window.ps1 look "$env:TEMP\look.png" "$env:TEMP\state.json" -Cheatsheet
+```
+
+Sửa cách dời hay đổi cỡ cửa sổ: thử bằng chuột thật. Lệnh giành chuột vài giây, nên chỉ chạy khi máy đã nghỉ 2 phút:
+
+```powershell
+powershell -ExecutionPolicy Bypass -File .claude/skills/run-tapnotes-desktop/window.ps1 drag -Cheatsheet
 ```
 
 ## Gotchas
