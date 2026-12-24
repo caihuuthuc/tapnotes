@@ -325,8 +325,10 @@ def main(command):
         case ["readme"]:
             readme()
         case ["save", path]:
+            # Read first, so that a failure leaves an earlier file as it was.
+            xml = read_prefs()
             with open(path, "w", encoding="utf8", newline="") as f:
-                f.write(read_prefs())
+                f.write(xml)
         case ["restore", path]:
             with open(path, encoding="utf8", newline="") as f:
                 write_prefs(f.read())
