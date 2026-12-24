@@ -77,7 +77,7 @@ fun ReadingScreen(
     reader: Reader = remember { Reader(state.reading(), Math.random()) },
     opening: Step? = null,
     onStep: (Step) -> Unit = {},
-    onHome: () -> Unit,
+    onBack: () -> Unit,
 ) {
     DisposableEffect(Unit) { onDispose { reader.stop(); reader.close() } }
     var shown by rememberSaveable { mutableStateOf(Reading.Levels) }
@@ -129,7 +129,7 @@ fun ReadingScreen(
             val pass = card.pass
             when {
                 shown == Reading.Levels -> {
-                    Heading("‹ Trang chủ", "Đọc nốt", onHome)
+                    Heading("‹ Thực hành", "Đọc nốt", onBack)
                     Levels(reader.levels(state.stored()), reader.current().toInt()) { start(it.toUInt()) }
                 }
                 shown == Reading.Guide -> {

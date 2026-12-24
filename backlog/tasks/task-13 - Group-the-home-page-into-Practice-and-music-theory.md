@@ -1,9 +1,14 @@
 ---
 id: TASK-13
 title: Group the home page into Practice and music theory
-status: To Do
-assignee: []
+status: In Progress
+assignee:
+  - '@claude'
 created_date: '2026-12-24T15:37:04Z'
+updated_date: '2026-12-24T16:27:23Z'
+field_updated_at:
+  status: '2026-12-24T16:27:23.559Z'
+  assignee: '2026-12-24T16:27:23.559Z'
 labels:
   - ready-for-agent
 dependencies: []
@@ -15,6 +20,9 @@ ordinal: 13000
 workflow_history:
   - at: '2026-12-24T15:37:06Z'
     status: To Do
+  - at: '2026-12-24T16:27:23Z'
+    from: To Do
+    status: In Progress
 ---
 
 ## Description

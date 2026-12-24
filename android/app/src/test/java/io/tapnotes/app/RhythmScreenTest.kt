@@ -44,6 +44,12 @@ class RhythmScreenTest {
 
     private fun press(text: String) = rule.onNodeWithText(text).performClick()
 
+    /** From the home page. */
+    private fun openRhythm() {
+        press("Thực hành")
+        press("Luyện nhịp")
+    }
+
     private fun touch(name: String) = rule.onNodeWithContentDescription(name).performClick()
 
     private fun shows(text: String) = rule.onNodeWithText(text).assertIsDisplayed()
@@ -100,7 +106,7 @@ class RhythmScreenTest {
     @Test
     fun aNewLearnerIsRemindedThenTaughtOnce() {
         home()
-        press("Luyện nhịp")
+        openRhythm()
         shows(REMINDER)
         press("Bỏ qua")
         showsPage(FIRST)
@@ -123,14 +129,14 @@ class RhythmScreenTest {
         assertTrue(state.remind() && state.openPage())
         val later = AppState(context)
         rule.setContent { App(later, Runner(later)) }
-        press("Luyện nhịp")
+        openRhythm()
         showsLesson()
     }
 
     @Test
     fun calibratingLeadsOnToTheLesson() {
         home()
-        press("Luyện nhịp")
+        openRhythm()
         whileRunning({ press("Hiệu chỉnh") }) { assertTrue(began()) }
         showsPage(FIRST)
         assertFalse(state.remind())
@@ -139,7 +145,7 @@ class RhythmScreenTest {
     @Test
     fun theMenuOverTheCalibrationHoldsThePageBack() {
         home()
-        press("Luyện nhịp")
+        openRhythm()
         whileRunning({ press("Hiệu chỉnh") }) {
             assumeTrue("this computer has sound", run.calibration != null)
             frames()
@@ -156,7 +162,7 @@ class RhythmScreenTest {
     fun calibratingFromTheMenuComesBeforeThePage() {
         state.pick("Đảo phách, 4 ô")
         home()
-        press("Luyện nhịp")
+        openRhythm()
         touch("Menu")
         rule.runOnUiThread { state.pick(FIRST) }
         rule.onNodeWithText("Hiệu chỉnh tay").performScrollTo()
@@ -172,7 +178,7 @@ class RhythmScreenTest {
     @Test
     fun backFromTheReminderSkipsIt() {
         home()
-        press("Luyện nhịp")
+        openRhythm()
         shows(REMINDER)
         back()
         showsPage(FIRST)
@@ -182,7 +188,7 @@ class RhythmScreenTest {
     fun thePageRunsTheLesson() {
         state.setLatency(80.0)
         home()
-        press("Luyện nhịp")
+        openRhythm()
         showsPage(FIRST)
         whileRunning({ press("Bắt đầu") }) { assertTrue(began() && run.calibration == null) }
         showsLesson()
@@ -194,7 +200,7 @@ class RhythmScreenTest {
         state.setLatency(80.0)
         state.practise(0)
         home()
-        press("Luyện nhịp")
+        openRhythm()
         whileRunning({ press("Bắt đầu") }) {
             frames()
             shows(told)
@@ -209,7 +215,7 @@ class RhythmScreenTest {
     fun whoPassedALessonIsNotReminded() {
         state.shelf.pass("Chùm ba", 0u, 40u)
         home()
-        press("Luyện nhịp")
+        openRhythm()
         showsPage(FIRST)
     }
 
@@ -218,7 +224,7 @@ class RhythmScreenTest {
         val own = state.shelf.import(File("../../core/tests/data/giai-dieu.tapnotes").readText())
         state.pick(own)
         home()
-        press("Luyện nhịp")
+        openRhythm()
         showsLesson()
         rule.onNodeWithContentDescription("Xem lại giải thích").assertDoesNotExist()
 
@@ -242,7 +248,7 @@ class RhythmScreenTest {
         state.passLessons(1)
         state.shelf.pass("Chùm ba", null, 40u)
         home()
-        press("Luyện nhịp")
+        openRhythm()
         back()
         touch("Menu")
         rule.onNodeWithText("Đã qua 2/32 bài").performScrollTo().assertIsDisplayed()
@@ -275,7 +281,7 @@ class RhythmScreenTest {
     fun aPassedRunOffersTheNextLessonThenALevel() {
         state.setLatency(80.0)
         home()
-        press("Luyện nhịp")
+        openRhythm()
         back()
         passes()
         shows("Chạy lại")
@@ -293,7 +299,7 @@ class RhythmScreenTest {
         back()
         shows("Dòng kẻ phụ")
         back()
-        shows("Học tiếp")
+        shows("‹ Trang chủ")
     }
 
     @Test
@@ -305,7 +311,7 @@ class RhythmScreenTest {
         state.practise(1)
         state.tempo(50)
         home()
-        press("Luyện nhịp")
+        openRhythm()
         back()
         passes()
         press("Hai tay · Nốt đen, hai tay cùng lúc")
@@ -318,7 +324,7 @@ class RhythmScreenTest {
         val own = state.shelf.import(File("../../core/tests/data/giai-dieu.tapnotes").readText())
         state.pick(own)
         home()
-        press("Luyện nhịp")
+        openRhythm()
         passes()
         shows("Chạy lại")
         rule.onNodeWithText("Luyện nhịp ·", substring = true).assertDoesNotExist()
@@ -335,7 +341,7 @@ class RhythmScreenTest {
     fun theButtonsStayInViewWhileTheBarsScroll() {
         state.setLatency(80.0)
         home()
-        press("Luyện nhịp")
+        openRhythm()
         back()
         rule.runOnUiThread { run.report = result(false, bars = 16) }
         shows("Chạy lại")
@@ -348,7 +354,7 @@ class RhythmScreenTest {
     fun thePageStaysWhenTheSystemRebuildsTheScreen() {
         val tester = StateRestorationTester(rule)
         tester.setContent { App(state, run) }
-        press("Luyện nhịp")
+        openRhythm()
         press("Bỏ qua")
         showsPage(FIRST)
         tester.emulateSavedInstanceStateRestore()
@@ -361,7 +367,7 @@ class RhythmScreenTest {
         val pages = state.lessons().filter { state.shelf.page(it.name) != null }
         assertEquals(21, pages.size)
         home()
-        press("Luyện nhịp")
+        openRhythm()
         for (lesson in pages) {
             rule.runOnUiThread { state.pick(lesson.name) }
             rule.waitForIdle()

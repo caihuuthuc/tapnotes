@@ -2,6 +2,8 @@
 
 How each exercise works, how it is scored and what its levels ask. Labels are given as the app shows them, in Vietnamese. The web app is deprecated and has only rhythm practice, note reading and intervals; the keyboard keys below are for the web app on a computer.
 
+The home page has two groups: `Thực hành` (Practice), with rhythm practice, note reading and ear training, and `Nhạc lý` (music theory), with intervals, scales and keys, and chords. Back leads from an exercise to its group, also when `Học tiếp` opened it, and from there to the home page.
+
 ## The Path (`Lộ trình`)
 
 One order leads a beginner through the built-in lessons of Rhythm practice and the levels of all the other exercises below. The filled button `Học tiếp` on the home page names the first of them not passed yet and opens it: a level with the points it had, a lesson at its own BPM and with both hands chosen. When everything is passed, a line says so instead.
@@ -24,7 +26,7 @@ The numbers of the lessons count within their group, in the order of the lesson 
 
 **After a pass** of a level the main button leads to the next level of the same exercise, or, when that is early or there is none, to the next one on the Path, with the name of the other exercise. When all are passed, the last level of an exercise has no such button. The result of a passed run of a built-in lesson offers the first thing on the Path not passed yet beside `Chạy lại`: `Bài sau` and a lesson, a level with the name of its exercise, or `Hai tay` and the same lesson when it was passed with one hand of two.
 
-## Rhythm practice (`Luyện nhịp`)
+## Rhythm practice (`Thực hành`, `Luyện nhịp`)
 
 Choose a lesson, set the BPM, press `Chạy` (Run) and tap along. On Android, while it is stopped, touch the middle of the screen (the ▶ sign) to run it; stop it with the button or the Back gesture.
 
@@ -58,9 +60,9 @@ The latency line in the result tells how far the ms can be trusted:
 - `Độ trễ đã hiệu chỉnh` (calibrated latency): measured with the `Hiệu chỉnh tay` (Calibrate by hand) button in the drawer.
 - `Chưa hiệu chỉnh` (not calibrated): the browser reports nothing; calibrating by hand is advised.
 
-## Note reading (`Đọc nốt`)
+## Note reading (`Thực hành`, `Đọc nốt`)
 
-Choose `Đọc nốt` on the home page, then one of eight levels: the first five notes, the whole staff (treble, bass), ledger lines, sharps and flats, key signatures of up to four signs. Every level is open from the start. Each level has a page that explains it, which opens by itself the first time and again with the `?` button (the clock stops while it is open). Each time a note is shown, press its name; the app plays the note and says at once whether you were right. From level 6, choose `♭ Giáng` (flat), `Thường` (natural) or `♯ Thăng` (sharp) before pressing the name. A right answer gives a point, a wrong one takes a point, and 20 points pass the level. A mean under 3 seconds per note earns two stars, under 1.5 seconds three stars. Notes you just got wrong come up more often. On a computer: keys `1` to `7` for Đô to Si (C to B), and the up and down arrows to change the sign.
+Choose `Thực hành` on the home page, then `Đọc nốt` and one of eight levels: the first five notes, the whole staff (treble, bass), ledger lines, sharps and flats, key signatures of up to four signs. Every level is open from the start. Each level has a page that explains it, which opens by itself the first time and again with the `?` button (the clock stops while it is open). Each time a note is shown, press its name; the app plays the note and says at once whether you were right. From level 6, choose `♭ Giáng` (flat), `Thường` (natural) or `♯ Thăng` (sharp) before pressing the name. A right answer gives a point, a wrong one takes a point, and 20 points pass the level. A mean under 3 seconds per note earns two stars, under 1.5 seconds three stars. Notes you just got wrong come up more often. On a computer: keys `1` to `7` for Đô to Si (C to B), and the up and down arrows to change the sign.
 
 ## Intervals (`Nhạc lý`, `Quãng`)
 
@@ -90,9 +92,9 @@ Choose `Nhạc lý` on the home page, then `Hợp âm`. Every level asks in both
 6. degree I, IV or V in a major key
 7. degree I, IV or V in a minor key
 
-## Ear training (`Luyện tai`)
+## Ear training (`Thực hành`, `Luyện tai`)
 
-Choose `Luyện tai` on the home page, then a level. Each question plays two notes or a chord by itself; press its name. `Nghe lại` (Listen again) replays it as often as you like without losing points. After an answer the staff is shown, and a chord is played note by note and then together. After a wrong answer you hear your answer and then the right one; touch either staff to hear it again. The explanation pages and the points work as in Intervals. The clock starts when the first playing ends: a mean under 5 seconds earns two stars, under 2.5 seconds three stars. If the device cannot play sound, the app says so and takes no points. The ten levels:
+Choose `Thực hành` on the home page, then `Luyện tai` and a level. Each question plays two notes or a chord by itself; press its name. `Nghe lại` (Listen again) replays it as often as you like without losing points. After an answer the staff is shown, and a chord is played note by note and then together. After a wrong answer you hear your answer and then the right one; touch either staff to hear it again. The explanation pages and the points work as in Intervals. The clock starts when the first playing ends: a mean under 5 seconds earns two stars, under 2.5 seconds three stars. If the device cannot play sound, the app says so and takes no points. The ten levels:
 
 1. whether the second note is higher, lower or the same
 2. major third, perfect fifth and octave
