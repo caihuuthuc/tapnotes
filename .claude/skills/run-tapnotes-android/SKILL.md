@@ -21,6 +21,12 @@ python .claude/skills/run-tapnotes-android/phone.py tap "Nhạc lý" "Quãng"
 
 `show` chỉ đọc màn hình. `shot <file.png>` chụp ảnh; lưu ngoài repo. Cần xem nhiều màn hình: `walk <file.png> "Nhạc lý" + "Quãng" +` bấm lần lượt, chụp ở mỗi `+` và ghép thành một ảnh (cần Pillow).
 
+Màn hình đang chạy: `+3.5` chụp ở 3,5 giây sau lần bấm cuối, không chờ màn hình đứng yên, và in ra app có đang phát âm thanh không:
+
+```powershell
+python .claude/skills/run-tapnotes-android/phone.py walk <file.png> "Thực hành" "Thị tấu" "Khúc hoan ca" "Chạy" +1 +8
+```
+
 Màn hình có chữ dài hoặc bố cục mới: xem thêm ở chữ lớn và máy nhỏ. `--font` và `--size` (dp) chỉ có tác dụng trong lệnh đó, app mở lại từ đầu:
 
 ```powershell

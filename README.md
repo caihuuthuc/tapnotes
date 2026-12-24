@@ -126,11 +126,14 @@ Where tests go, agreed for every change:
 
 GitHub runs the check with `-Android` for every PR into `develop`, and once more after the merge.
 
-To have git run the check on every push, turn it on once per clone:
+To have git run the check on every push, and with `-Android` on every merge into `learning-path`, where GitHub does not run it, turn it on once per clone. The second line is needed because git runs no hook for a fast-forward:
 
 ```powershell
 git config core.hooksPath scripts/hooks
+git config branch.learning-path.mergeoptions --no-ff
 ```
+
+A merge with conflicts is not checked: run the check with `-Android` before you commit it.
 
 Git worktrees in `.claude/worktrees/` need a junction to `applog-crate`, because `desktop/Cargo.toml` points to it with a relative path. Create it once:
 

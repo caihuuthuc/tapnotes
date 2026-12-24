@@ -4,6 +4,7 @@
 - Chạy thử app Android trên máy ảo: `.claude/skills/run-tapnotes-android/SKILL.md`.
 - Chạy thử app desktop: `.claude/skills/run-tapnotes-desktop/SKILL.md`.
 - `web/` ngừng phát triển: bỏ qua phần web trong mọi task, kể cả khi tiêu chí của task có nhắc web.
+- Tiêu chí cần người nghe hoặc cần điện thoại thật: nêu ra cho người dùng trước khi viết code, vì chỉ họ kiểm tra được.
 - Review theo `CODING_STANDARDS.md`.
 - Định dạng file text của bài: `docs/score-text-format.md`.
 - Tổng quan repo, build và test: `README.md`.
