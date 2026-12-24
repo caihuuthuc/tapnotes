@@ -1,12 +1,18 @@
 //! The Cheatsheet (bảng tra): the learner chooses something and sees it on the staff, on a piano and
 //! in words. Each tab has its choices in a struct of its own, which also says what they show.
 
-use crate::lesson::{Hand, Pitch};
+use crate::intervals::Note;
+use crate::keys::pitch;
+use crate::lesson::{Hand, NAMES_VI, Pitch};
 use crate::view::Shape;
 
+mod intervals;
 mod notes;
+mod scales;
 
+pub use intervals::Intervals;
 pub use notes::{Found, Notes};
+pub use scales::Scales;
 
 /// What a part of a picture stands for, and so its colour.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -64,6 +70,38 @@ fn text(x: f64, y: f64, size: f64, text: impl Into<String>) -> Shape {
     Shape::Text { x, y, size, text: text.into() }
 }
 
+/// One of the things to choose from.
+#[derive(Clone, Debug, PartialEq)]
+pub struct Choice {
+    pub text: String,
+    pub chosen: bool,
+    /// Not with the other choices of the tab when `false`.
+    pub offered: bool,
+}
+
+/// The signs in the order of their buttons.
+const SIGNS: [(i8, &str); 3] = [(-1, "♭"), (0, "♮"), (1, "♯")];
+
+/// The seven names. All are offered: there is a sign for each.
+fn names(chosen: usize) -> Vec<Choice> {
+    let name = |(i, text): (usize, &&str)| Choice { text: text.to_string(), chosen: i == chosen, offered: true };
+    NAMES_VI.iter().enumerate().map(name).collect()
+}
+
+fn signs(chosen: i8, offered: impl Fn(i8) -> bool) -> Vec<Choice> {
+    SIGNS.map(|(sign, text)| Choice { text: text.into(), chosen: sign == chosen, offered: offered(sign) }).into()
+}
+
+/// The sign for a name that was just chosen: the one there is if it can stay, else as plain as can be.
+fn sign_for(now: i8, offered: impl Fn(i8) -> bool) -> i8 {
+    [now, 0, -1, 1].into_iter().find(|&sign| offered(sign)).unwrap_or(now)
+}
+
+/// The staff a tab shows.
+fn staff_of(bass: bool) -> Hand {
+    if bass { Hand::Left } else { Hand::Right }
+}
+
 fn clef_name(hand: Hand) -> &'static str {
     match hand {
         Hand::Right => "khoá Sol",
@@ -88,6 +126,11 @@ struct Piano {
 }
 
 impl Piano {
+    /// Two octaves from the Đô at or below `lowest`.
+    fn from(lowest: Note) -> Piano {
+        Piano { first: (pitch(lowest).midi().div_euclid(12) - 1) * 7, whites: 14, height: 100.0 }
+    }
+
     fn step(&self) -> f64 {
         PIANO_WIDTH / self.whites as f64
     }
@@ -158,7 +201,7 @@ mod tests {
         shapes.filter_map(|(s, tone)| if let Shape::Text { text, .. } = s { Some((text.as_str(), tone)) } else { None }).collect()
     }
 
-    /// Everything stays inside, and no words stand on other words.
+    /// Everything stays inside, and words stand on no other words, head, sign or line.
     pub(super) fn check(picture: &Picture, what: &str) {
         let shapes: Vec<_> = picture.parts.iter().flat_map(|p| &p.shapes).collect();
         for shape in &shapes {
@@ -172,7 +215,35 @@ mod tests {
                 let ([al, at, ar, ab], [bl, bt, br, bb]) = (room(a), room(b));
                 assert!(ar <= bl || br <= al || ab <= bt || bb <= at, "{what}: {a:?} on {b:?}");
             }
+            for b in shapes.iter().filter(|s| matches!(s, Shape::Fill { .. } | Shape::Line { .. } | Shape::StaffLine { .. })) {
+                let ([al, at, ar, ab], [bl, bt, br, bb]) = (room(a), room(b));
+                assert!(ar <= bl || br <= al || ab <= bt || bb <= at, "{what}: {a:?} on {b:?}");
+            }
         }
+    }
+
+    /// Which of the choices says `text`; it must be offered.
+    pub(super) fn choose(choices: &[Choice], text: &str) -> usize {
+        choices.iter().position(|c| c.text == text && c.offered).unwrap_or_else(|| panic!("{text} in {choices:?}"))
+    }
+
+    /// The keys with a dot, in semitones from `lowest`, found by where they are drawn.
+    pub(super) fn marked_keys(picture: &Picture, lowest: Note) -> Vec<i32> {
+        let shapes = || picture.parts.iter().flat_map(|p| &p.shapes);
+        let mut keys: Vec<_> = shapes().filter_map(|s| match *s {
+            Shape::PianoKey { x, w, black, .. } => Some((x + w / 2.0, black)),
+            _ => None,
+        }).collect();
+        keys.sort_by(|a, b| a.0.total_cmp(&b.0));
+        // From left to right every key is a semitone more, and the first one is a Đô.
+        assert_eq!(keys.iter().take(5).map(|k| k.1).collect::<Vec<_>>(), [false, true, false, true, false]);
+        let mut dots: Vec<_> = shapes().filter_map(|s| match *s {
+            Shape::Mark { cx, .. } => Some(keys.iter().position(|k| (k.0 - cx).abs() < 0.01).unwrap() as i32),
+            _ => None,
+        }).collect();
+        dots.sort();
+        let first = pitch(lowest).midi().rem_euclid(12);
+        dots.iter().map(|d| d - first).collect()
     }
 
     #[test]

@@ -95,13 +95,15 @@ function Close-App {
 function Invoke-Button([string]$Text) {
     $invoke = [Windows.Automation.InvokePattern]::Pattern
     $toggle = [Windows.Automation.TogglePattern]::Pattern
+    $select = [Windows.Automation.SelectionItemPattern]::Pattern
     $items = Get-Items
     $hit = @($items | Where-Object { $_.Current.Name -eq $Text }) + @($items | Where-Object { $_.Current.Name.Contains($Text) }) |
-        Where-Object { $_.GetSupportedPatterns() | Where-Object { $_ -in $invoke, $toggle } } | Select-Object -First 1
+        Where-Object { $_.GetSupportedPatterns() | Where-Object { $_ -in $invoke, $toggle, $select } } | Select-Object -First 1
     if (-not $hit) { Write-Host "No button '$Text' in:"; Show-Items | Write-Host; throw "No button '$Text'" }
-    # A button that stays chosen can only be toggled.
+    # A button that stays chosen can only be toggled, one of several only selected.
     if ($hit.GetSupportedPatterns() -contains $invoke) { $hit.GetCurrentPattern($invoke).Invoke() }
-    else { $hit.GetCurrentPattern($toggle).Toggle() }
+    elseif ($hit.GetSupportedPatterns() -contains $toggle) { $hit.GetCurrentPattern($toggle).Toggle() }
+    else { $hit.GetCurrentPattern($select).Select() }
     Start-Sleep -Milliseconds 500
 }
 

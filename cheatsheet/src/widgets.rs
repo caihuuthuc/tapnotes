@@ -3,9 +3,9 @@
 use eframe::egui::{
     self, Align2, Color32, Response, Role, Sense, Shape, Stroke, StrokeKind, Ui, Widget, WidgetInfo, pos2, vec2,
 };
-use tapnotes_core::lookup::Aid;
+use tapnotes_core::lookup::{Aid, Choice};
 
-use crate::look::{ACCENT, BORDER, INK, LIGHT, MUTED, TINT, font, strong};
+use crate::look::{ACCENT, BORDER, CANVAS, FADED, INK, LIGHT, MUTED, TINT, font, strong};
 
 /// A ring around what has the keyboard.
 fn focus_ring(ui: &Ui, response: &Response, corner: f32) {
@@ -75,6 +75,36 @@ pub fn switch(ui: &mut Ui, name: &str, on: &mut bool) -> Response {
     response
 }
 
+/// Buttons of the same width beside each other, `width` wide together, one of them chosen. Gives the
+/// one that was clicked; what is not offered is faded and cannot be.
+pub fn choices(ui: &mut Ui, choices: &[Choice], width: f32, height: f32, size: f32) -> Option<usize> {
+    const GAP: f32 = 3.0;
+    let each = (width - GAP * (choices.len() - 1) as f32) / choices.len() as f32;
+    let mut clicked = None;
+    ui.horizontal_top(|ui| {
+        ui.spacing_mut().item_spacing.x = GAP;
+        for (i, choice) in choices.iter().enumerate() {
+            let sense = if choice.offered { Sense::click() } else { Sense::hover() };
+            let (rect, response) = ui.allocate_exact_size(vec2(each, height), sense);
+            let (fill, edge, ink) = match choice {
+                Choice { offered: false, .. } => (Color32::WHITE, BORDER, FADED),
+                Choice { chosen: true, .. } => (TINT, ACCENT, ACCENT),
+                _ if response.hovered() => (CANVAS, LIGHT, INK),
+                _ => (CANVAS, CANVAS, INK),
+            };
+            let font = if choice.chosen { strong(size) } else { font(size) };
+            ui.painter().rect(rect, 8.0, fill, Stroke::new(1.0, edge), StrokeKind::Inside);
+            ui.painter().text(rect.center(), Align2::CENTER_CENTER, &choice.text, font, ink);
+            focus_ring(ui, &response, 8.0);
+            response.widget_info(|| WidgetInfo::selected(Role::RadioButton, choice.offered, choice.chosen, &choice.text));
+            if response.clicked() {
+                clicked = Some(i);
+            }
+        }
+    });
+    clicked
+}
+
 /// Lesser words.
 pub fn small(ui: &mut Ui, text: impl Into<String>) {
     egui::Label::new(egui::RichText::new(text).font(font(12.0)).color(MUTED)).ui(ui);
@@ -100,11 +130,11 @@ pub fn aids(ui: &mut Ui, open: &mut bool, lines: &[Aid]) {
             for (about, text) in lines {
                 let words = |text: &str, font| egui::Label::new(egui::RichText::new(text).font(font).color(INK));
                 ui.with_layout(egui::Layout::top_down(egui::Align::Min), |ui| {
-                    ui.set_width(84.0);
+                    ui.set_width(88.0);
                     words(about, strong(12.5)).ui(ui);
                 });
                 ui.with_layout(egui::Layout::top_down(egui::Align::Min), |ui| {
-                    ui.set_width(rect.width() - 96.0);
+                    ui.set_width(rect.width() - 100.0);
                     words(text, font(12.5)).wrap().ui(ui);
                 });
                 ui.end_row();

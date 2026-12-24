@@ -3,7 +3,7 @@
 use std::path::Path;
 
 use serde::{Deserialize, Serialize};
-use tapnotes_core::lookup::Notes;
+use tapnotes_core::lookup::{Intervals, Notes, Scales};
 
 use crate::app::Tab;
 
@@ -28,11 +28,21 @@ pub struct Settings {
     pub pinned: bool,
     pub tab: Tab,
     pub notes: Notes,
+    pub intervals: Intervals,
+    pub scales: Scales,
 }
 
 impl Default for Settings {
     fn default() -> Settings {
-        Settings { position: None, size: (420.0, 600.0), pinned: true, tab: Tab::Notes, notes: Notes::default() }
+        Settings {
+            position: None,
+            size: (420.0, 600.0),
+            pinned: true,
+            tab: Tab::Notes,
+            notes: Notes::default(),
+            intervals: Intervals::default(),
+            scales: Scales::default(),
+        }
     }
 }
 
@@ -45,6 +55,8 @@ impl Settings {
         if !(MIN_SIZE.0..=10_000.0).contains(&w) || !(MIN_SIZE.1..=10_000.0).contains(&h) {
             read.size = Settings::default().size;
         }
+        read.intervals = read.intervals.checked();
+        read.scales = read.scales.checked();
         read
     }
 
@@ -92,19 +104,24 @@ mod tests {
         }
         std::fs::write(&file, "{\"size\":[1,1],\"pinned\":false}").unwrap();
         assert_eq!(Settings::load(&file), Settings { pinned: false, ..Default::default() });
+        std::fs::write(&file, "{\"intervals\":{\"name\":7},\"scales\":{\"kind\":3}}").unwrap();
+        assert_eq!(Settings::load(&file), Settings::default());
     }
 
     #[test]
     fn what_was_saved_is_there_again() {
         let dir = tempfile::tempdir().unwrap();
         let file = dir.path().join("cheatsheet.json");
-        let settings = Settings {
+        let mut settings = Settings {
             position: Some((-1200, 40)),
             size: (500.0, 700.5),
             pinned: false,
-            tab: Tab::Notes,
+            tab: Tab::Scales,
             notes: Notes { note: Some(33), names: true },
+            ..Default::default()
         };
+        settings.intervals.choose_name(2);
+        settings.scales.choose_staff(true);
         settings.save(&file).unwrap();
         settings.save(&file).unwrap();
         assert_eq!(Settings::load(&file), settings);
