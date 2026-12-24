@@ -1163,6 +1163,7 @@ impl eframe::App for TapNotesApp {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use tapnotes_core::lesson::Element;
 
     #[test]
     fn the_status_line_names_the_beat_and_in_six_eight_the_count() {
@@ -1184,5 +1185,121 @@ mod tests {
     fn export_name_has_nothing_windows_forbids() {
         assert_eq!(export_file_name("Nhịp 3/4: trái phách 1"), "Nhịp 3-4- trái phách 1.tapnotes");
         assert_eq!(export_file_name("a\\b*c?d\"e<f>g|h\ti"), "a-b-c-d-e-f-g-h-i.tapnotes");
+    }
+
+    /// The window without a window: what is on it, and the mouse and keys that a person would use.
+    struct Screen {
+        app: TapNotesApp,
+        ctx: egui::Context,
+        frame: eframe::Frame,
+        time: f64,
+        /// Every text drawn last, with where it may be seen.
+        texts: Vec<(String, egui::Rect, egui::Rect)>,
+    }
+
+    impl Screen {
+        fn new(app: TapNotesApp) -> Screen {
+            let ctx = egui::Context::default();
+            crate::install_fonts(&ctx);
+            configure(&ctx);
+            let mut screen = Screen { app, ctx, frame: eframe::Frame::_new_kittest(), time: 0.0, texts: vec![] };
+            screen.step(vec![]);
+            screen
+        }
+
+        fn step(&mut self, events: Vec<egui::Event>) {
+            fn texts(shape: &egui::Shape, clip: egui::Rect, out: &mut Vec<(String, egui::Rect, egui::Rect)>) {
+                match shape {
+                    egui::Shape::Vec(shapes) => shapes.iter().for_each(|s| texts(s, clip, out)),
+                    egui::Shape::Text(t) => out.push((t.galley.text().into(), shape.visual_bounding_rect(), clip)),
+                    _ => {}
+                }
+            }
+            self.time += 0.05;
+            let window = egui::Rect::from_min_size(egui::Pos2::ZERO, vec2(1280.0, 800.0));
+            let input = egui::RawInput { screen_rect: Some(window), time: Some(self.time), events, ..Default::default() };
+            let mut output = self.ctx.run_ui(input, |ui| eframe::App::ui(&mut self.app, ui, &mut self.frame));
+            // Nothing is painted, and egui wants to be told so.
+            output.textures_delta.clear();
+            self.texts.clear();
+            for s in &output.shapes {
+                texts(&s.shape, s.clip_rect, &mut self.texts);
+            }
+        }
+
+        /// The middle of `text`, when it is in view.
+        fn find(&self, text: &str) -> Option<egui::Pos2> {
+            self.texts.iter().find(|(t, at, clip)| t == text && clip.contains(at.center())).map(|(_, at, _)| at.center())
+        }
+
+        fn click(&mut self, pos: egui::Pos2, button: egui::PointerButton) {
+            self.step(vec![egui::Event::PointerMoved(pos)]);
+            for pressed in [true, false] {
+                self.step(vec![egui::Event::PointerButton { pos, button, pressed, modifiers: egui::Modifiers::NONE }]);
+            }
+            // A menu is measured first and drawn after.
+            self.step(vec![]);
+            self.step(vec![]);
+        }
+
+        /// Turns the wheel over the notes until `text` is in view.
+        fn scroll_to(&mut self, text: &str) -> egui::Pos2 {
+            for _ in 0..200 {
+                self.step(vec![
+                    egui::Event::PointerMoved(egui::pos2(760.0, 500.0)),
+                    egui::Event::MouseWheel {
+                        unit: egui::MouseWheelUnit::Point,
+                        delta: vec2(0.0, -100.0),
+                        phase: egui::TouchPhase::Move,
+                        source: egui::MouseWheelSource::Wheel,
+                        modifiers: egui::Modifiers::NONE,
+                    },
+                ]);
+                if self.find(text).is_some() {
+                    // The scrolling runs out.
+                    (0..20).for_each(|_| self.step(vec![]));
+                    return self.find(text).expect("still in view");
+                }
+            }
+            panic!("{text} never came into view");
+        }
+    }
+
+    #[test]
+    fn a_whole_song_is_scrolled_through_lengthened_and_saved() {
+        // applog writes to the working directory.
+        let dir = std::env::temp_dir().join("tapnotes-desktop-screen-test");
+        std::fs::create_dir_all(&dir).unwrap();
+        std::env::set_current_dir(&dir).unwrap();
+        let _ = std::fs::remove_file("tapnotes.db");
+        let store = Store::open(&dir.join("tapnotes.db")).unwrap();
+        let song = tapnotes_core::text::parse(&["1/C4 2/E4 3/G4 4/E4"; 31].join("|"), "Dài", 4, 40).unwrap();
+        let id = store.save(None, &song).unwrap();
+        let mut app = TapNotesApp::new(Ok(store));
+        app.request_open(Source::Saved(id));
+        let mut screen = Screen::new(app);
+
+        assert!(screen.find("Ô 1").is_some() && screen.find("Ô 31").is_none());
+        let bar = screen.scroll_to("Ô 31");
+        screen.click(bar + vec2(60.0, 60.0), egui::PointerButton::Secondary);
+        let add = screen.find("Thêm ô nhịp").expect("the menu of the bar");
+        screen.click(add, egui::PointerButton::Primary);
+        let bar = screen.scroll_to("Ô 32");
+        screen.click(bar + vec2(150.0, 60.0), egui::PointerButton::Primary);
+        let save = egui::Event::Key {
+            key: egui::Key::S,
+            physical_key: None,
+            pressed: true,
+            repeat: false,
+            modifiers: egui::Modifiers::COMMAND,
+        };
+        screen.step(vec![save]);
+
+        let mut app = screen.app;
+        assert!(!app.open.dirty, "{:?}", app.name_error);
+        app.request_open(Source::Builtin(0));
+        app.request_open(Source::Saved(id));
+        let notes = app.open.lesson.right.iter().filter(|i| i.elements().iter().any(|e| matches!(e, Element::Note(_))));
+        assert_eq!((app.open.lesson.bars, notes.count()), (32, 31 * 4 + 1));
     }
 }
