@@ -30,6 +30,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.mutableStateOf
@@ -54,6 +55,8 @@ import kotlinx.coroutines.delay
 import uniffi.tapnotes_ffi.Drawing
 import uniffi.tapnotes_ffi.Guide
 import uniffi.tapnotes_ffi.Keyboard
+import uniffi.tapnotes_ffi.Screen
+import uniffi.tapnotes_ffi.Step
 import uniffi.tapnotes_ffi.TheoryCard
 import uniffi.tapnotes_ffi.TheoryTopic
 import uniffi.tapnotes_ffi.TheoryTrainer
@@ -72,16 +75,24 @@ private val TheoryTopic.about: String
         TheoryTopic.CHORDS -> "Ba nốt trở lên cùng vang"
     }
 
-/** Music theory: a list of topics, then the levels of one. */
+/** Music theory: a list of topics, then the levels of one, or the level of `opening` first. */
 @Composable
 fun TheoryScreen(
     state: AppState,
     load: (TheoryTopic) -> TheoryTrainer = { TheoryTrainer(it, state.theory(it), Math.random()) },
+    opening: Step? = null,
+    onStep: (Step) -> Unit = {},
     onHome: () -> Unit,
 ) {
     val trainers = remember { TheoryTopic.entries.associateWith(load) }
     DisposableEffect(Unit) { onDispose { trainers.values.forEach { it.stop(); it.close() } } }
-    var topic by rememberSaveable { mutableStateOf<TheoryTopic?>(null) }
+    var topic by rememberSaveable { mutableStateOf((opening?.screen as? Screen.Theory)?.topic) }
+    // The level the topic opens with, instead of its list.
+    var level by remember { mutableStateOf(opening?.level) }
+    fun open(to: TheoryTopic?, at: UInt? = null) {
+        level = at
+        topic = to
+    }
     Box(Modifier.fillMaxSize().background(Ink.bg).pointerInput(Unit) { detectTapGestures { } }) {
         Column(
             Modifier.fillMaxSize().safeDrawingPadding().padding(8.dp),
@@ -98,14 +109,25 @@ fun TheoryScreen(
                                     each.title,
                                     each.about,
                                     "Đang ở ${trainer.place()}",
-                                    { topic = each },
+                                    { open(each) },
                                     Modifier.weight(1f, fill = false).widthIn(max = 360.dp),
                                 ) { TopicPicture(each) }
                             }
                         }
                     }
                 }
-                else -> Topic(state, open, trainers.getValue(open)) { topic = null }
+                else -> key(open) {
+                    Topic(
+                        state,
+                        open,
+                        trainers.getValue(open),
+                        level,
+                        onStep = { step ->
+                            val to = step.screen
+                            if (to is Screen.Theory) open(to.topic, step.level) else onStep(step)
+                        },
+                    ) { open(null) }
+                }
             }
         }
     }
@@ -116,7 +138,14 @@ private enum class Theory { Levels, Guide, Question }
 
 /** The levels of a topic, and the questions of one. */
 @Composable
-private fun ColumnScope.Topic(state: AppState, topic: TheoryTopic, trainer: TheoryTrainer, onTopics: () -> Unit) {
+private fun ColumnScope.Topic(
+    state: AppState,
+    topic: TheoryTopic,
+    trainer: TheoryTrainer,
+    opening: UInt?,
+    onStep: (Step) -> Unit,
+    onTopics: () -> Unit,
+) {
     var shown by rememberSaveable { mutableStateOf(Theory.Levels) }
     var card by remember { mutableStateOf(trainer.card()) }
     var askedAt by remember { mutableLongStateOf(SystemClock.uptimeMillis()) }
@@ -145,6 +174,7 @@ private fun ColumnScope.Topic(state: AppState, topic: TheoryTopic, trainer: Theo
         sounds.stop()
         shown = Theory.Levels
     }
+    LaunchedEffect(Unit) { opening?.let(::start) }
     // After each answer: let the notes sound, then go on if it was right.
     LaunchedEffect(answers) {
         if (answers == 0) return@LaunchedEffect
@@ -160,7 +190,7 @@ private fun ColumnScope.Topic(state: AppState, topic: TheoryTopic, trainer: Theo
     when {
         shown == Theory.Levels -> {
             Heading("‹ Nhạc lý", topic.title, onTopics)
-            Levels(trainer.levels(), trainer.current().toInt()) { start(it.toUInt()) }
+            Levels(trainer.levels(state.stored()), trainer.current().toInt()) { start(it.toUInt()) }
         }
         shown == Theory.Guide -> {
             Heading("‹ Các cấp", card.title, ::toLevels)
@@ -168,7 +198,8 @@ private fun ColumnScope.Topic(state: AppState, topic: TheoryTopic, trainer: Theo
         }
         pass != null -> Passed(
             pass,
-            onNext = { start(card.level + 1u) },
+            remember(card) { trainer.after(state.stored()) },
+            onNext = { if (it.screen == Screen.Theory(topic)) start(it.level) else onStep(it) },
             onAgain = { start(card.level) },
             onLevels = ::toLevels,
         )

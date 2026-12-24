@@ -17,7 +17,7 @@ import uniffi.tapnotes_ffi.TheoryTrainer
 private const val ASKED = "Quãng này là quãng gì?"
 
 /** Asks the same questions every time, and remembers what the screen told it. */
-private class Trainer(topic: TheoryTopic) : TheoryTrainer(topic, null, 0.0) {
+private class Trainer(topic: TheoryTopic, stored: String? = null) : TheoryTrainer(topic, stored, 0.0) {
     var stops = 0
     val answeredAfter = mutableListOf<Double>()
 
@@ -170,6 +170,31 @@ class TheoryScreenTest {
         rule.onNodeWithText("Đúng, đây là Rê thứ (Dm)").assertIsDisplayed()
         rule.pass(400)
         rule.onNodeWithText("Hợp âm này tên gì?").assertIsDisplayed()
+    }
+
+    @Test
+    fun afterAPassTheButtonLeadsToTheTopicWhoseTurnItIs() {
+        state.passAll()
+        state.saveTheory(TheoryTopic.KEYS, almost(7))
+        state.saveTheory(TheoryTopic.CHORDS, "")
+        val keys = Trainer(TheoryTopic.KEYS, almost(7))
+        rule.setContent {
+            TheoryScreen(state, { if (it == TheoryTopic.KEYS) keys else trainers.getValue(it) }) {}
+        }
+        press("Gam và giọng")
+        press("Ba loại gam")
+        val right = Trainer(TheoryTopic.KEYS, almost(7)).use {
+            it.start(6u, 0.0)
+            it.answer(0u, 0.0)
+            it.card().solution!!.toInt()
+        }
+        press(keys.card().options[right])
+        rule.pass(keys.card().showMs.toLong() + 400)
+        press("Hợp âm · Cấp 1 · Trưởng hay thứ")
+        rule.onNodeWithText("Cấp 1 · Trưởng hay thứ").assertIsDisplayed()
+        press("Bắt đầu")
+        press("‹ Các cấp")
+        rule.onNodeWithText("Thể đảo").assertIsDisplayed()
     }
 
     @Test

@@ -4,10 +4,12 @@ use std::sync::{Arc, Mutex};
 
 use tapnotes_core::audio::Playback;
 use tapnotes_core::level::{self, GOAL, LevelRow};
+use tapnotes_core::path::Exercise;
 use tapnotes_core::reading::{Reading, SHOW_MS};
 use tapnotes_core::render::{render_note, render_notes};
 use tapnotes_core::view::{STAFF_HEIGHT, STAFF_WIDTH, Shape};
 
+use crate::path::{Step, Stored};
 use crate::theory::Guide;
 
 /// A level in the list.
@@ -16,6 +18,10 @@ pub struct Level {
     pub title: String,
     pub about: String,
     pub state: String,
+    /// "7/20"; `None` without points.
+    pub points: Option<String>,
+    /// What to learn first; the level still opens.
+    pub advice: Option<String>,
 }
 
 /// What to show for a level just passed.
@@ -25,19 +31,17 @@ pub struct Pass {
     pub stars: String,
     pub mean: String,
     pub hint: Option<String>,
-    /// The title of the level after this one.
-    pub next: Option<String>,
 }
 
 impl From<LevelRow> for Level {
     fn from(l: LevelRow) -> Level {
-        Level { title: l.title.into(), about: l.about.into(), state: l.state }
+        Level { title: l.title.into(), about: l.about.into(), state: l.state, points: l.points, advice: None }
     }
 }
 
 impl From<level::Pass> for Pass {
     fn from(p: level::Pass) -> Pass {
-        Pass { title: p.title, stars: p.stars, mean: p.mean, hint: p.hint, next: p.next }
+        Pass { title: p.title, stars: p.stars, mean: p.mean, hint: p.hint }
     }
 }
 
@@ -113,8 +117,14 @@ impl Reader {
         }
     }
 
-    pub fn levels(&self) -> Vec<Level> {
-        self.reading.lock().unwrap().rows().into_iter().map(Level::from).collect()
+    pub fn levels(&self, stored: Stored) -> Vec<Level> {
+        let rows = self.reading.lock().unwrap().rows();
+        stored.advise(Exercise::Reading, rows.into_iter().map(Level::from).collect())
+    }
+
+    /// Where to go on once this level is passed; `None` at the end of the Path.
+    pub fn after(&self, stored: Stored) -> Option<Step> {
+        stored.after(Exercise::Reading, self.reading.lock().unwrap().level())
     }
 
     /// The level to go on with.
@@ -198,6 +208,6 @@ mod tests {
         assert_eq!((r.card().solution, r.card().sign, r.card().names.len()), (None, None, 7));
         assert!(r.start(5, 0.0) && !r.start(5, 0.0));
         r.choose_sign(-1);
-        assert_eq!((r.card().sign, r.current(), r.levels().len()), (Some(-1), 5, 8));
+        assert_eq!((r.card().sign, r.current(), r.levels(Stored::default()).len()), (Some(-1), 5, 8));
     }
 }

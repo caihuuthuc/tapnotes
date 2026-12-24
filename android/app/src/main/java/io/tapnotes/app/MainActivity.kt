@@ -21,6 +21,8 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Modifier
+import uniffi.tapnotes_ffi.Screen
+import uniffi.tapnotes_ffi.Step
 import uniffi.tapnotes_ffi.strongCount
 
 class MainActivity : ComponentActivity() {
@@ -67,7 +69,7 @@ class MainActivity : ComponentActivity() {
 private enum class Page { Home, Rhythm, Reading, Theory, Ear }
 
 @Composable
-private fun App(state: AppState, run: Runner) {
+internal fun App(state: AppState, run: Runner) {
     LaunchedEffect(run.running) {
         while (run.running) withFrameNanos { run.frame() }
     }
@@ -76,6 +78,20 @@ private fun App(state: AppState, run: Runner) {
 
     var menu by rememberSaveable { mutableStateOf(false) }
     var page by rememberSaveable { mutableStateOf(Page.Home) }
+    // The level the page opens with, instead of its list. Not kept: the page keeps where it is.
+    var opening by remember { mutableStateOf<Step?>(null) }
+    fun open(to: Page, step: Step? = null) {
+        opening = step
+        page = to
+    }
+    fun follow(step: Step) {
+        val to = when (step.screen) {
+            is Screen.Reading -> Page.Reading
+            is Screen.Theory -> Page.Theory
+            is Screen.Ear -> Page.Ear
+        }
+        open(to, step)
+    }
 
     BackHandler(page != Page.Home) { page = Page.Home }
     BackHandler(run.running || run.report != null || run.calibration != null) {
@@ -94,14 +110,15 @@ private fun App(state: AppState, run: Runner) {
         when (page) {
             Page.Home -> HomeScreen(
                 state,
-                onRhythm = { page = Page.Rhythm },
-                onRead = { page = Page.Reading },
-                onTheory = { page = Page.Theory },
-                onEar = { page = Page.Ear },
+                onStep = ::follow,
+                onRhythm = { open(Page.Rhythm) },
+                onRead = { open(Page.Reading) },
+                onTheory = { open(Page.Theory) },
+                onEar = { open(Page.Ear) },
             )
-            Page.Reading -> ReadingScreen(state) { page = Page.Home }
-            Page.Theory -> TheoryScreen(state) { page = Page.Home }
-            Page.Ear -> EarScreen(state) { page = Page.Home }
+            Page.Reading -> ReadingScreen(state, opening = opening, onStep = ::follow) { page = Page.Home }
+            Page.Theory -> TheoryScreen(state, opening = opening, onStep = ::follow) { page = Page.Home }
+            Page.Ear -> EarScreen(state, opening = opening, onStep = ::follow) { page = Page.Home }
             Page.Rhythm -> RhythmScreen(state, run, menu, { menu = it }) { page = Page.Home }
         }
         run.error?.let { ErrorDialog(it) { run.error = null } }

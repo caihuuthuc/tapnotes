@@ -53,21 +53,26 @@ import androidx.compose.ui.semantics.role
 import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import kotlinx.coroutines.delay
 import uniffi.tapnotes_ffi.Level
 import uniffi.tapnotes_ffi.Pass
 import uniffi.tapnotes_ffi.Reader
+import uniffi.tapnotes_ffi.Screen
+import uniffi.tapnotes_ffi.Step
 
 /** `Guide` is the page that explains the level. */
 private enum class Reading { Levels, Guide, Question }
 
-/** Reading notes: pick a level, then name one note on a staff after another. */
+/** Reading notes: pick a level, or begin with `opening`, then name one note on a staff after another. */
 @Composable
 fun ReadingScreen(
     state: AppState,
     reader: Reader = remember { Reader(state.reading(), Math.random()) },
+    opening: Step? = null,
+    onStep: (Step) -> Unit = {},
     onHome: () -> Unit,
 ) {
     DisposableEffect(Unit) { onDispose { reader.stop(); reader.close() } }
@@ -99,6 +104,7 @@ fun ReadingScreen(
         sounds.stop()
         shown = Reading.Levels
     }
+    LaunchedEffect(Unit) { opening?.let { start(it.level) } }
     // After each answer: let the note sound, then go on if it was right.
     LaunchedEffect(answers) {
         if (answers == 0) return@LaunchedEffect
@@ -120,7 +126,7 @@ fun ReadingScreen(
             when {
                 shown == Reading.Levels -> {
                     Heading("‹ Trang chủ", "Đọc nốt", onHome)
-                    Levels(reader.levels(), reader.current().toInt()) { start(it.toUInt()) }
+                    Levels(reader.levels(state.stored()), reader.current().toInt()) { start(it.toUInt()) }
                 }
                 shown == Reading.Guide -> {
                     Heading("‹ Các cấp", card.title, ::toLevels)
@@ -128,7 +134,8 @@ fun ReadingScreen(
                 }
                 pass != null -> Passed(
                     pass,
-                    onNext = { start(card.level + 1u) },
+                    remember(card) { reader.after(state.stored()) },
+                    onNext = { if (it.screen is Screen.Reading) start(it.level) else onStep(it) },
                     onAgain = { start(card.level) },
                     onLevels = ::toLevels,
                 )
@@ -238,20 +245,39 @@ fun ColumnScope.Levels(levels: List<Level>, current: Int, onPick: (Int) -> Unit)
         levels.withIndex().chunked(columns).forEach { row ->
             Row(Modifier.weight(1f), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                 for ((i, level) in row) {
+                    // Not due yet: faded by colour, so that it stays readable, and as easy to open.
+                    val early = level.advice != null
                     Surface(
                         { onPick(i) },
                         Modifier.weight(1f).fillMaxHeight().semantics { role = Role.Button },
                         shape = RoundedCornerShape(16.dp),
-                        color = Ink.bg,
-                        contentColor = Ink.text,
-                        border = if (i == current) BorderStroke(2.dp, Ink.blue) else BorderStroke(1.dp, Ink.outline),
+                        color = if (early) Ink.bar else Ink.bg,
+                        contentColor = if (early) Ink.muted else Ink.text,
+                        border = when {
+                            i == current -> BorderStroke(2.dp, Ink.blue)
+                            early -> null
+                            else -> BorderStroke(1.dp, Ink.outline)
+                        },
                     ) {
                         Column(Modifier.padding(horizontal = 12.dp, vertical = 6.dp)) {
-                            Text("${i + 1}", fontSize = 20.sp, lineHeight = 24.sp, fontWeight = FontWeight.Bold)
+                            Row(verticalAlignment = Alignment.CenterVertically) {
+                                Text("${i + 1}", Modifier.weight(1f), fontSize = 20.sp, lineHeight = 24.sp, fontWeight = FontWeight.Bold)
+                                // The advice takes the place of the state.
+                                if (early) level.points?.let { Text(it, fontSize = 13.sp, lineHeight = 17.sp) }
+                            }
                             Text(level.title, fontSize = 15.sp, lineHeight = 20.sp, fontWeight = FontWeight.SemiBold)
-                            Text(level.about, fontSize = 13.sp, lineHeight = 17.sp, color = Ink.muted)
+                            Text(
+                                level.about,
+                                fontSize = 13.sp,
+                                lineHeight = 17.sp,
+                                color = Ink.muted,
+                                maxLines = if (early) 1 else Int.MAX_VALUE,
+                                overflow = TextOverflow.Ellipsis,
+                            )
                             Spacer(Modifier.weight(1f))
-                            Text(level.state, fontSize = 14.sp, lineHeight = 18.sp, color = Ink.muted)
+                            level.advice?.let {
+                                Text(it, fontSize = 12.sp, lineHeight = 15.sp, fontWeight = FontWeight.SemiBold, maxLines = 3)
+                            } ?: Text(level.state, fontSize = 14.sp, lineHeight = 18.sp, color = Ink.muted)
                         }
                     }
                 }
@@ -263,7 +289,7 @@ fun ColumnScope.Levels(levels: List<Level>, current: Int, onPick: (Int) -> Unit)
 }
 
 @Composable
-fun ColumnScope.Passed(pass: Pass, onNext: () -> Unit, onAgain: () -> Unit, onLevels: () -> Unit) {
+fun ColumnScope.Passed(pass: Pass, next: Step?, onNext: (Step) -> Unit, onAgain: () -> Unit, onLevels: () -> Unit) {
     Column(
         Modifier.weight(1f).verticalScroll(rememberScrollState()),
         horizontalAlignment = Alignment.CenterHorizontally,
@@ -280,7 +306,7 @@ fun ColumnScope.Passed(pass: Pass, onNext: () -> Unit, onAgain: () -> Unit, onLe
         Text(pass.mean, fontSize = 18.sp)
         pass.hint?.let { Text(it, color = Ink.muted) }
         Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-            pass.next?.let { Button(onNext, Modifier.widthIn(min = 200.dp)) { Text(it) } }
+            next?.let { Button({ onNext(it) }, Modifier.widthIn(min = 200.dp)) { Text(it.text) } }
             OutlinedButton(onAgain) { Text("Làm lại") }
             OutlinedButton(onLevels) { Text("Các cấp") }
         }

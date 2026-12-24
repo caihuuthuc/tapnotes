@@ -7,6 +7,7 @@ import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import uniffi.tapnotes_ffi.Shelf
+import uniffi.tapnotes_ffi.Stored
 import uniffi.tapnotes_ffi.TheoryTopic
 import uniffi.tapnotes_ffi.parseBpm
 
@@ -110,6 +111,15 @@ class AppState(context: Context) {
     fun ear(): String? = prefs.getString("tapnotes.ear", null)
 
     fun saveEar(stored: String): Boolean = put("tapnotes.ear", stored)
+
+    /** The progress the Path is worked out from. */
+    fun stored() = Stored(
+        reading = reading(),
+        intervals = theory(TheoryTopic.INTERVALS),
+        keys = theory(TheoryTopic.KEYS),
+        chords = theory(TheoryTopic.CHORDS),
+        ear = ear(),
+    )
 
     fun setLatency(ms: Double?): Boolean {
         if (!device.edit().putString("tapnotes.latency_ms", ms?.toString() ?: "").commit()) return false

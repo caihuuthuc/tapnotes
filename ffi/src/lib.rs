@@ -14,11 +14,13 @@ use tapnotes_core::view::{self, Bar, Drawing, Look, Note, Shape};
 #[cfg(target_os = "android")]
 mod android;
 mod ear;
+mod path;
 mod reading;
 mod session;
 mod theory;
 
 pub use ear::{AnswerStaff, EarCard, EarTrainer};
+pub use path::{Screen, Step, Stored, next_step};
 pub use reading::{Card, Level, Pass, Reader};
 pub use session::{Column, Frame, Report, Session};
 pub use theory::{Guide, Keyboard, TheoryCard, TheoryTopic, TheoryTrainer, topic_picture};
