@@ -13,6 +13,8 @@ pub const INK: Color32 = rgb(0x1a1a1a);
 pub const MUTED: Color32 = rgb(0x5d5b54);
 /// Lines of the staff, and controls that are off.
 pub const LIGHT: Color32 = rgb(0x787671);
+/// What cannot be chosen.
+pub const FADED: Color32 = rgb(0xa4a097);
 pub const BORDER: Color32 = rgb(0xe5e3df);
 /// What is chosen.
 pub const ACCENT: Color32 = rgb(0x5645d4);

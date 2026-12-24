@@ -375,7 +375,7 @@ pub(crate) fn whole_note(x: f64, offset: i32, ledgers: &[i32], sign: Option<i8>)
 }
 
 /// `key` is up to four sharps, or flats when negative.
-fn signature(hand: Hand, key: i8) -> impl Iterator<Item = Shape> {
+pub(crate) fn signature(hand: Hand, key: i8) -> impl Iterator<Item = Shape> {
     let places = if key > 0 { KEY_SHARPS } else { KEY_FLATS };
     // The bass staff has every name two steps lower.
     let down = if hand == Hand::Left { 2 } else { 0 };

@@ -1,8 +1,8 @@
 //! What each tab shows. Every one of them gives its memory aids.
 
-use eframe::egui::{self, Align2, Frame, Margin, Role, Sense, Stroke, Ui, WidgetInfo, vec2};
+use eframe::egui::{self, Align2, Frame, Margin, RichText, Role, Sense, Stroke, Ui, WidgetInfo, vec2};
 use tapnotes_core::lesson::Hand;
-use tapnotes_core::lookup::{Aid, Found, Notes, Picture};
+use tapnotes_core::lookup::{Aid, Choice, Found, Intervals, Notes, Picture, Scales};
 
 use crate::app::Cheatsheet;
 use crate::look::{ACCENT, BORDER, CANVAS, INK, MUTED, TINT, font, strong};
@@ -10,6 +10,44 @@ use crate::{paint, widgets};
 
 fn card() -> Frame {
     Frame::new().stroke(Stroke::new(1.0, BORDER)).corner_radius(12).inner_margin(Margin::symmetric(7, 6))
+}
+
+/// A row of buttons with `label` over it. Gives what was clicked.
+fn row(ui: &mut Ui, label: &str, choices: &[Choice]) -> Option<usize> {
+    ui.scope(|ui| {
+        ui.spacing_mut().item_spacing.y = 3.0;
+        widgets::small(ui, label);
+        widgets::choices(ui, choices, ui.available_width(), 30.0, 14.0)
+    })
+    .inner
+}
+
+/// The seven names and the signs beside them, with `label` over them. Gives what was clicked.
+fn names(ui: &mut Ui, label: &str, names: &[Choice], signs: &[Choice]) -> (Option<usize>, Option<usize>) {
+    ui.scope(|ui| {
+        ui.spacing_mut().item_spacing.y = 3.0;
+        widgets::small(ui, label);
+        ui.horizontal_top(|ui| {
+            const GAP: f32 = 14.0;
+            ui.spacing_mut().item_spacing.x = GAP;
+            // Each of the ten buttons as wide as the others.
+            let width = ui.available_width() - GAP;
+            let name = widgets::choices(ui, names, width * 0.7, 30.0, 14.0);
+            (name, widgets::choices(ui, signs, width * 0.3, 30.0, 15.0))
+        })
+        .inner
+    })
+    .inner
+}
+
+/// `Khoá Sol` or `Khoá Fa`. Gives whether the bass staff was asked for.
+fn staff_choice(ui: &mut Ui, bass: bool) -> Option<bool> {
+    let choice = |text: &str, chosen| Choice { text: text.into(), chosen, offered: true };
+    widgets::choices(ui, &[choice("Khoá Sol", !bass), choice("Khoá Fa", bass)], 150.0, 26.0, 12.0).map(|i| i == 1)
+}
+
+fn title(ui: &mut Ui, text: &str) {
+    ui.label(RichText::new(text).font(strong(20.0)).color(INK));
 }
 
 /// The name of a note, how to count to it and where it is.
@@ -78,5 +116,72 @@ impl Cheatsheet {
         }
         widgets::small(ui, Notes::SIGNS);
         Notes::AIDS
+    }
+
+    pub fn intervals(&mut self, ui: &mut Ui) -> &'static [Aid] {
+        let now = self.settings.intervals;
+        let mut next = now;
+        let (name, sign) = names(ui, "Nốt dưới", &now.names(), &now.signs());
+        name.into_iter().for_each(|i| next.choose_name(i));
+        sign.into_iter().for_each(|i| next.choose_sign(i));
+        ui.scope(|ui| {
+            ui.spacing_mut().item_spacing.y = 3.0;
+            widgets::small(ui, "Quãng");
+            let all = now.intervals();
+            for (first, half) in [0, 7].into_iter().zip(all.chunks(7)) {
+                let clicked = widgets::choices(ui, half, ui.available_width(), 30.0, 12.0);
+                clicked.into_iter().for_each(|i| next.choose_interval(first + i));
+            }
+        });
+
+        card().show(ui, |ui| {
+            ui.set_width(ui.available_width());
+            ui.horizontal_top(|ui| {
+                let half = (ui.available_width() - 16.0) / 2.0;
+                ui.vertical(|ui| {
+                    ui.set_width(half);
+                    ui.add_space(4.0);
+                    staff_choice(ui, now.bass()).into_iter().for_each(|bass| next.choose_staff(bass));
+                    self.picture(ui, &now.staff());
+                });
+                ui.add_space(12.0);
+                ui.vertical(|ui| {
+                    ui.spacing_mut().item_spacing.y = 4.0;
+                    ui.add_space(38.0);
+                    let [notes, interval, semitones] = now.words();
+                    title(ui, &notes);
+                    ui.label(RichText::new(interval).font(font(14.0)).color(INK));
+                    ui.label(RichText::new(semitones).font(font(14.0)).color(MUTED));
+                });
+            });
+        });
+        self.picture(ui, &now.piano());
+        self.settings.intervals = next;
+        Intervals::AIDS
+    }
+
+    pub fn scales(&mut self, ui: &mut Ui) -> &'static [Aid] {
+        let now = self.settings.scales;
+        let mut next = now;
+        let (name, sign) = names(ui, "Nốt chủ", &now.names(), &now.signs());
+        name.into_iter().for_each(|i| next.choose_name(i));
+        sign.into_iter().for_each(|i| next.choose_sign(i));
+        row(ui, "Loại gam", &now.kinds()).into_iter().for_each(|i| next.choose_kind(i));
+
+        ui.add_space(2.0);
+        title(ui, &now.title());
+        card().show(ui, |ui| {
+            ui.add_space(4.0);
+            staff_choice(ui, now.bass()).into_iter().for_each(|bass| next.choose_staff(bass));
+            self.picture(ui, &now.staff());
+        });
+        self.picture(ui, &now.piano());
+        ui.scope(|ui| {
+            ui.spacing_mut().item_spacing.y = 2.0;
+            widgets::small(ui, Scales::STEPS);
+            now.raised().into_iter().for_each(|raised| widgets::small(ui, raised));
+        });
+        self.settings.scales = next;
+        Scales::AIDS
     }
 }

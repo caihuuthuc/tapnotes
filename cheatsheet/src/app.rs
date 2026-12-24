@@ -23,11 +23,17 @@ pub fn level(pinned: bool) -> WindowLevel {
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
 pub enum Tab {
     Notes,
+    Intervals,
+    Scales,
 }
 
 impl Tab {
     /// From left to right, each with the key that opens it.
-    const ALL: [(Tab, &str, Key); 1] = [(Tab::Notes, "Nốt", Key::Num1)];
+    const ALL: [(Tab, &str, Key); 3] = [
+        (Tab::Notes, "Nốt", Key::Num1),
+        (Tab::Intervals, "Quãng", Key::Num2),
+        (Tab::Scales, "Gam", Key::Num3),
+    ];
 }
 
 pub struct Cheatsheet {
@@ -119,6 +125,8 @@ impl Cheatsheet {
         }
         let aids = match self.settings.tab {
             Tab::Notes => self.notes(ui),
+            Tab::Intervals => self.intervals(ui),
+            Tab::Scales => self.scales(ui),
         };
         ui.add_space(4.0);
         widgets::aids(ui, &mut self.aids, aids);
@@ -305,5 +313,29 @@ mod tests {
         assert!(!screen.sees(Notes::AIDS[0].1));
         screen.tap("Mẹo nhớ");
         assert!(screen.sees(Notes::AIDS[0].1));
+    }
+
+    #[test]
+    fn the_number_keys_change_tabs_and_each_keeps_its_choices() {
+        let mut screen = Screen::new();
+        screen.press(Key::Num2);
+        assert!(screen.sees("Đô lên Mi"));
+        screen.tap("Mi");
+        screen.tap("5 giảm");
+        assert!(screen.sees("Mi lên Si♭") && screen.sees("6 nửa cung"));
+        // Faded: it would need a double sign.
+        screen.tap("♭");
+        assert!(screen.sees("Mi lên Si♭"));
+        screen.press(Key::Num3);
+        assert!(screen.sees("Đô trưởng (C)"));
+        screen.tap("Thứ hoà thanh");
+        screen.tap("La");
+        assert!(screen.sees("La thứ hoà thanh (Am)") && screen.sees("Sol♯"));
+        screen.press(Key::Num1);
+        assert!(screen.sees("Chưa chọn nốt nào."));
+        screen.tap("Quãng");
+        assert!(screen.sees("Mi lên Si♭"));
+        screen.press(Key::Num3);
+        assert!(screen.sees("La thứ hoà thanh (Am)"));
     }
 }
