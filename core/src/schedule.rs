@@ -34,11 +34,16 @@ fn clicks(meter: Meter, bars: u32) -> Vec<Event> {
 impl Score {
     /// The notes of both hands, played once, with a click on every whole count when `metronome`.
     pub fn from_lesson(lesson: &Lesson, metronome: bool) -> Score {
+        Score::of_hands(lesson, metronome, &[Hand::Left, Hand::Right])
+    }
+
+    /// As `from_lesson`, with the notes of `hands` alone.
+    pub fn of_hands(lesson: &Lesson, metronome: bool, hands: &[Hand]) -> Score {
         let mut events = Vec::new();
         if metronome {
             events = clicks(lesson.meter(), lesson.bars as u32);
         }
-        for hand in [Hand::Left, Hand::Right] {
+        for &hand in hands {
             for (tick, pitch, ticks) in onsets(lesson.hand(hand)) {
                 if let Some(p) = pitch {
                     events.push(Event { tick, kind: EventKind::Note { freq: p.freq(), ticks } });

@@ -8,6 +8,7 @@ import androidx.compose.runtime.setValue
 import uniffi.tapnotes_ffi.Frame
 import uniffi.tapnotes_ffi.Report
 import uniffi.tapnotes_ffi.Session
+import uniffi.tapnotes_ffi.SessionInterface
 
 sealed interface Calibration {
     data class Listening(val click: Int = 0, val taps: Int = 0) : Calibration
@@ -15,14 +16,17 @@ sealed interface Calibration {
 }
 
 /** The run in progress and what it left behind. */
-class Runner(private val state: AppState) {
-    private val session = Session()
+class Runner(private val state: AppState, private val session: SessionInterface = Session()) {
 
     var running by mutableStateOf(false)
         private set
     var count by mutableStateOf<Int?>(null)
         private set
     var tick by mutableStateOf<Double?>(null)
+        private set
+
+    /** The bar of a piece that is due, from 0. */
+    var bar by mutableStateOf<Int?>(null)
         private set
     var report by mutableStateOf<Report?>(null)
 
@@ -52,6 +56,12 @@ class Runner(private val state: AppState) {
         )
         // `phone.py start` reads this line and the one in `frame`.
         Log.i(LOG, "${state.lesson}: session.start took ${SystemClock.uptimeMillis() - pressed} ms")
+    }
+
+    /** Starts the read-through of a piece with the clicks, and with its `notes` to listen to it. */
+    fun readThrough(piece: String, bpm: Int, notes: Boolean) {
+        stop()
+        began(session.readThrough(state.shelf, piece, bpm.toUInt(), state.pieceHand?.toUInt(), notes))
     }
 
     /** Ends the run at the learner's wish. A loop leaves the last full time to look at. */
@@ -84,6 +94,7 @@ class Runner(private val state: AppState) {
         calibration = null
         count = null
         tick = null
+        bar = null
     }
 
     /** `eventMs` is when the finger landed, on the `uptimeMillis` clock. */
@@ -107,6 +118,11 @@ class Runner(private val state: AppState) {
                 // Not running if there is no loop, or no sound for it.
                 if (running) last = f.report else report = f.report
             }
+            is Frame.ReadThrough -> {
+                count = f.count?.toInt()
+                bar = f.bar.toInt()
+            }
+            is Frame.Ended -> stop()
             is Frame.Calibrating -> {
                 calibration = Calibration.Listening(f.click.toInt(), f.taps.toInt())
             }

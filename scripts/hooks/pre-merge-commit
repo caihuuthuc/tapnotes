@@ -1,0 +1,5 @@
+#!/bin/sh
+# CI checks what goes into develop; nothing else checks what goes into learning-path.
+# Git runs this only for a merge that makes a commit by itself: not a fast-forward (use --no-ff), nor one with conflicts.
+[ "$(git branch --show-current)" = learning-path ] || exit 0
+exec powershell -NoProfile -ExecutionPolicy Bypass -File scripts/check.ps1 -Android

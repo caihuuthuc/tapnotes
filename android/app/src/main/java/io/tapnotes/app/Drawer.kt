@@ -79,6 +79,23 @@ fun HandChips(chosen: Int?, onPick: (Int?) -> Unit) {
     }
 }
 
+/** One step of BPM up or down. */
+@Composable
+fun StepButton(up: Boolean, onClick: () -> Unit) {
+    OutlinedButton(
+        onClick,
+        Modifier.size(48.dp).semantics { contentDescription = if (up) "Tăng nhịp độ" else "Giảm nhịp độ" },
+        contentPadding = PaddingValues(0.dp),
+    ) { Text(if (up) "+" else "−") }
+}
+
+/** The note BPM counts, where `beats` is the upper number of the meter. */
+@Composable
+fun BeatNote(beats: UByte) {
+    val geometry = remember { geometry() }
+    Shapes(remember(beats) { beatNote(beats) }, geometry.beatWidth, geometry.beatHeight, Modifier.size(15.dp, 26.dp))
+}
+
 /** The file's text; `null` when it cannot be read or is too big to be a lesson. */
 private fun readText(context: Context, uri: Uri): String? = runCatching {
     context.contentResolver.openInputStream(uri)?.use { input ->
@@ -158,8 +175,6 @@ private fun Panel(state: AppState, onPicked: () -> Unit, onCalibrate: () -> Unit
     val rows = remember(version, state.only) { state.shelf.rows(state.only?.toUInt(), state.stored()) }
     var typed by remember(state.bpm) { mutableStateOf(state.bpm.toString()) }
     val beats = remember(state.lesson) { state.shelf.meta(state.lesson).beats }
-    val beat = remember(beats) { beatNote(beats) }
-    val geometry = remember { geometry() }
     fun commit() {
         parseBpm(typed)?.let { state.tempo(it.toInt()) }
         typed = state.bpm.toString()
@@ -190,15 +205,11 @@ private fun Panel(state: AppState, onPicked: () -> Unit, onCalibrate: () -> Unit
             Column {
                 Text("BPM")
                 Row(Modifier.clearAndSetSemantics { }, verticalAlignment = Alignment.CenterVertically) {
-                    Shapes(beat, geometry.beatWidth, geometry.beatHeight, Modifier.size(15.dp, 26.dp))
+                    BeatNote(beats)
                     Text(" =")
                 }
             }
-            OutlinedButton(
-                { commit(); state.tempo(stepBpm(state.bpm.toUInt(), false).toInt()) },
-                Modifier.size(48.dp).semantics { contentDescription = "Giảm nhịp độ" },
-                contentPadding = PaddingValues(0.dp),
-            ) { Text("−") }
+            StepButton(up = false) { commit(); state.tempo(stepBpm(state.bpm.toUInt(), false).toInt()) }
             OutlinedTextField(
                 typed,
                 { typed = it },
@@ -210,11 +221,7 @@ private fun Panel(state: AppState, onPicked: () -> Unit, onCalibrate: () -> Unit
                 keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number, imeAction = ImeAction.Done),
                 keyboardActions = KeyboardActions(onDone = { commit(); focus.clearFocus() }),
             )
-            OutlinedButton(
-                { commit(); state.tempo(stepBpm(state.bpm.toUInt(), true).toInt()) },
-                Modifier.size(48.dp).semantics { contentDescription = "Tăng nhịp độ" },
-                contentPadding = PaddingValues(0.dp),
-            ) { Text("+") }
+            StepButton(up = true) { commit(); state.tempo(stepBpm(state.bpm.toUInt(), true).toInt()) }
         }
         Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
             HandChips(state.only, state::practise)

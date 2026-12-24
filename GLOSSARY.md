@@ -32,6 +32,10 @@ _Avoid_: Using it for a **Built-in lesson**, which is there for its rhythm
 What **Sight-reading** opens: a **Song**, or a lesson the learner imported, which rhythm practice has too.
 _Avoid_: Using it for a **Built-in lesson**, which **Sight-reading** does not list
 
+**Read-through** (chạy bài):
+One go at a piece in **Sight-reading**, from the count-in to the last bar, with only clicks (`Chạy`) or with its notes too (`Nghe mẫu`). It takes no taps and leaves no result.
+_Avoid_: **Run**, which is tapped and scored
+
 **Calibration**:
 Tapping along to clicks to measure the device's delay, which later **Runs** take off.
 

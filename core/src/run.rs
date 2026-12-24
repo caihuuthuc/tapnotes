@@ -81,6 +81,35 @@ impl Run {
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum ReadThroughFrame {
+    /// `count` is as in `RunFrame`; `bar` is the one that is due, the first during the count-in.
+    Playing { count: Option<u32>, bar: u32 },
+    Over,
+}
+
+/// The read-through of a piece. It takes no taps and leaves no result.
+pub struct ReadThrough(Run);
+
+impl ReadThrough {
+    /// `sound_secs` is the length of the sound.
+    pub fn new(piece: Lesson, bpm: f64, sound_secs: f64) -> ReadThrough {
+        ReadThrough(Run::new(piece, None, bpm, sound_secs))
+    }
+
+    /// `delay_ms` is the delay still to take off `secs`.
+    pub fn frame(&self, secs: f64, delay_ms: f64) -> ReadThroughFrame {
+        match self.0.frame(secs, delay_ms) {
+            RunFrame::Playing { count, tick } => {
+                let bar = (tick.unwrap_or(0.0) / self.0.lesson.bar_ticks() as f64) as u32;
+                // The sound of the last note goes on past the last bar.
+                ReadThroughFrame::Playing { count, bar: bar.min(self.0.lesson.bars as u32 - 1) }
+            }
+            RunFrame::Over => ReadThroughFrame::Over,
+        }
+    }
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum CalibrationFrame {
     /// `click` counts the clicks heard, warm-up included; `taps` those on the clicks to tap.
     Listening { click: u32, taps: u32 },
@@ -129,7 +158,7 @@ impl Calibration {
 mod tests {
     use super::*;
     use crate::clock::TICKS_PER_QUARTER;
-    use crate::builtins;
+    use crate::{builtins, songs};
 
     fn run() -> Run {
         Run::new(builtins::all()[4].clone(), None, 60.0, 10.0)
@@ -163,6 +192,40 @@ mod tests {
         assert_eq!(r.frame(10.6, 0.0), RunFrame::Over);
         assert_ne!(r.frame(10.6, 200.0), RunFrame::Over);
         assert_eq!(r.frame(10.8, 200.0), RunFrame::Over);
+    }
+
+    #[test]
+    fn a_read_through_tells_the_bar_that_is_due_and_ends_with_nothing() {
+        // 32 bars of 4/4 at 60 BPM: a count-in of 3 s, then 4 s for each bar.
+        let mut long = songs::all()[0].clone();
+        (long.left, long.right) = (vec![long.left; 4].concat(), vec![long.right; 4].concat());
+        long.bars = 32;
+        let sound_secs = 3.0 + 32.0 * 4.0 + 0.2;
+        let r = ReadThrough::new(long, 60.0, sound_secs);
+        let playing = |count, bar| ReadThroughFrame::Playing { count, bar };
+        assert_eq!(r.frame(0.5, 0.0), playing(Some(3), 0));
+        assert_eq!(r.frame(3.0, 0.0), playing(None, 0));
+        // Marked as it begins: not before, not after.
+        assert_eq!(r.frame(6.99, 0.0), playing(None, 0));
+        assert_eq!(r.frame(7.01, 0.0), playing(None, 1));
+        assert_eq!(r.frame(3.0 + 31.0 * 4.0 + 0.01, 0.0), playing(None, 31));
+        // The last one stays until its sound has died away.
+        assert_eq!(r.frame(sound_secs + 0.1, 0.0), playing(None, 31));
+        assert_eq!(r.frame(sound_secs + 0.6, 0.0), ReadThroughFrame::Over);
+        // What is heard later is marked later.
+        assert_eq!(r.frame(7.1, 200.0), playing(None, 0));
+        assert_eq!(r.frame(7.21, 200.0), playing(None, 1));
+    }
+
+    #[test]
+    fn a_read_through_in_six_eight_goes_by_its_two_beats() {
+        // 60 dotted quarters a minute: 2 s for the count-in from 6, and 2 s for each bar.
+        let piece = builtins::all().into_iter().find(|l| l.beats == 6 && l.bars > 1).unwrap();
+        let r = ReadThrough::new(piece, 60.0, 60.0);
+        let playing = |count, bar| ReadThroughFrame::Playing { count, bar };
+        assert_eq!(r.frame(0.1, 0.0), playing(Some(6), 0));
+        assert_eq!(r.frame(3.9, 0.0), playing(None, 0));
+        assert_eq!(r.frame(4.1, 0.0), playing(None, 1));
     }
 
     #[test]

@@ -6,6 +6,9 @@ python phone.py tap "Nhạc lý" "Quãng"  tap in order, then show
 python phone.py shot out.png          screenshot
 python phone.py walk out.png "Nhạc lý" + "Quãng" +
                                       tap in order, a screenshot at every "+", all on one sheet
+python phone.py walk out.png "Thực hành" "Thị tấu" "Khúc hoan ca" "Chạy" +1 +3.5
+                                      for a screen that moves: "+3.5" is 3.5 seconds after the last tap. Prints when it
+                                      was taken, as one takes a moment, and whether the app was playing sound
 python phone.py up                    emulator started, app built, installed and opened; ends once the app stays on screen
 python phone.py pass ear 3            level 3 played from 19 points to its pass, by guessing;
                                       also "intervals", "keys", "chords" and "reading". Overwrites its progress
@@ -116,26 +119,41 @@ def scroll_to(text, screen):
 
 
 def tap(text):
+    """Returns when it tapped."""
     screen = dump()
     x1, y1, x2, y2 = (find(text, screen) or scroll_to(text, screen)).box
+    at = time.monotonic()
     adb("shell", "input", "tap", str((x1 + x2) // 2), str((y1 + y2) // 2))
     time.sleep(0.5)
+    return at
 
 
 def screenshot():
     return adb("exec-out", "screencap", "-p")
 
 
+def playing():
+    """Whether the app has sound playing."""
+    uid = re.search(r"uid:(\d+)", adb("shell", "pm", "list", "packages", "-U", APP).decode("utf8"))[1]
+    players = adb("shell", "dumpsys", "audio").decode("utf8", "replace").splitlines()
+    return any(f"u/pid:{uid}/" in line and "state:started" in line for line in players)
+
+
 def walk(path, steps):
     from PIL import Image
 
-    shots = []
+    shots, tapped = [], time.monotonic()
     for step in steps:
-        if step == "+":
+        if re.fullmatch(r"\+\d+(\.\d+)?", step):
+            time.sleep(max(0, tapped + float(step) - time.monotonic()))
+            taken = time.monotonic() - tapped
+            shots.append(Image.open(io.BytesIO(screenshot())).convert("RGB"))
+            print(f"{step}: taken at {taken:.1f} s, {'sound' if playing() else 'no sound'}", flush=True)
+        elif step == "+":
             nodes()  # waits until the screen is idle, so that it shows what the tap opened
             shots.append(Image.open(io.BytesIO(screenshot())).convert("RGB"))
         else:
-            tap(step)
+            tapped = tap(step)
     if not shots:
         sys.exit('no "+": nothing to save')
     # Two in a row, each 1000 wide.
