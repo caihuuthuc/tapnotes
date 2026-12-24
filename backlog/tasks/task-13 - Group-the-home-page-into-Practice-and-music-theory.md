@@ -1,0 +1,44 @@
+---
+id: TASK-13
+title: Group the home page into Practice and music theory
+status: To Do
+assignee: []
+created_date: '2026-12-24T15:37:04Z'
+labels:
+  - ready-for-agent
+dependencies: []
+documentation:
+  - doc-3
+  - GLOSSARY.md
+type: feature
+ordinal: 13000
+workflow_history:
+  - at: '2026-12-24T15:37:06Z'
+    status: To Do
+---
+
+## Description
+
+<!-- SECTION:DESCRIPTION:BEGIN -->
+A fifth card for sight-reading would make the home page too narrow on a small phone: at 740 × 360 dp the name `Luyện nhịp` would break into two lines. The user chose to group instead, from a sketch: two large cards, `Thực hành` on the left and `Nhạc lý` on the right.
+
+Second of five tickets from doc-3; it comes before the `Thị tấu` screen, which gets its card on the new page.
+
+Easy to miss:
+- `Thực hành` has three cards until `Thị tấu` exists: no card may lead nowhere.
+- Back must take the same way when the exercise was opened with `Học tiếp`.
+- The page of `Nhạc lý` does not change.
+- The work is done on the shared branch `learning-path`, not on develop: start this ticket on a branch from it and merge back into it. CI does not run there, so `scripts/check.ps1 -Android` must pass here before merging.
+<!-- SECTION:DESCRIPTION:END -->
+
+## Acceptance Criteria
+<!-- AC:BEGIN -->
+- [ ] #1 The home page has two cards, `Thực hành` ("Nhịp, đọc nốt, luyện tai", with "thị tấu" added once it exists) and `Nhạc lý` ("Quãng, gam, hợp âm"); the title and `Học tiếp` stay as they are
+- [ ] #2 `Thực hành` shows the cards `Luyện nhịp`, `Đọc nốt` and `Luyện tai` in one row, with a back button to the home page
+- [ ] #3 Back from each of the three, by gesture and by its button `‹ Thực hành`, leads to `Thực hành`, also when it was opened with `Học tiếp`; Back from there leads to the home page
+- [ ] #4 `Học tiếp` still opens the next step directly
+- [ ] #5 At 740 × 360 dp all text on both pages shows, no name of a card breaks into two lines at normal text size, and with text at 200% everything can be reached by scrolling
+- [ ] #6 Tests on Compose screens cover both pages, the way back and large text
+- [ ] #7 docs/design-system.md, docs/exercises.md and the pictures in the README match the screens
+- [ ] #8 `scripts/check.ps1 -Android` passes, and both pages were looked at on the emulator at 740 × 360 dp
+<!-- AC:END -->

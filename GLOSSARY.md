@@ -16,6 +16,18 @@ _Avoid_: Bài có sẵn
 Explains the rhythm of a **Built-in lesson** before its first **Run**: the notes with their **Counts**, a few sentences and how it sounds. Not every lesson has one.
 _Avoid_: Using it for the page before a **Level** of an exercise, which is the explanation page
 
+**Practice** (thực hành):
+The exercises that train the eye, the hands and the ear: rhythm practice, note reading, **Sight-reading** and **Ear training**. The other group is music theory (nhạc lý): **Intervals**, **Scales** and **Keys**, and **Chords**.
+_Avoid_: Using it for rhythm practice (luyện nhịp) alone
+
+**Sight-reading** (thị tấu):
+Reading a piece from both staves, pitch and duration together, while keeping time and without stopping to correct. The learner plays an instrument or reads silently; the app listens to nothing and gives no score.
+_Avoid_: Using it for **Ear training**, or for naming one note at a time, which is note reading (đọc nốt)
+
+**Song** (bài hát):
+A familiar tune that ships with the app for **Sight-reading**, with the melody in the right hand and a simple accompaniment in the left.
+_Avoid_: Using it for a **Built-in lesson**, which is there for its rhythm
+
 **Calibration**:
 Tapping along to clicks to measure the device's delay, which later **Runs** take off.
 
