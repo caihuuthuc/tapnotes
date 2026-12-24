@@ -2,7 +2,7 @@
 id: doc-2
 title: 'Spec: a learning path across the exercises'
 created_date: ''
-updated_date: '2026-12-24T03:40:08Z'
+updated_date: '2026-12-24T04:58:12Z'
 labels:
   - spec
   - ready-for-agent
@@ -110,14 +110,14 @@ Rhythm for beginners:
 - Four Built-in lessons are added in a group of their own, `Một tay`, before the other two: quarter notes; half and whole notes; quarter rests; eighth notes. The first two are for the right hand, the last two for the left; the other hand has only rests. They are in 4/4, four bars at most, and stay under five fingers like the others.
 - The first of them becomes the first Built-in lesson, which is what a new learner finds chosen.
 - If an imported lesson already has the name of a new one, it is given another name when the lessons are loaded, together with its progress, so that it can still be opened and does not count for the Path.
-- Every lesson of `Một tay` and `Từng kiểu nhịp` has a page that explains it: the notes with their Counts under them, a few sentences, and `Nghe thử`, which plays the lesson. So do the long lessons that bring a sign or meter not seen before: 2/4, 6/8 and ties.
-- The page is built like those of the other exercises. It opens by itself the first time the lesson is opened, and again with a `?` button while the lesson is stopped. Which pages were seen is stored with the learner's progress.
+- Every lesson of `Một tay` and `Từng kiểu nhịp` has a page that explains it: the notes with their Counts under them, a few sentences, and `Nghe thử`, which plays the lesson. So do the long lessons that bring a sign or meter not seen before: 2/4, 6/8, eighth rests, dotted eighths and ties.
+- The page is built like those of the other exercises. It opens by itself the first time the lesson is opened, also when Rhythm practice is entered with that lesson already chosen, and again with a `?` button while the lesson is stopped. Which pages were seen is stored with the learner's progress.
 - `Bắt đầu` on that page closes it and runs the lesson at once, with its count-in. Back leads to the stopped lesson.
-- The reminder to calibrate comes before the first Built-in lesson is run, once, unless the device is calibrated or any lesson was passed. It offers calibrating and skipping; both lead on to the lesson. That it was shown is kept with the delay, which belongs to the device and stays out of the backup.
+- The reminder to calibrate comes when the first Built-in lesson is opened, before its page, once, unless the device is calibrated or any lesson was passed. It offers calibrating and skipping; both lead on to the lesson. That it was shown is kept with the delay, which belongs to the device and stays out of the backup.
 
 Words:
 
-- `GLOSSARY.md` already has **Path** (lộ trình); it is widened to cover Built-in lessons. **Built-in lesson** gets its third group. **Level** stays true: any of them may still be opened at any time. `docs/exercises.md` gains the Path, the new lessons, the pages and the reminder.
+- `GLOSSARY.md` already has **Path** (lộ trình); it is widened to cover Built-in lessons, and so are **Step** and **Early** once lessons are on the Path. **Built-in lesson** gets its third group. **Level** stays true: any of them may still be opened at any time. `docs/exercises.md` gains the Path, the new lessons, the pages and the reminder.
 
 ## Testing Decisions
 
@@ -143,7 +143,7 @@ Words:
 
 - Agreed with the user: advice instead of locks; one Path across the exercises; one star is enough; Rhythm practice is on the Path, mixed in, with one-hand lessons and pages; a lesson is passed at 80% with both hands at any BPM; one reminder to calibrate that can be skipped; which lessons go in which stage.
 - Agreed with the user after the design: the count of passed lessons on the home page, the buttons of the result that stay in view, and `Bắt đầu` that runs the lesson. The screens are drawn in `docs/design/mobile-path.png`.
-- Worked out while writing, not discussed one by one: which hand each new lesson is for; pages for the long lessons with 2/4, 6/8 and ties; the buttons after a pass; the line when the Path is finished.
+- Worked out while writing, not discussed one by one: which hand each new lesson is for; pages for the long lessons with 2/4, 6/8, eighth rests, dotted eighths and ties; the buttons after a pass; the line when the Path is finished.
 - This is more than one ticket. The Path over the five exercises with Levels works without the rhythm part, and the pages, the one-hand lessons and the reminder are useful without the Path. Lessons join the Path last.
 - It builds on the pages that explain the Levels of Note reading, which are on `learning-path`. All three tickets are merged into that shared branch, and it goes into `develop` once they are done.
 - Scales and keys 1 comes after Note reading 6 because it asks about notes with ♯ and ♭.

@@ -79,7 +79,7 @@ class ReadingScreenTest {
 
     @Test
     fun afterAPassTheButtonLeadsToTheOtherExerciseWhoseTurnItIs() {
-        val stored = course(3, 1 to 0, 1 to 0, 1 to 0, 0 to 19, *Array(4) { 0 to 0 })
+        val stored = storedProgress(3, 1 to 0, 1 to 0, 1 to 0, 0 to 19, *Array(4) { 0 to 0 })
         state.saveReading(stored)
         val almost = Asker(stored)
         var step: Step? = null

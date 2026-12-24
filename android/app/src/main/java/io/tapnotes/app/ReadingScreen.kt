@@ -280,7 +280,7 @@ fun ColumnScope.Levels(levels: List<Level>, current: Int, onPick: (Int) -> Unit)
                                 )
                                 Spacer(Modifier.weight(1f))
                                 level.advice?.let {
-                                    Text(it, fontSize = 12.sp, lineHeight = 15.sp, fontWeight = FontWeight.SemiBold, maxLines = 3)
+                                    Text(it, fontSize = 12.sp, lineHeight = 15.sp, fontWeight = FontWeight.SemiBold)
                                 } ?: Text(level.state, fontSize = 14.sp, lineHeight = 18.sp, color = Ink.muted)
                             }
                         }

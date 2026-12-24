@@ -51,8 +51,8 @@ class PathTest {
 
     @Test
     fun aLevelLeftHalfDoneKeepsItsPoints() {
-        state.saveReading(course(3, 1 to 0, 2 to 0, 1 to 0, 1 to 0, *Array(4) { 0 to 0 }))
-        state.saveTheory(TheoryTopic.INTERVALS, course(4, 1 to 0, 0 to 7, *Array(5) { 0 to 0 }))
+        state.saveReading(storedProgress(3, 1 to 0, 2 to 0, 1 to 0, 1 to 0, *Array(4) { 0 to 0 }))
+        state.saveTheory(TheoryTopic.INTERVALS, storedProgress(4, 1 to 0, 0 to 7, *Array(5) { 0 to 0 }))
         home()
         shows("Quãng · Cấp 2 · Đếm tới 8")
         press("Học tiếp")
@@ -67,8 +67,8 @@ class PathTest {
 
     @Test
     fun theButtonAlsoLeadsToEarTraining() {
-        state.saveReading(course(3, *Array(4) { 1 to 0 }, *Array(4) { 0 to 0 }))
-        state.saveTheory(TheoryTopic.INTERVALS, course(1, 1 to 0, 1 to 0, *Array(5) { 0 to 0 }))
+        state.saveReading(storedProgress(3, *Array(4) { 1 to 0 }, *Array(4) { 0 to 0 }))
+        state.saveTheory(TheoryTopic.INTERVALS, storedProgress(1, 1 to 0, 1 to 0, *Array(5) { 0 to 0 }))
         home()
         shows("Luyện tai · Cấp 1 · Lên hay xuống")
         press("Học tiếp")
