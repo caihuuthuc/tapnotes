@@ -1,0 +1,82 @@
+//! What each tab shows. Every one of them gives its memory aids.
+
+use eframe::egui::{self, Align2, Frame, Margin, Role, Sense, Stroke, Ui, WidgetInfo, vec2};
+use tapnotes_core::lesson::Hand;
+use tapnotes_core::lookup::{Aid, Found, Notes, Picture};
+
+use crate::app::Cheatsheet;
+use crate::look::{ACCENT, BORDER, CANVAS, INK, MUTED, TINT, font, strong};
+use crate::{paint, widgets};
+
+fn card() -> Frame {
+    Frame::new().stroke(Stroke::new(1.0, BORDER)).corner_radius(12).inner_margin(Margin::symmetric(7, 6))
+}
+
+/// The name of a note, how to count to it and where it is.
+fn found(ui: &mut Ui, found: Option<Found>) {
+    let (rect, response) = ui.allocate_exact_size(vec2(ui.available_width(), 50.0), Sense::hover());
+    let p = ui.painter();
+    p.rect_filled(rect, 12.0, if found.is_some() { TINT } else { CANVAS });
+    let at = |x: f32, y: f32| rect.left_center() + vec2(x, y);
+    const NONE: &str = "Chưa chọn nốt nào.";
+    let said = found.as_ref().map_or(NONE.into(), |f| format!("{}: {}. {}", f.name, f.distance, f.place));
+    response.widget_info(|| WidgetInfo::labeled(Role::Label, true, &said));
+    let Some(found) = found else {
+        p.text(at(16.0, 0.0), Align2::LEFT_CENTER, NONE, font(14.0), MUTED);
+        return;
+    };
+    let name = p.text(at(16.0, -1.0), Align2::LEFT_CENTER, found.name, strong(22.0), ACCENT);
+    let x = name.right() - rect.left() + 16.0;
+    p.text(at(x, -9.0), Align2::LEFT_CENTER, found.distance, strong(14.0), INK);
+    p.text(at(x, 10.0), Align2::LEFT_CENTER, found.place, font(12.0), MUTED);
+}
+
+impl Cheatsheet {
+    /// As wide as there is room.
+    fn picture(&mut self, ui: &mut Ui, picture: &Picture) -> egui::Rect {
+        let size = paint::size(picture, ui.available_width());
+        let (rect, _) = ui.allocate_exact_size(size, Sense::hover());
+        paint::picture(ui.painter(), &mut self.masks, picture, rect);
+        rect
+    }
+
+    pub fn notes(&mut self, ui: &mut Ui) -> &'static [Aid] {
+        let chosen = self.settings.notes;
+        // What the mouse was on when the last frame ended.
+        let shown = Notes { note: self.pointed.or(chosen.note), ..chosen };
+
+        ui.horizontal(|ui| {
+            ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
+                widgets::switch(ui, "Hiện hết tên", &mut self.settings.notes.names);
+                ui.with_layout(egui::Layout::left_to_right(egui::Align::Center), |ui| widgets::small(ui, Notes::HINT));
+            });
+        });
+        let say = |note| {
+            let found = Notes { note: Some(note), names: false }.found().expect("a note that is shown");
+            format!("{}: {}. {}", found.name, found.distance, found.place)
+        };
+        let mut touched = Vec::new();
+        for (hand, name) in [(Hand::Right, "treble"), (Hand::Left, "bass")] {
+            let picture = shown.staff(hand);
+            let rect = card().show(ui, |ui| self.picture(ui, &picture)).inner;
+            touched.push(paint::spots(ui, &picture, rect, name, Some(&say)));
+        }
+
+        found(ui, shown.found());
+
+        let piano = shown.piano();
+        let rect = self.picture(ui, &piano);
+        touched.push(paint::spots(ui, &piano, rect, "piano", None));
+
+        if let Some(note) = touched.iter().find_map(|t| t.1) {
+            self.settings.notes.note = Some(note);
+        }
+        let pointed = touched.iter().find_map(|t| t.0);
+        if pointed != self.pointed {
+            self.pointed = pointed;
+            ui.ctx().request_repaint();
+        }
+        widgets::small(ui, Notes::SIGNS);
+        Notes::AIDS
+    }
+}

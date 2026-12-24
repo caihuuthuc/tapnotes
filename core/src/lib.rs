@@ -11,6 +11,7 @@ pub mod lesson;
 pub mod lesson_page;
 pub mod level;
 pub mod library;
+pub mod lookup;
 pub mod notation;
 pub mod path;
 pub mod practice;

@@ -4,11 +4,14 @@ use std::path::PathBuf;
 use std::time::{Duration, Instant};
 
 use applog::applog;
-use eframe::egui::{self, Color32, Frame, Margin, Response, RichText, Sense, Stroke, Ui, ViewportCommand, WindowLevel, vec2};
+use eframe::egui::{self, Color32, Frame, Key, Margin, RichText, Ui, ViewportCommand, WindowLevel};
 
-use crate::look::{self, ACCENT, BORDER, INK, LANDMARK, LANDMARK_TINT, MUTED, TINT};
+use serde::{Deserialize, Serialize};
+
+use crate::look::{self, BORDER, INK, LANDMARK, LANDMARK_TINT};
+use crate::paint::Masks;
 use crate::settings::Settings;
-use crate::shell;
+use crate::{shell, widgets};
 
 /// How long after the last change to write the settings: moving the window changes them all the time.
 const SAVE_AFTER: Duration = Duration::from_secs(1);
@@ -17,8 +20,23 @@ pub fn level(pinned: bool) -> WindowLevel {
     if pinned { WindowLevel::AlwaysOnTop } else { WindowLevel::Normal }
 }
 
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub enum Tab {
+    Notes,
+}
+
+impl Tab {
+    /// From left to right, each with the key that opens it.
+    const ALL: [(Tab, &str, Key); 1] = [(Tab::Notes, "Nốt", Key::Num1)];
+}
+
 pub struct Cheatsheet {
-    settings: Settings,
+    pub settings: Settings,
+    pub masks: Masks,
+    /// The note pointed at, which is shown instead of the chosen one.
+    pub pointed: Option<i32>,
+    /// Whether the memory aids are unfolded.
+    aids: bool,
     /// As in the file, and when `settings` last became different from them.
     saved: Settings,
     changed: Option<(Settings, Instant)>,
@@ -28,7 +46,7 @@ pub struct Cheatsheet {
 
 impl Cheatsheet {
     pub fn new(settings: Settings, file: PathBuf, hide: fn()) -> Cheatsheet {
-        Cheatsheet { saved: settings.clone(), settings, changed: None, file, hide }
+        Cheatsheet { saved: settings.clone(), settings, masks: Masks::default(), pointed: None, aids: false, changed: None, file, hide }
     }
 
     fn save(&mut self) {
@@ -63,15 +81,52 @@ impl Cheatsheet {
 
     fn header(&mut self, ui: &mut Ui) {
         ui.horizontal(|ui| {
+            for (tab, name, _) in Tab::ALL {
+                if widgets::tab(ui, name, self.settings.tab == tab).clicked() {
+                    self.settings.tab = tab;
+                }
+            }
             ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
-                if pin(ui, self.settings.pinned).clicked() {
+                if widgets::pin(ui, self.settings.pinned).clicked() {
                     self.settings.pinned = !self.settings.pinned;
                     ui.ctx().send_viewport_cmd(ViewportCommand::WindowLevel(level(self.settings.pinned)));
                 }
             });
         });
+        // Right under the tabs, from edge to edge.
+        let y = ui.min_rect().bottom();
+        ui.painter().hline(ui.max_rect().x_range().expand(SIDE as f32), y, (1.0, BORDER));
+    }
+
+    fn keys(&mut self, ui: &Ui) {
+        if ui.input(|i| i.key_pressed(Key::Escape)) {
+            (self.hide)();
+        }
+        for (tab, _, key) in Tab::ALL {
+            if ui.input(|i| i.key_pressed(key)) {
+                self.settings.tab = tab;
+            }
+        }
+    }
+
+    fn page(&mut self, ui: &mut Ui) {
+        if shell::hot_key_taken() {
+            notice(
+                ui,
+                "Ctrl+Alt+N đang được chương trình khác dùng.",
+                "Mở bảng tra bằng biểu tượng ở khay hệ thống.",
+            );
+        }
+        let aids = match self.settings.tab {
+            Tab::Notes => self.notes(ui),
+        };
+        ui.add_space(4.0);
+        widgets::aids(ui, &mut self.aids, aids);
     }
 }
+
+/// Between the edge of the window and what is in it.
+const SIDE: i8 = 16;
 
 impl eframe::App for Cheatsheet {
     fn logic(&mut self, ctx: &egui::Context, _: &mut eframe::Frame) {
@@ -92,49 +147,26 @@ impl eframe::App for Cheatsheet {
     }
 
     fn ui(&mut self, ui: &mut Ui, _: &mut eframe::Frame) {
-        if ui.input(|i| i.key_pressed(egui::Key::Escape)) {
-            (self.hide)();
-        }
-        let page = Frame::new().fill(Color32::WHITE).inner_margin(Margin::symmetric(16, 8));
+        self.keys(ui);
+        let page = Frame::new().fill(Color32::WHITE);
         egui::CentralPanel::default().frame(page).show(ui, |ui| {
-            self.header(ui);
-            if shell::hot_key_taken() {
-                notice(
-                    ui,
-                    "Ctrl+Alt+N đang được chương trình khác dùng.",
-                    "Mở bảng tra bằng biểu tượng ở khay hệ thống.",
-                );
-            }
+            ui.spacing_mut().item_spacing.y = 0.0;
+            let sides = |top, bottom| Frame::new().inner_margin(Margin { left: SIDE, right: SIDE, top, bottom });
+            sides(6, 0).show(ui, |ui| self.header(ui));
+            egui::ScrollArea::vertical().auto_shrink(false).id_salt(self.settings.tab as u8).show(ui, |ui| {
+                sides(10, 12).show(ui, |ui| {
+                    ui.spacing_mut().item_spacing.y = 8.0;
+                    self.page(ui);
+                });
+            });
         });
     }
-}
-
-/// The button that keeps the window above the others.
-fn pin(ui: &mut Ui, on: bool) -> Response {
-    let (rect, response) = ui.allocate_exact_size(vec2(30.0, 30.0), Sense::click());
-    let (fill, edge, ink) = match (on, response.hovered()) {
-        (true, false) => (TINT, TINT, ACCENT),
-        (true, true) => (TINT, ACCENT, ACCENT),
-        (false, false) => (Color32::WHITE, BORDER, MUTED),
-        (false, true) => (Color32::WHITE, ACCENT, MUTED),
-    };
-    ui.painter().rect(rect, 8.0, fill, Stroke::new(1.0, edge), egui::StrokeKind::Inside);
-    let at = |x: f32, y: f32| rect.center() + vec2(x, y);
-    // A head, a waist, a brim and a needle.
-    let shape = |points: Vec<egui::Pos2>| egui::Shape::convex_polygon(points, ink, Stroke::NONE);
-    ui.painter().extend([
-        shape(vec![at(-4.0, -8.0), at(4.0, -8.0), at(4.0, -6.5), at(2.8, -5.5), at(-2.8, -5.5), at(-4.0, -6.5)]),
-        shape(vec![at(-2.8, -5.6), at(2.8, -5.6), at(2.8, -1.0), at(5.5, 2.0), at(5.5, 3.5), at(-5.5, 3.5), at(-5.5, 2.0), at(-2.8, -1.0)]),
-        shape(vec![at(-0.7, 3.4), at(0.7, 3.4), at(0.7, 9.0), at(-0.7, 9.0)]),
-    ]);
-    const NAME: &str = "Luôn nằm trên cùng";
-    response.widget_info(|| egui::WidgetInfo::selected(egui::Role::CheckBox, true, on, NAME));
-    response.on_hover_text(NAME)
 }
 
 fn notice(ui: &mut Ui, title: &str, text: &str) {
     Frame::new().fill(LANDMARK_TINT).corner_radius(10).inner_margin(Margin::symmetric(16, 9)).show(ui, |ui| {
         ui.set_width(ui.available_width());
+        ui.spacing_mut().item_spacing.y = 2.0;
         ui.label(RichText::new(title).font(look::strong(14.0)).color(LANDMARK));
         ui.label(RichText::new(text).font(look::font(12.5)).color(INK));
     });
@@ -142,7 +174,11 @@ fn notice(ui: &mut Ui, title: &str, text: &str) {
 
 #[cfg(test)]
 mod tests {
+    use eframe::egui::{Event, Pos2, vec2};
+
     use super::*;
+    use crate::paint::spot_id;
+    use tapnotes_core::lookup::Notes;
     use std::cell::Cell;
 
     thread_local!(static HIDDEN: Cell<u32> = const { Cell::new(0) });
@@ -152,6 +188,8 @@ mod tests {
         app: Cheatsheet,
         ctx: egui::Context,
         frame: eframe::Frame,
+        /// Every text of the last frame, and where it is.
+        texts: Vec<(String, egui::Rect)>,
     }
 
     impl Screen {
@@ -160,7 +198,7 @@ mod tests {
             let ctx = egui::Context::default();
             look::configure(&ctx);
             let app = Cheatsheet::new(Settings::default(), PathBuf::new(), || HIDDEN.set(HIDDEN.get() + 1));
-            let mut screen = Screen { app, ctx, frame: eframe::Frame::_new_kittest() };
+            let mut screen = Screen { app, ctx, frame: eframe::Frame::_new_kittest(), texts: vec![] };
             screen.step(vec![]);
             screen
         }
@@ -169,6 +207,10 @@ mod tests {
             let window = egui::Rect::from_min_size(egui::Pos2::ZERO, vec2(420.0, 600.0));
             let input = egui::RawInput { screen_rect: Some(window), events, ..Default::default() };
             let mut output = self.ctx.run_ui(input, |ui| eframe::App::ui(&mut self.app, ui, &mut self.frame));
+            self.texts.clear();
+            for shape in &output.shapes {
+                collect(&shape.shape, &mut self.texts);
+            }
             // Nothing is painted, and egui wants to be told so.
             output.textures_delta.clear();
         }
@@ -183,6 +225,45 @@ mod tests {
             };
             self.step(vec![event(true), event(false)]);
         }
+
+        fn point(&mut self, at: Pos2) {
+            self.step(vec![Event::PointerMoved(at)]);
+            self.step(vec![]);
+        }
+
+        fn click(&mut self, at: Pos2) {
+            self.point(at);
+            let button = |pressed| Event::PointerButton {
+                pos: at,
+                button: egui::PointerButton::Primary,
+                pressed,
+                modifiers: egui::Modifiers::NONE,
+            };
+            self.step(vec![button(true)]);
+            self.step(vec![button(false)]);
+            self.step(vec![]);
+        }
+
+        fn sees(&self, text: &str) -> bool {
+            self.texts.iter().any(|t| t.0 == text)
+        }
+
+        fn tap(&mut self, text: &str) {
+            let place = self.texts.iter().find(|t| t.0 == text).unwrap_or_else(|| panic!("{text}: {:?}", self.texts)).1;
+            self.click(place.center());
+        }
+
+        fn spot(&self, picture: &str, note: i32) -> Pos2 {
+            self.ctx.read_response(spot_id(picture, note)).expect("a note that is shown").rect.center()
+        }
+    }
+
+    fn collect(shape: &egui::Shape, texts: &mut Vec<(String, egui::Rect)>) {
+        match shape {
+            egui::Shape::Text(t) => texts.push((t.galley.text().to_string(), t.visual_bounding_rect())),
+            egui::Shape::Vec(all) => all.iter().for_each(|s| collect(s, texts)),
+            _ => {}
+        }
     }
 
     #[test]
@@ -191,5 +272,38 @@ mod tests {
         assert_eq!(HIDDEN.get(), 0);
         screen.press(egui::Key::Escape);
         assert_eq!(HIDDEN.get(), 1);
+    }
+
+    #[test]
+    fn a_note_is_looked_up_by_pointing_and_clicking() {
+        let mut screen = Screen::new();
+        assert!(screen.sees("Chưa chọn nốt nào."));
+        // Only for as long as it is pointed at.
+        screen.point(screen.spot("treble", 33));
+        assert!(screen.sees("Trên Sol một bậc") && screen.sees("Khe 2, khoá Sol"));
+        screen.point(Pos2::new(1.0, 1.0));
+        assert!(screen.sees("Chưa chọn nốt nào."));
+        screen.click(screen.spot("bass", 22));
+        screen.point(Pos2::new(1.0, 1.0));
+        assert!(screen.sees("Trên Đô một bậc"));
+        // A key gives its note.
+        screen.click(screen.spot("piano", 28));
+        screen.point(Pos2::new(1.0, 1.0));
+        assert!(screen.sees("Nốt mốc Đô giữa"));
+        assert_eq!(screen.app.settings.notes.note, Some(28));
+    }
+
+    #[test]
+    fn all_names_and_memory_aids_are_shown_when_asked_for() {
+        let mut screen = Screen::new();
+        let count = |screen: &Screen| screen.texts.iter().filter(|t| t.0 == "Mi").count();
+        assert_eq!(count(&screen), 0);
+        screen.tap("Hiện hết tên");
+        assert_eq!(count(&screen), 4);
+        screen.tap("Hiện hết tên");
+        assert_eq!(count(&screen), 0);
+        assert!(!screen.sees(Notes::AIDS[0].1));
+        screen.tap("Mẹo nhớ");
+        assert!(screen.sees(Notes::AIDS[0].1));
     }
 }

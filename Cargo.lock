@@ -4473,11 +4473,13 @@ dependencies = [
  "applog",
  "eframe",
  "embed-resource",
+ "kurbo",
  "raw-window-handle",
  "serde",
  "serde_json",
  "tapnotes-core",
  "tempfile",
+ "tiny-skia",
  "windows-sys 0.61.2",
 ]
 

@@ -142,7 +142,7 @@ pub fn look(place: i64) -> Look {
 pub const STAFF_WIDTH: f64 = 130.0;
 pub const STAFF_HEIGHT: f64 = 100.0;
 /// The bottom line.
-const STAFF_Y: f64 = 70.0;
+pub(crate) const STAFF_Y: f64 = 70.0;
 
 // Clefs, heads and flags are the outlines of desktop/src/draw/glyph.rs, one unit being a tenth of a staff space.
 const HEAD: &str = "M-6.3,1.8C-6.3,-4.5 6.3,-8.5 6.3,-1.8C6.3,4.5 -6.3,8.5 -6.3,1.8Z";
@@ -319,7 +319,7 @@ pub fn beat_note(meter: Meter) -> Vec<Shape> {
     note_shape(g, g.x, STEM + 1.0, false)
 }
 
-fn offset_y(offset: i32) -> f64 {
+pub(crate) fn offset_y(offset: i32) -> f64 {
     step_y(STAFF_Y, offset)
 }
 
@@ -363,7 +363,7 @@ fn plain(sign: i8) -> Option<i8> {
     (sign != 0).then_some(sign)
 }
 
-fn whole_note(x: f64, offset: i32, ledgers: &[i32], sign: Option<i8>) -> Vec<Shape> {
+pub(crate) fn whole_note(x: f64, offset: i32, ledgers: &[i32], sign: Option<i8>) -> Vec<Shape> {
     let y = offset_y(offset);
     let mut out = Vec::new();
     if let Some(sign) = sign {

@@ -11,10 +11,16 @@ const fn rgb(hex: u32) -> Color32 {
 
 pub const INK: Color32 = rgb(0x1a1a1a);
 pub const MUTED: Color32 = rgb(0x5d5b54);
+/// Lines of the staff, and controls that are off.
+pub const LIGHT: Color32 = rgb(0x787671);
 pub const BORDER: Color32 = rgb(0xe5e3df);
 /// What is chosen.
 pub const ACCENT: Color32 = rgb(0x5645d4);
 pub const TINT: Color32 = rgb(0xe6e0f5);
+/// A black key that is chosen.
+pub const KEY_TINT: Color32 = rgb(0xd6b6f6);
+/// Behind something not chosen.
+pub const CANVAS: Color32 = rgb(0xf6f5f4);
 /// Landmark notes, and a notice.
 pub const LANDMARK: Color32 = rgb(0x793400);
 pub const LANDMARK_TINT: Color32 = rgb(0xffe8d4);
