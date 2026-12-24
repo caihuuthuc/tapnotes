@@ -43,6 +43,7 @@ import uniffi.tapnotes_ffi.Step
 import uniffi.tapnotes_ffi.TheoryTopic
 import uniffi.tapnotes_ffi.earPicture
 import uniffi.tapnotes_ffi.nextStep
+import uniffi.tapnotes_ffi.sheetPicture
 import uniffi.tapnotes_ffi.topicPicture
 
 /** The first page: the next step on the Path, and the two groups of what else to do. */
@@ -95,7 +96,7 @@ fun HomeScreen(
             }
         }
         Cards(960.dp, Modifier.weight(1f)) { size ->
-            Card("Thực hành", "Nhịp, đọc nốt, luyện tai", null, onPractice, size) { LessonPicture(state) }
+            Card("Thực hành", "Nhịp, đọc nốt, thị tấu, luyện tai", null, onPractice, size) { LessonPicture(state) }
             Card("Nhạc lý", "Quãng, gam, hợp âm", null, onTheory, size) {
                 TopicPicture(TheoryTopic.INTERVALS)
             }
@@ -109,6 +110,7 @@ fun PracticeScreen(
     state: AppState,
     onRhythm: () -> Unit,
     onRead: () -> Unit,
+    onSight: () -> Unit,
     onEar: () -> Unit,
     onHome: () -> Unit,
 ) {
@@ -123,6 +125,10 @@ fun PracticeScreen(
             Card("Luyện nhịp", "Gõ theo bài bằng hai tay", null, onRhythm, size) { LessonPicture(state) }
             Card("Đọc nốt", "Nhìn khuông, gọi tên nốt", null, onRead, size) {
                 Shapes(card.shapes, card.width, card.height, Modifier.fillMaxSize())
+            }
+            Card("Thị tấu", "Đọc bài hát trên hai khuông", null, onSight, size) {
+                val picture = remember { sheetPicture() }
+                Shapes(picture.shapes, picture.width, picture.height, Modifier.fillMaxSize())
             }
             Card("Luyện tai", "Nghe quãng và hợp âm", null, onEar, size) {
                 Picture(remember { earPicture() }, Modifier.size(64.dp))

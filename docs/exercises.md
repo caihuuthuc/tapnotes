@@ -2,11 +2,11 @@
 
 How each exercise works, how it is scored and what its levels ask. Labels are given as the app shows them, in Vietnamese. The web app is deprecated and has only rhythm practice, note reading and intervals; the keyboard keys below are for the web app on a computer.
 
-The home page has two groups: `Thực hành` (Practice), with rhythm practice, note reading and ear training, and `Nhạc lý` (music theory), with intervals, scales and keys, and chords. Back leads from an exercise to its group, also when `Học tiếp` opened it, and from there to the home page.
+The home page has two groups: `Thực hành` (Practice), with rhythm practice, note reading, sight-reading and ear training, and `Nhạc lý` (music theory), with intervals, scales and keys, and chords. Back leads from an exercise to its group, also when `Học tiếp` opened it, and from there to the home page.
 
 ## The Path (`Lộ trình`)
 
-One order leads a beginner through the built-in lessons of Rhythm practice and the levels of all the other exercises below. The filled button `Học tiếp` on the home page names the first of them not passed yet and opens it: a level with the points it had, a lesson at its own BPM and with both hands chosen. When everything is passed, a line says so instead.
+One order leads a beginner through the built-in lessons of Rhythm practice and the levels of the other exercises below; sight-reading is not on it. The filled button `Học tiếp` on the home page names the first of them not passed yet and opens it: a level with the points it had, a lesson at its own BPM and with both hands chosen. When everything is passed, a line says so instead.
 
 | Stage | Rhythm practice | Then, in this order |
 |---|---|---|
@@ -63,6 +63,16 @@ The latency line in the result tells how far the ms can be trusted:
 ## Note reading (`Thực hành`, `Đọc nốt`)
 
 Choose `Thực hành` on the home page, then `Đọc nốt` and one of eight levels: the first five notes, the whole staff (treble, bass), ledger lines, sharps and flats, key signatures of up to four signs. Every level is open from the start. Each level has a page that explains it, which opens by itself the first time and again with the `?` button (the clock stops while it is open). Each time a note is shown, press its name; the app plays the note and says at once whether you were right. From level 6, choose `♭ Giáng` (flat), `Thường` (natural) or `♯ Thăng` (sharp) before pressing the name. A right answer gives a point, a wrong one takes a point, and 20 points pass the level. A mean under 3 seconds per note earns two stars, under 1.5 seconds three stars. Notes you just got wrong come up more often. On a computer: keys `1` to `7` for Đô to Si (C to B), and the up and down arrows to change the sign.
+
+## Sight-reading (`Thực hành`, `Thị tấu`)
+
+Android only. Read a piece from both staves, pitch and duration together, and play it on your own instrument or in your head, at your own pace. The app listens to nothing and gives no score, and nothing here counts for the Path.
+
+Choose `Thực hành` on the home page, then `Thị tấu` and a piece. The list has the Songs, easy ones first, then the imported pieces under `Bài đã thêm`, each with its meter and number of bars; the one read last is marked `Đọc gần nhất`. `Thêm bài` imports a `.tapnotes` file, which is then also in the list of Rhythm practice. The built-in lessons are not in this list, and the Songs are not in that of Rhythm practice.
+
+**Songs**: three familiar tunes free of copyright, with the melody in the right hand and a simple left hand: `Kìa con bướm vàng`, `Twinkle Twinkle Little Star` and `Khúc hoan ca`. Where each comes from is noted beside it in `core/src/songs.rs`. An imported piece with the name of a Song is given another, such as `Khúc hoan ca (2)`.
+
+**The staves**: the whole piece, to scroll through. A lesson has no key signature: ♯ and ♭ stand before the notes, hold for the rest of their bar, and ♮ cancels them. `Trái`, `Phải` and `Hai tay` choose what is shown; one hand alone is larger. `Tên nốt` writes the names under the notes, but not again under a tied one; they are hidden at first. The hands and the names are remembered, apart from the hand chosen in Rhythm practice.
 
 ## Intervals (`Nhạc lý`, `Quãng`)
 

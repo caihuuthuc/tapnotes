@@ -65,7 +65,7 @@ class MainActivity : ComponentActivity() {
     }
 }
 
-private enum class Page { Home, Practice, Rhythm, Reading, Theory, Ear }
+private enum class Page { Home, Practice, Rhythm, Reading, Sight, Theory, Ear }
 
 @Composable
 internal fun App(state: AppState, run: Runner) {
@@ -101,7 +101,7 @@ internal fun App(state: AppState, run: Runner) {
     // The same way back however an exercise was opened.
     fun leave() {
         page = when (page) {
-            Page.Rhythm, Page.Reading, Page.Ear -> Page.Practice
+            Page.Rhythm, Page.Reading, Page.Sight, Page.Ear -> Page.Practice
             Page.Practice, Page.Theory, Page.Home -> Page.Home
         }
     }
@@ -131,10 +131,12 @@ internal fun App(state: AppState, run: Runner) {
                 state,
                 onRhythm = { open(Page.Rhythm) },
                 onRead = { open(Page.Reading) },
+                onSight = { open(Page.Sight) },
                 onEar = { open(Page.Ear) },
                 onHome = ::leave,
             )
             Page.Reading -> ReadingScreen(state, opening = opening, onStep = ::follow, onBack = ::leave)
+            Page.Sight -> SightScreen(state, onBack = ::leave)
             Page.Theory -> TheoryScreen(state, opening = opening, onStep = ::follow, onHome = ::leave)
             Page.Ear -> EarScreen(state, opening = opening, onStep = ::follow, onBack = ::leave)
             Page.Rhythm -> RhythmScreen(state, run, menu, { menu = it }, ::follow, ::leave)

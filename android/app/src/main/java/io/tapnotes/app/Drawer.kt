@@ -71,6 +71,14 @@ import uniffi.tapnotes_ffi.tempoLabel
 private const val SAVE_FAILED = "Không lưu được bài trên máy này"
 private const val MAX_FILE = 1 shl 20
 
+/** The choice of a hand, 0 (left) or 1 (right), or `null` for both. */
+@Composable
+fun HandChips(chosen: Int?, onPick: (Int?) -> Unit) {
+    for ((label, hand) in listOf("Trái" to 0, "Phải" to 1, "Hai tay" to null)) {
+        FilterChip(chosen == hand, { onPick(hand) }, { Text(label) })
+    }
+}
+
 /** The file's text; `null` when it cannot be read or is too big to be a lesson. */
 private fun readText(context: Context, uri: Uri): String? = runCatching {
     context.contentResolver.openInputStream(uri)?.use { input ->
@@ -85,6 +93,33 @@ private fun readText(context: Context, uri: Uri): String? = runCatching {
         if (size > MAX_FILE) null else buffer.decodeToString(0, size).removePrefix("\uFEFF")
     }
 }.getOrNull()
+
+/** Lets the learner pick a `.tapnotes` file and adds it; `onDone` gets what went wrong, or `null`. */
+@Composable
+fun rememberImport(state: AppState, onDone: (String?) -> Unit): () -> Unit {
+    val context = LocalContext.current
+    val scope = rememberCoroutineScope()
+    val picker = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
+        if (uri == null) return@rememberLauncherForActivityResult
+        scope.launch {
+            val text = withContext(Dispatchers.IO) { readText(context, uri) }
+            onDone(
+                try {
+                    when {
+                        text == null -> "Không đọc được file"
+                        else -> {
+                            state.shelf.import(text)
+                            if (state.saveLessons()) null else SAVE_FAILED
+                        }
+                    }
+                } catch (e: FfiException.BadFile) {
+                    e.reason
+                }
+            )
+        }
+    }
+    return { picker.launch(arrayOf("*/*")) }
+}
 
 /** The slide-out panel: tempo, hands, loop and lessons. */
 @Composable
@@ -115,8 +150,6 @@ fun Drawer(
 
 @Composable
 private fun Panel(state: AppState, onPicked: () -> Unit, onCalibrate: () -> Unit, onBack: () -> Unit) {
-    val context = LocalContext.current
-    val scope = rememberCoroutineScope()
     val focus = LocalFocusManager.current
     var error by remember { mutableStateOf<String?>(null) }
     var doomed by remember { mutableStateOf<String?>(null) }
@@ -135,23 +168,9 @@ private fun Panel(state: AppState, onPicked: () -> Unit, onCalibrate: () -> Unit
     val commitOnClose by rememberUpdatedState(::commit)
     DisposableEffect(Unit) { onDispose { commitOnClose() } }
 
-    val picker = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
-        if (uri == null) return@rememberLauncherForActivityResult
-        scope.launch {
-            val text = withContext(Dispatchers.IO) { readText(context, uri) }
-            error = null
-            if (text == null) {
-                error = "Không đọc được file"
-                return@launch
-            }
-            try {
-                state.shelf.import(text)
-                version++
-                if (!state.saveLessons()) error = SAVE_FAILED
-            } catch (e: FfiException.BadFile) {
-                error = e.reason
-            }
-        }
+    val import = rememberImport(state) {
+        error = it
+        version++
     }
 
     Column(
@@ -198,9 +217,7 @@ private fun Panel(state: AppState, onPicked: () -> Unit, onCalibrate: () -> Unit
             ) { Text("+") }
         }
         Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-            for ((label, hand) in listOf("Trái" to 0, "Phải" to 1, "Hai tay" to null)) {
-                FilterChip(state.only == hand, { state.practise(hand) }, { Text(label) })
-            }
+            HandChips(state.only, state::practise)
         }
         Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
             FilterChip(state.looping, { state.loop(!state.looping) }, { Text("Lặp bài") })
@@ -243,7 +260,7 @@ private fun Panel(state: AppState, onPicked: () -> Unit, onCalibrate: () -> Unit
                 if (row.deletable) TextButton({ doomed = row.name }) { Text("Xoá", color = Ink.danger) }
             }
         }
-        OutlinedButton({ picker.launch(arrayOf("*/*")) }) { Text("Thêm bài") }
+        OutlinedButton(import) { Text("Thêm bài") }
         error?.let { Text(it, color = Ink.error) }
     }
 

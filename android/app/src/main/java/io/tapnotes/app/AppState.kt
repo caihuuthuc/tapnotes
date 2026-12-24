@@ -42,6 +42,7 @@ class AppState(context: Context) {
         if (shelf.renamed().isNotEmpty()) {
             // In one go, so that no lesson loses its progress.
             edit.putString("tapnotes.lessons", shelf.stored()).putString("tapnotes.progress", shelf.progress())
+            prefs.getString("tapnotes.piece", null)?.let { shelf.renamed()[it] }?.let { edit.putString("tapnotes.piece", it) }
         }
         edit.commit()
     }
@@ -53,7 +54,7 @@ class AppState(context: Context) {
         private set
 
     /** The hand practised, 0 (left) or 1 (right); `null` for both. */
-    var only by mutableStateOf(prefs.getString("tapnotes.hand", null)?.toIntOrNull()?.takeIf { it in 0..1 })
+    var only by mutableStateOf(savedHand("tapnotes.hand"))
         private set
 
     /** Play the lesson again and again until stopped. */
@@ -63,12 +64,26 @@ class AppState(context: Context) {
     /** The notes neither sound nor light up: the learner has to read them. */
     var clicksOnly by mutableStateOf(prefs.getString("tapnotes.clicks", null) == "1")
         private set
+
+    /** The piece read last in Sight-reading; `null` before the first. */
+    var piece by mutableStateOf(prefs.getString("tapnotes.piece", null))
+        private set
+
+    /** The hand shown in Sight-reading, as `only`. */
+    var pieceHand by mutableStateOf(savedHand("tapnotes.piece_hand"))
+        private set
+
+    /** The names of the notes are shown in Sight-reading. */
+    var noteNames by mutableStateOf(prefs.getString("tapnotes.piece_names", null) == "1")
+        private set
     private var latency by mutableDoubleStateOf(
         device.getString("tapnotes.latency_ms", null)?.toDoubleOrNull() ?: Double.NaN
     )
 
     /** The calibrated delay, if there is one. */
     val manualMs: Double? get() = latency.takeUnless { it.isNaN() }
+
+    private fun savedHand(key: String): Int? = prefs.getString(key, null)?.toIntOrNull()?.takeIf { it in 0..1 }
 
     /** The lesson of last time. A name that no longer exists falls back to the first built-in lesson. */
     private fun chosen(): String {
@@ -127,6 +142,21 @@ class AppState(context: Context) {
     fun clicks(only: Boolean) {
         clicksOnly = only
         put("tapnotes.clicks", if (only) "1" else "")
+    }
+
+    fun openPiece(name: String) {
+        piece = name
+        put("tapnotes.piece", name)
+    }
+
+    fun showHand(hand: Int?) {
+        pieceHand = hand
+        put("tapnotes.piece_hand", hand?.toString() ?: "")
+    }
+
+    fun nameNotes(on: Boolean) {
+        noteNames = on
+        put("tapnotes.piece_names", if (on) "1" else "")
     }
 
     /** The lesson was passed at `bpm`; `false` when that could not be written. */

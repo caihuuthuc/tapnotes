@@ -3,7 +3,7 @@
 An app for learning to read rhythm with both hands: the right hand follows the treble staff, the left hand follows the bass staff. The app itself is in Vietnamese.
 
 - **Desktop (Windows)**: write lessons. Enter notes, listen to them, save, and export a `.tapnotes` file to share.
-- **Android**: practise by tapping along with a lesson, and train note reading, music theory and the ear, with one path for beginners through all of them.
+- **Android**: practise by tapping along with a lesson, train note reading, music theory and the ear, with one path for beginners through all of them, and sight-read familiar songs.
 - **Web**: deprecated; use the Android app.
 
 How each exercise works, its scoring and its levels: [docs/exercises.md](docs/exercises.md).
@@ -21,8 +21,8 @@ How each exercise works, its scoring and its levels: [docs/exercises.md](docs/ex
 | ![Two notes on the treble staff, the right answer in green, and a keyboard with both notes marked](docs/images/android-intervals.png) | ![The B minor scale with its degrees, a keyboard with the steps between the notes, and an explanation](docs/images/android-scales.png) |
 | **Chords, after a wrong answer** | **Ear training on chords** |
 | ![A B♭ augmented chord in first inversion with a keyboard beside it](docs/images/android-chords.png) | ![The chosen chord and the right one side by side, each on its own staff](docs/images/android-ear.png) |
-| **The levels of a topic** | |
-| ![Seven chord levels: three passed, the others faded with what to learn first](docs/images/android-levels.png) | |
+| **The levels of a topic** | **Sight-reading** |
+| ![Seven chord levels: three passed, the others faded with what to learn first](docs/images/android-levels.png) | ![A song on the treble and bass staves, with buttons for the hands and the names of the notes](docs/images/android-sheet.png) |
 
 ### Desktop
 
@@ -178,7 +178,7 @@ To only build the release, add `-NoServe`. The result is in `web/dist/` (ignored
 
 ## Android
 
-A native app that runs in landscape: rhythm practice, note reading, theory (intervals, scales and keys, chords) and ear training. How each one works and is scored: [docs/exercises.md](docs/exercises.md).
+A native app that runs in landscape: rhythm practice, note reading, sight-reading, theory (intervals, scales and keys, chords) and ear training. How each one works and is scored: [docs/exercises.md](docs/exercises.md).
 
 You need Android Studio (SDK, NDK). Install once:
 
