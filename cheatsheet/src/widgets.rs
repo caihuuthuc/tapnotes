@@ -105,6 +105,20 @@ pub fn choices(ui: &mut Ui, choices: &[Choice], width: f32, height: f32, size: f
     clicked
 }
 
+/// A row that opens something: its place, its name and its symbol.
+pub fn entry(ui: &mut Ui, place: &str, name: &str, symbol: &str) -> Response {
+    let (rect, response) = ui.allocate_exact_size(vec2(ui.available_width(), 31.0), Sense::click());
+    let edge = if response.hovered() { ACCENT } else { CANVAS };
+    let p = ui.painter();
+    p.rect(rect, 8.0, CANVAS, Stroke::new(1.0, edge), StrokeKind::Inside);
+    p.text(rect.left_center() + vec2(9.0, 0.0), Align2::LEFT_CENTER, place, font(12.0), MUTED);
+    p.text(rect.left_center() + vec2(33.0, 0.0), Align2::LEFT_CENTER, name, font(14.0), INK);
+    p.text(rect.right_center() - vec2(9.0, 0.0), Align2::RIGHT_CENTER, symbol, strong(14.0), ACCENT);
+    focus_ring(ui, &response, 8.0);
+    response.widget_info(|| WidgetInfo::labeled(Role::Button, true, format!("{place}: {name} ({symbol})")));
+    response
+}
+
 /// Lesser words.
 pub fn small(ui: &mut Ui, text: impl Into<String>) {
     egui::Label::new(egui::RichText::new(text).font(font(12.0)).color(MUTED)).ui(ui);
@@ -116,6 +130,10 @@ pub fn aids(ui: &mut Ui, open: &mut bool, lines: &[Aid]) {
     let (rect, response) = ui.allocate_exact_size(vec2(ui.available_width(), 36.0), Sense::click());
     if response.clicked() {
         *open = !*open;
+        // They are below the edge of the window otherwise.
+        if *open {
+            ui.scroll_to_rect(rect, Some(egui::Align::TOP));
+        }
     }
     let p = ui.painter();
     p.hline(rect.x_range().expand(16.0), rect.top(), (1.0, BORDER));

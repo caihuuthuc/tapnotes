@@ -39,7 +39,7 @@ powershell -ExecutionPolicy Bypass -File .claude/skills/run-tapnotes-desktop/win
 
 ## Bảng tra (Cheatsheet)
 
-Thêm `-Cheatsheet` vào sau tên lệnh ở bước 1 đến 4; dữ liệu nằm trong `%TEMP%\tapnotes-cheatsheet-test`. Tắt bảng tra người dùng đang mở thì phải hỏi họ: chỉ một bảng tra chạy được, `up` khi đã có một cái sẽ chỉ hiện cái đó lên.
+Thêm `-Cheatsheet` vào sau tên lệnh ở mọi bước; ảnh của `README.md` là `docs/images/cheatsheet.png`; dữ liệu nằm trong `%TEMP%\tapnotes-cheatsheet-test`. Tắt bảng tra người dùng đang mở thì phải hỏi họ: chỉ một bảng tra chạy được, `up` khi đã có một cái sẽ chỉ hiện cái đó lên.
 
 ```powershell
 powershell -ExecutionPolicy Bypass -File .claude/skills/run-tapnotes-desktop/window.ps1 up -Cheatsheet

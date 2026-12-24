@@ -3,6 +3,7 @@
 use serde::{Deserialize, Serialize};
 
 use super::{Aid, Choice, Piano, Picture, Tone, names, sign_for, signs, staff_of, text};
+use crate::intervals::Note;
 use crate::keys::{KIND_NAMES, Kind, SCALE_DEGREES, SIGNATURES, Scale, note_name, pitch};
 use crate::notation::{ledger_lines, step_offset};
 use crate::view::{STAFF_Y, empty_staff_at, signature, step_text, whole_note};
@@ -21,6 +22,11 @@ pub struct Scales {
 
 /// The seventh of the eight notes.
 const SEVENTH: usize = 6;
+
+/// "Si♮": the natural too, since it takes a flat back.
+pub(super) fn raised_name((d, alter): Note) -> String {
+    format!("{}{}", note_name((d, 0)), if alter == 0 { "♮" } else { "♯" })
+}
 
 impl Scales {
     pub const STEPS: &str = "Số dưới phím: khoảng cách tính bằng cung.";
@@ -95,9 +101,7 @@ impl Scales {
     /// "Bậc VII nâng nửa cung: Sol thành Sol♯.", for a harmonic minor scale.
     pub fn raised(self) -> Option<String> {
         let ((d, alter), sign) = self.scale().notes(staff_of(self.bass))[SEVENTH];
-        let sign = if sign? == 0 { "♮" } else { "♯" };
-        let name = note_name((d, 0));
-        Some(format!("Bậc VII nâng nửa cung: {} thành {name}{sign}.", note_name((d, alter - 1))))
+        sign.map(|_| format!("Bậc VII nâng nửa cung: {} thành {}.", note_name((d, alter - 1)), raised_name((d, alter))))
     }
 
     /// Under its key signature, each note with its name and its degree.

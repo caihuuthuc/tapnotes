@@ -5,7 +5,7 @@
 #   window.ps1 shot out.png            picture of the window alone
 #   window.ps1 down                    app closed
 #   window.ps1 readme                  the desktop picture of README.md taken again, from empty data
-# With -Cheatsheet all of them but readme are about the Cheatsheet.
+# With -Cheatsheet they are all about the Cheatsheet.
 param([Parameter(Mandatory)][ValidateSet('up', 'show', 'tap', 'shot', 'down', 'readme')][string]$Command,
     [switch]$Cheatsheet,
     [Parameter(ValueFromRemainingArguments)][string[]]$Rest)
@@ -131,13 +131,20 @@ switch ($Command) {
     'readme' {
         $data = Join-Path $test 'readme'
         Remove-Item -Recurse -Force $data -ErrorAction SilentlyContinue
+        if ($Cheatsheet) {
+            # Am in its first Inversion.
+            $settings = New-Item -ItemType Directory (Join-Path $data 'TapNotes\cheatsheet')
+            '{"tab":"Chords","chords":{"name":5,"kind":1,"inversion":1}}' | Set-Content (Join-Path $settings 'cheatsheet.json')
+        }
         Open-App $data
         try {
             # Off the screen, where the mouse cannot highlight anything.
             [void][Win]::SetWindowPos([IntPtr](Get-Window).Current.NativeWindowHandle, [IntPtr]1, -5000, 0, 0, 0, 0x11)
-            # The button that makes a copy to edit. By its number: Windows PowerShell reads this file as ANSI.
-            Invoke-Button "Sao ch$([char]0xE9)p"
-            Save-Picture (Join-Path $root 'docs\images\desktop-app.png')
+            if (-not $Cheatsheet) {
+                # The button that makes a copy to edit. By its number: Windows PowerShell reads this file as ANSI.
+                Invoke-Button "Sao ch$([char]0xE9)p"
+            }
+            Save-Picture (Join-Path $root "docs\images\$(if ($Cheatsheet) { 'cheatsheet' } else { 'desktop-app' }).png")
         } finally { Close-App }
     }
 }

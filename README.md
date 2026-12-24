@@ -29,6 +29,10 @@ How each exercise works, its scoring and its levels: [docs/exercises.md](docs/ex
 
 ![The desktop editor with a lesson on two staves, the note tools above it and the list of lessons on the left](docs/images/desktop-app.png)
 
+### Cheatsheet
+
+![The Cheatsheet with A minor in its first inversion: the choices, the notes on a staff with their names, and their keys on a piano](docs/images/cheatsheet.png)
+
 ## Folders
 
 | Folder | Contents |
@@ -100,11 +104,12 @@ cargo run -p tapnotes-cheatsheet --release
 
 The executable is `target\release\tapnotes-cheatsheet.exe`, a single file that runs from wherever you copy it. It does not start with Windows by itself.
 
+- The tabs `Nốt`, `Quãng`, `Gam`, `Giọng` and `Hợp âm` open with a click or the keys 1 to 5. What a tab needs is chosen with its buttons; the answer is on a staff, on a piano and in words. `Mẹo nhớ` unfolds what helps to work it out without the Cheatsheet.
 - `Ctrl+Alt+N` shows it and hides it again, from any app. `Esc` hides it while it has the focus.
 - X hides it too. It stays in the system tray: click the icon to show it, right-click for `Hiện` and `Thoát`. Only `Thoát` ends it.
 - The pin keeps it above other windows, or lets it go behind them.
 - Starting it a second time shows the one that is there.
-- Position, size and pin are remembered in `%APPDATA%\TapNotes\cheatsheet\cheatsheet.json`. Delete the file to start afresh.
+- Position, size, pin and what was chosen in each tab are remembered in `%APPDATA%\TapNotes\cheatsheet\cheatsheet.json`. Delete the file to start afresh.
 
 ## CLI
 

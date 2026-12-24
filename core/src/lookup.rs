@@ -6,11 +6,15 @@ use crate::keys::pitch;
 use crate::lesson::{Hand, NAMES_VI, Pitch};
 use crate::view::Shape;
 
+mod chords;
 mod intervals;
+mod keys;
 mod notes;
 mod scales;
 
+pub use chords::Chords;
 pub use intervals::Intervals;
+pub use keys::{Degree, KeyCard, Keys};
 pub use notes::{Found, Notes};
 pub use scales::Scales;
 

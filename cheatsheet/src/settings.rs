@@ -3,7 +3,7 @@
 use std::path::Path;
 
 use serde::{Deserialize, Serialize};
-use tapnotes_core::lookup::{Intervals, Notes, Scales};
+use tapnotes_core::lookup::{Chords, Intervals, Keys, Notes, Scales};
 
 use crate::app::Tab;
 
@@ -30,6 +30,8 @@ pub struct Settings {
     pub notes: Notes,
     pub intervals: Intervals,
     pub scales: Scales,
+    pub keys: Keys,
+    pub chords: Chords,
 }
 
 impl Default for Settings {
@@ -42,6 +44,8 @@ impl Default for Settings {
             notes: Notes::default(),
             intervals: Intervals::default(),
             scales: Scales::default(),
+            keys: Keys::default(),
+            chords: Chords::default(),
         }
     }
 }
@@ -57,6 +61,8 @@ impl Settings {
         }
         read.intervals = read.intervals.checked();
         read.scales = read.scales.checked();
+        read.keys = read.keys.checked();
+        read.chords = read.chords.checked();
         read
     }
 
@@ -104,7 +110,7 @@ mod tests {
         }
         std::fs::write(&file, "{\"size\":[1,1],\"pinned\":false}").unwrap();
         assert_eq!(Settings::load(&file), Settings { pinned: false, ..Default::default() });
-        std::fs::write(&file, "{\"intervals\":{\"name\":7},\"scales\":{\"kind\":3}}").unwrap();
+        std::fs::write(&file, "{\"intervals\":{\"name\":7},\"scales\":{\"kind\":3},\"keys\":{\"signature\":5},\"chords\":{\"kind\":5}}").unwrap();
         assert_eq!(Settings::load(&file), Settings::default());
     }
 
@@ -122,6 +128,8 @@ mod tests {
         };
         settings.intervals.choose_name(2);
         settings.scales.choose_staff(true);
+        settings.keys.choose_signature(8);
+        settings.chords.choose_inversion(2);
         settings.save(&file).unwrap();
         settings.save(&file).unwrap();
         assert_eq!(Settings::load(&file), settings);
