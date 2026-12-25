@@ -64,7 +64,7 @@ fn names(store: &Store) -> Result<Vec<String>, String> {
 }
 
 fn list(db: &Path) -> Result<String, String> {
-    let row = |l: Lesson, owner: &str| format!("{}\t{}\t{}\t{}\t{owner}", l.name, l.meter(), l.bars, l.tempo);
+    let row = |l: Lesson, owner: &str| format!("{}\t{}\t{}\t{}\t{owner}", l.name, l.meter, l.bars, l.tempo);
     let store = open(db)?;
     let mut rows: Vec<String> = builtins::all().into_iter().map(|l| row(l, "bài luyện nhịp")).collect();
     for (id, name) in store.list().map_err(|e| e.to_string())? {

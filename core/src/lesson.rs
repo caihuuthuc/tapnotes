@@ -150,7 +150,7 @@ impl Hand {
 }
 
 /// The top number of a time signature: 2, 3 and 4 are over 4; 6, 9 and 12 are over 8.
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
 pub struct Meter(pub u8);
 
 impl Meter {
@@ -240,7 +240,9 @@ pub enum Misfit {
 pub struct Lesson {
     pub name: String,
     /// The number in `Meter`.
-    pub beats: u8,
+    /// `beats` in files, from before it had a type.
+    #[serde(rename = "beats")]
+    pub meter: Meter,
     pub bars: u8,
     pub tempo: u16,
     pub left: Vec<Item>,
@@ -248,12 +250,8 @@ pub struct Lesson {
 }
 
 impl Lesson {
-    pub fn meter(&self) -> Meter {
-        Meter(self.beats)
-    }
-
     pub fn bar_ticks(&self) -> u32 {
-        self.meter().bar_ticks()
+        self.meter.bar_ticks()
     }
 
     pub fn hand(&self, h: Hand) -> &Vec<Item> {
@@ -355,7 +353,7 @@ pub fn validate(lesson: &Lesson) -> Result<(), LessonError> {
     if lesson.name.trim().is_empty() {
         return Err(LessonError::EmptyName);
     }
-    if !Meter::ALL.contains(&lesson.meter()) {
+    if !Meter::ALL.contains(&lesson.meter) {
         return Err(LessonError::BadBeats);
     }
     if !(1..=MAX_BARS).contains(&lesson.bars) {
@@ -380,7 +378,7 @@ fn validate_hand(lesson: &Lesson, hand: Hand) -> Result<(), LessonError> {
         if tick >= total {
             return Err(LessonError::TooLong { hand });
         }
-        match lesson.meter().misfit(tick % bar, item.ticks(), matches!(item, Item::Triplet(_))) {
+        match lesson.meter.misfit(tick % bar, item.ticks(), matches!(item, Item::Triplet(_))) {
             Some(Misfit::TripletInSixEight) => return Err(LessonError::TripletInSixEight { hand, index }),
             Some(Misfit::CrossesBar) => return Err(LessonError::CrossesBar { hand, index }),
             Some(Misfit::TripletOffBeat) => return Err(LessonError::TripletOffBeat { hand, index }),
@@ -421,7 +419,7 @@ pub(crate) mod tests {
     fn ok_lesson() -> Lesson {
         Lesson {
             name: "A".into(),
-            beats: 4,
+            meter: Meter(4),
             bars: 1,
             tempo: 80,
             left: vec![Item::Single { dur: Duration::Whole, elem: n(Step::C, 3) }],
@@ -504,7 +502,7 @@ pub(crate) mod tests {
         type Case = (fn(&mut Lesson), LessonError);
         let cases: [Case; 4] = [
             (|l| l.name = "  ".into(), LessonError::EmptyName),
-            (|l| l.beats = 5, LessonError::BadBeats),
+            (|l| l.meter = Meter(5), LessonError::BadBeats),
             (|l| l.bars = 33, LessonError::BadBars),
             (|l| l.tempo = 39, LessonError::BadTempo),
         ];

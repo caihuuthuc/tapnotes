@@ -110,7 +110,7 @@ pub(crate) fn read(text: &str, name: &str, meter: Meter, tempo: u16) -> Result<L
     let bars = left.iter().chain(right).map(|h| h.1.len()).max().unwrap_or(0);
     let mut lesson = Lesson {
         name: name.into(),
-        beats: meter.0,
+        meter,
         bars: u8::try_from(bars).unwrap_or(u8::MAX),
         tempo,
         left: Vec::new(),
@@ -241,8 +241,8 @@ fn parse_bar(bar: &str, hand: Hand, meter: Meter, items: &mut Vec<Item>) -> Resu
 
 /// The lesson as text that `parse` reads back, with every pitch spelled out.
 pub fn write(lesson: &Lesson) -> String {
-    let mut out = format!("# {}, --beats {} --tempo {}\n", lesson.name, lesson.beats, lesson.tempo);
-    let (meter, unit) = (lesson.meter(), lesson.meter().count_ticks());
+    let mut out = format!("# {}, --beats {} --tempo {}\n", lesson.name, lesson.meter.0, lesson.tempo);
+    let (meter, unit) = (lesson.meter, lesson.meter.count_ticks());
     for (prefix, hand) in [("R:", Hand::Right), ("L:", Hand::Left)] {
         let mut bars: Vec<Vec<String>> = vec![Vec::new(); lesson.bars as usize];
         let mut tick = 0;

@@ -41,7 +41,7 @@ impl Score {
     pub fn of_hands(lesson: &Lesson, metronome: bool, hands: &[Hand]) -> Score {
         let mut events = Vec::new();
         if metronome {
-            events = clicks(lesson.meter(), lesson.bars as u32);
+            events = clicks(lesson.meter, lesson.bars as u32);
         }
         for &hand in hands {
             for (tick, pitch, ticks) in onsets(lesson.hand(hand)) {

@@ -63,7 +63,7 @@ pub fn rests(meter: Meter, mut from: u32, to: u32) -> Vec<Item> {
 pub fn fill_rests(lesson: &mut Lesson) {
     const SIZES: [Duration; 5] =
         [Duration::Whole, Duration::Half, Duration::Quarter, Duration::Eighth, Duration::Sixteenth];
-    let (meter, bar) = (lesson.meter(), lesson.bar_ticks());
+    let (meter, bar) = (lesson.meter, lesson.bar_ticks());
     for hand in [Hand::Left, Hand::Right] {
         while let Some(gap) = remaining_in_bar(lesson, hand) {
             if meter.is_compound() {
@@ -89,7 +89,7 @@ pub fn can_tie(items: &[Item], index: usize) -> bool {
 
 /// Makes the element `index` of `hand` a rest, in 6/8 none across the middle of a bar.
 pub fn silence(lesson: &mut Lesson, hand: Hand, index: usize) {
-    let (meter, bar) = (lesson.meter(), lesson.bar_ticks());
+    let (meter, bar) = (lesson.meter, lesson.bar_ticks());
     let Some(el) = elements(lesson.hand(hand)).get(index).copied() else { return };
     if meter.is_compound() {
         // No triplets in 6/8, so the element is an item.
@@ -153,7 +153,7 @@ pub fn count_row(lesson: &Lesson) -> Vec<(u32, String)> {
                 vec![tick]
             };
             for t in starts {
-                row.entry(t).or_insert_with(|| count_label(lesson.meter(), t % bar, triplet));
+                row.entry(t).or_insert_with(|| count_label(lesson.meter, t % bar, triplet));
             }
             tick += item.ticks();
         }
@@ -168,7 +168,7 @@ mod tests {
     use crate::lesson::{Duration, Item, Lesson, Step, validate};
 
     fn lesson(beats: u8, bars: u8, right: Vec<Item>) -> Lesson {
-        Lesson { name: "T".into(), beats, bars, tempo: 80, left: vec![], right }
+        Lesson { name: "T".into(), meter: Meter(beats), bars, tempo: 80, left: vec![], right }
     }
 
     #[test]

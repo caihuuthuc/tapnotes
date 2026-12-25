@@ -85,7 +85,7 @@ impl Mix {
 
     /// As `lesson`, with the notes of `hands` alone; only clicks when there are none.
     pub fn hands(lesson: &Lesson, bpm: f64, sample_rate: u32, hands: &[Hand]) -> Mix {
-        let meter = lesson.meter();
+        let meter = lesson.meter;
         let score = Score::of_hands(lesson, true, hands);
         let mut mix = Mix::score(&score, &meter.transport(bpm, meter.count_in_secs(bpm)), sample_rate);
         mix.voices.extend((0..meter.count_in()).map(|i| {
@@ -151,14 +151,14 @@ pub fn render_notes(notes: &[(u32, Pitch)], secs: f64, sample_rate: u32) -> Vec<
 mod tests {
     use super::*;
     use crate::{builtins, songs};
-    use crate::lesson::{Duration, Element, Item, Lesson, Step};
+    use crate::lesson::{Duration, Element, Item, Lesson, Meter, Step};
 
     const SR: u32 = 48_000;
 
     /// One 4/4 bar of rests: nothing but clicks.
     fn silent() -> Lesson {
         let rest = vec![Item::Single { dur: Duration::Whole, elem: Element::Rest }];
-        Lesson { name: "R".into(), beats: 4, bars: 1, tempo: 60, left: rest.clone(), right: rest }
+        Lesson { name: "R".into(), meter: Meter(4), bars: 1, tempo: 60, left: rest.clone(), right: rest }
     }
 
     #[test]
@@ -284,7 +284,7 @@ mod tests {
     #[test]
     fn a_score_alone_has_no_count_in() {
         let score = Score::from_lesson(&silent(), true);
-        let out = Mix::score(&score, &silent().meter().transport(60.0, 0.2), SR).samples();
+        let out = Mix::score(&score, &silent().meter.transport(60.0, 0.2), SR).samples();
         let lead = (0.2 * SR as f64) as usize;
         assert!(out[..lead].iter().all(|s| *s == 0.0));
         assert_eq!(&out[lead..][..click(true, SR).len()], &click(true, SR)[..]);

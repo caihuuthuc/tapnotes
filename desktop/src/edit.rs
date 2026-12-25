@@ -5,7 +5,7 @@
 use std::ops::Range;
 
 use tapnotes_core::clock::TICKS_PER_QUARTER;
-use tapnotes_core::lesson::{Duration, Element, Hand, Item, Lesson, MAX_BARS, Pitch, Step};
+use tapnotes_core::lesson::{Duration, Element, Hand, Item, Lesson, MAX_BARS, Meter, Pitch, Step};
 use tapnotes_core::timeline::{can_tie, rests, silence};
 
 use crate::staff::{clamp_to_range, elements};
@@ -87,7 +87,7 @@ fn pad_to(l: &mut Lesson, hand: Hand, target: u32) {
     while used < target {
         let bar_end = (used / bar_ticks + 1) * bar_ticks;
         let to = bar_end.min(target);
-        let filler = rests(l.meter(), used % bar_ticks, used % bar_ticks + (to - used));
+        let filler = rests(l.meter, used % bar_ticks, used % bar_ticks + (to - used));
         l.hand_mut(hand).extend(filler);
         used = to;
     }
@@ -102,13 +102,13 @@ fn write_bar(l: &mut Lesson, hand: Hand, bar: u8, notes: Vec<(u32, Item)>, writt
     let mut items = Vec::new();
     let mut at = 0;
     for (tick, item) in notes {
-        items.extend(rests(l.meter(), at, tick));
+        items.extend(rests(l.meter, at, tick));
         at = tick + item.ticks();
         items.push(item);
     }
     // Pad a complete bar only when later music depends on its length.
     let end = if range.end < l.hand(hand).len() { bar_ticks } else { written_end };
-    items.extend(rests(l.meter(), at, end));
+    items.extend(rests(l.meter, at, end));
     l.hand_mut(hand).splice(range, items);
 }
 
@@ -178,7 +178,7 @@ impl Editor {
         let bar = bar.min(l.bars.saturating_sub(1));
         let (_, notes) = bar_span(l, hand, bar);
         // The tool may have been chosen in a lesson that has triplets.
-        if l.meter().is_compound() && self.tool == Tool::Triplet {
+        if l.meter.is_compound() && self.tool == Tool::Triplet {
             self.tool = Tool::Quarter;
         }
         self.bars[slot(hand)] = bar;
@@ -211,7 +211,7 @@ impl Editor {
     pub fn can_add(&self, l: &Lesson, hand: Hand) -> bool {
         let at = self.cursor[slot(hand)];
         let Some(len) = self.ticks() else { return false };
-        if self.bar(hand) >= l.bars || l.meter().misfit(at, len, self.tool == Tool::Triplet).is_some() {
+        if self.bar(hand) >= l.bars || l.meter.misfit(at, len, self.tool == Tool::Triplet).is_some() {
             return false;
         }
         let (_, notes) = bar_span(l, hand, self.bar(hand));
@@ -249,7 +249,7 @@ impl Editor {
         let (_, mut notes) = bar_span(l, hand, self.bar(hand));
         let sounded = notes.last().map_or(0, |(tick, item)| tick + item.ticks());
         let cursor = self.cursor[slot(hand)];
-        let tick = match rests(l.meter(), sounded, cursor).last() {
+        let tick = match rests(l.meter, sounded, cursor).last() {
             Some(rest) => cursor - rest.ticks(),
             None => match notes.pop() {
                 Some((tick, _)) => tick,
@@ -338,14 +338,14 @@ pub enum Resize {
 
 /// The lesson with a new meter and bar count. A new meter clears both hands;
 /// fewer bars drop what is in the bars removed. Only losing a note needs a confirm.
-pub fn resize(l: &Lesson, beats: u8, bars: u8) -> Resize {
+pub fn resize(l: &Lesson, meter: Meter, bars: u8) -> Resize {
     let mut out = l.clone();
-    out.beats = beats;
+    out.meter = meter;
     out.bars = bars;
     let mut lost = false;
     for hand in [Hand::Left, Hand::Right] {
         let items = out.hand_mut(hand);
-        if beats != l.beats {
+        if meter != l.meter {
             lost |= items.iter().any(has_note);
             items.clear();
             continue;
@@ -376,7 +376,7 @@ mod tests {
         Pitch { step, octave, alter: 0 }.diatonic()
     }
     fn empty(beats: u8, bars: u8) -> Lesson {
-        Lesson { name: "T".into(), beats, bars, tempo: 80, left: vec![], right: vec![] }
+        Lesson { name: "T".into(), meter: Meter(beats), bars, tempo: 80, left: vec![], right: vec![] }
     }
 
     fn note(step: Step, octave: i8) -> Element {
@@ -653,13 +653,13 @@ mod tests {
         e.add(&mut l, Hand::Right, d(Step::C, 4));
         e.activate(&l, 1);
         e.add(&mut l, Hand::Right, d(Step::C, 4));
-        match resize(&l, 4, 1) {
+        match resize(&l, Meter(4), 1) {
             Resize::NeedsConfirm(n) => assert_eq!((n.bars, n.right.len()), (1, 1)),
             Resize::Same(_) => panic!("a note is lost"),
         }
-        assert!(matches!(resize(&empty(4, 2), 4, 1), Resize::Same(_)));
-        assert!(matches!(resize(&l, 4, 3), Resize::Same(_)));
-        assert!(matches!(resize(&l, 3, 2), Resize::NeedsConfirm(_)));
+        assert!(matches!(resize(&empty(4, 2), Meter(4), 1), Resize::Same(_)));
+        assert!(matches!(resize(&l, Meter(4), 3), Resize::Same(_)));
+        assert!(matches!(resize(&l, Meter(3), 2), Resize::NeedsConfirm(_)));
     }
 
     #[test]
@@ -693,7 +693,7 @@ mod tests {
     fn three_four_and_six_eight_do_not_share_notes() {
         let mut l = empty(3, 1);
         Editor::default().add(&mut l, Hand::Right, d(Step::C, 4));
-        assert!(matches!(resize(&l, 6, 1), Resize::NeedsConfirm(n) if n.beats == 6 && n.right.is_empty()));
+        assert!(matches!(resize(&l, Meter(6), 1), Resize::NeedsConfirm(n) if n.meter == Meter(6) && n.right.is_empty()));
     }
 
     #[test]
@@ -702,7 +702,7 @@ mod tests {
         let mut e = Editor::default();
         e.add(&mut l, Hand::Right, d(Step::C, 4));
         clear_bar(&mut l, 0);
-        assert!(matches!(resize(&l, 4, 1), Resize::Same(_)));
-        assert!(matches!(resize(&l, 3, 2), Resize::Same(_)));
+        assert!(matches!(resize(&l, Meter(4), 1), Resize::Same(_)));
+        assert!(matches!(resize(&l, Meter(3), 2), Resize::Same(_)));
     }
 }

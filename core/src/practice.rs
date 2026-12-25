@@ -41,7 +41,7 @@ pub struct Latency {
 
 /// When each note of `hand` is due, in ms from the start of the lesson.
 pub fn note_times_ms(lesson: &Lesson, hand: Hand, bpm: f64) -> Vec<f64> {
-    let transport = lesson.meter().transport(bpm, 0.0);
+    let transport = lesson.meter.transport(bpm, 0.0);
     onsets(lesson.hand(hand))
         .into_iter()
         .filter(|(_, pitch, _)| pitch.is_some())

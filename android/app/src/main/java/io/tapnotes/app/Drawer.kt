@@ -94,11 +94,11 @@ fun StepButton(up: Boolean, onClick: () -> Unit) {
     ) { Text(if (up) "+" else "−") }
 }
 
-/** The note BPM counts, where `beats` is the upper number of the meter. */
+/** The note BPM counts, where `meter` is its upper number. */
 @Composable
-fun BeatNote(beats: UByte) {
+fun BeatNote(meter: UByte) {
     val geometry = remember { geometry() }
-    Shapes(remember(beats) { beatNote(beats) }, geometry.beatWidth, geometry.beatHeight, Modifier.size(15.dp, 26.dp))
+    Shapes(remember(meter) { beatNote(meter) }, geometry.beatWidth, geometry.beatHeight, Modifier.size(15.dp, 26.dp))
 }
 
 /** The file's text; `null` when it cannot be read or is too big to be a lesson. */
@@ -186,7 +186,7 @@ private fun Panel(state: AppState, open: Boolean, onPicked: () -> Unit, onCalibr
     var version by remember { mutableIntStateOf(0) }
     val rows = remember(version, state.only) { state.shelf.rows(state.only?.toUInt(), state.stored()) }
     var typed by remember(state.bpm) { mutableStateOf(state.bpm.toString()) }
-    val beats = remember(state.lesson) { state.shelf.meta(state.lesson).beats }
+    val meter = remember(state.lesson) { state.shelf.meta(state.lesson).meter }
     fun commit() {
         parseBpm(typed)?.let { state.tempo(it.toInt()) }
         typed = state.bpm.toString()
@@ -219,7 +219,7 @@ private fun Panel(state: AppState, open: Boolean, onPicked: () -> Unit, onCalibr
             Column {
                 Text("BPM")
                 Row(Modifier.clearAndSetSemantics { }, verticalAlignment = Alignment.CenterVertically) {
-                    BeatNote(beats)
+                    BeatNote(meter)
                     Text(" =")
                 }
             }
@@ -232,7 +232,7 @@ private fun Panel(state: AppState, open: Boolean, onPicked: () -> Unit, onCalibr
                         // Three digits, also in large text.
                         .width(80.dp * LocalDensity.current.fontScale.coerceIn(1f, 1.4f))
                         .onFocusChanged { if (!it.isFocused) commit() }
-                        .semantics { contentDescription = tempoLabel(beats) },
+                        .semantics { contentDescription = tempoLabel(meter) },
                     singleLine = true,
                     keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number, imeAction = ImeAction.Done),
                     keyboardActions = KeyboardActions(onDone = { commit(); focus.clearFocus() }),

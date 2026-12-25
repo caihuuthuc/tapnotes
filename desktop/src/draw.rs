@@ -128,7 +128,7 @@ pub fn draw(p: &Painter, lesson: &Lesson, lay: &Layout, marks: &Marks) {
             let x = x_start + 52.0;
             let digits = FontId::proportional(2.6 * G);
             for hand in [Hand::Right, Hand::Left] {
-                for (o, n) in [(6, lesson.beats), (2, lesson.meter().unit())] {
+                for (o, n) in [(6, lesson.meter.0), (2, lesson.meter.unit())] {
                     p.text(pos2(x, lay.y_of(0, hand, o)), Align2::CENTER_CENTER, n.to_string(), digits.clone(), INK);
                 }
             }
@@ -154,7 +154,7 @@ pub fn draw(p: &Painter, lesson: &Lesson, lay: &Layout, marks: &Marks) {
             p.text(at, Align2::CENTER_CENTER, &label, FontId::proportional(1.4 * G), color);
         };
         // In 6/8 the counts on a beat stand out. Written twice: there is no bold font.
-        if lesson.meter().is_compound() && (tick % bar_ticks).is_multiple_of(lesson.meter().beat_ticks()) {
+        if lesson.meter.is_compound() && (tick % bar_ticks).is_multiple_of(lesson.meter.beat_ticks()) {
             text(0.0, INK);
             text(0.7, INK);
         } else {
@@ -206,7 +206,7 @@ fn draw_hand(p: &Painter, lesson: &Lesson, lay: &Layout, hand: Hand, marks: &Mar
     let items = lesson.hand(hand);
     let els = elements(items);
     let accidentals = shown_accidentals(items, lesson.bar_ticks());
-    let groups = beam_groups(items, lesson.meter());
+    let groups = beam_groups(items, lesson.meter);
     let bar_ticks = lesson.bar_ticks();
     let pos = |el: &El| -> (u8, f32, i32) {
         let (row, x) = lay.x_of(el.tick, bar_ticks);

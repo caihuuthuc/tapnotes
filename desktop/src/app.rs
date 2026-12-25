@@ -68,7 +68,7 @@ fn play(score: Score, transport: Transport) -> Result<Playback, AudioError> {
 
 /// The time of a preview: what is heard and what lights up.
 fn preview_transport(lesson: &Lesson) -> Transport {
-    lesson.meter().transport(lesson.tempo as f64, PREVIEW_LEAD_SECS)
+    lesson.meter.transport(lesson.tempo as f64, PREVIEW_LEAD_SECS)
 }
 
 /// The note BPM counts and an equals sign, before the tempo.
@@ -158,7 +158,7 @@ enum Answer {
 }
 
 fn empty_lesson(name: String) -> Lesson {
-    Lesson { name, beats: 4, bars: 4, tempo: 80, left: vec![], right: vec![] }
+    Lesson { name, meter: Meter(4), bars: 4, tempo: 80, left: vec![], right: vec![] }
 }
 
 impl TapNotesApp {
@@ -388,8 +388,8 @@ impl TapNotesApp {
         }
     }
 
-    fn apply_resize(&mut self, beats: u8, bars: u8) {
-        match edit::resize(&self.open.lesson, beats, bars) {
+    fn apply_resize(&mut self, meter: Meter, bars: u8) {
+        match edit::resize(&self.open.lesson, meter, bars) {
             Resize::Same(l) => {
                 self.open.lesson = l;
                 self.refresh_cursors();
@@ -440,8 +440,7 @@ impl TapNotesApp {
             ui.colored_label(Color32::DARK_RED, e);
         }
         ui.horizontal_wrapped(|ui| {
-            let (beats, bars) = (self.open.lesson.beats, self.open.lesson.bars);
-            let meter = self.open.lesson.meter();
+            let (meter, bars) = (self.open.lesson.meter, self.open.lesson.bars);
             if ro {
                 ui.label(format!("{meter}    ·    {bars} ô nhịp    ·"));
                 beat_equals(ui, meter);
@@ -458,12 +457,12 @@ impl TapNotesApp {
                     self.copy_open();
                 }
             } else {
-                let (mut new_beats, mut count) = (beats, bars);
+                let (mut new_meter, mut count) = (meter, bars);
                 egui::ComboBox::from_id_salt("meter").selected_text(meter.to_string()).width(68.0).show_ui(
                     ui,
                     |ui| {
                         for m in Meter::ALL {
-                            ui.selectable_value(&mut new_beats, m.0, m.to_string());
+                            ui.selectable_value(&mut new_meter, m, m.to_string());
                         }
                     },
                 );
@@ -475,10 +474,10 @@ impl TapNotesApp {
                         }
                     },
                 );
-                if (new_beats, count) != (beats, bars) {
-                    self.apply_resize(new_beats, count);
+                if (new_meter, count) != (meter, bars) {
+                    self.apply_resize(new_meter, count);
                 }
-                beat_equals(ui, self.open.lesson.meter());
+                beat_equals(ui, self.open.lesson.meter);
                 let tempo = egui::DragValue::new(&mut self.open.lesson.tempo).range(MIN_BPM as u16..=MAX_BPM as u16).suffix(" BPM");
                 if ui.add(tempo).on_hover_text("Kéo hoặc bấm để nhập tốc độ").changed() {
                     self.edited();
@@ -550,7 +549,7 @@ impl TapNotesApp {
             // Stays clickable while chosen, so it can always be turned off.
             if ui
                 .add_enabled(fits || on, Button::selectable(on, "Chùm ba"))
-                .on_disabled_hover_text(if self.open.lesson.meter().is_compound() {
+                .on_disabled_hover_text(if self.open.lesson.meter.is_compound() {
                     "Nhịp 6/8 không dùng chùm ba: một phách đã có ba móc đơn"
                 } else {
                     "Cần một phách trống từ đầu phách"
@@ -623,7 +622,7 @@ impl TapNotesApp {
         let bar = self.open.lesson.bar_ticks();
         let hand = if hand == Hand::Right { "Tay phải" } else { "Tay trái" };
         let name = pitch.map_or("Dấu lặng".to_string(), |p| p.name_vi());
-        format!("{hand} · Ô {} · {} · {name}", tick / bar + 1, beat_name(self.open.lesson.meter(), tick % bar))
+        format!("{hand} · Ô {} · {} · {name}", tick / bar + 1, beat_name(self.open.lesson.meter, tick % bar))
     }
 
     /// Saves a copy of the open lesson under a free name and opens it.
@@ -952,7 +951,7 @@ impl TapNotesApp {
             ),
             Pending::Resize(lesson) => (
                 "Thay đổi khuôn nhạc?",
-                format!("Chuyển sang nhịp {} với {} ô sẽ xóa một số nốt đã soạn.", lesson.meter(), lesson.bars),
+                format!("Chuyển sang nhịp {} với {} ô sẽ xóa một số nốt đã soạn.", lesson.meter, lesson.bars),
                 "Áp dụng",
             ),
         };
@@ -1165,7 +1164,7 @@ mod tests {
     #[test]
     fn a_preview_of_six_eight_keeps_time_with_its_beats() {
         for (tempo, bar) in [(60, 2.0), (200, 0.6)] {
-            let l = Lesson { beats: 6, tempo, ..empty_lesson("T".into()) };
+            let l = Lesson { meter: Meter(6), tempo, ..empty_lesson("T".into()) };
             assert!((preview_transport(&l).tick_at(PREVIEW_LEAD_SECS + bar) - 36.0).abs() < 1e-6);
         }
     }

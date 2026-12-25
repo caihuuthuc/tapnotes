@@ -134,13 +134,13 @@ fun MeterSign(state: AppState) {
     val meta = remember(state.lesson) { state.shelf.meta(state.lesson) }
     // One text of two lines: a line on its own is never drawn lower than the font's height.
     Text(
-        "${meta.beats}\n${meta.unit}",
+        "${meta.meter}\n${meta.unit}",
         Modifier
             .safeDrawingPadding()
             .padding(start = 68.dp, top = 8.dp)
             .height(48.dp)
             .wrapContentHeight(unbounded = true)
-            .clearAndSetSemantics { contentDescription = "Nhịp ${meta.beats}/${meta.unit}" },
+            .clearAndSetSemantics { contentDescription = "Nhịp ${meta.meter}/${meta.unit}" },
         fontSize = 25.dp.asText(),
         lineHeight = 23.dp.asText(),
         fontWeight = FontWeight.Bold,

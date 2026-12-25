@@ -30,7 +30,7 @@ fn error(text: &str) -> ErrorKind {
 #[test]
 fn a_bar_is_full_at_six_eighths_and_takes_the_usual_tempos() {
     let mut l = six("1 4 | 1");
-    assert_eq!((l.bar_ticks(), l.meter().to_string()), (36, "6/8".into()));
+    assert_eq!((l.bar_ticks(), l.meter.to_string()), (36, "6/8".into()));
     for (tempo, ok) in [(39, false), (40, true), (200, true), (201, false)] {
         l.tempo = tempo;
         assert_eq!(validate(&l).is_ok(), ok, "{tempo}");
@@ -82,7 +82,7 @@ fn files_with_six_eight_are_version_3() {
 fn beams_join_the_notes_of_a_beat() {
     let groups = |text| {
         let l = six(text);
-        beam_groups(&l.right, l.meter())
+        beam_groups(&l.right, l.meter)
     };
     assert_eq!(groups("1 2 3 4 5 6"), [vec![0, 1, 2], vec![3, 4, 5]]);
     assert_eq!(groups("1 3 4 5 6"), [vec![2, 3, 4]]);
@@ -197,7 +197,7 @@ fn two_built_in_lessons_follow_the_three_four_one() {
         ("Nhịp 6/8, đen và móc đơn, 4 ô", [&[1, 3, 4, 6], &[1, 3, 4], &[1, 2, 3, 4, 6], &[1]]),
     ];
     for (l, (name, right)) in all[at + 1..].iter().zip(expected) {
-        assert_eq!((l.name.as_str(), l.beats, l.bars, l.tempo), (name, 6, 4, 60));
+        assert_eq!((l.name.as_str(), l.meter.0, l.bars, l.tempo), (name, 6, 4, 60));
         assert_eq!(starts(&l.right), right);
         assert_eq!(starts(&l.left), [[1, 4]; 4]);
     }

@@ -422,7 +422,7 @@ fn system(
         staves.push(bottom);
         shapes.extend(empty_staff_at(part.hand, end + EDGE, bottom));
         if bars.start == 0 {
-            let digits = [(lesson.meter().0, MIDDLE), (lesson.meter().unit(), 0.0)];
+            let digits = [(lesson.meter.0, MIDDLE), (lesson.meter.unit(), 0.0)];
             shapes.extend(digits.map(|(n, y)| Shape::Text { x: 54.0, y: bottom + y, size: 28.0, text: n.to_string() }));
         }
         part.draw(lesson, &bars, bottom, end, &mut shapes);

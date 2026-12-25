@@ -78,7 +78,7 @@ pub struct Beam {
 pub fn beams(lesson: &Lesson, hand: Hand, glyphs: &[Glyph]) -> Vec<Beam> {
     let items = lesson.hand(hand);
     let els = elements(items);
-    beam_groups(items, lesson.meter())
+    beam_groups(items, lesson.meter)
         .into_iter()
         .map(|g| {
             let notes: Vec<usize> = g.iter().copied().filter(|&i| !glyphs[i].rest).collect();

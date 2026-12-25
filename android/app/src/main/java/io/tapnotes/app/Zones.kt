@@ -92,7 +92,7 @@ fun Zones(
 ) {
     val tap by rememberUpdatedState(onTap)
     val meta = remember(state.lesson) { state.shelf.meta(state.lesson) }
-    val current = currentBar(tick, state.bpm.toUInt(), meta.beats, meta.bars).toInt()
+    val current = currentBar(tick, state.bpm.toUInt(), meta.meter, meta.bars).toInt()
     Row(modifier.fillMaxSize()) {
         for (hand in 0..1) {
             val bars = remember(state.lesson) { state.shelf.bars(state.lesson, hand.toUInt()) }
