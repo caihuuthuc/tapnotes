@@ -579,11 +579,12 @@ pub(crate) enum Under {
     Names,
     /// As in `steps_keyboard`.
     Steps,
+    /// Not even the name of middle C, for who does not know it yet.
     Nothing,
 }
 
 /// Three octaves from the C below middle C, which always stands in the same place with its name under
-/// it. The keys of `notes`, from low to high, are marked with the finger that plays them, or a dot.
+/// it, unless `under` is `Nothing`. The keys of `notes`, from low to high, are marked with the finger that plays them, or a dot.
 pub(crate) fn lecture_keyboard(notes: &[(Pitch, Option<u8>)], under: Under) -> Drawing {
     const FIRST: i32 = 48;
     const OCTAVES: i32 = 3;
@@ -600,14 +601,23 @@ pub(crate) fn lecture_keyboard(notes: &[(Pitch, Option<u8>)], under: Under) -> D
     }
     // Only white keys are far enough apart for small names right under them.
     let small = pitches.windows(2).any(|p| p[1].midi() - p[0].midi() <= 2) && !pitches.iter().any(|&p| is_black(p));
-    shapes.extend(match under {
+    let written = match under {
         Under::Names if small => small_names(&at, &pitches),
         Under::Names => names_apart(&at, &pitches),
         Under::Steps => steps(&at, &pitches),
         Under::Nothing => Vec::new(),
-    });
-    shapes.push(Shape::Text { x: key_middle(60 - FIRST), y: 85.0, size: 8.5, text: "Đô giữa".into() });
-    Drawing { shapes, width: 2.0 * KEYS_X + 7.0 * OCTAVES as f64 * PIANO_KEY_WIDTH, height: 90.0 }
+    };
+    let mut height = 62.0;
+    if under != Under::Nothing {
+        let middle_c = key_middle(60 - FIRST);
+        // Right under its key, or below what is written there.
+        let taken = written.iter().any(|s| matches!(s, Shape::Text { x, .. } if (x - middle_c).abs() < 28.0));
+        let y = if taken { 85.0 } else { 73.0 };
+        shapes.push(Shape::Text { x: middle_c, y, size: 8.5, text: "Đô giữa".into() });
+        height = y + 5.0;
+    }
+    shapes.extend(written);
+    Drawing { shapes, width: 2.0 * KEYS_X + 7.0 * OCTAVES as f64 * PIANO_KEY_WIDTH, height }
 }
 
 /// How far two neighbours of a scale are apart, in whole steps.

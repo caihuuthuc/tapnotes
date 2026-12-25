@@ -398,6 +398,20 @@ mod tests {
     }
 
     #[test]
+    fn middle_c_is_named_right_under_its_key_once_it_is_taught() {
+        let label = |d: &Drawing| d.shapes.iter().find_map(|s| match s {
+            Shape::Text { y, text, .. } if text == "Đô giữa" => Some(*y),
+            _ => None,
+        });
+        assert_eq!(label(&all()[0].sections[0].drawings[0]), None);
+        let y = |notes| label(&Passage::new("", Hand::Left, strikes(notes)).keyboards()[0]);
+        // The keys end at 61. Only a name under them moves it down.
+        assert_eq!(y("C3=5 G3=1"), Some(73.0));
+        assert_eq!(y("C3=5 B3=1"), Some(85.0));
+        assert_eq!(y("C4=1"), Some(85.0));
+    }
+
+    #[test]
     fn each_chord_of_a_change_has_its_own_keyboard() {
         let of = |notes| Passage::new("", Hand::Right, strikes(notes)).keyboards();
         let change = of("C4+E4+G4=135 C4+Eb4+G4=135");
