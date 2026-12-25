@@ -20,6 +20,7 @@ mod ear;
 mod path;
 mod reading;
 mod session;
+mod speaker;
 mod theory;
 
 pub use ear::{AnswerStaff, EarCard, EarTrainer};

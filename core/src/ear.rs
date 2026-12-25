@@ -275,9 +275,7 @@ fn guide(level: usize) -> Guide {
         _ => return chord_guide(level),
     };
     let page = intervals::Guide::new(Hand::Right, &list, text);
-    // Each pair one note after the other, then a rest.
-    let notes = (0..).zip(&page.sound).flat_map(|(i, &[a, b])| [(3 * i, a), (3 * i + 1, b)]).collect();
-    Guide { staff: page.staff, keyboard: page.keyboard, text, sound: Sound { notes, secs: 0.4 } }
+    Guide { staff: page.staff, keyboard: page.keyboard, text, sound: page.sound }
 }
 
 fn chord_guide(level: usize) -> Guide {

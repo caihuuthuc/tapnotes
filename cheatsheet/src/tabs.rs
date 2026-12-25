@@ -99,7 +99,6 @@ fn found(ui: &mut Ui, found: Option<Found>, lang: Lang) {
 }
 
 impl Cheatsheet {
-    /// As wide as there is room.
     /// The keys of a tab under those of a whole piano, which show where they are. Gives the place of the first.
     fn piano(&mut self, ui: &mut Ui, whole: &Picture, keys: &Picture) -> egui::Rect {
         ui.scope(|ui| {
@@ -110,6 +109,7 @@ impl Cheatsheet {
         .inner
     }
 
+    /// As wide as there is room.
     fn picture(&mut self, ui: &mut Ui, picture: &Picture) -> egui::Rect {
         let size = paint::size(picture, ui.available_width());
         let (rect, _) = ui.allocate_exact_size(size, Sense::hover());

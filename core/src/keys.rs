@@ -254,7 +254,13 @@ pub struct Sound {
 
 impl Sound {
     pub(crate) fn pair(notes: [Note; 2]) -> Sound {
-        Sound { notes: vec![(0, pitch(notes[0])), (1, pitch(notes[1]))], secs: 0.4 }
+        Sound::pairs([notes.map(pitch)])
+    }
+
+    /// Each pair one note after the other, with a rest before the next.
+    pub(crate) fn pairs(pairs: impl IntoIterator<Item = [Pitch; 2]>) -> Sound {
+        let at = |(place, [a, b]): (u32, [Pitch; 2])| [(place, a), (place + 1, b)];
+        Sound { notes: (0..).step_by(3).zip(pairs).flat_map(at).collect(), secs: 0.4 }
     }
 
     /// One after the other, with a rest between them.

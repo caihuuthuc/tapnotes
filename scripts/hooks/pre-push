@@ -1,3 +1,7 @@
 #!/bin/sh
 # Turn on once per clone: git config core.hooksPath scripts/hooks
+# The check reads the files on disk, which may differ from the commits pushed.
+if [ -n "$(git status --porcelain)" ]; then
+    echo "Warning: there are uncommitted changes. The check runs with them, not on the commits alone." >&2
+fi
 exec powershell -NoProfile -ExecutionPolicy Bypass -File scripts/check.ps1

@@ -49,7 +49,7 @@ How each exercise works, its scoring and its levels: [docs/exercises.md](docs/ex
 ## Requirements (desktop and Cheatsheet)
 
 - Windows 10/11.
-- Rust 1.88 or later (edition 2024): <https://rustup.rs>.
+- Rust 1.95 or later (edition 2024): <https://rustup.rs>.
 - MSVC C++ build tools (Visual Studio Build Tools, "Desktop development with C++"). The MSVC Rust toolchain and the bundled SQLite need them.
 - The `applog` crate **beside** this repo, the two folders side by side:
 
@@ -178,6 +178,8 @@ Everything is in `%APPDATA%\TapNotes`:
 - `tapnotes.db`: the saved lessons (SQLite).
 - `logs\app.<date>.log`: the log.
 - `applog.conf`: create it yourself for a more detailed log. Write one line, `level=debug`. It takes effect about a second later, without restarting the app.
+
+The Cheatsheet has its own `logs\` and `applog.conf` in `%APPDATA%\TapNotes\cheatsheet`.
 
 ## Web
 

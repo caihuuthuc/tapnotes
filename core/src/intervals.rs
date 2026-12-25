@@ -5,12 +5,10 @@ use std::ops::Range;
 
 use crate::lesson::{Hand, Pitch};
 use crate::level::{self, Exercise, Limits};
+use crate::keys::Sound;
 use crate::notation::{bottom_line, step_offset};
 use crate::reading::{rare, signed};
 use crate::view::{Drawing, keyboard, pairs};
-
-/// How long to leave a right answer on screen before `next`, in ms: until both notes have sounded.
-pub const SHOW_MS: u32 = 1100;
 
 /// Title and what is in it.
 const LEVELS: [(&str, &str); 7] = [
@@ -169,7 +167,7 @@ pub struct Guide {
     pub keyboard: Keyboard,
     pub text: &'static str,
     /// The pairs on the staff, to be heard one after the other.
-    pub sound: Vec<[Pitch; 2]>,
+    pub sound: Sound,
 }
 
 impl Guide {
@@ -179,7 +177,7 @@ impl Guide {
             staff: draw(hand, list),
             keyboard: Keyboard::new(list[0].0),
             text,
-            sound: list.iter().map(|&(notes, _)| pitches(notes)).collect(),
+            sound: Sound::pairs(list.iter().map(|&(notes, _)| pitches(notes))),
         }
     }
 }
@@ -278,9 +276,9 @@ impl Intervals {
         }
     }
 
-    /// The two notes, the lower one first.
-    pub fn pitches(&self) -> [Pitch; 2] {
-        self.question().pitches()
+    /// What to hear after an answer: the two notes, the lower one first.
+    pub fn sound(&self) -> Sound {
+        Sound::pairs([self.question().pitches()])
     }
 
     /// The staff with the two notes on it.
@@ -496,8 +494,9 @@ mod tests {
                 Shape::Text { text, .. } => Some(text.clone()),
                 _ => None,
             }).collect();
-            assert_eq!(texts.len(), guide.sound.len());
-            for (label, [low, high]) in texts.iter().zip(&guide.sound) {
+            assert_eq!(2 * texts.len(), guide.sound.notes.len());
+            for (label, pair) in texts.iter().zip(guide.sound.notes.chunks(2)) {
+                let (low, high) = (pair[0].1, pair[1].1);
                 let (number, semitones) = (high.diatonic() - low.diatonic() + 1, high.midi() - low.midi());
                 let name = ALL[[(1, 0), (2, 1), (2, 2), (3, 3), (3, 4), (4, 5), (4, 6), (5, 6), (5, 7), (6, 8),
                     (6, 9), (7, 10), (7, 11), (8, 12)].iter().position(|&p| p == (number, semitones)).unwrap()];

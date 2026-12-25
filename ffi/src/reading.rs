@@ -2,14 +2,13 @@
 
 use std::sync::{Arc, Mutex};
 
-use tapnotes_core::audio::Playback;
 use tapnotes_core::level::{self, GOAL, LevelRow};
 use tapnotes_core::path::Exercise;
 use tapnotes_core::reading::{Reading, SHOW_MS};
-use tapnotes_core::render::{render_note, render_notes};
 use tapnotes_core::view::{STAFF_HEIGHT, STAFF_WIDTH, Shape};
 
 use crate::path::{Step, Stored};
+use crate::speaker::Speaker;
 use crate::theory::Guide;
 
 /// A level in the list.
@@ -76,16 +75,7 @@ pub struct Card {
 #[derive(uniffi::Object)]
 pub struct Reader {
     reading: Mutex<Reading>,
-    sound: Mutex<Option<Playback>>,
-}
-
-impl Reader {
-    fn play(&self, make: impl FnOnce(u32) -> Vec<f32>) {
-        let mut sound = self.sound.lock().unwrap();
-        // Close the old stream before opening a new one. Without sound there is still the text.
-        *sound = None;
-        *sound = Playback::start(make).ok();
-    }
+    speaker: Speaker,
 }
 
 #[uniffi::export]
@@ -93,7 +83,7 @@ impl Reader {
     #[uniffi::constructor]
     pub fn new(stored: Option<String>, random: f64) -> Arc<Reader> {
         let reading = Mutex::new(Reading::load(stored.as_deref(), random));
-        Arc::new(Reader { reading, sound: Mutex::default() })
+        Arc::new(Reader { reading, speaker: Speaker::default() })
     }
 
     pub fn card(&self) -> Card {
@@ -152,7 +142,7 @@ impl Reader {
     /// Plays the notes on that page. How long to wait before `stop`, in ms.
     pub fn play_guide(&self) -> u32 {
         let sound = self.reading.lock().unwrap().guide().sound;
-        self.play(|sample_rate| render_notes(&sound.notes, sound.secs, sample_rate));
+        self.speaker.play(&sound);
         sound.ms()
     }
 
@@ -168,7 +158,7 @@ impl Reader {
             return false;
         }
         r.answer(name, ms);
-        self.play(|sample_rate| render_note(r.pitch(), sample_rate));
+        self.speaker.play(&r.sound());
         true
     }
 
@@ -182,7 +172,7 @@ impl Reader {
 
     /// Ends the sound. Until then the device is kept open, even when all was heard.
     pub fn stop(&self) {
-        *self.sound.lock().unwrap() = None;
+        self.speaker.stop();
     }
 }
 

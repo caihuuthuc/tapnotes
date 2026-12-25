@@ -56,8 +56,7 @@ The drawings are `docs/design/*.figcraft`, each page with a picture beside it. T
 | Role | Size | Weight | Use |
 |---|---|---|---|
 | `display` | 96 | Black | current beat number |
-| `title` | 22 | Bold | "TapNotes" in top bar |
-| `headline` | 24 | SemiBold | "Phách 2 / 4" |
+| `title` | 28 | Bold | "TapNotes" on Home |
 | `prompt` | 22 | Regular | hint / error line |
 | `button` | 20 | Regular | Chạy / Dừng |
 | `value` | 18 | Regular | BPM readout |

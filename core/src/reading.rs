@@ -113,7 +113,7 @@ fn guide(level: usize) -> Guide {
             0,
             plain(&[C, C + 1, C + 2, C + 3, C + 4]),
             "Khuông nhạc có năm dòng kẻ; nốt nằm trên dòng hoặc trong khe, càng cao thì tiếng càng cao. \
-             Đi lên từng bước là Đô, Rê, Mi, Fa, Sol, La, Si, rồi trở lại Đô. \
+             Đi lên từng bậc là Đô, Rê, Mi, Fa, Sol, La, Si, rồi trở lại Đô. \
              Ký hiệu ở đầu khuông là khoá Sol: dòng thứ hai từ dưới lên là nốt Sol.",
         ),
         1 => (
@@ -129,21 +129,21 @@ fn guide(level: usize) -> Guide {
             0,
             plain(&[C + 2, C + 4, C + 6, C + 8, C + 10]),
             "Năm dòng từ dưới lên là Mi, Sol, Si, Rê, Fa. Bốn khe từ dưới lên là Fa, La, Đô, Mi. \
-             Khi chưa nhớ, lấy một nốt đã thuộc làm mốc, như Sol ở dòng thứ hai, rồi đếm từng bước lên hoặc xuống.",
+             Khi chưa nhớ, lấy một nốt đã thuộc làm mốc, như Sol ở dòng thứ hai, rồi đếm từng bậc lên hoặc xuống.",
         ),
         3 => (
             Hand::Left,
             0,
             plain(&[LOW - 3, LOW - 1, LOW + 1, LOW + 3, LOW + 5]),
             "Năm dòng từ dưới lên là Sol, Si, Rê, Fa, La. Bốn khe từ dưới lên là La, Đô, Mi, Sol. \
-             Khi chưa nhớ, lấy nốt Fa giữa hai dấu chấm làm mốc rồi đếm từng bước lên hoặc xuống.",
+             Khi chưa nhớ, lấy nốt Fa giữa hai dấu chấm làm mốc rồi đếm từng bậc lên hoặc xuống.",
         ),
         4 => (
             Hand::Right,
             0,
             plain(&[C - 1, C, C + 1, C + 2]),
             "Nốt ở xa khuông cần thêm những dòng ngắn, gọi là dòng kẻ phụ; nốt sát mép khuông như Rê thì chưa cần. \
-             Cứ đếm tiếp từng bước từ mép khuông: dưới dòng Mi là Rê, Đô, Si, La. \
+             Cứ đếm tiếp từng bậc từ mép khuông: dưới dòng Mi là Rê, Đô, Si, La. \
              Đô ngay dưới khoá Sol và Đô ngay trên khoá Fa là cùng một nốt.",
         ),
         5 => (
@@ -407,9 +407,10 @@ impl Reading {
         (0..7).map(label).collect()
     }
 
-    pub fn pitch(&self) -> Pitch {
+    /// What to hear after an answer: the note.
+    pub fn sound(&self) -> Sound {
         let q = self.note();
-        Pitch::from_diatonic(q.d, q.alter())
+        Sound { notes: vec![(0, Pitch::from_diatonic(q.d, q.alter()))], secs: 0.4 }
     }
 
     pub fn message(&self) -> String {
@@ -508,7 +509,7 @@ mod tests {
         assert_eq!((r.sign(), r.solution(), r.wrong()), (Some(1), Some(3), None));
         assert_eq!(r.names()[3], "✓ Fa♯");
         assert!(r.answer(3, 100.0));
-        assert_eq!(r.pitch().name_vi(), "Fa♯4");
+        assert_eq!(r.sound().notes[0].1.name_vi(), "Fa♯4");
         r.next(0.0);
         assert_eq!(r.sign(), Some(0));
         let altered = |key| (0..7).filter(|&n| key_alter(key, n) != 0).map(|n| NAMES_VI[n]).collect::<Vec<_>>();

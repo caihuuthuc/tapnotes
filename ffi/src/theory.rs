@@ -2,20 +2,16 @@
 
 use std::sync::{Arc, Mutex};
 
-use tapnotes_core::audio::Playback;
 use tapnotes_core::chords::{self, Chords};
 use tapnotes_core::intervals::{self, Intervals};
 use tapnotes_core::keys::{self, Keys};
 use tapnotes_core::level::GOAL;
 use tapnotes_core::path;
-use tapnotes_core::render::{render_notes, render_pairs};
 use tapnotes_core::view::Drawing;
 
 use crate::path::{Step, Stored};
 use crate::reading::{Level, Pass};
-
-/// How long the pairs of a page about intervals sound.
-const GUIDE_MS: u32 = 2200;
+use crate::speaker::Speaker;
 
 #[derive(Clone, Copy, Debug, PartialEq, uniffi::Enum)]
 pub enum TheoryTopic {
@@ -127,20 +123,7 @@ macro_rules! each {
 #[derive(uniffi::Object)]
 pub struct TheoryTrainer {
     exercise: Mutex<Exercise>,
-    sound: Mutex<Option<Playback>>,
-}
-
-impl TheoryTrainer {
-    fn play(&self, make: impl FnOnce(u32) -> Vec<f32>) {
-        let mut sound = self.sound.lock().unwrap();
-        // Close the old stream before opening a new one. Without sound there is still the text.
-        *sound = None;
-        *sound = Playback::start(make).ok();
-    }
-
-    fn play_notes(&self, sound: &keys::Sound) {
-        self.play(|sample_rate| render_notes(&sound.notes, sound.secs, sample_rate));
-    }
+    speaker: Speaker,
 }
 
 #[uniffi::export]
@@ -153,15 +136,15 @@ impl TheoryTrainer {
             TheoryTopic::Keys => Exercise::Keys(Keys::load(stored, random)),
             TheoryTopic::Chords => Exercise::Chords(Chords::load(stored, random)),
         };
-        Arc::new(TheoryTrainer { exercise: Mutex::new(exercise), sound: Mutex::default() })
+        Arc::new(TheoryTrainer { exercise: Mutex::new(exercise), speaker: Speaker::default() })
     }
 
     pub fn card(&self) -> TheoryCard {
         let exercise = self.exercise.lock().unwrap();
-        let (wide, symbols, show_ms) = match &*exercise {
-            Exercise::Intervals(_) => (false, Vec::new(), intervals::SHOW_MS),
-            Exercise::Keys(x) => (x.wide(), x.symbols(), x.sound().ms()),
-            Exercise::Chords(x) => (false, x.symbols(), x.sound().ms()),
+        let (wide, symbols) = match &*exercise {
+            Exercise::Intervals(_) => (false, Vec::new()),
+            Exercise::Keys(x) => (x.wide(), x.symbols()),
+            Exercise::Chords(x) => (false, x.symbols()),
         };
         each!(&*exercise, x => TheoryCard {
             staff: x.staff(),
@@ -178,7 +161,7 @@ impl TheoryTrainer {
             solution: x.solution(),
             wrong: x.wrong(),
             pass: x.passed().map(Pass::from),
-            show_ms,
+            show_ms: x.sound().ms(),
         })
     }
 
@@ -189,15 +172,8 @@ impl TheoryTrainer {
 
     /// Plays the example on that page. How long to wait before `stop`, in ms.
     pub fn play_guide(&self) -> u32 {
-        let sound = match &*self.exercise.lock().unwrap() {
-            Exercise::Intervals(x) => {
-                self.play(|sample_rate| render_pairs(&x.guide().sound, sample_rate));
-                return GUIDE_MS;
-            }
-            Exercise::Keys(x) => x.guide().sound,
-            Exercise::Chords(x) => x.guide().sound,
-        };
-        self.play_notes(&sound);
+        let sound = each!(&*self.exercise.lock().unwrap(), x => x.guide().sound);
+        self.speaker.play(&sound);
         sound.ms()
     }
 
@@ -241,11 +217,7 @@ impl TheoryTrainer {
             return false;
         }
         each!(&mut *exercise, x => x.answer(choice, ms));
-        match &*exercise {
-            Exercise::Intervals(x) => self.play(|sample_rate| render_pairs(&[x.pitches()], sample_rate)),
-            Exercise::Keys(x) => self.play_notes(&x.sound()),
-            Exercise::Chords(x) => self.play_notes(&x.sound()),
-        }
+        self.speaker.play(&each!(&*exercise, x => x.sound()));
         true
     }
 
@@ -260,7 +232,7 @@ impl TheoryTrainer {
 
     /// Ends the sound. Until then the device is kept open, even when all was heard.
     pub fn stop(&self) {
-        *self.sound.lock().unwrap() = None;
+        self.speaker.stop();
     }
 }
 
@@ -291,9 +263,9 @@ mod tests {
         x.start(0, 0.0);
         x.play_guide();
         // `None` on a computer without sound, where this cannot fail.
-        let playing = x.sound.lock().unwrap().is_some();
+        let playing = x.speaker.is_open();
         x.next(0.5);
-        assert_eq!(x.sound.lock().unwrap().is_some(), playing);
+        assert_eq!(x.speaker.is_open(), playing);
     }
 
     #[test]

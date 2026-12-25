@@ -103,8 +103,12 @@ The tonic and mode, major or minor, a piece is in. A major key and its relative 
 _Avoid_: Gam, tông
 
 **Degree** (bậc):
-The place of a note or **Chord** in a **Scale**, written I to VII.
-_Avoid_: Using it for a **Level**
+The place of a note or **Chord** in a **Scale**, written I to VII. Also a move of one letter on the staff, from a line to the next space, as in "Trên Sol một bậc" and "đếm từng bậc".
+_Avoid_: Using it for a **Level**; bước for a move on the staff, which is a **Step**
+
+**Landmark** (nốt mốc):
+A note known by heart, from which others on the staff are counted: Đô giữa, Sol on the second line of the treble staff, Fa on the fourth line of the bass staff, and the Đô inside each staff.
+_Avoid_: Using it for any note on the staff that is marked
 
 **Chord** (hợp âm):
 Three or more notes sounding together, built in thirds on a root (nốt gốc). Three make a triad (hợp âm ba; "ba nốt" beside "bảy át"): major, minor, diminished or augmented (trưởng, thứ, giảm, tăng). The dominant seventh (bảy át) is a major triad with a minor seventh; a chord's name says only "bảy", as in Sol bảy (G7).
