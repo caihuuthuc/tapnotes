@@ -144,7 +144,7 @@ powershell -ExecutionPolicy Bypass -File scripts/check.ps1
 
 Where tests go, agreed for every change:
 
-- `core`: the rules of the exercises, the Lectures and the sound, called through the `pub` functions of the module. Tests of an exercise may also use `ask_for` to set the question and `choice` to know the answer. They cannot see the screen.
+- `core`: the rules of the exercises, the Lectures and the sound, called through the `pub` functions of the module. Tests of an exercise may also use `ask_for` to set the question and `choice` to know the answer, and those of the Lectures the strikes and the score of a passage. They cannot see the screen.
 - `ffi`: what exists only in the bridge, called through the objects Kotlin uses.
 - `android/app/src/test`: Compose screens with a fake trainer. They catch errors in clocks, timers and navigation; let time pass with `rule.pass(ms)`. They cannot hear real sound.
 

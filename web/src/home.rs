@@ -12,7 +12,7 @@ pub fn HomeView(
     let next = lectures.with_value(|all| finished.with(|f| f.next(all)));
     let card = |(i, lecture): (usize, &Lecture)| {
         let done = finished.with(|f| f.has(lecture));
-        let state = if done { "✓ Đã học xong" } else if next == Some(i) { "Bài tiếp theo" } else { "" };
+        let state = if done { "✓ Đã học xong" } else if next == Some(i) { "Bài giảng tiếp theo" } else { "" };
         view! {
             <li>
                 <button class="lecture" class:next=next == Some(i) on:click=move |_| on_open.run(i)>
@@ -30,7 +30,7 @@ pub fn HomeView(
     view! {
         <main class="page home">
             <h1>"TapNotes"</h1>
-            <p>"Bài giảng nhạc lý cho người mới, bài nào cũng có hướng dẫn tập đàn. Phần luyện tập ở trong app Android."</p>
+            <p>"Bài giảng nhạc lý cho người mới, mỗi bài giảng có hướng dẫn tập đàn. Phần luyện tập ở trong app Android."</p>
             <ol class="lectures">{cards}</ol>
         </main>
     }

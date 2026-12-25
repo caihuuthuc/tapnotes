@@ -21,7 +21,7 @@ pub fn App() -> impl IntoView {
     };
     view! {
         {move || unsaved.get().then(|| view! {
-            <p class="notice top" role="alert">"Không lưu được trên máy này là đã học xong bài nào."</p>
+            <p class="notice top" role="alert">"Không lưu được trên máy này là đã học xong bài giảng nào."</p>
         })}
         {move || match open.get() {
             None => view! {
@@ -31,7 +31,7 @@ pub fn App() -> impl IntoView {
                 let (lecture, next, count) =
                     lectures.with_value(|all| (all[i].clone(), all.get(i + 1).map(|l| l.title), all.len()));
                 view! {
-                    <LectureView lecture=lecture place=format!("Bài giảng {}/{count}", i + 1) next=next
+                    <LectureView lecture=lecture number=format!("Bài giảng {}/{count}", i + 1) next=next
                         on_home=Callback::new(move |()| open.set(None)) on_finish=Callback::new(move |()| finish(i)) />
                 }.into_any()
             }

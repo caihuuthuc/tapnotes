@@ -37,7 +37,7 @@ One go at a piece in **Sight-reading**, from the count-in to the last bar, with 
 _Avoid_: **Run**, which is tapped and scored
 
 **Lecture** (bài giảng):
-Teaches one topic of music theory from the beginning, without questions or a score. **Lectures** come in one order of their own and are not on the **Path**.
+Teaches one topic of music theory from the beginning, without questions or a score. It is made of sections (mục), one thought each, and a **Piano guide**. **Lectures** come in one order of their own and are not on the **Path**.
 _Avoid_: Lesson, which is a piece to tap; using it for a **Lesson page** or an explanation page
 
 **Piano guide** (hướng dẫn tập đàn):

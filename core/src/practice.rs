@@ -30,7 +30,6 @@ const CALIBRATION_LOWEST_MS: f64 = -100.0;
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Source {
     Manual,
-    Auto,
     Unknown,
 }
 
@@ -38,22 +37,6 @@ pub enum Source {
 pub struct Latency {
     pub ms: f64,
     pub source: Source,
-}
-
-/// The delay to take off a tap: the calibrated one, else what the browser reports, else none.
-pub fn choose_latency(
-    manual_ms: Option<f64>,
-    output_secs: Option<f64>,
-    base_secs: Option<f64>,
-) -> Latency {
-    if let Some(ms) = manual_ms {
-        return Latency { ms, source: Source::Manual };
-    }
-    // Without an output latency the browser has told us nothing worth showing as a number.
-    match output_secs.filter(|o| o.is_finite() && *o > 0.0) {
-        Some(out) => Latency { ms: (out + base_secs.unwrap_or(0.0)) * 1000.0, source: Source::Auto },
-        None => Latency { ms: 0.0, source: Source::Unknown },
-    }
 }
 
 /// When each note of `hand` is due, in ms from the start of the lesson.
@@ -176,7 +159,6 @@ pub fn offset_text(offset: Option<f64>) -> String {
 pub fn latency_text(latency: Latency) -> String {
     let ms = latency.ms.round();
     match latency.source {
-        Source::Auto => format!("Độ trễ ước lượng: {ms} ms (tự động). Hiệu chỉnh tay để màu nốt đúng hơn"),
         Source::Manual => format!("Độ trễ đã hiệu chỉnh: {ms} ms"),
         Source::Unknown => "Chưa hiệu chỉnh, màu nốt có thể sai. Hãy bấm Hiệu chỉnh tay trong menu".to_string(),
     }
@@ -292,22 +274,6 @@ mod tests {
         assert_eq!(offset_text(Some(-8.4)), "−8");
         assert_eq!(offset_text(Some(-0.2)), "0");
         assert_eq!(offset_text(None), "bỏ");
-    }
-
-    #[test]
-    fn manual_latency_replaces_the_reported_one() {
-        let l = choose_latency(Some(120.0), Some(0.04), Some(0.01));
-        assert_eq!((l.ms, l.source), (120.0, Source::Manual));
-        let l = choose_latency(None, Some(0.04), Some(0.01));
-        assert!((l.ms - 50.0).abs() < 1e-9 && l.source == Source::Auto);
-    }
-
-    #[test]
-    fn missing_or_zero_output_latency_is_unknown() {
-        for output in [None, Some(0.0), Some(f64::NAN)] {
-            let l = choose_latency(None, output, Some(0.01));
-            assert_eq!((l.ms, l.source), (0.0, Source::Unknown));
-        }
     }
 
     #[test]

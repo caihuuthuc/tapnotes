@@ -508,12 +508,16 @@ fn key_middle(key: i32) -> f64 {
 /// Two octaves of piano keys from the C at or below the first of `notes`, which all are marked,
 /// and where the key of each of them has its middle.
 fn piano(notes: &[Pitch]) -> (Vec<Shape>, Vec<f64>) {
-    let first = (notes[0].octave as i32 + 1) * 12;
+    piano_from((notes[0].octave as i32 + 1) * 12, 2, notes)
+}
+
+/// `piano` with `octaves` from the C with the MIDI number `first`.
+fn piano_from(first: i32, octaves: i32, notes: &[Pitch]) -> (Vec<Shape>, Vec<f64>) {
     let marked: Vec<i32> = notes.iter().map(|p| p.midi() - first).collect();
     let mut shapes = Vec::new();
     for is_black in [false, true] {
         let (w, h) = if is_black { (9.0, 37.0) } else { (PIANO_KEY_WIDTH, 60.0) };
-        for key in (0..24).filter(|&k| black(k) == is_black) {
+        for key in (0..12 * octaves).filter(|&k| black(k) == is_black) {
             let (on, middle) = (marked.contains(&key), key_middle(key));
             shapes.push(Shape::PianoKey { x: middle - w / 2.0, y: 1.0, w, h, black: is_black, on });
             if on {
@@ -532,9 +536,15 @@ fn piano_drawing(shapes: Vec<Shape>) -> Drawing {
 /// two octaves above the C at or below the lowest.
 pub fn keyboard(notes: &[Pitch]) -> Drawing {
     let (mut shapes, at) = piano(notes);
+    shapes.extend(names_apart(&at, notes));
+    piano_drawing(shapes)
+}
+
+/// The names of the keys of `notes`, whose middles are `at`. Those of keys close together move apart, as far to the
+/// left as to the right.
+fn names_apart(at: &[f64], notes: &[Pitch]) -> Vec<Shape> {
     let mut named: Vec<(f64, Pitch)> = at.iter().copied().zip(notes.iter().copied()).collect();
     named.dedup_by_key(|n| n.1.midi());
-    // Names of keys close together move apart, as far to the left as to the right.
     let mut pushed = 0.0;
     for i in 1..named.len() {
         let push = (named[i - 1].0 + NAME_WIDTH - named[i].0).max(0.0);
@@ -542,10 +552,8 @@ pub fn keyboard(notes: &[Pitch]) -> Drawing {
         pushed += push;
     }
     let back = pushed / named.len() as f64;
-    for (x, p) in named {
-        shapes.push(Shape::Text { x: x - back, y: 73.0, size: NAME_SIZE, text: key_name(p) });
-    }
-    piano_drawing(shapes)
+    let name = |(x, p)| Shape::Text { x: x - back, y: 73.0, size: NAME_SIZE, text: key_name(p) };
+    named.into_iter().map(name).collect()
 }
 
 /// "Fa♯", without the octave.
@@ -556,25 +564,50 @@ pub(crate) fn key_name(p: Pitch) -> String {
 /// `keyboard` for white keys next to each other: the names are small, each right under its key.
 pub fn neighbours_keyboard(notes: &[Pitch]) -> Drawing {
     let (mut shapes, at) = piano(notes);
-    let name = |(x, &p): (f64, &Pitch)| Shape::Text { x, y: 71.0, size: 7.5, text: key_name(p) };
-    shapes.extend(at.into_iter().zip(notes).map(name));
+    shapes.extend(small_names(&at, notes));
     piano_drawing(shapes)
 }
 
-/// The piano with the keys of `notes`, from low to high, named underneath, and on each the finger
-/// that plays it. As `keyboard`, less than two octaves.
-pub(crate) fn fingered_keyboard(notes: &[(Pitch, u8)]) -> Drawing {
+fn small_names(at: &[f64], notes: &[Pitch]) -> Vec<Shape> {
+    let name = |(&x, &p): (&f64, &Pitch)| Shape::Text { x, y: 71.0, size: 7.5, text: key_name(p) };
+    at.iter().zip(notes).map(name).collect()
+}
+
+/// What stands under the keys of a `lecture_keyboard`.
+#[derive(Clone, Copy, PartialEq)]
+pub(crate) enum Under {
+    Names,
+    /// As in `steps_keyboard`.
+    Steps,
+    Nothing,
+}
+
+/// Three octaves from the C below middle C, which always stands in the same place with its name under
+/// it. The keys of `notes`, from low to high, are marked with the finger that plays them, or a dot.
+pub(crate) fn lecture_keyboard(notes: &[(Pitch, Option<u8>)], under: Under) -> Drawing {
+    const FIRST: i32 = 48;
+    const OCTAVES: i32 = 3;
     let pitches: Vec<Pitch> = notes.iter().map(|n| n.0).collect();
-    let is_black = |p: Pitch| black(p.midi().rem_euclid(12));
+    let is_black = |p: Pitch| black(p.midi() % 12);
+    let (mut shapes, at) = piano_from(FIRST, OCTAVES, &pitches);
+    shapes.retain(|s| !matches!(s, Shape::Mark { .. }));
+    for (&x, &(p, finger)) in at.iter().zip(notes) {
+        let low = if is_black(p) { 34.0 } else { 57.0 };
+        shapes.push(match finger {
+            Some(finger) => Shape::Text { x, y: low, size: 10.0, text: finger.to_string() },
+            None => Shape::Mark { cx: x, cy: low - 3.0, r: 2.8 },
+        });
+    }
     // Only white keys are far enough apart for small names right under them.
     let small = pitches.windows(2).any(|p| p[1].midi() - p[0].midi() <= 2) && !pitches.iter().any(|&p| is_black(p));
-    let mut out = if small { neighbours_keyboard(&pitches) } else { keyboard(&pitches) };
-    out.shapes.retain(|s| !matches!(s, Shape::Mark { .. }));
-    let finger = |(x, &(p, finger)): (f64, &(Pitch, u8))| {
-        Shape::Text { x, y: if is_black(p) { 34.0 } else { 57.0 }, size: 10.0, text: finger.to_string() }
-    };
-    out.shapes.extend(piano(&pitches).1.into_iter().zip(notes).map(finger));
-    out
+    shapes.extend(match under {
+        Under::Names if small => small_names(&at, &pitches),
+        Under::Names => names_apart(&at, &pitches),
+        Under::Steps => steps(&at, &pitches),
+        Under::Nothing => Vec::new(),
+    });
+    shapes.push(Shape::Text { x: key_middle(60 - FIRST), y: 85.0, size: 8.5, text: "Đô giữa".into() });
+    Drawing { shapes, width: 2.0 * KEYS_X + 7.0 * OCTAVES as f64 * PIANO_KEY_WIDTH, height: 90.0 }
 }
 
 /// How far two neighbours of a scale are apart, in whole steps.
@@ -590,11 +623,15 @@ pub(crate) fn step_text(low: Pitch, high: Pitch) -> &'static str {
 /// size of each step.
 pub fn steps_keyboard(notes: &[Pitch]) -> Drawing {
     let (mut shapes, at) = piano(notes);
-    for (x, p) in at.windows(2).zip(notes.windows(2)) {
-        let text = step_text(p[0], p[1]).to_string();
-        shapes.push(Shape::Text { x: (x[0] + x[1]) / 2.0, y: 73.0, size: NAME_SIZE, text });
-    }
+    shapes.extend(steps(&at, notes));
     piano_drawing(shapes)
+}
+
+fn steps(at: &[f64], notes: &[Pitch]) -> Vec<Shape> {
+    let step = |(x, p): (&[f64], &[Pitch])| {
+        Shape::Text { x: (x[0] + x[1]) / 2.0, y: 73.0, size: NAME_SIZE, text: step_text(p[0], p[1]).to_string() }
+    };
+    at.windows(2).zip(notes.windows(2)).map(step).collect()
 }
 
 /// A tie under the heads from `x1` to `x2`. The ends across a barline stay low: the bars are

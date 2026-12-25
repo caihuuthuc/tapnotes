@@ -11,7 +11,7 @@ import uniffi.tapnotes_ffi.Stored
 import uniffi.tapnotes_ffi.TheoryTopic
 import uniffi.tapnotes_ffi.parseBpm
 
-/** What the app remembers, under the same keys as the web app's `localStorage`. */
+/** What the app remembers. */
 class AppState(context: Context) {
     private val prefs = context.getSharedPreferences("tapnotes", Context.MODE_PRIVATE)
 

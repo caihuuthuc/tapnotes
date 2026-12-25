@@ -10,7 +10,8 @@ use crate::render::Mix;
 use crate::schedule::{Event, EventKind, Score};
 use crate::text::parse_pitch;
 use crate::view::{
-    Drawing, STEM, STEM_DX, STEM_WIDTH, Shape, empty_staff, fill, fingered_keyboard, head, line, offset_y, sign_glyph,
+    Drawing, Glyph, STEM, STEM_DX, STEM_WIDTH, Shape, Under, empty_staff, fill, head, lecture_keyboard, line, offset_y,
+    rest_shape, sign_glyph,
 };
 
 mod topics;
@@ -18,7 +19,7 @@ mod topics;
 pub use topics::all;
 
 /// Quarter notes a minute, slow enough to follow on the keys.
-const TEMPO: f64 = 72.0;
+const TEMPO: u16 = 72;
 
 /// What `Nghe` plays.
 #[derive(Clone, Debug, PartialEq)]
@@ -58,7 +59,7 @@ impl Sound {
 
     /// Mono samples.
     pub fn samples(&self, sample_rate: u32) -> Vec<f32> {
-        Mix::score(&self.score, &Transport::new(TEMPO, TICKS_PER_QUARTER, 0.05), sample_rate).samples()
+        Mix::score(&self.score, &Transport::new(TEMPO.into(), TICKS_PER_QUARTER, 0.05), sample_rate).samples()
     }
 }
 
@@ -71,21 +72,25 @@ pub struct Section {
     pub sound: Option<Sound>,
 }
 
-/// Notes struck together, from low to high, each with its finger, and how long they last.
+/// Notes struck together, from low to high, each with its finger, and how long they last. No notes are a rest.
 #[derive(Clone, Debug, PartialEq)]
 struct Strike {
     notes: Vec<(Pitch, u8)>,
     ticks: u32,
 }
 
-/// Strikes as `C4+E4+G4=135/2`: the notes, a finger for each, and the beats they last if not one.
+/// Strikes as `C4+E4+G4=135/2`: the notes, a finger for each, and the beats they last if not one. `r` is a
+/// rest of a beat.
 fn strikes(text: &str) -> Vec<Strike> {
     let strike = |token: &str| {
+        if token == "r" {
+            return Some(Strike { notes: Vec::new(), ticks: TICKS_PER_QUARTER });
+        }
         let (notes, rest) = token.split_once('=')?;
         let (fingers, beats) = rest.split_once('/').unwrap_or((rest, "1"));
         let notes = notes.split('+').map(parse_pitch).collect::<Option<Vec<_>>>()?;
         let fingers: Vec<u8> = fingers.chars().map(|c| Some(c.to_digit(10)? as u8)).collect::<Option<_>>()?;
-        let ticks = beats.parse::<u32>().ok()? * TICKS_PER_QUARTER;
+        let ticks = (beats.parse::<f64>().ok()? * TICKS_PER_QUARTER as f64) as u32;
         (notes.len() == fingers.len()).then(|| Strike { notes: notes.into_iter().zip(fingers).collect(), ticks })
     };
     text.split_whitespace().map(|t| strike(t).unwrap_or_else(|| panic!("not a strike: {t}"))).collect()
@@ -105,6 +110,7 @@ const GAP: f64 = 36.0;
 /// More room before a barline, and after it.
 const BAR_ROOM: f64 = 8.0;
 const BAR_TICKS: u32 = 4 * TICKS_PER_QUARTER;
+const EIGHTH: u32 = TICKS_PER_QUARTER / 2;
 /// The baseline of the fingers, clear of the stems.
 const FINGERS_Y: f64 = 116.0;
 
@@ -125,14 +131,35 @@ impl Passage {
     pub fn staff(&self) -> Drawing {
         let mut notes = Vec::new();
         let (mut x, mut tick) = (FIRST_X, 0);
+        // The stem of the first eighth note of a beat, and where it stands: the second one shares its beam.
+        let mut beam = None;
         for (i, strike) in self.strikes.iter().enumerate() {
             if i > 0 && tick % BAR_TICKS == 0 {
                 notes.push(line(x - GAP / 2.0 + BAR_ROOM, offset_y(8), x - GAP / 2.0 + BAR_ROOM, offset_y(0), 1.0));
                 x += 2.0 * BAR_ROOM;
             }
-            notes.extend(self.draw(strike, x));
-            let fingers: Vec<String> = strike.notes.iter().map(|n| n.1.to_string()).collect();
-            notes.push(Shape::Text { x, y: FINGERS_Y, size: 12.0, text: fingers.join(" ") });
+            if strike.notes.is_empty() {
+                let rest = Glyph { start: tick, ticks: strike.ticks, rest: true, tied: false, bar: 0, x };
+                notes.extend(rest_shape(rest, x, offset_y(4)));
+            } else {
+                let stem = if strike.ticks != EIGHTH {
+                    self.stem(&self.strikes[i..=i])
+                } else if let Some((stem, from)) = beam.take() {
+                    let Stem { up, tip } = stem;
+                    let (dx, dy) = if up { (STEM_DX, 2.5) } else { (-STEM_DX, -2.5) };
+                    let edge = STEM_WIDTH / 2.0;
+                    notes.push(line(from + dx - edge, tip + dy, x + dx + edge, tip + dy, 5.0));
+                    stem
+                } else {
+                    let pair = self.strikes.get(i..i + 2).filter(|p| p[1].ticks == EIGHTH && !p[1].notes.is_empty());
+                    let stem = self.stem(pair.expect("eighth notes come in pairs"));
+                    beam = Some((stem, x));
+                    stem
+                };
+                notes.extend(self.draw(strike, x, stem));
+                let fingers: Vec<String> = strike.notes.iter().map(|n| n.1.to_string()).collect();
+                notes.push(Shape::Text { x, y: FINGERS_Y, size: 12.0, text: fingers.join(" ") });
+            }
             tick += strike.ticks;
             x += GAP;
         }
@@ -143,10 +170,22 @@ impl Passage {
         Drawing { shapes, width, height: FINGERS_Y + 6.0 }
     }
 
+    /// Of the notes above the bottom line, in steps.
+    fn offsets(&self, strike: &Strike) -> Vec<i32> {
+        strike.notes.iter().map(|n| step_offset(self.hand, n.0.diatonic())).collect()
+    }
+
+    /// The stem that `strikes`, which are no rests, share the end of.
+    fn stem(&self, strikes: &[Strike]) -> Stem {
+        let offsets: Vec<i32> = strikes.iter().flat_map(|s| self.offsets(s)).collect();
+        let (low, high) = offsets.iter().fold((i32::MAX, i32::MIN), |(l, h), &o| (l.min(o), h.max(o)));
+        let up = stem_up((low + high) / 2);
+        Stem { up, tip: if up { offset_y(high) - STEM } else { offset_y(low) + STEM } }
+    }
+
     /// Notes over each other on one stem.
-    fn draw(&self, strike: &Strike, x: f64) -> Vec<Shape> {
-        let offsets: Vec<i32> = strike.notes.iter().map(|n| step_offset(self.hand, n.0.diatonic())).collect();
-        let (low, high) = (offsets[0], offsets[offsets.len() - 1]);
+    fn draw(&self, strike: &Strike, x: f64, stem: Stem) -> Vec<Shape> {
+        let offsets = self.offsets(strike);
         let ledgers: BTreeSet<i32> = offsets.iter().flat_map(|&o| ledger_lines(o)).collect();
         let mut out: Vec<Shape> =
             ledgers.into_iter().map(|o| line(x - 12.0, offset_y(o), x + 12.0, offset_y(o), 0.8)).collect();
@@ -157,21 +196,37 @@ impl Passage {
             out.push(fill(head(strike.ticks), x, offset_y(offset)));
         }
         if strike.ticks < BAR_TICKS {
-            let up = stem_up((low + high) / 2);
-            let (dir, from, tip) = if up { (1.0, low, offset_y(high) - STEM) } else { (-1.0, high, offset_y(low) + STEM) };
+            let (dir, from) = if stem.up { (1.0, offsets[0]) } else { (-1.0, offsets[offsets.len() - 1]) };
             let stem_x = x + dir * STEM_DX;
-            out.push(line(stem_x, offset_y(from) - dir * 1.6, stem_x, tip, STEM_WIDTH));
+            out.push(line(stem_x, offset_y(from) - dir * 1.6, stem_x, stem.tip, STEM_WIDTH));
         }
         out
     }
 
-    /// The keys of the passage, each with its name and its finger.
-    pub fn keyboard(&self) -> Drawing {
-        let mut keys: Vec<(Pitch, u8)> = self.strikes.iter().flat_map(|s| s.notes.iter().copied()).collect();
-        keys.sort_by_key(|k| k.0.midi());
-        keys.dedup_by_key(|k| k.0.midi());
-        fingered_keyboard(&keys)
+    /// The keys of the passage, each with its name and its finger. When it goes from one chord to
+    /// another each has a keyboard of its own.
+    pub fn keyboards(&self) -> Vec<Drawing> {
+        let mut chords: Vec<&[(Pitch, u8)]> =
+            self.strikes.iter().map(|s| s.notes.as_slice()).filter(|n| n.len() > 2).collect();
+        chords.dedup();
+        if chords.len() > 1 {
+            return chords.into_iter().map(|c| fingered(c.to_vec())).collect();
+        }
+        vec![fingered(self.strikes.iter().flat_map(|s| s.notes.iter().copied()).collect())]
     }
+}
+
+fn fingered(mut keys: Vec<(Pitch, u8)>) -> Drawing {
+    keys.sort_by_key(|k| k.0.midi());
+    keys.dedup_by_key(|k| k.0.midi());
+    lecture_keyboard(&keys.into_iter().map(|(p, finger)| (p, Some(finger))).collect::<Vec<_>>(), Under::Names)
+}
+
+/// Where a stem points, and its tip.
+#[derive(Clone, Copy)]
+struct Stem {
+    up: bool,
+    tip: f64,
 }
 
 #[derive(Clone, Debug, PartialEq)]
@@ -274,10 +329,45 @@ mod tests {
             let given: Vec<u8> = p.strikes.iter().flat_map(|s| s.notes.iter().map(|n| n.1)).collect();
             assert_eq!(fingers(&p.staff()), given, "{id}: {}", p.text);
             let keys: BTreeSet<i32> = struck.iter().map(Pitch::midi).collect();
-            let keyboard = p.keyboard();
-            let on = keyboard.shapes.iter().filter(|s| matches!(s, Shape::PianoKey { on: true, .. })).count();
-            assert_eq!((on, fingers(&keyboard).len()), (keys.len(), keys.len()), "{id}: {}", p.text);
+            let keyboards = p.keyboards();
+            let marked: BTreeSet<i32> = keyboards.iter().flat_map(keys_on).collect();
+            assert_eq!(marked, keys, "{id}: {}", p.text);
+            assert!(keyboards.iter().all(|k| keys_on(k).len() == fingers(k).len()), "{id}: {}", p.text);
         }
+    }
+
+    /// The MIDI numbers of the marked keys, counted from middle C by its label.
+    fn keys_on(keyboard: &Drawing) -> Vec<i32> {
+        let mut keys: Vec<(f64, bool)> = keyboard.shapes.iter().filter_map(|s| match *s {
+            Shape::PianoKey { x, w, on, .. } => Some((x + w / 2.0, on)),
+            _ => None,
+        }).collect();
+        keys.sort_by(|a, b| a.0.total_cmp(&b.0));
+        let label = keyboard.shapes.iter().find_map(|s| match s {
+            Shape::Text { x, text, .. } if text == "Đô giữa" => Some(*x),
+            _ => None,
+        });
+        let middle_c = keys.iter().position(|k| Some(k.0) == label).expect("middle C has its label") as i32;
+        (0..).zip(keys).filter(|(_, k)| k.1).map(|(i, _)| 60 + i - middle_c).collect()
+    }
+
+    #[test]
+    fn each_chord_of_a_change_has_its_own_keyboard() {
+        let of = |notes| Passage { text: "", hand: Hand::Right, strikes: strikes(notes) }.keyboards();
+        let change = of("C4+E4+G4=135 C4+Eb4+G4=135");
+        assert_eq!(change.iter().map(keys_on).collect::<Vec<_>>(), [[60, 64, 67], [60, 63, 67]]);
+        assert_eq!(of("C4=1 E4=3 G4=5 C4+E4+G4=135").len(), 1);
+    }
+
+    #[test]
+    fn eighth_notes_share_a_beam_and_a_rest_has_no_finger() {
+        let p = Passage { text: "", hand: Hand::Right, strikes: strikes("C4=1/.5 D4=2/.5 r E4=3") };
+        assert_eq!(p.sound().score.events.iter().map(|e| e.tick).collect::<Vec<_>>(), [0, 6, 24]);
+        let staff = p.staff();
+        assert_eq!(fingers(&staff), [1, 2, 3]);
+        let beams = staff.shapes.iter().filter(|s| matches!(s, Shape::Line { width: 5.0, .. })).count();
+        assert_eq!(beams, 1);
+        assert!(staff.shapes.iter().any(|s| matches!(s, Shape::Stroke { .. })));
     }
 
     #[test]
@@ -311,7 +401,7 @@ mod tests {
     #[test]
     fn everything_stays_inside_its_drawing() {
         for (id, p) in passages() {
-            for d in [p.staff(), p.keyboard()] {
+            for d in p.keyboards().into_iter().chain([p.staff()]) {
                 for s in &d.shapes {
                     let (x, top, bottom) = match *s {
                         Shape::Fill { x, y, .. } => (x, y, y),
@@ -328,7 +418,7 @@ mod tests {
     #[test]
     fn words_in_a_drawing_stand_apart() {
         for l in all() {
-            let passages = l.guide.iter().flat_map(|p| [p.staff(), p.keyboard()]);
+            let passages = l.guide.iter().flat_map(|p| p.keyboards().into_iter().chain([p.staff()]));
             for d in l.sections.iter().flat_map(|s| s.drawings.clone()).chain(passages) {
                 let mut words: Vec<(f64, f64, f64)> = d.shapes.iter().filter_map(|s| match s {
                     Shape::Text { x, y, size, text } => {
