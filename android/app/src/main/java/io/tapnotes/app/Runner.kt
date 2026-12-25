@@ -66,7 +66,7 @@ class Runner(private val state: AppState, private val session: SessionInterface 
 
     /** Ends the run at the learner's wish. A loop leaves the last full time to look at. */
     fun halt() {
-        val shown = last
+        val shown = last ?: report
         stop()
         report = shown
     }

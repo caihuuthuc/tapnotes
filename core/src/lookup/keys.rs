@@ -3,16 +3,12 @@
 use serde::{Deserialize, Serialize};
 
 use super::scales::raised_name;
-use super::{Aid, Choice, Chords, Lang, Picture, Tone, chords, staff_of};
+use super::{Aid, Choice, Chords, Lang, Picture, Tone, chords};
 use crate::chords::{Chord, DEGREES, on_degree};
-use crate::intervals::Note;
 use crate::keys::{Key, Kind, SIGNATURES, Scale};
 use crate::lesson::Hand;
+use crate::theory::key_signs;
 use crate::view::{STAFF_Y, empty_staff_at, signature};
-
-/// The signs in the order a key signature adds them.
-const SHARPS: [Note; 4] = [(3, 1), (0, 1), (4, 1), (1, 1)];
-const FLATS: [Note; 4] = [(6, -1), (2, -1), (5, -1), (1, -1)];
 
 /// The choices of the tab.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
@@ -20,7 +16,8 @@ const FLATS: [Note; 4] = [(6, -1), (2, -1), (5, -1), (1, -1)];
 pub struct Keys {
     /// Sharps, or flats when negative.
     signature: i8,
-    bass: bool,
+    #[serde(rename = "bass", with = "super::as_bass")]
+    hand: Hand,
 }
 
 /// A chord of a key.
@@ -93,32 +90,33 @@ impl Keys {
         self.signature = i as i8 - 4;
     }
 
-    pub fn bass(self) -> bool {
-        self.bass
+    pub fn hand(self) -> Hand {
+        self.hand
     }
 
-    pub fn choose_staff(&mut self, bass: bool) {
-        self.bass = bass;
+    pub fn choose_staff(&mut self, hand: Hand) {
+        self.hand = hand;
     }
 
     /// "Hai dấu giáng", and "Si♭, Mi♭".
     pub fn words(self, lang: Lang) -> [String; 2] {
         let n = self.signature.unsigned_abs() as usize;
-        let (kind, signs) = match self.signature {
+        let kind = match self.signature {
             0 => return [lang.pick("Không có dấu hoá", "No sharps or flats").into(), String::new()],
-            1.. => (lang.pick("thăng", "sharp"), SHARPS),
-            _ => (lang.pick("giáng", "flat"), FLATS),
+            1.. => lang.pick("thăng", "sharp"),
+            _ => lang.pick("giáng", "flat"),
         };
         let count = match lang {
             Lang::Vi => format!("{} dấu {kind}", ["Một", "Hai", "Ba", "Bốn"][n - 1]),
             Lang::En => format!("{} {kind}{}", ["One", "Two", "Three", "Four"][n - 1], if n == 1 { "" } else { "s" }),
         };
-        [count, signs[..n].iter().map(|&s| lang.note(s)).collect::<Vec<_>>().join(", ")]
+        let signs = key_signs(self.signature).map(|(name, sign)| lang.note((name as i32, sign)));
+        [count, signs.collect::<Vec<_>>().join(", ")]
     }
 
     /// The signature alone.
     pub fn staff(self) -> Picture {
-        let hand = staff_of(self.bass);
+        let hand = self.hand;
         let mut out = Picture::new(196.0, 100.0);
         out.add(Tone::Ink, empty_staff_at(hand, out.width, STAFF_Y));
         out.add(Tone::Ink, signature(hand, self.signature));
@@ -157,7 +155,7 @@ impl Keys {
 
     /// The choices of `Hợp âm` that show chord `i` of a card, on the same staff.
     pub fn open(self, minor: bool, i: usize) -> Chords {
-        Chords::of(self.chords(minor)[i], self.bass)
+        Chords::of(self.chords(minor)[i], self.hand)
     }
 }
 
@@ -217,13 +215,13 @@ mod tests {
             assert!(x.signatures().iter().all(|c| c.chosen == (c.text == text)));
         }
         for i in 0..9 {
-            for bass in [false, true] {
+            for hand in [Hand::Right, Hand::Left] {
                 let mut x = at(i);
-                x.choose_staff(bass);
+                x.choose_staff(hand);
                 check(&x.staff(), &format!("{x:?}"));
             }
         }
-        assert_eq!(Keys { signature: 5, bass: true }.checked(), Keys::default());
+        assert_eq!(Keys { signature: 5, hand: Hand::Left }.checked(), Keys::default());
     }
 
     #[test]
@@ -257,19 +255,19 @@ mod tests {
     #[test]
     fn the_memory_aids_are_true() {
         let aid = |about: &str| Keys::AIDS.iter().find(|a| a.0 == about).unwrap().1;
-        let plain = |signs: [Note; 4], lang: Lang| signs.map(|s| lang.note((s.0, 0))).join(" ");
+        let plain = |key, lang: Lang| key_signs(key).map(|s| lang.note((s.0 as i32, 0))).collect::<Vec<_>>().join(" ");
         let aid_en = |about: &str| Keys::AIDS_EN.iter().find(|a| a.0 == about).unwrap().1;
-        assert_eq!((aid_en("Order of ♯"), aid_en("Order of ♭")), (plain(SHARPS, Lang::En).as_str(), plain(FLATS, Lang::En).as_str()));
-        assert_eq!((aid("Thứ tự ♯"), aid("Thứ tự ♭")), (plain(SHARPS, Lang::Vi).as_str(), plain(FLATS, Lang::Vi).as_str()));
+        assert_eq!((aid_en("Order of ♯"), aid_en("Order of ♭")), (plain(4, Lang::En).as_str(), plain(-4, Lang::En).as_str()));
+        assert_eq!((aid("Thứ tự ♯"), aid("Thứ tự ♭")), (plain(4, Lang::Vi).as_str(), plain(-4, Lang::Vi).as_str()));
         for signature in SIGNATURES {
             let tonic = |minor| Key { signature, minor }.tonic();
             let (name, sign) = tonic(false);
-            let n = signature.unsigned_abs() as usize;
+            let signs: Vec<_> = key_signs(signature).collect();
             if signature > 0 {
                 // A half step above the last sharp is the next name.
-                assert_eq!((SHARPS[n - 1].0 as usize + 1) % 7, name);
-            } else if n >= 2 {
-                assert_eq!((FLATS[n - 2], sign), ((name as i32, -1), -1));
+                assert_eq!((signs[signs.len() - 1].0 + 1) % 7, name);
+            } else if signs.len() >= 2 {
+                assert_eq!((signs[signs.len() - 2], sign), ((name, -1), -1));
             }
             // The sixth degree of the major key.
             assert_eq!((name + 5) % 7, tonic(true).0);

@@ -1,9 +1,10 @@
-//! Plays a rendered lesson through Web Audio.
+//! Plays the sounds of a Lecture through Web Audio, one at a time.
 
 use std::cell::RefCell;
+use std::time::Duration;
 
-use tapnotes_core::lesson::{Lesson, Pitch};
-use tapnotes_core::render::{calibration_clicks, render, render_note, render_pairs};
+use leptos::prelude::*;
+use tapnotes_core::lecture::{Held, Sound};
 use wasm_bindgen::JsValue;
 use web_sys::{AudioBufferSourceNode, AudioContext};
 
@@ -33,89 +34,129 @@ fn play_when_silenced() {
     }
 }
 
-/// A lesson scheduled on the audio clock.
-pub struct Player {
-    ctx: AudioContext,
+/// How often it is looked up which keys are down, and whether the sound is over.
+const LOOK_EVERY: Duration = Duration::from_millis(25);
+
+/// Starts `sound` and gives its source, its length in seconds, and what tells how many of them were heard.
+/// Must be called straight from a click handler: iOS only unlocks audio there.
+fn start(sound: &Sound) -> Result<(AudioBufferSourceNode, f64, impl Fn() -> f64 + 'static), JsValue> {
+    let ctx = context()?;
+    let _ = ctx.resume()?;
+    let samples = sound.samples(ctx.sample_rate() as u32);
+    let buffer = ctx.create_buffer(1, samples.len() as u32, ctx.sample_rate())?;
+    buffer.copy_to_channel(&samples, 0)?;
+    let source = ctx.create_buffer_source()?;
+    source.set_buffer(Some(&buffer));
+    source.connect_with_audio_node(&ctx.destination())?;
+    source.start()?;
+    let from = ctx.current_time();
+    // Not in web-sys. A Bluetooth speaker may be a quarter of a second behind; it is known only once sound is out.
+    let latency = |ctx: &AudioContext| {
+        js_sys::Reflect::get(ctx, &"outputLatency".into()).ok().and_then(|l| l.as_f64()).unwrap_or(0.0)
+    };
+    Ok((source, buffer.duration(), move || ctx.current_time() - from - latency(&ctx)))
+}
+
+/// Which `Nghe` of a page a sound belongs to.
+#[derive(Clone, Copy, PartialEq)]
+pub enum Place {
+    Section(usize),
+    Passage(usize),
+}
+
+struct Playing {
     source: AudioBufferSourceNode,
-    start_at: f64,
-    duration: f64,
+    /// Shows the keys and waits for the end.
+    timer: Option<IntervalHandle>,
 }
 
-impl Player {
-    /// Must be called straight from a tap handler: iOS only unlocks audio there.
-    pub fn start(lesson: &Lesson, bpm: f64, clicks_only: bool) -> Result<Player, JsValue> {
-        let ctx = context()?;
-        let _ = ctx.resume()?;
-        let samples = render(lesson, bpm, ctx.sample_rate() as u32, clicks_only);
-        Player::play(ctx, &samples)
-    }
-
-    /// The calibration clicks, evenly spaced, the first at `start_at`. Same rule as `start`.
-    pub fn start_clicks() -> Result<Player, JsValue> {
-        let ctx = context()?;
-        let _ = ctx.resume()?;
-        let samples = calibration_clicks(ctx.sample_rate() as u32);
-        Player::play(ctx, &samples)
-    }
-
-    fn play(ctx: AudioContext, samples: &[f32]) -> Result<Player, JsValue> {
-        let buffer = ctx.create_buffer(1, samples.len() as u32, ctx.sample_rate())?;
-        buffer.copy_to_channel(samples, 0)?;
-        let source = ctx.create_buffer_source()?;
-        source.set_buffer(Some(&buffer));
-        source.connect_with_audio_node(&ctx.destination())?;
-        let start_at = ctx.current_time() + 0.1;
-        source.start_with_when(start_at)?;
-        Ok(Player { ctx, source, start_at, duration: buffer.duration() })
-    }
-
-    /// The audio clock, in seconds.
-    pub fn now(&self) -> f64 {
-        self.ctx.current_time()
-    }
-
-    /// Audio time of the first count-in click.
-    pub fn start_at(&self) -> f64 {
-        self.start_at
-    }
-
-    pub fn duration(&self) -> f64 {
-        self.duration
-    }
-
-    pub fn stop(&self) {
-        let node: &web_sys::AudioScheduledSourceNode = self.source.as_ref();
-        let _ = node.stop();
-    }
-
-    pub fn reported_latency(&self) -> (Option<f64>, Option<f64>) {
-        latency_of(&self.ctx)
-    }
+/// What sounds on a page. It stops when the page is gone.
+#[derive(Clone, Copy)]
+pub struct Speaker {
+    at: RwSignal<Option<Place>>,
+    /// The keys that are down in what sounds.
+    held: RwSignal<Held>,
+    /// The last sound could not be played.
+    failed: RwSignal<bool>,
+    playing: StoredValue<Option<Playing>, LocalStorage>,
 }
 
-/// One note by itself. Same rule as `Player::start`.
-pub fn play_note(pitch: Pitch) -> Result<(), JsValue> {
-    let ctx = context()?;
-    let _ = ctx.resume()?;
-    let samples = render_note(pitch, ctx.sample_rate() as u32);
-    Player::play(ctx, &samples).map(|_| ())
-}
+impl Speaker {
+    pub fn new() -> Speaker {
+        let speaker = Speaker {
+            at: RwSignal::new(None),
+            held: RwSignal::default(),
+            failed: RwSignal::new(false),
+            playing: StoredValue::new_local(None),
+        };
+        on_cleanup(move || speaker.silence());
+        speaker
+    }
 
-/// Pairs of notes, each note after the other. Same rule as `Player::start`.
-pub fn play_pairs(pairs: &[[Pitch; 2]]) -> Result<Player, JsValue> {
-    let ctx = context()?;
-    let _ = ctx.resume()?;
-    let samples = render_pairs(pairs, ctx.sample_rate() as u32);
-    Player::play(ctx, &samples)
-}
+    /// Ends the sound and its timer.
+    fn silence(self) {
+        if let Some(playing) = self.playing.try_update_value(Option::take).flatten() {
+            let node: &web_sys::AudioScheduledSourceNode = playing.source.as_ref();
+            let _ = node.stop();
+            if let Some(timer) = playing.timer {
+                timer.clear();
+            }
+        }
+    }
 
-/// `(outputLatency, baseLatency)` in seconds, where the browser reports them.
-fn latency_of(ctx: &AudioContext) -> (Option<f64>, Option<f64>) {
-    let read = |key: &str| js_sys::Reflect::get(ctx, &key.into()).ok()?.as_f64();
-    (read("outputLatency"), read("baseLatency"))
-}
+    pub fn stop(self) {
+        self.silence();
+        self.at.set(None);
+        self.held.set(Held::default());
+    }
 
-/// The same, once something has played; `None` before that.
-pub fn context_latency() -> Option<(Option<f64>, Option<f64>)> {
-    CONTEXT.with_borrow(|slot| slot.as_ref().map(latency_of))
+    /// The keys that are down in the sound of `place`.
+    pub fn held(self, place: Place) -> Held {
+        if self.at.get() == Some(place) { self.held.get() } else { Held::default() }
+    }
+
+    fn play(self, place: Place, sound: &Sound) {
+        self.stop();
+        let Ok((source, secs, passed)) = start(sound) else {
+            self.failed.set(true);
+            return;
+        };
+        self.failed.set(false);
+        let sound = sound.clone();
+        let look = move || {
+            let now = passed();
+            if now >= secs {
+                self.stop();
+                return;
+            }
+            let held = sound.held_at(now);
+            if self.held.with_untracked(|h| *h != held) {
+                self.held.set(held);
+            }
+        };
+        let timer = set_interval_with_handle(look, LOOK_EVERY).ok();
+        self.playing.set_value(Some(Playing { source, timer }));
+        self.at.set(Some(place));
+    }
+
+    /// The button that plays `sound`, and stops it while it sounds.
+    pub fn button(self, place: Place, sound: Sound) -> impl IntoView {
+        let sounding = move || self.at.get() == Some(place);
+        let press = move |_| {
+            if self.at.get_untracked() == Some(place) { self.stop() } else { self.play(place, &sound) }
+        };
+        view! {
+            <button class="listen" class:sounding=sounding on:click=press>
+                {move || if sounding() { "■ Dừng" } else { "▶ Nghe" }}
+            </button>
+        }
+    }
+
+    pub fn notice(self) -> impl IntoView {
+        move || {
+            self.failed.get().then(|| view! {
+                <p class="notice" role="alert">"Máy không phát được tiếng. Kiểm tra loa hoặc tai nghe rồi bấm Nghe lại."</p>
+            })
+        }
+    }
 }

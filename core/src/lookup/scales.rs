@@ -3,10 +3,11 @@
 use serde::{Deserialize, Serialize};
 
 use super::intervals::whole_piano;
-use super::{Aid, Choice, Lang, Piano, Picture, Tone, names, sign_for, signs, staff_of, symbol, text};
-use crate::intervals::Note;
-use crate::keys::{KIND_NAMES, Kind, SCALE_DEGREES, SIGNATURES, Scale, Sound, pitch};
+use super::{Aid, Choice, Lang, Piano, Picture, Tone, names, sign_for, signs, symbol, text};
+use crate::keys::{KIND_NAMES, Kind, SCALE_DEGREES, SIGNATURES, Scale, Sound};
+use crate::lesson::Hand;
 use crate::notation::{ledger_lines, step_offset};
+use crate::theory::{Note, pitch};
 use crate::view::{STAFF_Y, empty_staff_at, signature, step_text, whole_note};
 
 /// `KIND_NAMES` in English.
@@ -21,7 +22,8 @@ pub struct Scales {
     sign: i8,
     /// In `KIND_NAMES`.
     kind: usize,
-    bass: bool,
+    #[serde(rename = "bass", with = "super::as_bass")]
+    hand: Hand,
 }
 
 /// The seventh of the eight notes.
@@ -102,12 +104,12 @@ impl Scales {
         self.kind = i;
     }
 
-    pub fn bass(self) -> bool {
-        self.bass
+    pub fn hand(self) -> Hand {
+        self.hand
     }
 
-    pub fn choose_staff(&mut self, bass: bool) {
-        self.bass = bass;
+    pub fn choose_staff(&mut self, hand: Hand) {
+        self.hand = hand;
     }
 
     /// "La thứ hoà thanh (Am)".
@@ -123,7 +125,7 @@ impl Scales {
 
     /// "Bậc VII nâng nửa cung: Sol thành Sol♯.", for a harmonic minor scale.
     pub fn raised(self, lang: Lang) -> Option<String> {
-        let ((d, alter), sign) = self.scale().notes(staff_of(self.bass))[SEVENTH];
+        let ((d, alter), sign) = self.scale().notes(self.hand)[SEVENTH];
         let (plain, raised) = (lang.note((d, alter - 1)), raised_name((d, alter), lang));
         sign.map(|_| match lang {
             Lang::Vi => format!("Bậc VII nâng nửa cung: {plain} thành {raised}."),
@@ -133,7 +135,7 @@ impl Scales {
 
     /// Under its key signature, each note with its name, its symbol and its degree.
     pub fn staff(self, lang: Lang) -> Picture {
-        let (hand, scale) = (staff_of(self.bass), self.scale());
+        let (hand, scale) = (self.hand, self.scale());
         let mut out = Picture::new(378.0, 142.0);
         out.add(Tone::Ink, empty_staff_at(hand, out.width, STAFF_Y));
         out.add(Tone::Ink, signature(hand, scale.signature));
@@ -149,16 +151,16 @@ impl Scales {
 
     /// The notes from low to high.
     pub fn sound(self) -> Sound {
-        Sound::scales(&[self.scale().pitches(staff_of(self.bass))])
+        Sound::scales(&[self.scale().pitches(self.hand)])
     }
 
     /// The keys of the notes, and between them the size of each step.
     pub fn whole_piano(self) -> Picture {
-        whole_piano(&self.scale().notes(staff_of(self.bass)).map(|n| n.0))
+        whole_piano(&self.scale().notes(self.hand).map(|n| n.0))
     }
 
     pub fn piano(self) -> Picture {
-        let notes = self.scale().notes(staff_of(self.bass)).map(|n| n.0);
+        let notes = self.scale().notes(self.hand).map(|n| n.0);
         let piano = Piano::from(notes[0]);
         let mut out = piano.draw(&notes.map(|n| (pitch(n).midi(), Tone::Chosen, true)));
         for pair in notes.windows(2) {
@@ -176,13 +178,13 @@ impl Scales {
 mod tests {
     use super::super::tests::{check, check_english, choose, marked_keys, symbols_of, words};
     use super::*;
-    use crate::reading::key_alter;
+    use crate::theory::key_alter;
 
     fn all() -> Vec<Scales> {
         let mut out = Vec::new();
         for kind in 0..3 {
             for (name, sign) in (0..7).flat_map(|n| [-1, 0, 1].map(|s| (n, s))) {
-                out.extend([false, true].map(|bass| Scales { name, sign, kind, bass }).into_iter().filter(|s| s.find().is_some()));
+                out.extend([Hand::Right, Hand::Left].map(|hand| Scales { name, sign, kind, hand }).into_iter().filter(|s| s.find().is_some()));
             }
         }
         out
@@ -222,7 +224,7 @@ mod tests {
     #[test]
     fn nine_keys_of_each_kind_are_offered() {
         for kind in 0..3 {
-            let of: Vec<_> = all().into_iter().filter(|s| s.kind == kind && !s.bass).collect();
+            let of: Vec<_> = all().into_iter().filter(|s| s.kind == kind && s.hand == Hand::Right).collect();
             assert_eq!(of.len(), 9);
             // Counted in the buttons too: for each name, those that are not faded.
             let offered: usize = (0..7).map(|name| Scales { kind, name, ..Default::default() }.signs().iter().filter(|c| c.offered).count()).sum();
@@ -255,14 +257,14 @@ mod tests {
     #[test]
     fn staff_and_piano_show_the_same_notes() {
         for x in all() {
-            let notes = x.scale().notes(staff_of(x.bass)).map(|n| n.0);
+            let notes = x.scale().notes(x.hand).map(|n| n.0);
             let keys = marked_keys(&x.piano(), notes[0]);
             assert_eq!(keys, notes.map(|n| pitch(n).midi() - pitch(notes[0]).midi()), "{x:?}");
             let heard: Vec<_> = x.sound().notes.iter().map(|&(at, p)| (at, p.midi() - pitch(notes[0]).midi())).collect();
             assert_eq!(heard, (0..).zip(keys).collect::<Vec<_>>());
             assert_eq!(symbols_of(&x.staff(Lang::Vi)), notes.map(symbol));
             // Without a sign before it, a note has what the signature gives.
-            for ((d, alter), sign) in x.scale().notes(staff_of(x.bass)) {
+            for ((d, alter), sign) in x.scale().notes(x.hand) {
                 assert_eq!(alter, sign.unwrap_or(key_alter(x.scale().signature, d.rem_euclid(7) as usize)));
             }
             check(&x.staff(Lang::En), &format!("{x:?}"));
@@ -285,7 +287,7 @@ mod tests {
     #[test]
     fn a_damaged_choice_becomes_the_first_one() {
         for (name, sign, kind) in [(9, 0, 0), (0, -2, 0), (0, 0, 3), (3, 1, 0)] {
-            assert_eq!(Scales { name, sign, kind, bass: true }.checked(), Scales::default());
+            assert_eq!(Scales { name, sign, kind, hand: Hand::Left }.checked(), Scales::default());
         }
     }
 }

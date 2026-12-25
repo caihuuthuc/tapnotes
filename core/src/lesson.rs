@@ -5,6 +5,7 @@ use std::fmt;
 use serde::{Deserialize, Serialize};
 
 use crate::clock::{MAX_BPM, MIN_BPM, TICKS_PER_QUARTER, Transport};
+use crate::theory::signed;
 
 pub const MAX_BARS: u8 = 32;
 
@@ -20,7 +21,8 @@ pub enum Step {
 }
 
 const STEPS: [Step; 7] = [Step::C, Step::D, Step::E, Step::F, Step::G, Step::A, Step::B];
-const SEMITONES: [i32; 7] = [0, 2, 4, 5, 7, 9, 11];
+/// Of each step above C.
+pub(crate) const SEMITONES: [i32; 7] = [0, 2, 4, 5, 7, 9, 11];
 pub const NAMES_VI: [&str; 7] = ["Đô", "Rê", "Mi", "Fa", "Sol", "La", "Si"];
 
 impl Step {
@@ -54,12 +56,7 @@ impl Pitch {
     }
 
     pub fn name_vi(&self) -> String {
-        let sign = match self.alter {
-            1 => "♯",
-            -1 => "♭",
-            _ => "",
-        };
-        format!("{}{sign}{}", NAMES_VI[self.step.index()], self.octave)
+        format!("{}{}", signed(self.step.index(), self.alter), self.octave)
     }
 
     pub fn from_diatonic(d: i32, alter: i8) -> Pitch {
@@ -132,9 +129,10 @@ impl Item {
     }
 }
 
-#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, PartialOrd, Ord, Serialize, Deserialize)]
 pub enum Hand {
     Left,
+    #[default]
     Right,
 }
 
@@ -149,20 +147,22 @@ impl Hand {
     }
 }
 
-/// The top number of a time signature: 2, 3 and 4 are over 4, and 6 is over 8.
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+/// The top number of a time signature: 2, 3 and 4 are over 4; 6, 9 and 12 are over 8.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
 pub struct Meter(pub u8);
 
 impl Meter {
+    /// Those a lesson may have. Only the Lectures show 9/8 and 12/8.
     pub const ALL: [Meter; 4] = [Meter(2), Meter(3), Meter(4), Meter(6)];
 
-    pub fn is_six_eight(self) -> bool {
-        self.0 == 6
+    /// Whether a beat is three eighths, as in 6/8.
+    pub fn is_compound(self) -> bool {
+        matches!(self.0, 6 | 9 | 12)
     }
 
     /// The bottom number.
     pub fn unit(self) -> u8 {
-        if self.is_six_eight() { 8 } else { 4 }
+        if self.is_compound() { 8 } else { 4 }
     }
 
     /// From one count to the next, and from one click to the next.
@@ -172,7 +172,7 @@ impl Meter {
 
     /// The note BPM counts, as a length and as it is written.
     pub fn beat(self) -> Duration {
-        if self.is_six_eight() { Duration::DottedQuarter } else { Duration::Quarter }
+        if self.is_compound() { Duration::DottedQuarter } else { Duration::Quarter }
     }
 
     pub fn beat_ticks(self) -> u32 {
@@ -183,14 +183,27 @@ impl Meter {
         self.0 as u32 * self.count_ticks()
     }
 
-    /// Clicks before the lesson.
-    pub fn count_in(self) -> u32 {
-        if self.is_six_eight() { 6 } else { 3 }
+    /// Why nothing `ticks` long can start `at` ticks into a bar, if so. A triplet is one thing.
+    pub fn misfit(self, at: u32, ticks: u32, triplet: bool) -> Option<Misfit> {
+        if triplet && self.is_compound() {
+            Some(Misfit::TripletInSixEight)
+        } else if at + ticks > self.bar_ticks() {
+            Some(Misfit::CrossesBar)
+        } else if triplet && !at.is_multiple_of(TICKS_PER_QUARTER) {
+            Some(Misfit::TripletOffBeat)
+        } else {
+            None
+        }
     }
 
-    /// Whether the count-in number `n` stands out: in 6/8 the two that fall on a beat.
+    /// Clicks before the lesson.
+    pub fn count_in(self) -> u32 {
+        if self.is_compound() { 6 } else { 3 }
+    }
+
+    /// Whether the count-in number `n` stands out: when beats are three eighths, those that fall on one.
     pub fn strong_count(self, n: u32) -> bool {
-        !self.is_six_eight() || n.is_multiple_of(3)
+        !self.is_compound() || n.is_multiple_of(3)
     }
 
     /// Tick 0 falls at `start_secs`.
@@ -213,11 +226,20 @@ impl fmt::Display for Meter {
     }
 }
 
+/// What `Meter::misfit` finds.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Misfit {
+    TripletInSixEight,
+    CrossesBar,
+    TripletOffBeat,
+}
+
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
 pub struct Lesson {
     pub name: String,
-    /// The number in `Meter`.
-    pub beats: u8,
+    /// `beats` in files, from before it had a type.
+    #[serde(rename = "beats")]
+    pub meter: Meter,
     pub bars: u8,
     pub tempo: u16,
     pub left: Vec<Item>,
@@ -225,12 +247,8 @@ pub struct Lesson {
 }
 
 impl Lesson {
-    pub fn meter(&self) -> Meter {
-        Meter(self.beats)
-    }
-
     pub fn bar_ticks(&self) -> u32 {
-        self.meter().bar_ticks()
+        self.meter.bar_ticks()
     }
 
     pub fn hand(&self, h: Hand) -> &Vec<Item> {
@@ -245,6 +263,28 @@ impl Lesson {
             Hand::Left => &mut self.left,
             Hand::Right => &mut self.right,
         }
+    }
+
+    /// The element `index` of a hand, which counts every note and rest, three for a triplet.
+    pub fn element_mut(&mut self, hand: Hand, index: usize) -> Option<&mut Element> {
+        let mut i = 0;
+        for item in self.hand_mut(hand) {
+            match item {
+                Item::Single { elem, .. } => {
+                    if i == index {
+                        return Some(elem);
+                    }
+                    i += 1;
+                }
+                Item::Triplet(elems) => {
+                    if index < i + 3 {
+                        return Some(&mut elems[index - i]);
+                    }
+                    i += 3;
+                }
+            }
+        }
+        None
     }
 }
 
@@ -310,7 +350,7 @@ pub fn validate(lesson: &Lesson) -> Result<(), LessonError> {
     if lesson.name.trim().is_empty() {
         return Err(LessonError::EmptyName);
     }
-    if !Meter::ALL.contains(&lesson.meter()) {
+    if !Meter::ALL.contains(&lesson.meter) {
         return Err(LessonError::BadBeats);
     }
     if !(1..=MAX_BARS).contains(&lesson.bars) {
@@ -335,15 +375,11 @@ fn validate_hand(lesson: &Lesson, hand: Hand) -> Result<(), LessonError> {
         if tick >= total {
             return Err(LessonError::TooLong { hand });
         }
-        if lesson.meter().is_six_eight() && matches!(item, Item::Triplet(_)) {
-            return Err(LessonError::TripletInSixEight { hand, index });
-        }
-        let end = tick + item.ticks();
-        if tick / bar != (end - 1) / bar {
-            return Err(LessonError::CrossesBar { hand, index });
-        }
-        if matches!(item, Item::Triplet(_)) && tick % TICKS_PER_QUARTER != 0 {
-            return Err(LessonError::TripletOffBeat { hand, index });
+        match lesson.meter.misfit(tick % bar, item.ticks(), matches!(item, Item::Triplet(_))) {
+            Some(Misfit::TripletInSixEight) => return Err(LessonError::TripletInSixEight { hand, index }),
+            Some(Misfit::CrossesBar) => return Err(LessonError::CrossesBar { hand, index }),
+            Some(Misfit::TripletOffBeat) => return Err(LessonError::TripletOffBeat { hand, index }),
+            None => {}
         }
         for elem in item.elements() {
             if elem == Element::Tie && !sounding {
@@ -359,7 +395,7 @@ fn validate_hand(lesson: &Lesson, hand: Hand) -> Result<(), LessonError> {
                 }
             }
         }
-        tick = end;
+        tick += item.ticks();
     }
     if tick < total {
         return Err(LessonError::BarNotFull { hand, bar: (tick / bar + 1) as u8 });
@@ -380,7 +416,7 @@ pub(crate) mod tests {
     fn ok_lesson() -> Lesson {
         Lesson {
             name: "A".into(),
-            beats: 4,
+            meter: Meter(4),
             bars: 1,
             tempo: 80,
             left: vec![Item::Single { dur: Duration::Whole, elem: n(Step::C, 3) }],
@@ -463,7 +499,7 @@ pub(crate) mod tests {
         type Case = (fn(&mut Lesson), LessonError);
         let cases: [Case; 4] = [
             (|l| l.name = "  ".into(), LessonError::EmptyName),
-            (|l| l.beats = 5, LessonError::BadBeats),
+            (|l| l.meter = Meter(5), LessonError::BadBeats),
             (|l| l.bars = 33, LessonError::BadBars),
             (|l| l.tempo = 39, LessonError::BadTempo),
         ];

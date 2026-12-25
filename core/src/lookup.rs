@@ -3,9 +3,8 @@
 
 use serde::{Deserialize, Serialize};
 
-use crate::intervals::Note;
-use crate::keys::{letter, note_name, pitch};
 use crate::lesson::{Hand, Pitch};
+use crate::theory::{Note, letter, note_name, pitch};
 use crate::view::Shape;
 
 mod chords;
@@ -132,9 +131,19 @@ fn sign_for(now: i8, offered: impl Fn(i8) -> bool) -> i8 {
     [now, 0, -1, 1].into_iter().find(|&sign| offered(sign)).unwrap_or(now)
 }
 
-/// The staff a tab shows.
-fn staff_of(bass: bool) -> Hand {
-    if bass { Hand::Left } else { Hand::Right }
+/// How the settings of the Cheatsheet keep the staff a tab shows: whether it is the bass staff.
+mod as_bass {
+    use serde::{Deserialize, Deserializer, Serializer};
+
+    use crate::lesson::Hand;
+
+    pub fn serialize<S: Serializer>(hand: &Hand, to: S) -> Result<S::Ok, S::Error> {
+        to.serialize_bool(*hand == Hand::Left)
+    }
+
+    pub fn deserialize<'de, D: Deserializer<'de>>(from: D) -> Result<Hand, D::Error> {
+        bool::deserialize(from).map(|bass| if bass { Hand::Left } else { Hand::Right })
+    }
 }
 
 fn clef_name(hand: Hand, lang: Lang) -> &'static str {
@@ -199,7 +208,7 @@ impl Piano {
             for &(midi, x, _) in keys.iter().filter(|k| k.2 == is_black) {
                 let mark = marks.iter().find(|m| m.0 == midi);
                 let tone = mark.map_or(Tone::Ink, |m| m.1);
-                let key = Shape::PianoKey { x: x - w / 2.0, y: 0.0, w, h, black: is_black, on: mark.is_some() };
+                let key = Shape::PianoKey { x: x - w / 2.0, y: 0.0, w, h, black: is_black, on: mark.is_some(), midi };
                 out.add(tone, [key]);
                 if mark.is_some_and(|m| m.2) {
                     out.add(tone, [Shape::Mark { cx: x, cy: h - 9.0, r: 3.6 }]);

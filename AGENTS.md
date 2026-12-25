@@ -3,7 +3,7 @@
 - Thêm, xem, kiểm tra bài nhạc: dùng `tapnotes-cli`, hướng dẫn ở `.claude/skills/run-tapnotes-cli/SKILL.md`.
 - Chạy thử app Android trên máy ảo: `.claude/skills/run-tapnotes-android/SKILL.md`.
 - Chạy thử app desktop: `.claude/skills/run-tapnotes-desktop/SKILL.md`.
-- `web/` ngừng phát triển: bỏ qua phần web trong mọi task, kể cả khi tiêu chí của task có nhắc web.
+- `web/` chỉ để dạy bằng bài giảng (Lecture), Android giữ mọi bài tập: `docs/adr/0002-web-teaches-android-trains.md`. Task về bài tập thì bỏ qua phần web, kể cả khi tiêu chí của task có nhắc web.
 - Tiêu chí cần người nghe hoặc cần điện thoại thật: nêu ra cho người dùng trước khi viết code, vì chỉ họ kiểm tra được.
 - Review theo `CODING_STANDARDS.md`. Commit chưa review: `scripts/unreviewed.ps1`.
 - Định dạng file text của bài: `docs/score-text-format.md`.

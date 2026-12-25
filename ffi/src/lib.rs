@@ -20,6 +20,7 @@ mod ear;
 mod path;
 mod reading;
 mod session;
+mod speaker;
 mod theory;
 
 pub use ear::{AnswerStaff, EarCard, EarTrainer};
@@ -38,7 +39,7 @@ pub enum Shape {
     StaffLine { x1: f64, x2: f64, y: f64, width: f64 },
     Rect { x: f64, y: f64, w: f64, h: f64 },
     Dot { cx: f64, cy: f64, r: f64 },
-    PianoKey { x: f64, y: f64, w: f64, h: f64, black: bool, on: bool },
+    PianoKey { x: f64, y: f64, w: f64, h: f64, black: bool, on: bool, midi: i32 },
     Mark { cx: f64, cy: f64, r: f64 },
     Text { x: f64, y: f64, size: f64, text: String },
 }
@@ -147,8 +148,8 @@ pub struct Row {
 pub struct Meta {
     pub name: String,
     pub tempo: u32,
-    /// The time signature: `beats` over `unit`.
-    pub beats: u8,
+    /// The upper number of the time signature, over `unit`.
+    pub meter: u8,
     pub unit: u8,
     pub bars: u32,
 }
@@ -162,7 +163,7 @@ pub struct Piece {
     /// Its own BPM.
     pub tempo: u32,
     /// The upper number of its meter.
-    pub beats: u8,
+    pub meter: u8,
     /// Whether it is a Song, else it was imported.
     pub song: bool,
 }
@@ -274,9 +275,9 @@ impl Shelf {
         let library = self.library.lock().unwrap();
         let piece = |l: &Lesson, song| Piece {
             name: l.name.clone(),
-            about: format!("{} · {} ô nhịp", l.meter(), l.bars),
+            about: format!("{} · {} ô nhịp", l.meter, l.bars),
             tempo: l.tempo as u32,
-            beats: l.beats,
+            meter: l.meter.0,
             song,
         };
         let songs = library.songs.iter().map(|l| piece(l, true));
@@ -316,7 +317,7 @@ impl Shelf {
 
     pub fn meta(&self, name: String) -> Meta {
         let l = self.lesson(&name);
-        Meta { beats: l.beats, unit: l.meter().unit(), bars: l.bars as u32, tempo: l.tempo as u32, name: l.name }
+        Meta { meter: l.meter.0, unit: l.meter.unit(), bars: l.bars as u32, tempo: l.tempo as u32, name: l.name }
     }
 
     /// What to tell before a run that cannot be scored; `only` as in `rows`.
@@ -374,25 +375,25 @@ pub fn click_counts() -> ClickCounts {
 }
 
 #[uniffi::export]
-pub fn current_bar(tick: Option<f64>, bpm: u32, beats: u8, bars: u32) -> u32 {
-    view::current_bar(tick, bpm as f64, Meter(beats), bars)
+pub fn current_bar(tick: Option<f64>, bpm: u32, meter: u8, bars: u32) -> u32 {
+    view::current_bar(tick, bpm as f64, Meter(meter), bars)
 }
 
-/// The note BPM counts in the meter `beats`.
+/// The note BPM counts in `meter`.
 #[uniffi::export]
-pub fn beat_note(beats: u8) -> Vec<Shape> {
-    view::beat_note(Meter(beats))
+pub fn beat_note(meter: u8) -> Vec<Shape> {
+    view::beat_note(Meter(meter))
 }
 
 #[uniffi::export]
-pub fn tempo_label(beats: u8) -> String {
-    practice::tempo_label(Meter(beats))
+pub fn tempo_label(meter: u8) -> String {
+    practice::tempo_label(Meter(meter))
 }
 
 /// Whether the count-in number `count` stands out.
 #[uniffi::export]
-pub fn strong_count(beats: u8, count: u32) -> bool {
-    Meter(beats).strong_count(count)
+pub fn strong_count(meter: u8, count: u32) -> bool {
+    Meter(meter).strong_count(count)
 }
 
 #[uniffi::export]
@@ -448,7 +449,7 @@ mod tests {
         let songs = shelf.pieces();
         assert!(songs.iter().all(|p| p.song));
         assert_eq!((songs[0].name.as_str(), songs[0].about.as_str()), ("Kìa con bướm vàng", "4/4 · 8 ô nhịp"));
-        assert_eq!((songs[1].tempo, songs[1].beats), (90, 4));
+        assert_eq!((songs[1].tempo, songs[1].meter), (90, 4));
         // The Songs are neither in the list of Rhythm practice nor in its count.
         let rows = shelf.rows(None, Stored::default());
         assert!(rows.len() == 32 && songs.iter().all(|p| rows.iter().all(|r| r.name != p.name)));

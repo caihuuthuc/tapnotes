@@ -46,7 +46,7 @@ pub fn to_json(lesson: &Lesson) -> String {
         .into_iter()
         .flat_map(|h| lesson.hand(h))
         .any(|item| item.elements().contains(&Element::Tie));
-    let version = if lesson.meter().is_six_eight() {
+    let version = if lesson.meter.is_compound() {
         3
     } else if has_tie {
         2

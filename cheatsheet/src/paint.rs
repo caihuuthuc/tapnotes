@@ -112,7 +112,7 @@ pub fn picture(p: &Painter, masks: &mut Masks, picture: &Picture, rect: Rect) {
                 Shape::Dot { cx, cy, r } | Shape::Mark { cx, cy, r } => {
                     p.circle_filled(at(cx, cy), r as f32 * k, ink);
                 }
-                Shape::PianoKey { x, y, w, h, black, on } => {
+                Shape::PianoKey { x, y, w, h, black, on, .. } => {
                     let edge = Stroke::new(thick(0.9), INK);
                     p.rect(area(x, y, w, h), 2.0, key_color(part.tone, black, on), edge, StrokeKind::Middle);
                 }

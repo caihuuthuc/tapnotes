@@ -7,15 +7,13 @@ mod draw;
 mod edit;
 mod staff;
 
-use std::path::PathBuf;
-
 use applog::applog;
 use eframe::egui;
 use tapnotes_core::store::{Store, data_dir};
 
 fn install_fonts(ctx: &egui::Context) {
-    use egui::{FontData, FontFamily, FontInsert, FontPriority, InsertFontFamily};
-    let fonts = [
+    use egui::{FontFamily, FontPriority};
+    let fonts = vec![
         ("segoe-ui", "segoeui.ttf", vec![(FontFamily::Proportional, FontPriority::Highest)]),
         (
             "segoe-ui-symbol",
@@ -26,19 +24,8 @@ fn install_fonts(ctx: &egui::Context) {
             ],
         ),
     ];
-    let dir = PathBuf::from(std::env::var_os("WINDIR").unwrap_or_else(|| r"C:\Windows".into())).join("Fonts");
-    for (name, file, families) in fonts {
-        match std::fs::read(dir.join(file)) {
-            Ok(bytes) => ctx.add_font(FontInsert::new(
-                name,
-                FontData::from_owned(bytes),
-                families
-                    .into_iter()
-                    .map(|(family, priority)| InsertFontFamily { family, priority })
-                    .collect(),
-            )),
-            Err(e) => applog!(warn, APP, 2, "font missing", P1(file), P2("error", e.to_string())),
-        }
+    for (file, e) in tapnotes_fonts::install(ctx, fonts) {
+        applog!(warn, APP, 2, "font missing", P1(file), P2("error", e.to_string()));
     }
 }
 

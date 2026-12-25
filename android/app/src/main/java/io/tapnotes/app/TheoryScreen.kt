@@ -1,6 +1,5 @@
 package io.tapnotes.app
 
-import android.os.SystemClock
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.background
 import androidx.compose.foundation.gestures.detectTapGestures
@@ -32,8 +31,6 @@ import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
-import androidx.compose.runtime.mutableIntStateOf
-import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
@@ -51,7 +48,6 @@ import androidx.compose.ui.unit.TextUnit
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.em
 import androidx.compose.ui.unit.sp
-import kotlinx.coroutines.delay
 import uniffi.tapnotes_ffi.Drawing
 import uniffi.tapnotes_ffi.Guide
 import uniffi.tapnotes_ffi.Keyboard
@@ -132,9 +128,6 @@ fun TheoryScreen(
     }
 }
 
-/** `Guide` is the page that explains the level. */
-private enum class Theory { Levels, Guide, Question }
-
 /** The levels of a topic, and the questions of one. */
 @Composable
 private fun ColumnScope.Topic(
@@ -145,80 +138,66 @@ private fun ColumnScope.Topic(
     onStep: (Step) -> Unit,
     onTopics: () -> Unit,
 ) {
-    var shown by rememberSaveable { mutableStateOf(Theory.Levels) }
     var card by remember { mutableStateOf(trainer.card()) }
-    var askedAt by remember { mutableLongStateOf(SystemClock.uptimeMillis()) }
-    // How long the question had been on screen when the page covered it.
-    var spent by remember { mutableLongStateOf(0L) }
-    var answers by remember { mutableIntStateOf(0) }
-    var saved by remember { mutableStateOf(true) }
+    val shown = rememberSaveable { mutableStateOf(Shown.Levels) }
     val scope = rememberCoroutineScope()
-    val sounds = remember { Sounds(scope, trainer::stop) }
+    val at = remember { LevelState(Sounds(scope, trainer::stop), shown) }
     fun keep() {
-        saved = state.saveTheory(topic, trainer.stored())
+        at.saved = state.saveTheory(topic, trainer.stored())
         card = trainer.card()
     }
     fun ask() {
-        sounds.stop()
-        askedAt = SystemClock.uptimeMillis() - spent
-        shown = Theory.Question
+        at.sounds.stop()
+        at.thinking.start()
+        at.shown = Shown.Question
     }
     fun start(level: UInt) {
         val first = trainer.start(level, Math.random())
-        spent = 0
+        at.thinking.reset()
         keep()
-        if (first) shown = Theory.Guide else ask()
-    }
-    fun toLevels() {
-        sounds.stop()
-        shown = Theory.Levels
+        if (first) at.shown = Shown.Guide else ask()
     }
     LaunchedEffect(Unit) { opening?.let(::start) }
-    // After each answer: let the notes sound, then go on if it was right.
-    LaunchedEffect(answers) {
-        if (answers == 0) return@LaunchedEffect
-        delay(card.showMs.toLong())
-        if (trainer.next(Math.random())) {
-            card = trainer.card()
-            askedAt = SystemClock.uptimeMillis()
-            spent = 0
-        }
-    }
-    BackHandler { if (shown == Theory.Levels) onTopics() else toLevels() }
+    at.Follow(
+        showMs = { card.showMs },
+        next = { trainer.next(Math.random()).also { if (it) card = trainer.card() } },
+        resume = { at.thinking.start() },
+    )
+    BackHandler { if (at.shown == Shown.Levels) onTopics() else at.toLevels() }
     val pass = card.pass
     when {
-        shown == Theory.Levels -> {
+        at.shown == Shown.Levels -> {
             Heading("‹ Nhạc lý", topic.title, onTopics)
             Levels(trainer.levels(state.stored()), trainer.current().toInt()) { start(it.toUInt()) }
         }
-        shown == Theory.Guide -> {
-            Heading("‹ Các cấp", card.title, ::toLevels)
-            GuidePage(remember(card.level) { trainer.guide() }, { sounds.play(trainer::playGuide) }, ::ask)
+        at.shown == Shown.Guide -> {
+            Heading("‹ Các cấp", card.title, at::toLevels)
+            GuidePage(remember(card.level) { trainer.guide() }, { at.sounds.play(trainer::playGuide) }, ::ask)
         }
         pass != null -> Passed(
             pass,
             remember(card) { trainer.after(state.stored()) },
             onNext = { if (it.screen == Screen.Theory(topic)) start(it.level) else onStep(it) },
             onAgain = { start(card.level) },
-            onLevels = ::toLevels,
+            onLevels = at::toLevels,
         )
         else -> {
-            LevelBar(card.title, card.points, card.goal, ::toLevels) {
-                spent = SystemClock.uptimeMillis() - askedAt
-                shown = Theory.Guide
+            LevelBar(card.title, card.points, card.goal, at::toLevels) {
+                at.thinking.pause()
+                at.shown = Shown.Guide
             }
             Question(card) { choice ->
-                val ms = (SystemClock.uptimeMillis() - askedAt).toDouble()
+                val ms = at.thinking.ms.toDouble()
                 // It plays the notes, for as long as they are shown.
-                val taken = sounds.play({ if (trainer.answer(choice, ms)) card.showMs else null })
+                val taken = at.sounds.play({ if (trainer.answer(choice, ms)) card.showMs else null })
                 if (taken != null) {
                     keep()
-                    answers++
+                    at.answered()
                 }
             }
         }
     }
-    if (!saved) ErrorLine("Không lưu được tiến độ trên máy này")
+    if (!at.saved) ErrorLine("Không lưu được tiến độ trên máy này")
 }
 
 /** The top row of a question: the way back, how far the level is, and its page again. */

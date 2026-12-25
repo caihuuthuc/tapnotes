@@ -1,9 +1,8 @@
 //! Fonts and colours of the drawing in docs/design/desktop-cheatsheet.png.
 
-use std::path::PathBuf;
-
 use applog::applog;
 use eframe::egui::{self, Color32, FontFamily, FontId, Stroke, vec2};
+
 
 const fn rgb(hex: u32) -> Color32 {
     Color32::from_rgb((hex >> 16) as u8, (hex >> 8) as u8, hex as u8)
@@ -65,23 +64,15 @@ pub fn configure(ctx: &egui::Context) {
 }
 
 fn install_fonts(ctx: &egui::Context) {
-    use egui::{FontData, FontInsert, FontPriority::*, InsertFontFamily};
+    use egui::FontPriority::*;
     let strong = || FontFamily::Name(STRONG.into());
-    let fonts = [
+    let fonts = vec![
         ("segoe-ui", "segoeui.ttf", vec![(FontFamily::Proportional, Highest), (strong(), Lowest)]),
         ("segoe-ui-semibold", "seguisb.ttf", vec![(strong(), Highest)]),
         // ♯, ♭ and ♮.
         ("segoe-ui-symbol", "seguisym.ttf", vec![(FontFamily::Proportional, Lowest), (strong(), Lowest)]),
     ];
-    let dir = PathBuf::from(std::env::var_os("WINDIR").unwrap_or_else(|| r"C:\Windows".into())).join("Fonts");
-    for (name, file, families) in fonts {
-        match std::fs::read(dir.join(file)) {
-            Ok(bytes) => ctx.add_font(FontInsert::new(
-                name,
-                FontData::from_owned(bytes),
-                families.into_iter().map(|(family, priority)| InsertFontFamily { family, priority }).collect(),
-            )),
-            Err(e) => applog!(warn, APP, 2, "font missing", P1(file), P2("error", e.to_string())),
-        }
+    for (file, e) in tapnotes_fonts::install(ctx, fonts) {
+        applog!(warn, APP, 2, "font missing", P1(file), P2("error", e.to_string()));
     }
 }

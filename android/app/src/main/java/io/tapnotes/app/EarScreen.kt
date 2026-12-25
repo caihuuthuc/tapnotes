@@ -1,6 +1,5 @@
 package io.tapnotes.app
 
-import android.os.SystemClock
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
@@ -29,8 +28,6 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableIntStateOf
-import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
@@ -48,17 +45,12 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import androidx.lifecycle.compose.LifecycleStartEffect
-import kotlinx.coroutines.delay
 import uniffi.tapnotes_ffi.AnswerStaff
 import uniffi.tapnotes_ffi.EarCard
 import uniffi.tapnotes_ffi.EarTrainer
 import uniffi.tapnotes_ffi.Screen
 import uniffi.tapnotes_ffi.Step
 import uniffi.tapnotes_ffi.earPicture
-
-/** `Guide` is the page that explains the level. */
-private enum class Ear { Levels, Guide, Question }
 
 /** Training the ear: pick a level, or begin with `opening`, then name the interval or the chord that is only heard. */
 @Composable
@@ -70,100 +62,67 @@ fun EarScreen(
     onBack: () -> Unit,
 ) {
     DisposableEffect(Unit) { onDispose { trainer.stop(); trainer.close() } }
-    var shown by remember { mutableStateOf(Ear.Levels) }
     var card by remember { mutableStateOf(trainer.card()) }
-    // When the first playing of the question ends: the clock starts then. `null` while it stands still.
-    var clockFrom by remember { mutableStateOf<Long?>(null) }
-    // How long the clock had run when it was stopped.
-    var spent by remember { mutableLongStateOf(0L) }
-    var answers by remember { mutableIntStateOf(0) }
-    var saved by remember { mutableStateOf(true) }
     // The last sound could not be played.
     var silent by remember { mutableStateOf(false) }
-    // The app is not on screen.
-    var away by remember { mutableStateOf(false) }
     val scope = rememberCoroutineScope()
-    val sounds = remember { Sounds(scope, trainer::stop) }
+    val at = remember { LevelState(Sounds(scope, trainer::stop), mutableStateOf(Shown.Levels)) }
     fun keep() {
-        saved = state.saveEar(trainer.stored())
+        at.saved = state.saveEar(trainer.stored())
         card = trainer.card()
     }
-    fun pause() {
-        clockFrom?.let { spent = maxOf(0, SystemClock.uptimeMillis() - it) }
-        clockFrom = null
-    }
     fun mute() {
-        pause()
-        sounds.stop()
+        at.thinking.pause()
+        at.sounds.stop()
         silent = true
     }
     fun sound(start: () -> UInt?): UInt? {
-        val ms = sounds.play(start) { if (trainer.lost()) mute() }
+        val ms = at.sounds.play(start) { if (trainer.lost()) mute() }
         if (ms == null) mute()
         return ms
     }
     /** Shows the question and plays it, unless it is answered already. */
     fun ask() {
-        sounds.stop()
+        at.sounds.stop()
         silent = false
-        shown = Ear.Question
+        at.shown = Shown.Question
         if (card.solution != null || card.pass != null) return
         val ms = sound(trainer::play) ?: return
-        clockFrom = SystemClock.uptimeMillis() + ms.toLong() - spent
+        // The clock starts when the first playing ends.
+        at.thinking.start(ms.toLong())
     }
     fun again() {
         if (trainer.lost()) mute() else sound(trainer::play)
     }
     fun start(level: UInt) {
         val first = trainer.start(level, Math.random())
-        spent = 0
+        at.thinking.reset()
         silent = false
         keep()
-        if (first) shown = Ear.Guide else ask()
-    }
-    fun toLevels() {
-        sounds.stop()
-        shown = Ear.Levels
+        if (first) at.shown = Shown.Guide else ask()
     }
     fun toGuide() {
-        pause()
-        sounds.stop()
+        at.thinking.pause()
+        at.sounds.stop()
         silent = false
-        shown = Ear.Guide
+        at.shown = Shown.Guide
     }
     fun answer(choice: UInt) {
-        val ms = clockFrom?.let { SystemClock.uptimeMillis() - it } ?: 0
-        if (!trainer.answer(choice, ms.toDouble())) {
+        if (!trainer.answer(choice, at.thinking.ms.toDouble())) {
             if (card.solution == null) mute()
             return
         }
         keep()
         if (card.wrong != null) sound(trainer::playBoth) else if (card.resounds) sound(trainer::play)
-        answers++
+        at.answered()
     }
-    // After each answer: leave time to look, then go on if it was right.
-    LaunchedEffect(answers) {
-        if (answers == 0) return@LaunchedEffect
-        delay(card.showMs.toLong())
-        if (trainer.next(Math.random())) {
-            card = trainer.card()
-            clockFrom = null
-            spent = 0
-            if (shown == Ear.Question && !away) ask()
-        }
-    }
-    // Out of the app nothing sounds and no time counts.
-    LifecycleStartEffect(Unit) {
-        away = false
-        if (shown == Ear.Question) ask()
-        onStopOrDispose {
-            away = true
-            pause()
-            sounds.stop()
-        }
-    }
+    at.Follow(
+        showMs = { card.showMs },
+        next = { trainer.next(Math.random()).also { if (it) card = trainer.card() } },
+        resume = ::ask,
+    )
     LaunchedEffect(Unit) { opening?.let { start(it.level) } }
-    BackHandler(shown != Ear.Levels) { toLevels() }
+    BackHandler(at.shown != Shown.Levels) { at.toLevels() }
     Box(Modifier.fillMaxSize().background(Ink.bg).pointerInput(Unit) { detectTapGestures { } }) {
         Column(
             Modifier.fillMaxSize().safeDrawingPadding().padding(8.dp),
@@ -172,12 +131,12 @@ fun EarScreen(
         ) {
             val pass = card.pass
             when {
-                shown == Ear.Levels -> {
+                at.shown == Shown.Levels -> {
                     Heading("‹ Thực hành", "Luyện tai", onBack)
                     Levels(trainer.levels(state.stored()), trainer.current().toInt()) { start(it.toUInt()) }
                 }
-                shown == Ear.Guide && !silent -> {
-                    Heading("‹ Các cấp", card.title, ::toLevels)
+                at.shown == Shown.Guide && !silent -> {
+                    Heading("‹ Các cấp", card.title, at::toLevels)
                     GuidePage(remember(card.level) { trainer.guide() }, { sound(trainer::playGuide) }, ::ask)
                 }
                 pass != null && !silent -> Passed(
@@ -185,20 +144,20 @@ fun EarScreen(
                     remember(card) { trainer.after(state.stored()) },
                     onNext = { if (it.screen is Screen.Ear) start(it.level) else onStep(it) },
                     onAgain = { start(card.level) },
-                    onLevels = ::toLevels,
+                    onLevels = at::toLevels,
                 )
                 else -> {
-                    LevelBar(card.title, card.points, card.goal, ::toLevels, ::toGuide)
+                    LevelBar(card.title, card.points, card.goal, at::toLevels, ::toGuide)
                     if (silent) {
                         NoSound(::ask)
                     } else {
-                        Question(card, sounds.playing, ::again, ::answer) { right ->
+                        Question(card, at.sounds.playing, ::again, ::answer) { right ->
                             sound(if (right) trainer::play else trainer::playWrong)
                         }
                     }
                 }
             }
-            if (!saved) ErrorLine("Không lưu được tiến độ trên máy này")
+            if (!at.saved) ErrorLine("Không lưu được tiến độ trên máy này")
         }
     }
 }

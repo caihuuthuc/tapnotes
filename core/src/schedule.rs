@@ -1,12 +1,12 @@
 //! What to play and when: a score of clicks and notes.
 
-use crate::lesson::{Hand, Lesson, Meter};
+use crate::lesson::{Hand, Lesson, Meter, Pitch};
 use crate::timeline::onsets;
 
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub enum EventKind {
     Click { accent: bool },
-    Note { freq: f64, ticks: u32 },
+    Note { pitch: Pitch, ticks: u32 },
 }
 
 #[derive(Clone, Copy, Debug, PartialEq)]
@@ -23,8 +23,8 @@ pub struct Score {
 }
 
 fn clicks(meter: Meter, bars: u32) -> Vec<Event> {
-    // Both beats of 6/8 are accented, else only the first of the bar.
-    let accents = if meter.is_six_eight() { meter.beat_ticks() } else { meter.bar_ticks() };
+    // Every beat of 6/8, 9/8 and 12/8 is accented, else only the first of the bar.
+    let accents = if meter.is_compound() { meter.beat_ticks() } else { meter.bar_ticks() };
     (0..meter.bar_ticks() * bars)
         .step_by(meter.count_ticks() as usize)
         .map(|tick| Event { tick, kind: EventKind::Click { accent: tick % accents == 0 } })
@@ -41,12 +41,12 @@ impl Score {
     pub fn of_hands(lesson: &Lesson, metronome: bool, hands: &[Hand]) -> Score {
         let mut events = Vec::new();
         if metronome {
-            events = clicks(lesson.meter(), lesson.bars as u32);
+            events = clicks(lesson.meter, lesson.bars as u32);
         }
         for &hand in hands {
             for (tick, pitch, ticks) in onsets(lesson.hand(hand)) {
                 if let Some(p) = pitch {
-                    events.push(Event { tick, kind: EventKind::Note { freq: p.freq(), ticks } });
+                    events.push(Event { tick, kind: EventKind::Note { pitch: p, ticks } });
                 }
             }
         }

@@ -48,7 +48,8 @@ android {
         isIncludeAndroidResources = true
         all {
             // The tests run the real Rust code, built for this PC: cargo build -p tapnotes-ffi
-            val library = rootDir.resolve("../target/debug")
+            val target = System.getenv("CARGO_TARGET_DIR") ?: "target"
+            val library = rootDir.parentFile.resolve(target).resolve("debug")
             it.systemProperty("jna.library.path", library.path)
             it.inputs.files(library.resolve("tapnotes_ffi.dll")).withPropertyName("rustLibrary")
         }

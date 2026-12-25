@@ -1,12 +1,12 @@
 //! Learning chords (hợp âm): triads and their inversions, the dominant seventh, and what the chords
 //! on degrees I, IV and V are in a key. Seven levels.
 
-use crate::intervals::{Keyboard, Note};
-use crate::keys::{Guide, Key, SIGNATURES, Sound, letter, pitch};
+use crate::intervals::Keyboard;
+use crate::keys::{Guide, Key, SIGNATURES, Sound};
 use crate::lesson::{Hand, Pitch};
 use crate::level::{self, Exercise, Limits};
 use crate::notation::{bottom_line, step_offset};
-use crate::reading::{key_alter, rare, signed};
+use crate::theory::{Note, key_alter, letter, pitch, rare, signed};
 use crate::view::{Drawing, chords, keyboard};
 
 /// Title and what is in it.
@@ -173,20 +173,16 @@ pub(crate) fn on_degree(key: Key, tonic: i32, up: i32) -> Chord {
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord)]
 pub struct Question {
-    bass: bool,
+    hand: Hand,
     chord: Chord,
     /// Whose degree is asked for.
     key: Option<Key>,
 }
 
 impl Question {
-    fn hand(self) -> Hand {
-        if self.bass { Hand::Left } else { Hand::Right }
-    }
-
     /// At most one ledger line below the staff and one above.
     fn fits(self) -> bool {
-        self.chord.notes().iter().all(|n| (-2..=10).contains(&step_offset(self.hand(), n.0)))
+        self.chord.notes().iter().all(|n| (-2..=10).contains(&step_offset(self.hand, n.0)))
     }
 }
 
@@ -237,7 +233,7 @@ impl level::Question for Question {
         let on = |hand: Hand| {
             // The root of an inversion may be below what is seen, the tonic too.
             let roots = (-9..=10).map(move |offset| bottom_line(hand) + offset);
-            let new = move |(chord, key, i)| (Question { bass: hand == Hand::Left, chord, key }, i);
+            let new = move |(chord, key, i)| (Question { hand, chord, key }, i);
             roots.flat_map(move |d| questions(level, d)).map(new).filter(|(q, _)| q.fits())
         };
         on(Hand::Right).chain(on(Hand::Left)).collect()
@@ -407,7 +403,7 @@ impl Chords {
     /// The staff with the chord on it.
     pub fn staff(&self) -> Drawing {
         let q = self.question();
-        draw(q.hand(), q.key.map_or(0, |key| key.signature), &[(q.chord, "")])
+        draw(q.hand, q.key.map_or(0, |key| key.signature), &[(q.chord, "")])
     }
 
     /// Only after a wrong answer: before, it would give the chord away.
@@ -560,7 +556,7 @@ mod tests {
     #[test]
     fn degrees_one_four_and_five_of_every_key() {
         for (signature, minor, key, chords, third) in KEYS {
-            let mut bass = BTreeSet::new();
+            let mut hands = BTreeSet::new();
             let mut asked = BTreeSet::new();
             for (q, mut x) in all(if minor { 6 } else { 5 }).filter(|(q, _)| q.key == Some(Key { signature, minor })) {
                 assert_eq!((x.message(), x.counting()), (format!("{key}. Hợp âm này ở bậc mấy?"), true));
@@ -574,9 +570,9 @@ mod tests {
                     assert_eq!(heard(&x)[1], third, "{key}");
                 }
                 asked.insert(place);
-                bass.insert(q.bass);
+                hands.insert(q.hand);
             }
-            assert_eq!((asked.len(), bass.len()), (3, 2), "{key}");
+            assert_eq!((asked.len(), hands.len()), (3, 2), "{key}");
         }
     }
 
@@ -721,7 +717,7 @@ mod tests {
     #[test]
     fn every_question_stays_inside_the_drawing_on_both_staves() {
         for level in 0..LEVELS.len() {
-            assert_eq!(all(level).map(|(q, x)| { inside(&x.staff()); q.bass }).collect::<BTreeSet<_>>().len(), 2);
+            assert_eq!(all(level).map(|(q, x)| { inside(&x.staff()); q.hand }).collect::<BTreeSet<_>>().len(), 2);
         }
     }
 }

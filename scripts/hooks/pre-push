@@ -1,3 +1,21 @@
 #!/bin/sh
 # Turn on once per clone: git config core.hooksPath scripts/hooks
+# The check reads the files on disk, so they must be those of the commit pushed.
+head=$(git rev-parse HEAD)
+check=
+# Git writes a line for each ref that is pushed; the commit of one that is deleted is all zeros.
+while read -r _ commit remote _; do
+    case $remote in refs/heads/*) ;; *) continue ;; esac
+    [ -n "$(printf %s "$commit" | tr -d 0)" ] || continue
+    if [ "$commit" != "$head" ]; then
+        echo "Not pushed: ${remote#refs/heads/} is not the commit checked out, so it would go unchecked. Switch to it first." >&2
+        exit 1
+    fi
+    check=1
+done
+[ -n "$check" ] || exit 0
+if [ -n "$(git status --porcelain)" ]; then
+    echo "Not pushed: the check would run with uncommitted changes. Commit or stash them (git stash -u) first." >&2
+    exit 1
+fi
 exec powershell -NoProfile -ExecutionPolicy Bypass -File scripts/check.ps1

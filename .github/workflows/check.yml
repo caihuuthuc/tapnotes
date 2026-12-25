@@ -27,6 +27,6 @@ jobs:
           distribution: temurin
           java-version: 25
           cache: gradle
-      - run: rustup target add aarch64-linux-android
+      - run: rustup target add aarch64-linux-android wasm32-unknown-unknown
       - run: cargo install cargo-ndk --version 4.1.2 --locked
       - run: powershell -ExecutionPolicy Bypass -File scripts/check.ps1 -Android

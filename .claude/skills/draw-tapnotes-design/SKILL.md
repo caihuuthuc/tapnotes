@@ -5,7 +5,7 @@ description: Sửa hoặc thêm bản vẽ màn hình TapNotes trong docs/design
 
 # Vẽ màn hình TapNotes
 
-1. Mở `docs/design/mobile.figcraft` (hoặc `desktop.figcraft`) bằng `open_file`. Kết quả liệt kê id của các trang.
+1. Mở `docs/design/mobile.figcraft` (hoặc `desktop.figcraft`, `web.figcraft`) bằng `open_file`. Kết quả liệt kê id của các trang.
 2. Đọc từ ngoài vào trong, mỗi bước chỉ lấy phần cần:
    - `page.select {id}`, rồi `inspect_document` với `outline: true` và `depth: 2` (khoảng 5.000 ký tự). Mọi trang cùng lúc là hơn 100.000. Trang Components: `depth: 1` đủ để lấy id cho `instance.create`; `depth: 2` là 22.000.
    - `get_node` với `fields` cho đúng khung sẽ sửa.

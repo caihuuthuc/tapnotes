@@ -3,11 +3,12 @@
 use serde::{Deserialize, Serialize};
 
 use super::intervals::{named_piano, whole_piano};
-use super::{Aid, Choice, Lang, Picture, Tone, names, sign_for, signs, staff_of, text};
+use super::{Aid, Choice, Lang, Picture, Tone, names, sign_for, signs, text};
 use crate::chords::{Chord, INVERSION_NAMES, Kind, spread};
-use crate::intervals::Note;
-use crate::keys::{Sound, pitch};
+use crate::keys::Sound;
+use crate::lesson::Hand;
 use crate::notation::{bottom_line, step_offset};
+use crate::theory::{Note, pitch};
 use crate::view::{STAFF_Y, chord, empty_staff_at};
 
 const KINDS: [Kind; 5] = [Kind::Major, Kind::Minor, Kind::Diminished, Kind::Augmented, Kind::Seventh];
@@ -43,7 +44,8 @@ pub struct Chords {
     kind: usize,
     /// How many of the lowest notes are an octave higher; none in a dominant seventh.
     inversion: usize,
-    bass: bool,
+    #[serde(rename = "bass", with = "super::as_bass")]
+    hand: Hand,
 }
 
 impl Chords {
@@ -79,9 +81,9 @@ impl Chords {
     }
 
     /// The choices that show `chord`.
-    pub(super) fn of(chord: Chord, bass: bool) -> Chords {
+    pub(super) fn of(chord: Chord, hand: Hand) -> Chords {
         let kind = KINDS.iter().position(|&k| k == chord.kind).expect("all kinds are there");
-        Chords { name: chord.root.0.rem_euclid(7) as usize, sign: chord.root.1, kind, inversion: chord.inversion, bass }
+        Chords { name: chord.root.0.rem_euclid(7) as usize, sign: chord.root.1, kind, inversion: chord.inversion, hand }
     }
 
     /// The same, or the first choices when one of them is not possible, as in a damaged file.
@@ -100,7 +102,7 @@ impl Chords {
     fn find(self) -> Option<Chord> {
         // The notes of a triad are two names apart.
         let up = 2 * self.inversion as i32;
-        let bottom = bottom_line(staff_of(self.bass)) - 2;
+        let bottom = bottom_line(self.hand) - 2;
         let lowest = bottom + (self.name as i32 + up - bottom).rem_euclid(7);
         let chord = Chord::new((lowest - up, self.sign), KINDS[self.kind])?;
         Some(Chord { inversion: self.inversion, ..chord })
@@ -160,12 +162,12 @@ impl Chords {
         self.inversion = i;
     }
 
-    pub fn bass(self) -> bool {
-        self.bass
+    pub fn hand(self) -> Hand {
+        self.hand
     }
 
-    pub fn choose_staff(&mut self, bass: bool) {
-        self.bass = bass;
+    pub fn choose_staff(&mut self, hand: Hand) {
+        self.hand = hand;
     }
 
     /// "La thứ (Am)", "Đảo 1, Đô thấp nhất" and "4 + 5 nửa cung".
@@ -192,7 +194,7 @@ impl Chords {
     pub fn staff(self, lang: Lang) -> Picture {
         /// From one name to the next: more than from one note to the next.
         const NAMES: f64 = 15.0;
-        let hand = staff_of(self.bass);
+        let hand = self.hand;
         let notes = self.chord().notes();
         let offsets: Vec<_> = notes.iter().map(|n| step_offset(hand, n.0)).collect();
         let mut out = Picture::new(196.0, 100.0);
@@ -230,14 +232,14 @@ mod tests {
     use super::super::symbol;
     use super::super::tests::{check, check_english, choose, marked_keys, names_of, symbols_of, words};
     use super::*;
-    use crate::keys::note_name;
+    use crate::theory::note_name;
 
     fn all() -> Vec<Chords> {
         let mut out = Vec::new();
         for (name, sign) in (0..7).flat_map(|n| [-1, 0, 1].map(|s| (n, s))) {
             for (kind, inversion) in (0..5).flat_map(|k| [0, 1, 2].map(|i| (k, i))) {
-                for bass in [false, true] {
-                    let x = Chords { name, sign, kind, inversion, bass };
+                for hand in [Hand::Right, Hand::Left] {
+                    let x = Chords { name, sign, kind, inversion, hand };
                     if x.possible() && (x.inverts() || inversion == 0) {
                         out.push(x);
                     }

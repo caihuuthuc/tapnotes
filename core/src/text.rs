@@ -32,6 +32,8 @@ pub enum ErrorKind {
     DuplicateHand,
     /// The token of a note outside its staff.
     PitchOutOfRange(String),
+    /// A tie with no note right before it.
+    LooseTie,
     Invalid(LessonError),
 }
 
@@ -63,6 +65,7 @@ impl fmt::Display for TextError {
             BarCountMismatch => write!(f, "hai tay khác số ô nhịp"),
             DuplicateHand => write!(f, "mỗi tay chỉ viết một dòng"),
             PitchOutOfRange(t) => write!(f, "nốt \"{t}\" nằm ngoài khuông (phải A3–C6, trái C2–E4)"),
+            LooseTie => write!(f, "dấu nối `t` không có nốt liền trước"),
             Invalid(e) => write!(f, "{e}"),
         }
     }
@@ -76,6 +79,13 @@ pub fn parse(text: &str, name: &str, beats: u8, tempo: u16) -> Result<Lesson, Te
     if !Meter::ALL.contains(&meter) {
         return Err(whole(LessonError::BadBeats));
     }
+    let lesson = read(text, name, meter, tempo)?;
+    validate(&lesson).map_err(whole)?;
+    Ok(lesson)
+}
+
+/// The notes as `parse` reads them, in any meter and not validated.
+pub(crate) fn read(text: &str, name: &str, meter: Meter, tempo: u16) -> Result<Lesson, TextError> {
     // (line number, bars) of each hand.
     let mut hands: [Option<(usize, Vec<&str>)>; 2] = [None, None];
     for (i, line) in text.trim_start_matches('\u{feff}').lines().enumerate() {
@@ -100,7 +110,7 @@ pub fn parse(text: &str, name: &str, beats: u8, tempo: u16) -> Result<Lesson, Te
     let bars = left.iter().chain(right).map(|h| h.1.len()).max().unwrap_or(0);
     let mut lesson = Lesson {
         name: name.into(),
-        beats,
+        meter,
         bars: u8::try_from(bars).unwrap_or(u8::MAX),
         tempo,
         left: Vec::new(),
@@ -108,14 +118,22 @@ pub fn parse(text: &str, name: &str, beats: u8, tempo: u16) -> Result<Lesson, Te
     };
     for (hand, written) in [Hand::Left, Hand::Right].into_iter().zip(&hands) {
         let Some((line, written)) = written else { continue };
+        let mut sounding = false;
         for (i, bar) in written.iter().enumerate() {
-            parse_bar(bar, hand, meter, lesson.hand_mut(hand))
-                .map_err(|kind| TextError { line: *line, bar: i + 1, kind })?;
+            let at = |kind| TextError { line: *line, bar: i + 1, kind };
+            let items = lesson.hand_mut(hand);
+            let first = items.len();
+            parse_bar(bar, hand, meter, items).map_err(at)?;
+            for elem in items[first..].iter().flat_map(Item::elements) {
+                if elem == Element::Tie && !sounding {
+                    return Err(at(ErrorKind::LooseTie));
+                }
+                sounding = elem != Element::Rest;
+            }
         }
     }
     // Only a hand with no line of its own has room left.
     fill_rests(&mut lesson);
-    validate(&lesson).map_err(whole)?;
     Ok(lesson)
 }
 
@@ -130,7 +148,7 @@ fn token(text: &str, hand: Hand, meter: Meter, last_count: Option<u32>) -> Resul
         None => (count, None),
     };
     let offset = match count {
-        "e" | "a" | "la" | "li" if meter.is_six_eight() => return Err(bad()),
+        "e" | "a" | "la" | "li" if meter.is_compound() => return Err(bad()),
         "e" => 3,
         "&" => meter.count_ticks() / 2,
         "a" => 9,
@@ -163,7 +181,7 @@ fn token(text: &str, hand: Hand, meter: Meter, last_count: Option<u32>) -> Resul
     Ok((count_tick, offset, element))
 }
 
-fn parse_pitch(text: &str) -> Option<Pitch> {
+pub(crate) fn parse_pitch(text: &str) -> Option<Pitch> {
     let mut chars = text.chars();
     let letter = chars.next()?;
     let step = STEPS.iter().find(|s| s.0 == letter)?.1;
@@ -223,8 +241,8 @@ fn parse_bar(bar: &str, hand: Hand, meter: Meter, items: &mut Vec<Item>) -> Resu
 
 /// The lesson as text that `parse` reads back, with every pitch spelled out.
 pub fn write(lesson: &Lesson) -> String {
-    let mut out = format!("# {}, --beats {} --tempo {}\n", lesson.name, lesson.beats, lesson.tempo);
-    let (meter, unit) = (lesson.meter(), lesson.meter().count_ticks());
+    let mut out = format!("# {}, --beats {} --tempo {}\n", lesson.name, lesson.meter.0, lesson.tempo);
+    let (meter, unit) = (lesson.meter, lesson.meter.count_ticks());
     for (prefix, hand) in [("R:", Hand::Right), ("L:", Hand::Left)] {
         let mut bars: Vec<Vec<String>> = vec![Vec::new(); lesson.bars as usize];
         let mut tick = 0;

@@ -36,6 +36,14 @@ _Avoid_: Using it for a **Built-in lesson**, which **Sight-reading** does not li
 One go at a piece in **Sight-reading**, from the count-in to the last bar, with only clicks (`Chạy`) or with its notes too (`Nghe mẫu`). It takes no taps and leaves no result.
 _Avoid_: **Run**, which is tapped and scored
 
+**Lecture** (bài giảng):
+Teaches one topic of music theory from the beginning, without questions or a score. It is made of sections (mục), one thought each, and a **Piano guide**. **Lectures** come in one order of their own, grouped in parts (phần), and are not on the **Path**.
+_Avoid_: Lesson, which is a piece to tap; using it for a **Lesson page** or an explanation page
+
+**Piano guide** (hướng dẫn tập đàn):
+The part of a **Lecture** that shows how to play what it taught on a piano: which keys, which fingers, in what order. It goes by passages (đoạn), a few notes for one hand each. The app listens to nothing and gives no score.
+_Avoid_: Thực hành, which is **Practice**
+
 **Cheatsheet** (bảng tra):
 Where the learner looks up a note on the staff, an **Interval**, a **Scale**, a **Key** or a **Chord**: they choose one and see it. It asks no questions, gives no score and does not teach from the beginning.
 _Avoid_: **Lecture**, which teaches a topic from the beginning
@@ -44,7 +52,7 @@ _Avoid_: **Lecture**, which teaches a topic from the beginning
 Tapping along to clicks to measure the device's delay, which later **Runs** take off.
 
 **Beat** (phách):
-The steady pulse of a lesson: a quarter note in 2/4, 3/4 and 4/4, a dotted quarter in 6/8. A 6/8 bar has two.
+The steady pulse of a lesson: a quarter note in 2/4, 3/4 and 4/4, a dotted quarter in 6/8, and in 9/8 and 12/8, which only the **Lectures** have. A 6/8 bar has two.
 _Avoid_: Calling the eighth note of 6/8 a beat
 
 **BPM**:
@@ -52,7 +60,7 @@ _Avoid_: Calling the eighth note of 6/8 a beat
 _Avoid_: Reading it as quarter notes a minute in every meter
 
 **Count** (số đếm):
-The label that places a note in its bar. The whole numbers are the **Beats** in 2/4, 3/4 and 4/4, but the six eighths in 6/8, where beats fall on 1 and 4.
+The label that places a note in its bar. The whole numbers are the **Beats** in 2/4, 3/4 and 4/4, but the eighths in 6/8, 9/8 and 12/8, where a beat falls on every third one from 1.
 _Avoid_: Using it for the number of beats in a bar
 
 **Level** (cấp):
@@ -95,8 +103,12 @@ The tonic and mode, major or minor, a piece is in. A major key and its relative 
 _Avoid_: Gam, tông
 
 **Degree** (bậc):
-The place of a note or **Chord** in a **Scale**, written I to VII.
-_Avoid_: Using it for a **Level**
+The place of a note or **Chord** in a **Scale**, written I to VII. Also a move of one letter on the staff, from a line to the next space, as in "Trên Sol một bậc" and "đếm từng bậc".
+_Avoid_: Using it for a **Level**; bước for a move on the staff, which is a **Step**
+
+**Landmark** (nốt mốc):
+A note known by heart, from which others on the staff are counted: Đô giữa, Sol on the second line of the treble staff, Fa on the fourth line of the bass staff, and the Đô inside each staff.
+_Avoid_: Using it for any note on the staff that is marked
 
 **Chord** (hợp âm):
 Three or more notes sounding together, built in thirds on a root (nốt gốc). Three make a triad (hợp âm ba; "ba nốt" beside "bảy át"): major, minor, diminished or augmented (trưởng, thứ, giảm, tăng). The dominant seventh (bảy át) is a major triad with a minor seventh; a chord's name says only "bảy", as in Sol bảy (G7).

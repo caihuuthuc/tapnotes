@@ -97,6 +97,8 @@ pub fn opening_position(saved: Option<(i32, i32)>, width: i32, screens: &[Area])
 
 #[cfg(test)]
 mod tests {
+    use tapnotes_core::lesson::Hand;
+
     use super::*;
 
     const MAIN: Area = Area { x: 0, y: 0, w: 1920, h: 1040 };
@@ -131,12 +133,15 @@ mod tests {
             ..Default::default()
         };
         settings.intervals.choose_name(2);
-        settings.scales.choose_staff(true);
+        settings.scales.choose_staff(Hand::Left);
         settings.keys.choose_signature(8);
         settings.chords.choose_inversion(2);
         settings.save(&file).unwrap();
         settings.save(&file).unwrap();
         assert_eq!(Settings::load(&file), settings);
+        // As earlier versions wrote it.
+        std::fs::write(&file, "{\"scales\":{\"name\":0,\"sign\":0,\"kind\":0,\"bass\":true}}").unwrap();
+        assert_eq!(Settings::load(&file).scales.hand(), Hand::Left);
     }
 
     #[test]

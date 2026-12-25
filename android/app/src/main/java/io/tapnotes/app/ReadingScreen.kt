@@ -1,6 +1,5 @@
 package io.tapnotes.app
 
-import android.os.SystemClock
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
@@ -37,8 +36,6 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableIntStateOf
-import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
@@ -62,15 +59,11 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.em
 import androidx.compose.ui.unit.sp
-import kotlinx.coroutines.delay
 import uniffi.tapnotes_ffi.Level
 import uniffi.tapnotes_ffi.Pass
 import uniffi.tapnotes_ffi.Reader
 import uniffi.tapnotes_ffi.Screen
 import uniffi.tapnotes_ffi.Step
-
-/** `Guide` is the page that explains the level. */
-private enum class Reading { Levels, Guide, Question }
 
 /** Reading notes: pick a level, or begin with `opening`, then name one note on a staff after another. */
 @Composable
@@ -82,46 +75,32 @@ fun ReadingScreen(
     onBack: () -> Unit,
 ) {
     DisposableEffect(Unit) { onDispose { reader.stop(); reader.close() } }
-    var shown by rememberSaveable { mutableStateOf(Reading.Levels) }
     var card by remember { mutableStateOf(reader.card()) }
-    var askedAt by remember { mutableLongStateOf(SystemClock.uptimeMillis()) }
-    // How long the note had been on screen when the page covered it.
-    var spent by remember { mutableLongStateOf(0L) }
-    var answers by remember { mutableIntStateOf(0) }
-    var saved by remember { mutableStateOf(true) }
+    val shown = rememberSaveable { mutableStateOf(Shown.Levels) }
     val scope = rememberCoroutineScope()
-    val sounds = remember { Sounds(scope, reader::stop) }
+    val at = remember { LevelState(Sounds(scope, reader::stop), shown) }
     fun keep() {
-        saved = state.saveReading(reader.stored())
+        at.saved = state.saveReading(reader.stored())
         card = reader.card()
     }
     fun ask() {
-        sounds.stop()
-        askedAt = SystemClock.uptimeMillis() - spent
-        shown = Reading.Question
+        at.sounds.stop()
+        at.thinking.start()
+        at.shown = Shown.Question
     }
     fun start(level: UInt) {
         val first = reader.start(level, Math.random())
-        spent = 0
+        at.thinking.reset()
         keep()
-        if (first) shown = Reading.Guide else ask()
-    }
-    fun toLevels() {
-        sounds.stop()
-        shown = Reading.Levels
+        if (first) at.shown = Shown.Guide else ask()
     }
     LaunchedEffect(Unit) { opening?.let { start(it.level) } }
-    // After each answer: let the note sound, then go on if it was right.
-    LaunchedEffect(answers) {
-        if (answers == 0) return@LaunchedEffect
-        delay(card.showMs.toLong())
-        if (reader.next(Math.random())) {
-            card = reader.card()
-            askedAt = SystemClock.uptimeMillis()
-            spent = 0
-        }
-    }
-    BackHandler(shown != Reading.Levels) { toLevels() }
+    at.Follow(
+        showMs = { card.showMs },
+        next = { reader.next(Math.random()).also { if (it) card = reader.card() } },
+        resume = { at.thinking.start() },
+    )
+    BackHandler(at.shown != Shown.Levels) { at.toLevels() }
     Box(Modifier.fillMaxSize().background(Ink.bg).pointerInput(Unit) { detectTapGestures { } }) {
         Column(
             Modifier.fillMaxSize().safeDrawingPadding().padding(8.dp),
@@ -130,25 +109,25 @@ fun ReadingScreen(
         ) {
             val pass = card.pass
             when {
-                shown == Reading.Levels -> {
+                at.shown == Shown.Levels -> {
                     Heading("‹ Thực hành", "Đọc nốt", onBack)
                     Levels(reader.levels(state.stored()), reader.current().toInt()) { start(it.toUInt()) }
                 }
-                shown == Reading.Guide -> {
-                    Heading("‹ Các cấp", card.title, ::toLevels)
-                    GuidePage(remember(card.level) { reader.guide() }, { sounds.play(reader::playGuide) }, ::ask)
+                at.shown == Shown.Guide -> {
+                    Heading("‹ Các cấp", card.title, at::toLevels)
+                    GuidePage(remember(card.level) { reader.guide() }, { at.sounds.play(reader::playGuide) }, ::ask)
                 }
                 pass != null -> Passed(
                     pass,
                     remember(card) { reader.after(state.stored()) },
                     onNext = { if (it.screen is Screen.Reading) start(it.level) else onStep(it) },
                     onAgain = { start(card.level) },
-                    onLevels = ::toLevels,
+                    onLevels = at::toLevels,
                 )
                 else -> {
-                    LevelBar(card.title, card.points, card.goal, ::toLevels) {
-                        spent = SystemClock.uptimeMillis() - askedAt
-                        shown = Reading.Guide
+                    LevelBar(card.title, card.points, card.goal, at::toLevels) {
+                        at.thinking.pause()
+                        at.shown = Shown.Guide
                     }
                     Shapes(card.shapes, card.width, card.height, Modifier.weight(1f).fillMaxWidth())
                     Message(card.message, card.missed)
@@ -176,12 +155,12 @@ fun ReadingScreen(
                         card.names.forEachIndexed { i, name ->
                             OutlinedButton(
                                 {
-                                    val ms = (SystemClock.uptimeMillis() - askedAt).toDouble()
+                                    val ms = at.thinking.ms.toDouble()
                                     // It plays the note, for as long as it is shown.
-                                    val taken = sounds.play({ if (reader.answer(i.toUInt(), ms)) card.showMs else null })
+                                    val taken = at.sounds.play({ if (reader.answer(i.toUInt(), ms)) card.showMs else null })
                                     if (taken != null) {
                                         keep()
-                                        answers++
+                                        at.answered()
                                     }
                                 },
                                 Modifier.weight(1f).fillMaxHeight(),
@@ -197,7 +176,7 @@ fun ReadingScreen(
                     }
                 }
             }
-            if (!saved) ErrorLine("Không lưu được tiến độ trên máy này")
+            if (!at.saved) ErrorLine("Không lưu được tiến độ trên máy này")
         }
     }
 }

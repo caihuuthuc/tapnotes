@@ -212,7 +212,9 @@ impl Cheatsheet {
     }
 
     fn keys(&mut self, ui: &Ui) {
-        if ui.input(|i| i.key_pressed(Key::Escape)) && self.guide.take().is_none() {
+        // An open menu closes itself with this key.
+        let escape = ui.input(|i| i.key_pressed(Key::Escape)) && !egui::Popup::is_any_open(ui.ctx());
+        if escape && self.guide.take().is_none() {
             (self.hide)();
         }
         for (tab, _, key) in Tab::ALL {
@@ -534,6 +536,11 @@ mod tests {
         // Esc only closes the page.
         screen.press(Key::Escape);
         assert!(!screen.sees("Phím tắt") && HIDDEN.get() == 0);
+        // Nor does it hide the window while the menu is open.
+        screen.click(menu);
+        screen.press(Key::Escape);
+        screen.step(vec![]);
+        assert!(!screen.sees("Giới thiệu") && HIDDEN.get() == 0);
         screen.click(menu);
         screen.tap("Giới thiệu");
         assert!(screen.sees(&format!("Phiên bản {}", env!("CARGO_PKG_VERSION"))));

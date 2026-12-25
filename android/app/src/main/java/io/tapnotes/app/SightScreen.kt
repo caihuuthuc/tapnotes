@@ -110,7 +110,7 @@ private fun ColumnScope.OpenPiece(state: AppState, run: Runner, piece: Piece, on
         BoxWithConstraints(Modifier.weight(1f).fillMaxWidth()) {
             val systems = systems(state, piece, maxWidth)
             Column(Modifier.verticalScroll(scroll)) {
-                Choices(state, piece.beats, bpm) { bpm = it }
+                Choices(state, piece.meter, bpm) { bpm = it }
                 for (system in systems) Line(system, Modifier.fillMaxWidth())
             }
         }
@@ -194,7 +194,7 @@ private fun PieceBar(piece: String, onBack: () -> Unit, onListen: () -> Unit, on
 
 /** What of the piece is shown, and how fast it runs. They scroll away with the sheet, to leave it room. */
 @Composable
-private fun Choices(state: AppState, beats: UByte, bpm: Int, onBpm: (Int) -> Unit) {
+private fun Choices(state: AppState, meter: UByte, bpm: Int, onBpm: (Int) -> Unit) {
     FlowRow(
         Modifier.fillMaxWidth(),
         horizontalArrangement = Arrangement.spacedBy(8.dp),
@@ -204,12 +204,12 @@ private fun Choices(state: AppState, beats: UByte, bpm: Int, onBpm: (Int) -> Uni
         FilterChip(state.noteNames, { state.nameNotes(!state.noteNames) }, { Text("Tên nốt") })
         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             StepButton(up = false) { onBpm(stepBpm(bpm.toUInt(), false).toInt()) }
-            val spoken = "${tempoLabel(beats)}: $bpm"
+            val spoken = "${tempoLabel(meter)}: $bpm"
             Row(
                 Modifier.clearAndSetSemantics { contentDescription = spoken },
                 verticalAlignment = Alignment.CenterVertically,
             ) {
-                BeatNote(beats)
+                BeatNote(meter)
                 Text(" = $bpm")
             }
             StepButton(up = true) { onBpm(stepBpm(bpm.toUInt(), true).toInt()) }
@@ -277,7 +277,7 @@ private fun ColumnScope.ReadThrough(state: AppState, run: Runner, piece: Piece) 
                     contentPadding = PaddingValues(0.dp),
                 ) { Text("■", Modifier.clearAndSetSemantics { }, fontSize = with(LocalDensity.current) { 28.dp.toSp() }) }
                 run.count?.let {
-                    val strong = strongCount(piece.beats, it.toUInt())
+                    val strong = strongCount(piece.meter, it.toUInt())
                     Text(
                         "$it",
                         Modifier.width(56.dp),

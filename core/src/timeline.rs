@@ -37,11 +37,23 @@ pub fn remaining_in_bar(lesson: &Lesson, hand: Hand) -> Option<u32> {
     (used < bar * lesson.bars as u32).then(|| bar - used % bar)
 }
 
-/// Rests filling `from..to` of one bar, each starting on a multiple of its own length. In 6/8 they
-/// stay inside a beat, and a whole beat is one dotted rest.
+/// One rest as long as a bar, if there is a note value for it: a silent bar is written as one.
+fn bar_rest(meter: Meter) -> Option<Item> {
+    use Duration::*;
+    let dur = [Whole, DottedHalf, Half].into_iter().find(|d| d.ticks() == meter.bar_ticks())?;
+    Some(Item::Single { dur, elem: Element::Rest })
+}
+
+/// Rests filling `from..to` of one bar: one for a whole bar, else each starting on a multiple of its own length.
+/// In 6/8 these stay inside a beat, and a whole beat is one dotted rest.
 pub fn rests(meter: Meter, mut from: u32, to: u32) -> Vec<Item> {
     use Duration::*;
-    let (sizes, span): (&[Duration], u32) = if meter.is_six_eight() {
+    if (from, to) == (0, meter.bar_ticks())
+        && let Some(rest) = bar_rest(meter)
+    {
+        return vec![rest];
+    }
+    let (sizes, span): (&[Duration], u32) = if meter.is_compound() {
         (&[DottedQuarter, Quarter, Eighth, Sixteenth], meter.beat_ticks())
     } else {
         (&[Whole, Half, Quarter, Eighth, Sixteenth], meter.bar_ticks())
@@ -58,15 +70,15 @@ pub fn rests(meter: Meter, mut from: u32, to: u32) -> Vec<Item> {
     out
 }
 
-/// Fills the empty end of both hands with rests: in 6/8 as `rests`, else largest rest first (the order
+/// Fills the empty end of both hands with rests: a silent bar and 6/8 as `rests`, else largest rest first (the order
 /// x/4 lessons have always been saved with).
 pub fn fill_rests(lesson: &mut Lesson) {
     const SIZES: [Duration; 5] =
         [Duration::Whole, Duration::Half, Duration::Quarter, Duration::Eighth, Duration::Sixteenth];
-    let (meter, bar) = (lesson.meter(), lesson.bar_ticks());
+    let (meter, bar) = (lesson.meter, lesson.bar_ticks());
     for hand in [Hand::Left, Hand::Right] {
         while let Some(gap) = remaining_in_bar(lesson, hand) {
-            if meter.is_six_eight() {
+            if meter.is_compound() || gap == bar {
                 let filler = rests(meter, bar - gap, bar);
                 if filler.is_empty() {
                     break;
@@ -80,13 +92,55 @@ pub fn fill_rests(lesson: &mut Lesson) {
     }
 }
 
+/// Whether the element `index` is a note with another right before it, to be tied to.
+pub fn can_tie(items: &[Item], index: usize) -> bool {
+    let els = elements(items);
+    let sounds = |i: usize| els.get(i).is_some_and(|el| el.pitch.is_some());
+    index > 0 && sounds(index) && sounds(index - 1)
+}
+
+/// Makes the element `index` of `hand` a rest, in 6/8 none across the middle of a bar.
+pub fn silence(lesson: &mut Lesson, hand: Hand, index: usize) {
+    let (meter, bar) = (lesson.meter, lesson.bar_ticks());
+    let Some(el) = elements(lesson.hand(hand)).get(index).copied() else { return };
+    if meter.is_compound() {
+        // No triplets in 6/8, so the element is an item.
+        let from = el.tick % bar;
+        lesson.hand_mut(hand).splice(index..=index, rests(meter, from, from + el.ticks));
+    } else if let Some(e) = lesson.element_mut(hand, index) {
+        *e = Element::Rest;
+    }
+}
+
+/// Turns the ties whose note is gone into rests.
+pub fn drop_loose_ties(lesson: &mut Lesson) {
+    for hand in [Hand::Left, Hand::Right] {
+        // From the end: one tie may become two rests.
+        for (i, el) in elements(lesson.hand(hand)).iter().enumerate().rev() {
+            if el.pitch.is_none() && lesson.element_mut(hand, i) == Some(&mut Element::Tie) {
+                silence(lesson, hand, i);
+            }
+        }
+    }
+}
+
+/// "Phách 2", and in 6/8 "Phách 2 · Đếm 5", for a tick in a bar.
+pub fn beat_name(meter: Meter, tick: u32) -> String {
+    let beat = format!("Phách {}", tick / meter.beat_ticks() + 1);
+    if !meter.is_compound() {
+        return beat;
+    }
+    let half = if tick.is_multiple_of(meter.count_ticks()) { "" } else { "&" };
+    format!("{beat} · Đếm {}{half}", tick / meter.count_ticks() + 1)
+}
+
 /// Count label of a note starting at `tick_in_bar`: `1`, `e`, `&`, `a`, or `la`/`li` in a triplet.
 /// 6/8 counts eighths and has only `&` between them.
 pub fn count_label(meter: Meter, tick_in_bar: u32, in_triplet: bool) -> String {
     let count = meter.count_ticks();
     let label = match (tick_in_bar % count, in_triplet) {
         (0, _) => return (tick_in_bar / count + 1).to_string(),
-        (3, _) if meter.is_six_eight() => "&",
+        (3, _) if meter.is_compound() => "&",
         (4, true) => "la",
         (8, true) => "li",
         (3, false) => "e",
@@ -111,7 +165,7 @@ pub fn count_row(lesson: &Lesson) -> Vec<(u32, String)> {
                 vec![tick]
             };
             for t in starts {
-                row.entry(t).or_insert_with(|| count_label(lesson.meter(), t % bar, triplet));
+                row.entry(t).or_insert_with(|| count_label(lesson.meter, t % bar, triplet));
             }
             tick += item.ticks();
         }
@@ -126,7 +180,7 @@ mod tests {
     use crate::lesson::{Duration, Item, Lesson, Step, validate};
 
     fn lesson(beats: u8, bars: u8, right: Vec<Item>) -> Lesson {
-        Lesson { name: "T".into(), beats, bars, tempo: 80, left: vec![], right }
+        Lesson { name: "T".into(), meter: Meter(beats), bars, tempo: 80, left: vec![], right }
     }
 
     #[test]
@@ -137,6 +191,17 @@ mod tests {
         // quarter + half rest + quarter rest, then a whole rest
         assert_eq!(onsets(&l.right).len(), 4);
         assert_eq!(onsets(&l.left).len(), 2);
+    }
+
+    #[test]
+    fn a_silent_bar_is_one_rest() {
+        for meter in Meter::ALL {
+            let mut l = lesson(meter.0, 2, vec![q(n(Step::C, 4))]);
+            fill_rests(&mut l);
+            assert_eq!(validate(&l), Ok(()));
+            assert_eq!(onsets(&l.left), [(0, None, meter.bar_ticks()), (meter.bar_ticks(), None, meter.bar_ticks())]);
+            assert_eq!(onsets(&l.right).last(), Some(&(meter.bar_ticks(), None, meter.bar_ticks())));
+        }
     }
 
     #[test]
@@ -176,5 +241,13 @@ mod tests {
             Item::Single { dur: Duration::DottedQuarter, elem: n(Step::C, 3) },
         ];
         assert_eq!(count_row(&l), vec![(0, "1".to_string()), (6, "&".to_string()), (12, "2".to_string())]);
+    }
+
+    #[test]
+    fn the_status_line_names_the_beat_and_in_six_eight_the_count() {
+        assert_eq!(beat_name(Meter(4), 30), "Phách 3");
+        assert_eq!(beat_name(Meter(6), 12), "Phách 1 · Đếm 3");
+        assert_eq!(beat_name(Meter(6), 24), "Phách 2 · Đếm 5");
+        assert_eq!(beat_name(Meter(6), 27), "Phách 2 · Đếm 5&");
     }
 }
