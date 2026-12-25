@@ -344,7 +344,7 @@ mod tests {
     #[test]
     fn every_lecture_has_its_own_id_and_ends_with_a_guide() {
         let all = all();
-        assert_eq!(all.len(), 18);
+        assert_eq!(all.len(), 22);
         assert_eq!(all.iter().map(|l| l.id).collect::<BTreeSet<_>>().len(), all.len());
         // A part is one run of Lectures.
         let parts: Vec<&str> = all.chunk_by(|a, b| a.part == b.part).map(|c| c[0].part).collect();

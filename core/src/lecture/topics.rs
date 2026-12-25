@@ -14,6 +14,7 @@ use crate::text::{self, parse_pitch};
 use crate::view::{self, Drawing, Shape, Under, lecture_keyboard, row};
 
 mod chord_kinds;
+mod harmony;
 mod rhythm;
 mod scales;
 
@@ -21,6 +22,7 @@ mod scales;
 const READING: &str = "Phần 1. Đọc nốt và nhịp";
 const SCALES: &str = "Phần 2. Gam và giọng";
 const CHORDS: &str = "Phần 3. Quãng và hợp âm";
+const HARMONY: &str = "Phần 4. Hoà âm";
 
 /// Notes as `Pitch::diatonic`: C4 to B4. The octave above is 7 more, the one below 7 less.
 const C: i32 = 28;
@@ -94,7 +96,7 @@ fn stacked(signature: i8, list: &[(&str, &str)]) -> Drawing {
     // The label of a chord on the B below middle C would touch it.
     const DOWN: f64 = 8.0;
     drawing.shapes.iter_mut().for_each(|s| if let Shape::Text { y, .. } = s { *y += DOWN });
-    drawing.height += DOWN;
+    drawing.height += DOWN + 3.0;
     drawing
 }
 
@@ -180,6 +182,10 @@ pub fn all() -> Vec<Lecture> {
         triads(),
         chord_kinds::more_triads(),
         chord_kinds::sevenths(),
+        harmony::on_degrees(),
+        harmony::functions(),
+        harmony::progressions(),
+        harmony::beyond(),
     ]
 }
 

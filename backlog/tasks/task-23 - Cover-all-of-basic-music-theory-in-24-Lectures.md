@@ -5,9 +5,9 @@ status: In Progress
 assignee:
   - '@claude'
 created_date: '2026-12-25T06:58:05Z'
-updated_date: '2026-12-25T07:47:21Z'
+updated_date: '2026-12-25T07:49:43Z'
 field_updated_at:
-  content: '2026-12-25T07:47:21.340Z'
+  content: '2026-12-25T07:49:43.710Z'
 labels: []
 dependencies: []
 type: feature
@@ -21,6 +21,8 @@ workflow_history:
     checked: {ac: [2]}
   - at: '2026-12-25T07:47:21Z'
     checked: {ac: [3]}
+  - at: '2026-12-25T07:49:43Z'
+    checked: {ac: [4]}
 ---
 
 ## Description
@@ -40,7 +42,7 @@ Part 5, real scores: dynamics, tempo, articulation, ornaments, repeats; phrases 
 - [x] #1 Part 1 has its seven Lectures
 - [x] #2 Part 2 has its six Lectures
 - [x] #3 Part 3 has its five Lectures
-- [ ] #4 Part 4 has its four Lectures
+- [x] #4 Part 4 has its four Lectures
 - [ ] #5 Part 5 has its two Lectures
 - [ ] #6 The user has read each part and listened to it
 <!-- AC:END -->
