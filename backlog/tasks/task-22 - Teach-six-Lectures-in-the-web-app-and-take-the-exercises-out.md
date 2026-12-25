@@ -5,9 +5,9 @@ status: In Progress
 assignee:
   - '@claude'
 created_date: '2026-12-25T06:24:58Z'
-updated_date: '2026-12-25T06:39:21Z'
+updated_date: '2026-12-25T06:47:18Z'
 field_updated_at:
-  content: '2026-12-25T06:39:21.515Z'
+  content: '2026-12-25T06:47:18.749Z'
 labels:
   - ready-for-agent
 dependencies: []
@@ -59,4 +59,6 @@ Only the user can judge how it sounds and how the Vietnamese reads.
 
 <!-- SECTION:NOTES:BEGIN -->
 Tried in the browser with the speakers disconnected: Nghe, stopping, the end of a sound, finishing a Lecture, old saved data untouched, 390 px width. Nobody has heard a Lecture yet. Open: #9, for the user.
+
+Review 2026-12-25 (standards, spec) done and its findings fixed. Open: criterion 9, the user reads the six Lectures and listens to a Piano guide.
 <!-- SECTION:NOTES:END -->
