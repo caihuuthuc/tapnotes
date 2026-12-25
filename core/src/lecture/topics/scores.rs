@@ -1,7 +1,7 @@
 //! The Lectures on what a real score says besides its notes, and on how it is built.
 
 use super::super::{FINGERS_Y, Lecture, Passage, Sound};
-use super::{Shown, Hand, SCORES, heard, heard_chords, keyboards, left, music, piano, right, section, spelled, strikes, then, written};
+use super::{Shown, Hand, SCORES, compared, heard, heard_chords, keyboards, left, music, piano, right, section, spelled, strikes, then, written};
 use crate::clock::TICKS_PER_QUARTER;
 use crate::lesson::Pitch;
 use crate::notation::step_offset;
@@ -326,13 +326,10 @@ pub fn form() -> Lecture {
                  Từ Rê là Dorian, thứ nhưng sáng hơn; từ Sol là Mixolydian, trưởng với bậc VII thấp. \
                  Từ Mi là Phrygian, từ Fa là Lydian, từ Si là Locrian. \
                  Ở đây là Dorian rồi Mixolydian.",
-                (
-                    vec![
-                        written(0, DORIAN, &["Rê", "Mi", "Fa", "Sol", "La", "Si", "Đô", "Rê"]),
-                        written(0, MIXOLYDIAN, &["Sol", "La", "Si", "Đô", "Rê", "Mi", "Fa", "Sol"]),
-                    ],
-                    heard(&format!("{DORIAN} {MIXOLYDIAN}")),
-                ),
+                compared([
+                    (DORIAN, written(0, DORIAN, &["Rê", "Mi", "Fa", "Sol", "La", "Si", "Đô", "Rê"]), "Rê Dorian"),
+                    (MIXOLYDIAN, written(0, MIXOLYDIAN, &["Sol", "La", "Si", "Đô", "Rê", "Mi", "Fa", "Sol"]), "Sol Mixolydian"),
+                ]),
             ),
         ],
         guide: vec![

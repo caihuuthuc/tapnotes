@@ -3,7 +3,7 @@
 use std::f64::consts::PI;
 
 use super::super::{Lecture, Passage, Sound};
-use super::{Shown, SCALES, heard, left, lesson, music, piano, right, section, spelled, then, written};
+use super::{Shown, SCALES, compared, heard, left, lesson, music, piano, right, section, spelled, then, written};
 use crate::keys::Key;
 use crate::lesson::Hand;
 use crate::view::{Drawing, Shape, Under, row};
@@ -199,13 +199,10 @@ pub fn minor_scales() -> Lecture {
                 "Gam thứ giai điệu",
                 "Để giai điệu đi êm hơn, khi đi lên người ta nâng cả nốt thứ sáu và thứ bảy: Fa♯ và Sol♯. \
                  Khi đi xuống thì trả lại như gam thứ tự nhiên: Sol và Fa.",
-                (
-                    vec![
-                        written(0, MELODIC, &["La", "Si", "Đô", "Rê", "Mi", "Fa♯", "Sol♯", "La"]),
-                        written(0, NATURAL_DOWN, &["La", "Sol", "Fa", "Mi", "Rê", "Đô", "Si", "La"]),
-                    ],
-                    heard(&format!("{MELODIC} {NATURAL_DOWN}")),
-                ),
+                compared([
+                    (MELODIC, written(0, MELODIC, &["La", "Si", "Đô", "Rê", "Mi", "Fa♯", "Sol♯", "La"]), "Đi lên"),
+                    (NATURAL_DOWN, written(0, NATURAL_DOWN, &["La", "Sol", "Fa", "Mi", "Rê", "Đô", "Si", "La"]), "Đi xuống"),
+                ]),
             ),
             section(
                 "Giọng song song",
@@ -213,20 +210,20 @@ pub fn minor_scales() -> Lecture {
                  Từ nốt chủ của giọng trưởng xuống một cung rưỡi là nốt chủ của giọng thứ song song. \
                  Sol trưởng song song với Mi thứ, cả hai có một dấu thăng. \
                  Muốn biết bài ở giọng nào trong hai, hãy xem nốt cuối bài và nốt trầm nhất ở cuối.",
-                (vec![written(1, "G4", &["Sol trưởng"]), written(1, "E4", &["Mi thứ"])], heard("G4 E4")),
+                compared([
+                    ("G4", written(1, "G4", &["Sol trưởng"]), "Sol trưởng"),
+                    ("E4", written(1, "E4", &["Mi thứ"]), "Mi thứ"),
+                ]),
             ),
             section(
                 "Giọng cùng tên",
                 "Đô trưởng và Đô thứ có cùng nốt chủ nhưng khác hoá biểu, gọi là hai giọng cùng tên. \
                  So với Đô trưởng, Đô thứ tự nhiên hạ ba nốt: Mi♭, La♭ và Si♭. \
                  Nghe liền hai gam để thấy màu sắc đổi thế nào.",
-                (
-                    vec![
-                        written(0, C_MAJOR, &["Đô", "Rê", "Mi", "Fa", "Sol", "La", "Si", "Đô"]),
-                        written(-3, C_MINOR, &["Đô", "Rê", "Mi♭", "Fa", "Sol", "La♭", "Si♭", "Đô"]),
-                    ],
-                    heard(&format!("{C_MAJOR} {C_MINOR}")),
-                ),
+                compared([
+                    (C_MAJOR, written(0, C_MAJOR, &["Đô", "Rê", "Mi", "Fa", "Sol", "La", "Si", "Đô"]), "Đô trưởng"),
+                    (C_MINOR, written(-3, C_MINOR, &["Đô", "Rê", "Mi♭", "Fa", "Sol", "La♭", "Si♭", "Đô"]), "Đô thứ"),
+                ]),
             ),
         ],
         guide: vec![
@@ -320,13 +317,10 @@ pub fn fifths() -> Lecture {
                 "Hai giọng đứng cạnh nhau trên vòng chỉ khác nhau một nốt. \
                  Đô trưởng và Sol trưởng chung sáu nốt, chỉ khác Fa và Fa♯. \
                  Vì vậy bản nhạc hay chuyển sang giọng bên cạnh: nghe mới mà vẫn thân thuộc.",
-                (
-                    vec![
-                        written(0, C_MAJOR, &["Đô", "Rê", "Mi", "Fa", "Sol", "La", "Si", "Đô"]),
-                        written(1, G_MAJOR, &["Sol", "La", "Si", "Đô", "Rê", "Mi", "Fa♯", "Sol"]),
-                    ],
-                    heard(&format!("{C_MAJOR} {G_MAJOR}")),
-                ),
+                compared([
+                    (C_MAJOR, written(0, C_MAJOR, &["Đô", "Rê", "Mi", "Fa", "Sol", "La", "Si", "Đô"]), "Đô trưởng"),
+                    (G_MAJOR, written(1, G_MAJOR, &["Sol", "La", "Si", "Đô", "Rê", "Mi", "Fa♯", "Sol"]), "Sol trưởng"),
+                ]),
             ),
         ],
         guide: vec![
@@ -390,13 +384,14 @@ pub fn degrees() -> Lecture {
                  Đây là câu mở đầu của “Twinkle, Twinkle, Little Star”: I I V V VI VI V. \
                  Dòng trên ở Đô trưởng, dòng dưới ở Sol trưởng. \
                  Ca sĩ cần bài cao hơn thì người đệm dịch giọng theo cách này.",
-                (
-                    vec![
-                        written(0, "C4 C4 G4 G4 A4 A4 G4", &["I", "I", "V", "V", "VI", "VI", "V"]),
-                        written(1, "G4 G4 D5 D5 E5 E5 D5", &["I", "I", "V", "V", "VI", "VI", "V"]),
-                    ],
-                    heard("C4 C4 G4 G4 A4 A4 G4 G4 G4 D5 D5 E5 E5 D5"),
-                ),
+                {
+                    const DEGREES: [&str; 7] = ["I", "I", "V", "V", "VI", "VI", "V"];
+                    let (in_c, in_g) = ("C4 C4 G4 G4 A4 A4 G4", "G4 G4 D5 D5 E5 E5 D5");
+                    compared([
+                        (in_c, written(0, in_c, &DEGREES), "Đô trưởng"),
+                        (in_g, written(1, in_g, &DEGREES), "Sol trưởng"),
+                    ])
+                },
             ),
         ],
         guide: vec![

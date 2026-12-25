@@ -79,13 +79,29 @@ fn heard(notes: &str) -> Option<Sound> {
 /// What a section shows, and what it plays.
 type Shown = (Vec<Drawing>, Option<Sound>);
 
-/// Two notes at a time side by side on the treble staff, each pair with its label, and how they sound.
+/// Two notes at a time side by side on the treble staff, each pair with its label and on a keyboard of its own, and
+/// how they sound.
 fn pairs(list: &[([Note; 2], &str)]) -> Shown {
     let mut heard = Vec::new();
-    for (i, &(notes, _)) in (0..).zip(list) {
-        heard.extend((3 * i..).zip(pitches(&notes)));
+    let mut groups = Vec::new();
+    let mut drawings = vec![intervals::draw(Hand::Right, list)];
+    for (i, &(notes, label)) in (0..).zip(list) {
+        let mut pair = pitches(&notes);
+        heard.extend((3 * i..).zip(pair.iter().copied()));
+        groups.push(3 * i * TICKS_PER_QUARTER);
+        pair.dedup();
+        drawings.push(chord_keyboard(&pair, &format!("Quãng {label}")));
     }
-    (vec![intervals::draw(Hand::Right, list)], Some(Sound::placed(&heard)))
+    (drawings, Some(Sound::placed(&heard).grouped(groups)))
+}
+
+/// Melodies to compare, heard one after the other: each its notes, its staff, and the label of its own keyboard.
+fn compared<const N: usize>(list: [(&str, Drawing, &str); N]) -> Shown {
+    let shown = |(notes, staff, label): (&str, Drawing, &str)| {
+        let sound = Sound::melody(&spelled(notes)).grouped(vec![0]);
+        (vec![staff, chord_keyboard(&sound.pitches(), label)], Some(sound))
+    };
+    list.into_iter().map(shown).reduce(then).expect("something to compare")
 }
 
 /// Chords spelled as `C4+E4+G4`, from low to high, on the treble staff under a key signature, each with its

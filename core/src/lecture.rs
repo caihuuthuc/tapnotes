@@ -28,7 +28,8 @@ const TEMPO: u16 = 72;
 pub struct Held {
     /// The MIDI numbers of the keys that are down.
     pub keys: BTreeSet<i32>,
-    /// Those of the chord they lead to when it is played note by note first; else `keys`.
+    /// Those of the group they are in, as of a scale or an interval, or of the chord they lead to when it is played
+    /// note by note first; else `keys`.
     pub chord: BTreeSet<i32>,
 }
 
@@ -38,6 +39,8 @@ pub struct Sound {
     score: Score,
     /// How loud it is from a tick on, up to 1, changing evenly to the next; full where empty.
     loudness: Vec<(u32, f32)>,
+    /// The ticks at which groups of notes start that each have a keyboard of their own.
+    groups: Vec<u32>,
 }
 
 impl Sound {
@@ -86,11 +89,17 @@ impl Sound {
         Sound { loudness: loudness.to_vec(), ..self }
     }
 
+    /// The same with groups of notes starting at `groups`.
+    fn grouped(self, groups: Vec<u32>) -> Sound {
+        Sound { groups, ..self }
+    }
+
     /// This one and then `other`, both at full loudness.
     fn then(mut self, other: Sound) -> Sound {
         debug_assert!(self.loudness.is_empty() && other.loudness.is_empty());
         let start = self.score.length_ticks;
         self.score.events.extend(other.score.events.into_iter().map(|e| Event { tick: start + e.tick, ..e }));
+        self.groups.extend(other.groups.into_iter().map(|g| start + g));
         self.score.length_ticks += other.score.length_ticks;
         self
     }
@@ -122,6 +131,11 @@ impl Sound {
             (start..start + ticks - (ticks / 4.0).min(1.0)).contains(&now)
         };
         let keys: BTreeSet<i32> = notes.iter().filter(is_down).map(|n| n.2).collect();
+        if let Some(group) = self.groups.iter().rposition(|&g| g as f64 <= now) {
+            let end = self.groups.get(group + 1).copied().unwrap_or(u32::MAX);
+            let chord = notes.iter().filter(|n| (self.groups[group]..end).contains(&n.0)).map(|n| n.2).collect();
+            return Held { keys, chord };
+        }
         let from = notes.iter().filter(is_down).map(|n| n.0).min();
         let mut strikes = notes.chunk_by(|a, b| a.0 == b.0).filter(|s| from.is_some_and(|from| s[0].0 >= from));
         let chord = strikes.find(|s| s.len() > 2).map_or_else(|| keys.clone(), |s| s.iter().map(|n| n.2).collect());
@@ -154,7 +168,7 @@ impl Sound {
 
 impl From<Score> for Sound {
     fn from(score: Score) -> Sound {
-        Sound { score, loudness: Vec::new() }
+        Sound { score, loudness: Vec::new(), groups: Vec::new() }
     }
 }
 
@@ -650,7 +664,7 @@ mod tests {
     }
 
     #[test]
-    fn a_chord_of_a_section_is_marked_on_the_keyboard_it_is_played_on() {
+    fn a_chord_or_group_of_a_section_is_marked_on_the_keyboard_it_is_played_on() {
         let marked = |d: &Drawing| -> BTreeSet<i32> {
             let on = |s: &Shape| if let Shape::PianoKey { midi, on: true, .. } = *s { Some(midi) } else { None };
             d.shapes.iter().filter_map(on).collect()
@@ -661,7 +675,7 @@ mod tests {
                 let Some(sound) = s.sound else { continue };
                 for tick in 0..sound.score.length_ticks {
                     let held = sound.held_at(Sound::transport().secs_at(tick as f64 + 0.01));
-                    if held.keys.len() > 2 {
+                    if held.keys.len() > 2 || held.chord != held.keys {
                         let at = keyboard_of(&s.drawings, &held).unwrap_or_else(|| panic!("{}: no keyboard", s.title));
                         assert_eq!(marked(&s.drawings[at]), held.chord, "{}", s.title);
                         chords += 1;
@@ -670,6 +684,17 @@ mod tests {
             }
         }
         assert!(chords > 0);
+    }
+
+    #[test]
+    fn a_scale_is_played_on_its_own_keyboard_also_where_another_has_the_same_keys() {
+        let all = all();
+        let section = all.iter().flat_map(|l| &l.sections).find(|s| s.title == "Giọng cùng tên").unwrap();
+        let shown: Vec<Option<usize>> = (0..16).map(|beat| {
+            let held = section.sound.as_ref().unwrap().held_at(Sound::transport().secs_at((beat * TICKS_PER_QUARTER + 3) as f64));
+            keyboard_of(&section.drawings, &held)
+        }).collect();
+        assert_eq!(shown, [[Some(1); 8], [Some(3); 8]].concat());
     }
 
     #[test]
