@@ -1,4 +1,4 @@
-//! Windows fonts for egui. The Cheatsheet has this file too.
+//! Windows fonts for egui, for the lesson editor and the Cheatsheet.
 
 use std::path::PathBuf;
 

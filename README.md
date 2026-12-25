@@ -41,6 +41,7 @@ How each exercise works, its scoring and its levels: [docs/exercises.md](docs/ex
 | `cheatsheet/` | The Cheatsheet (egui); its executable is `tapnotes-cheatsheet` |
 | `cli/` | `tapnotes-cli`: show, preview, check and add lessons from text files |
 | `desktop/` | The lesson editor (egui); its executable is `tapnotes` |
+| `fonts/` | Loads Windows fonts for the two egui apps |
 | `web/` | The web app (Leptos) |
 | `ffi/` | The Rust bridge for the Android app (UniFFI) |
 | `android/` | The Android app (Kotlin, Compose) |

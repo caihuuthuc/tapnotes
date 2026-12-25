@@ -5,7 +5,6 @@
 mod app;
 mod draw;
 mod edit;
-mod fonts;
 mod staff;
 
 use applog::applog;
@@ -25,7 +24,7 @@ fn install_fonts(ctx: &egui::Context) {
             ],
         ),
     ];
-    for (file, e) in fonts::install(ctx, fonts) {
+    for (file, e) in tapnotes_fonts::install(ctx, fonts) {
         applog!(warn, APP, 2, "font missing", P1(file), P2("error", e.to_string()));
     }
 }

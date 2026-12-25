@@ -3,8 +3,6 @@
 #![cfg_attr(not(debug_assertions), windows_subsystem = "windows")]
 
 mod app;
-#[path = "../../desktop/src/fonts.rs"]
-mod fonts;
 mod guide;
 mod look;
 mod paint;

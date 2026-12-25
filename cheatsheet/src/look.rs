@@ -3,7 +3,6 @@
 use applog::applog;
 use eframe::egui::{self, Color32, FontFamily, FontId, Stroke, vec2};
 
-use crate::fonts;
 
 const fn rgb(hex: u32) -> Color32 {
     Color32::from_rgb((hex >> 16) as u8, (hex >> 8) as u8, hex as u8)
@@ -73,7 +72,7 @@ fn install_fonts(ctx: &egui::Context) {
         // ♯, ♭ and ♮.
         ("segoe-ui-symbol", "seguisym.ttf", vec![(FontFamily::Proportional, Lowest), (strong(), Lowest)]),
     ];
-    for (file, e) in fonts::install(ctx, fonts) {
+    for (file, e) in tapnotes_fonts::install(ctx, fonts) {
         applog!(warn, APP, 2, "font missing", P1(file), P2("error", e.to_string()));
     }
 }

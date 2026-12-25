@@ -4478,6 +4478,7 @@ dependencies = [
  "serde",
  "serde_json",
  "tapnotes-core",
+ "tapnotes-fonts",
  "tempfile",
  "tiny-skia",
  "windows-sys 0.61.2",
@@ -4512,6 +4513,7 @@ dependencies = [
  "embed-resource",
  "rfd",
  "tapnotes-core",
+ "tapnotes-fonts",
  "tiny-skia",
 ]
 
@@ -4523,6 +4525,13 @@ dependencies = [
  "ndk-context",
  "tapnotes-core",
  "uniffi",
+]
+
+[[package]]
+name = "tapnotes-fonts"
+version = "0.1.0"
+dependencies = [
+ "eframe",
 ]
 
 [[package]]
