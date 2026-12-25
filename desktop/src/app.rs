@@ -74,7 +74,7 @@ fn preview_transport(lesson: &Lesson) -> Transport {
 /// "Phách 2", and in 6/8 "Phách 2 · Đếm 5", for a tick in a bar.
 fn beat_name(meter: Meter, tick: u32) -> String {
     let beat = format!("Phách {}", tick / meter.beat_ticks() + 1);
-    if !meter.is_six_eight() {
+    if !meter.is_compound() {
         return beat;
     }
     let half = if tick.is_multiple_of(meter.count_ticks()) { "" } else { "&" };
@@ -548,7 +548,7 @@ impl TapNotesApp {
             // Stays clickable while chosen, so it can always be turned off.
             if ui
                 .add_enabled(fits || on, Button::selectable(on, "Chùm ba"))
-                .on_disabled_hover_text(if self.open.lesson.meter().is_six_eight() {
+                .on_disabled_hover_text(if self.open.lesson.meter().is_compound() {
                     "Nhịp 6/8 không dùng chùm ba: một phách đã có ba móc đơn"
                 } else {
                     "Cần một phách trống từ đầu phách"

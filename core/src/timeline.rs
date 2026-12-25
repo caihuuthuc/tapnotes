@@ -41,7 +41,7 @@ pub fn remaining_in_bar(lesson: &Lesson, hand: Hand) -> Option<u32> {
 /// stay inside a beat, and a whole beat is one dotted rest.
 pub fn rests(meter: Meter, mut from: u32, to: u32) -> Vec<Item> {
     use Duration::*;
-    let (sizes, span): (&[Duration], u32) = if meter.is_six_eight() {
+    let (sizes, span): (&[Duration], u32) = if meter.is_compound() {
         (&[DottedQuarter, Quarter, Eighth, Sixteenth], meter.beat_ticks())
     } else {
         (&[Whole, Half, Quarter, Eighth, Sixteenth], meter.bar_ticks())
@@ -66,7 +66,7 @@ pub fn fill_rests(lesson: &mut Lesson) {
     let (meter, bar) = (lesson.meter(), lesson.bar_ticks());
     for hand in [Hand::Left, Hand::Right] {
         while let Some(gap) = remaining_in_bar(lesson, hand) {
-            if meter.is_six_eight() {
+            if meter.is_compound() {
                 let filler = rests(meter, bar - gap, bar);
                 if filler.is_empty() {
                     break;
@@ -86,7 +86,7 @@ pub fn count_label(meter: Meter, tick_in_bar: u32, in_triplet: bool) -> String {
     let count = meter.count_ticks();
     let label = match (tick_in_bar % count, in_triplet) {
         (0, _) => return (tick_in_bar / count + 1).to_string(),
-        (3, _) if meter.is_six_eight() => "&",
+        (3, _) if meter.is_compound() => "&",
         (4, true) => "la",
         (8, true) => "li",
         (3, false) => "e",

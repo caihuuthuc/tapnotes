@@ -149,20 +149,22 @@ impl Hand {
     }
 }
 
-/// The top number of a time signature: 2, 3 and 4 are over 4, and 6 is over 8.
+/// The top number of a time signature: 2, 3 and 4 are over 4; 6, 9 and 12 are over 8.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct Meter(pub u8);
 
 impl Meter {
+    /// Those a lesson may have. Only the Lectures show 9/8 and 12/8.
     pub const ALL: [Meter; 4] = [Meter(2), Meter(3), Meter(4), Meter(6)];
 
-    pub fn is_six_eight(self) -> bool {
-        self.0 == 6
+    /// Whether a beat is three eighths, as in 6/8.
+    pub fn is_compound(self) -> bool {
+        matches!(self.0, 6 | 9 | 12)
     }
 
     /// The bottom number.
     pub fn unit(self) -> u8 {
-        if self.is_six_eight() { 8 } else { 4 }
+        if self.is_compound() { 8 } else { 4 }
     }
 
     /// From one count to the next, and from one click to the next.
@@ -172,7 +174,7 @@ impl Meter {
 
     /// The note BPM counts, as a length and as it is written.
     pub fn beat(self) -> Duration {
-        if self.is_six_eight() { Duration::DottedQuarter } else { Duration::Quarter }
+        if self.is_compound() { Duration::DottedQuarter } else { Duration::Quarter }
     }
 
     pub fn beat_ticks(self) -> u32 {
@@ -185,12 +187,12 @@ impl Meter {
 
     /// Clicks before the lesson.
     pub fn count_in(self) -> u32 {
-        if self.is_six_eight() { 6 } else { 3 }
+        if self.is_compound() { 6 } else { 3 }
     }
 
     /// Whether the count-in number `n` stands out: in 6/8 the two that fall on a beat.
     pub fn strong_count(self, n: u32) -> bool {
-        !self.is_six_eight() || n.is_multiple_of(3)
+        !self.is_compound() || n.is_multiple_of(3)
     }
 
     /// Tick 0 falls at `start_secs`.
@@ -335,7 +337,7 @@ fn validate_hand(lesson: &Lesson, hand: Hand) -> Result<(), LessonError> {
         if tick >= total {
             return Err(LessonError::TooLong { hand });
         }
-        if lesson.meter().is_six_eight() && matches!(item, Item::Triplet(_)) {
+        if lesson.meter().is_compound() && matches!(item, Item::Triplet(_)) {
             return Err(LessonError::TripletInSixEight { hand, index });
         }
         let end = tick + item.ticks();

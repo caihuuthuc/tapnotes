@@ -155,7 +155,7 @@ pub fn draw(p: &Painter, lesson: &Lesson, lay: &Layout, marks: &Marks) {
             p.text(at, Align2::CENTER_CENTER, &label, FontId::proportional(1.4 * G), color);
         };
         // In 6/8 the counts on a beat stand out. Written twice: there is no bold font.
-        if lesson.meter().is_six_eight() && (tick % bar_ticks).is_multiple_of(lesson.meter().beat_ticks()) {
+        if lesson.meter().is_compound() && (tick % bar_ticks).is_multiple_of(lesson.meter().beat_ticks()) {
             text(0.0, INK);
             text(0.7, INK);
         } else {

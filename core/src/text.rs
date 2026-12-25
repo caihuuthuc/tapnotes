@@ -76,6 +76,13 @@ pub fn parse(text: &str, name: &str, beats: u8, tempo: u16) -> Result<Lesson, Te
     if !Meter::ALL.contains(&meter) {
         return Err(whole(LessonError::BadBeats));
     }
+    let lesson = read(text, name, meter, tempo)?;
+    validate(&lesson).map_err(whole)?;
+    Ok(lesson)
+}
+
+/// As `parse`, in any meter.
+pub(crate) fn read(text: &str, name: &str, meter: Meter, tempo: u16) -> Result<Lesson, TextError> {
     // (line number, bars) of each hand.
     let mut hands: [Option<(usize, Vec<&str>)>; 2] = [None, None];
     for (i, line) in text.trim_start_matches('\u{feff}').lines().enumerate() {
@@ -100,7 +107,7 @@ pub fn parse(text: &str, name: &str, beats: u8, tempo: u16) -> Result<Lesson, Te
     let bars = left.iter().chain(right).map(|h| h.1.len()).max().unwrap_or(0);
     let mut lesson = Lesson {
         name: name.into(),
-        beats,
+        beats: meter.0,
         bars: u8::try_from(bars).unwrap_or(u8::MAX),
         tempo,
         left: Vec::new(),
@@ -115,7 +122,6 @@ pub fn parse(text: &str, name: &str, beats: u8, tempo: u16) -> Result<Lesson, Te
     }
     // Only a hand with no line of its own has room left.
     fill_rests(&mut lesson);
-    validate(&lesson).map_err(whole)?;
     Ok(lesson)
 }
 
@@ -130,7 +136,7 @@ fn token(text: &str, hand: Hand, meter: Meter, last_count: Option<u32>) -> Resul
         None => (count, None),
     };
     let offset = match count {
-        "e" | "a" | "la" | "li" if meter.is_six_eight() => return Err(bad()),
+        "e" | "a" | "la" | "li" if meter.is_compound() => return Err(bad()),
         "e" => 3,
         "&" => meter.count_ticks() / 2,
         "a" => 9,

@@ -24,7 +24,7 @@ pub struct Score {
 
 fn clicks(meter: Meter, bars: u32) -> Vec<Event> {
     // Both beats of 6/8 are accented, else only the first of the bar.
-    let accents = if meter.is_six_eight() { meter.beat_ticks() } else { meter.bar_ticks() };
+    let accents = if meter.is_compound() { meter.beat_ticks() } else { meter.bar_ticks() };
     (0..meter.bar_ticks() * bars)
         .step_by(meter.count_ticks() as usize)
         .map(|tick| Event { tick, kind: EventKind::Click { accent: tick % accents == 0 } })

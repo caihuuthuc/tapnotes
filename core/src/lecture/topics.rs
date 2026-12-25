@@ -1,13 +1,20 @@
-//! The six Lectures, in the order they are learned in.
+//! The Lectures, in the order they are learned in.
 
 use super::{Lecture, Passage, Section, Sound, TEMPO, strikes};
 use crate::chords::{self, Chord, Kind};
 use crate::intervals::{self, Note};
-use crate::lesson::{Hand, Pitch};
+use crate::lesson::{Hand, Lesson, Meter, Pitch};
 use crate::notation::step_offset;
 use crate::sheet::one_line;
 use crate::text;
 use crate::view::{Drawing, Shape, Under, lecture_keyboard, row};
+
+mod rhythm;
+
+/// The parts of the course.
+const READING: &str = "Phần 1. Đọc nốt và nhịp";
+const SCALES: &str = "Phần 2. Gam và giọng";
+const CHORDS: &str = "Phần 3. Quãng và hợp âm";
 
 /// Notes as `Pitch::diatonic`: C4 to B4. The octave above is 7 more, the one below 7 less.
 const C: i32 = 28;
@@ -39,9 +46,18 @@ fn named(hand: Hand, notes: &[(Note, &str)]) -> Drawing {
 
 /// Music in 4/4 as in `docs/score-text-format.md`, on one line, and how it sounds with its beats.
 fn music(score: &str) -> (Vec<Drawing>, Option<Sound>) {
-    let lesson = text::parse(score, "Bài giảng", 4, TEMPO).expect("the music of a Lecture is valid");
+    music_in(4, score)
+}
+
+/// As `music`, with `beats` over the bar as in `Meter`.
+fn music_in(beats: u8, score: &str) -> (Vec<Drawing>, Option<Sound>) {
+    let lesson = lesson(beats, score);
     let only = (!score.contains("L:")).then_some(Hand::Right);
     (vec![one_line(&lesson, only)], Some(Sound::with_beats(&lesson)))
+}
+
+fn lesson(beats: u8, score: &str) -> Lesson {
+    text::read(score, "Bài giảng", Meter(beats), TEMPO).expect("the music of a Lecture is valid")
 }
 
 /// Middle C on both staves. The time signature is left out: it is taught later.
@@ -57,20 +73,32 @@ fn section(title: &'static str, text: &'static str, (drawings, sound): (Vec<Draw
 }
 
 fn right(text: &'static str, notes: &str) -> Passage {
-    Passage { text, hand: Hand::Right, strikes: strikes(notes) }
+    Passage::new(text, Hand::Right, strikes(notes))
 }
 
 fn left(text: &'static str, notes: &str) -> Passage {
-    Passage { text, hand: Hand::Left, strikes: strikes(notes) }
+    Passage::new(text, Hand::Left, strikes(notes))
 }
 
 pub fn all() -> Vec<Lecture> {
-    vec![keys(), staves(), lengths(), scale(), the_intervals(), triads()]
+    vec![
+        keys(),
+        staves(),
+        lengths(),
+        rhythm::meters(),
+        rhythm::dots(),
+        rhythm::sixteenths(),
+        rhythm::compound(),
+        scale(),
+        the_intervals(),
+        triads(),
+    ]
 }
 
 fn keys() -> Lecture {
     Lecture {
         id: "keys",
+        part: READING,
         title: "Phím đàn và tên nốt",
         about: "Tìm nốt Đô và gọi tên các phím trắng",
         sections: vec![
@@ -121,6 +149,7 @@ fn staves() -> Lecture {
     let line = |notes: &[Note]| Some(Sound::melody(&pitches(notes)));
     Lecture {
         id: "staves",
+        part: READING,
         title: "Khuông nhạc và hai khoá",
         about: "Khoá Sol, khoá Fa và Đô giữa",
         sections: vec![
@@ -191,6 +220,7 @@ fn staves() -> Lecture {
 fn lengths() -> Lecture {
     Lecture {
         id: "lengths",
+        part: READING,
         title: "Độ dài nốt và phách",
         about: "Nốt tròn, trắng, đen, móc đơn và dấu lặng",
         sections: vec![
@@ -247,6 +277,7 @@ fn lengths() -> Lecture {
 fn scale() -> Lecture {
     Lecture {
         id: "scale",
+        part: SCALES,
         title: "Cung, nửa cung và gam Đô trưởng",
         about: "Nửa cung, dấu thăng, dấu giáng và gam đầu tiên",
         sections: vec![
@@ -317,6 +348,7 @@ fn the_intervals() -> Lecture {
     };
     Lecture {
         id: "intervals",
+        part: CHORDS,
         title: "Quãng",
         about: "Hai nốt cách nhau bao xa",
         sections: vec![
@@ -376,6 +408,7 @@ fn triads() -> Lecture {
     one.push(piano(&chord(C, Kind::Major).pitches(), Under::Names));
     Lecture {
         id: "triads",
+        part: CHORDS,
         title: "Hợp âm trưởng và hợp âm thứ",
         about: "Ba nốt vang lên cùng lúc",
         sections: vec![

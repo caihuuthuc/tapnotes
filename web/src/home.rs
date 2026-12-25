@@ -1,4 +1,4 @@
-//! The first page: the Lectures in their order.
+//! The first page: the Lectures in their order, part by part.
 
 use leptos::prelude::*;
 use tapnotes_core::lecture::{Finished, Lecture};
@@ -26,12 +26,21 @@ pub fn HomeView(
             </li>
         }
     };
-    let cards = lectures.with_value(|all| all.iter().enumerate().map(card).collect_view());
+    let part = |lectures: &[(usize, &Lecture)]| {
+        view! {
+            <h2>{lectures[0].1.part}</h2>
+            <ol class="lectures">{lectures.iter().copied().map(card).collect_view()}</ol>
+        }
+    };
+    let parts = lectures.with_value(|all| {
+        let numbered: Vec<_> = all.iter().enumerate().collect();
+        numbered.chunk_by(|a, b| a.1.part == b.1.part).map(part).collect_view()
+    });
     view! {
         <main class="page home">
             <h1>"TapNotes"</h1>
             <p>"Bài giảng nhạc lý cho người mới, mỗi bài giảng có hướng dẫn tập đàn. Phần luyện tập ở trong app Android."</p>
-            <ol class="lectures">{cards}</ol>
+            {parts}
         </main>
     }
 }

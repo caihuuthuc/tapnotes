@@ -307,12 +307,15 @@ fn first_bar_x(first_bar: u32) -> f64 {
 /// names of the notes under them if `names`. Each drawing is to be as wide as the screen.
 pub fn sheet(lesson: &Lesson, only: Option<Hand>, names: bool, width: f64) -> Vec<StaffSystem> {
     let hands = only.map_or(vec![Hand::Right, Hand::Left], |hand| vec![hand]);
-    let mut parts: Vec<Part> = hands.iter().map(|&hand| Part::new(lesson, hand, names)).collect();
+    systems(lesson, hands.iter().map(|&hand| Part::new(lesson, hand, names)).collect(), width)
+}
+
+fn systems(lesson: &Lesson, mut parts: Vec<Part>, width: f64) -> Vec<StaffSystem> {
     let bars = lesson.bars as u32;
     let spacings: Vec<BarSpacing> = (0..bars).map(|bar| bar_spacing(&parts, bar, lesson.bar_ticks())).collect();
     // A bar too wide for the screen makes the whole piece smaller, so that every bar stays whole.
     let widest = (0..bars).map(|bar| first_bar_x(bar) + spacings[bar as usize].width() + EDGE).fold(0.0, f64::max);
-    let width = widest.max(width / if only.is_some() { ONE_HAND } else { BOTH_HANDS });
+    let width = widest.max(width / if parts.len() == 1 { ONE_HAND } else { BOTH_HANDS });
 
     let mut systems = Vec::new();
     let mut stretch = LOOSE;
@@ -338,7 +341,29 @@ pub fn sheet(lesson: &Lesson, only: Option<Hand>, names: bool, width: f64) -> Ve
 
 /// A short piece on one line, no wider than it has to be, without the names of its notes.
 pub(crate) fn one_line(lesson: &Lesson, only: Option<Hand>) -> Drawing {
-    let StaffSystem { mut drawing, bars } = sheet(lesson, only, false, f64::MAX).swap_remove(0);
+    cut(sheet(lesson, only, false, f64::MAX))
+}
+
+/// What `hand` plays, on one line, with a finger for every note struck underneath.
+pub(crate) fn fingered_line(lesson: &Lesson, hand: Hand, fingers: impl IntoIterator<Item = u8>) -> Drawing {
+    let mut part = Part::new(lesson, hand, true);
+    for (name, finger) in part.names.iter_mut().flatten().zip(fingers) {
+        *name = finger.to_string();
+    }
+    let struck = part.names.iter().position(Option::is_some).expect("a note is struck");
+    let finger = part.names[struck].clone();
+    let mut drawing = cut(systems(lesson, vec![part], f64::MAX));
+    // The names come after everything else that is written there.
+    let y = drawing.shapes.iter().rev().find_map(|s| match s {
+        Shape::Text { y, text, .. } if Some(text) == finger.as_ref() => Some(*y),
+        _ => None,
+    });
+    drawing.shapes.push(Shape::Text { x: 24.0, y: y.expect("the finger is drawn"), size: 11.0, text: "Ngón".into() });
+    drawing
+}
+
+fn cut(mut systems: Vec<StaffSystem>) -> Drawing {
+    let StaffSystem { mut drawing, bars } = systems.swap_remove(0);
     drawing.width = bars.last().map_or(drawing.width, |b| b.x + b.width + EDGE);
     drawing
 }

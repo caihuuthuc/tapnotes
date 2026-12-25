@@ -171,7 +171,7 @@ impl Editor {
         let bar = bar.min(l.bars.saturating_sub(1));
         let (_, notes) = bar_span(l, hand, bar);
         // The tool may have been chosen in a lesson that has triplets.
-        if l.meter().is_six_eight() && self.tool == Tool::Triplet {
+        if l.meter().is_compound() && self.tool == Tool::Triplet {
             self.tool = Tool::Quarter;
         }
         self.bars[slot(hand)] = bar;
@@ -207,7 +207,7 @@ impl Editor {
         if self.bar(hand) >= l.bars || at + len > l.bar_ticks() {
             return false;
         }
-        if self.tool == Tool::Triplet && (l.meter().is_six_eight() || !at.is_multiple_of(TICKS_PER_QUARTER)) {
+        if self.tool == Tool::Triplet && (l.meter().is_compound() || !at.is_multiple_of(TICKS_PER_QUARTER)) {
             return false;
         }
         let (_, notes) = bar_span(l, hand, self.bar(hand));
@@ -317,7 +317,7 @@ pub fn drop_loose_ties(l: &mut Lesson) {
                 && let Some(e @ Element::Tie) = element_mut(l, (hand, i))
             {
                 *e = Element::Rest;
-                if meter.is_six_eight() {
+                if meter.is_compound() {
                     // No triplets in 6/8, so element `i` is item `i`.
                     let from = el.tick % bar;
                     l.hand_mut(hand).splice(i..=i, rests(meter, from, from + el.ticks));

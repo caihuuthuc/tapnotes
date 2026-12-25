@@ -90,7 +90,7 @@ impl Mix {
         let mut mix = Mix::score(&score, &meter.transport(bpm, meter.count_in_secs(bpm)), sample_rate);
         mix.voices.extend((0..meter.count_in()).map(|i| {
             // In 6/8 it sounds like a bar of the lesson; the 3 2 1 of the others has no accent.
-            let accent = meter.is_six_eight() && meter.strong_count(meter.count_in() - i);
+            let accent = meter.is_compound() && meter.strong_count(meter.count_in() - i);
             let at = (i as f64 * meter.click_secs(bpm) * sample_rate as f64) as usize;
             (at, Voice::Click { accent })
         }));

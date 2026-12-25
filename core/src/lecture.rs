@@ -8,7 +8,9 @@ use crate::lesson::{Hand, Lesson, Pitch};
 use crate::notation::{ledger_lines, stem_up, step_offset};
 use crate::render::Mix;
 use crate::schedule::{Event, EventKind, Score};
+use crate::sheet::fingered_line;
 use crate::text::parse_pitch;
+use crate::timeline::onsets;
 use crate::view::{
     Drawing, Glyph, STEM, STEM_DX, STEM_WIDTH, Shape, Under, empty_staff, fill, head, lecture_keyboard, line, offset_y,
     rest_shape, sign_glyph,
@@ -57,6 +59,14 @@ impl Sound {
         Sound { score: Score::from_lesson(lesson, true) }
     }
 
+    /// This one and then `other`.
+    fn then(mut self, other: Sound) -> Sound {
+        let start = self.score.length_ticks;
+        self.score.events.extend(other.score.events.into_iter().map(|e| Event { tick: start + e.tick, ..e }));
+        self.score.length_ticks += other.score.length_ticks;
+        self
+    }
+
     /// Mono samples.
     pub fn samples(&self, sample_rate: u32) -> Vec<f32> {
         Mix::score(&self.score, &Transport::new(TEMPO.into(), TICKS_PER_QUARTER, 0.05), sample_rate).samples()
@@ -102,6 +112,8 @@ pub struct Passage {
     pub text: &'static str,
     pub hand: Hand,
     strikes: Vec<Strike>,
+    /// The same notes with their meter, when the passage is about rhythm. Its beats sound along.
+    rhythm: Option<Lesson>,
 }
 
 /// The first strike of the staff of a passage, and from one to the next.
@@ -115,6 +127,22 @@ const EIGHTH: u32 = TICKS_PER_QUARTER / 2;
 const FINGERS_Y: f64 = 116.0;
 
 impl Passage {
+    fn new(text: &'static str, hand: Hand, strikes: Vec<Strike>) -> Passage {
+        Passage { text, hand, strikes, rhythm: None }
+    }
+
+    /// What `hand` plays in `lesson`, with a finger for every note struck.
+    fn of_rhythm(text: &'static str, hand: Hand, lesson: Lesson, fingers: &[u8]) -> Passage {
+        let mut left = fingers.iter().copied();
+        let strike = |(_, pitch, ticks): (u32, Option<Pitch>, u32)| {
+            let notes = pitch.map(|p| (p, left.next().expect("every note has a finger")));
+            Strike { notes: notes.into_iter().collect(), ticks }
+        };
+        let strikes = onsets(lesson.hand(hand)).into_iter().map(strike).collect();
+        assert_eq!(left.next(), None, "a finger without a note: {text}");
+        Passage { text, hand, strikes, rhythm: Some(lesson) }
+    }
+
     /// "Tay phải".
     pub fn hand_name(&self) -> &'static str {
         match self.hand {
@@ -124,11 +152,14 @@ impl Passage {
     }
 
     pub fn sound(&self) -> Sound {
-        Sound::of(&self.strikes)
+        self.rhythm.as_ref().map_or_else(|| Sound::of(&self.strikes), Sound::with_beats)
     }
 
-    /// The notes with their lengths in bars of 4/4, their fingers underneath.
+    /// The notes with their lengths, in bars of 4/4 if it is not about rhythm, their fingers underneath.
     pub fn staff(&self) -> Drawing {
+        if let Some(lesson) = &self.rhythm {
+            return fingered_line(lesson, self.hand, self.strikes.iter().flat_map(|s| s.notes.iter().map(|n| n.1)));
+        }
         let mut notes = Vec::new();
         let (mut x, mut tick) = (FIRST_X, 0);
         // The stem of the first eighth note of a beat, and where it stands: the second one shares its beam.
@@ -233,6 +264,8 @@ struct Stem {
 pub struct Lecture {
     /// Under this name it is remembered as finished; never changed.
     pub id: &'static str,
+    /// The part of the course it is in, a run of Lectures.
+    pub part: &'static str,
     pub title: &'static str,
     pub about: &'static str,
     pub sections: Vec<Section>,
@@ -290,15 +323,25 @@ mod tests {
         drawing.shapes.iter().filter_map(text).collect()
     }
 
+    /// On a staff only what stands in the line of the fingers, no time signature and no triplet.
     fn fingers(drawing: &Drawing) -> Vec<u8> {
-        texts(drawing).iter().flat_map(|t| t.split(' ')).filter_map(|t| t.parse().ok()).collect()
+        let line = drawing.shapes.iter().find_map(|s| match s {
+            Shape::Text { y, text, .. } if text == "Ngón" => Some(*y),
+            _ => None,
+        });
+        let mut drawing = drawing.clone();
+        drawing.shapes.retain(|s| !matches!(s, Shape::Text { y, .. } if line.is_some_and(|line| *y != line)));
+        texts(&drawing).iter().flat_map(|t| t.split(' ')).filter_map(|t| t.parse().ok()).collect()
     }
 
     #[test]
-    fn six_lectures_each_end_with_a_guide() {
+    fn every_lecture_has_its_own_id_and_ends_with_a_guide() {
         let all = all();
-        assert_eq!(all.len(), 6);
-        assert_eq!(all.iter().map(|l| l.id).collect::<BTreeSet<_>>().len(), 6);
+        assert_eq!(all.len(), 10);
+        assert_eq!(all.iter().map(|l| l.id).collect::<BTreeSet<_>>().len(), all.len());
+        // A part is one run of Lectures.
+        let parts: Vec<&str> = all.chunk_by(|a, b| a.part == b.part).map(|c| c[0].part).collect();
+        assert_eq!(parts.iter().collect::<BTreeSet<_>>().len(), parts.len());
         for l in &all {
             assert!(l.sections.len() >= 2 && l.guide.len() >= 3, "{}", l.id);
             assert!(l.sections.iter().all(|s| !s.drawings.is_empty()), "{}", l.id);
@@ -320,9 +363,12 @@ mod tests {
         for (id, p) in passages() {
             let struck: Vec<Pitch> = p.strikes.iter().flat_map(|s| s.notes.iter().map(|n| n.0)).collect();
             let sound = p.sound();
-            let heard: Vec<f64> = sound.score.events.iter().map(|e| match e.kind {
-                EventKind::Note { freq, .. } => freq,
-                EventKind::Click { .. } => panic!("{id}: a click"),
+            let heard: Vec<f64> = sound.score.events.iter().filter_map(|e| match e.kind {
+                EventKind::Note { freq, .. } => Some(freq),
+                EventKind::Click { .. } => {
+                    assert!(p.rhythm.is_some(), "{id}: a click");
+                    None
+                }
             }).collect();
             assert_eq!(heard, struck.iter().map(Pitch::freq).collect::<Vec<_>>(), "{id}");
             // Under the staff the fingers stand in the order of the notes.
@@ -353,7 +399,7 @@ mod tests {
 
     #[test]
     fn each_chord_of_a_change_has_its_own_keyboard() {
-        let of = |notes| Passage { text: "", hand: Hand::Right, strikes: strikes(notes) }.keyboards();
+        let of = |notes| Passage::new("", Hand::Right, strikes(notes)).keyboards();
         let change = of("C4+E4+G4=135 C4+Eb4+G4=135");
         assert_eq!(change.iter().map(keys_on).collect::<Vec<_>>(), [[60, 64, 67], [60, 63, 67]]);
         assert_eq!(of("C4=1 E4=3 G4=5 C4+E4+G4=135").len(), 1);
@@ -361,7 +407,7 @@ mod tests {
 
     #[test]
     fn eighth_notes_share_a_beam_and_a_rest_has_no_finger() {
-        let p = Passage { text: "", hand: Hand::Right, strikes: strikes("C4=1/.5 D4=2/.5 r E4=3") };
+        let p = Passage::new("", Hand::Right, strikes("C4=1/.5 D4=2/.5 r E4=3"));
         assert_eq!(p.sound().score.events.iter().map(|e| e.tick).collect::<Vec<_>>(), [0, 6, 24]);
         let staff = p.staff();
         assert_eq!(fingers(&staff), [1, 2, 3]);
@@ -372,13 +418,30 @@ mod tests {
 
     #[test]
     fn notes_sound_one_after_the_other_and_a_chord_together() {
-        let p = Passage { text: "", hand: Hand::Right, strikes: strikes("C4=1/2 C4+E4+G4=135/4") };
+        let p = Passage::new("", Hand::Right, strikes("C4=1/2 C4+E4+G4=135/4"));
         let score = p.sound().score;
         assert_eq!(score.events.iter().map(|e| e.tick).collect::<Vec<_>>(), [0, 24, 24, 24]);
         assert_eq!(score.length_ticks, 72);
         // 72 quarter notes a minute: six of them take five seconds.
         let secs = p.sound().samples(1000).len() as f64 / 1000.0;
         assert!((5.0..5.5).contains(&secs), "{secs}");
+    }
+
+    #[test]
+    fn a_rhythm_keeps_its_meter_and_sounds_with_its_beats() {
+        let lesson = crate::text::read("1/C4 4/D4 7/E4 | 1/t 4/r 7/G4", "T", crate::lesson::Meter(9), TEMPO).unwrap();
+        let p = Passage::of_rhythm("", Hand::Right, lesson, &[1, 2, 3, 5]);
+        assert_eq!(fingers(&p.staff()), [1, 2, 3, 5]);
+        assert!(texts(&p.staff()).starts_with(&["9", "8"]));
+        let events = p.sound().score.events;
+        let notes: Vec<(u32, u32)> = events.iter().filter_map(|e| match e.kind {
+            EventKind::Note { ticks, .. } => Some((e.tick, ticks)),
+            _ => None,
+        }).collect();
+        assert_eq!(notes, [(0, 18), (18, 18), (36, 36), (90, 18)]);
+        let accents: Vec<u32> =
+            events.iter().filter(|e| e.kind == EventKind::Click { accent: true }).map(|e| e.tick).collect();
+        assert_eq!(accents, [0, 18, 36, 54, 72, 90]);
     }
 
     #[test]

@@ -92,7 +92,7 @@ pub fn parse_bpm(text: &str) -> Option<u32> {
 
 /// What the BPM control is called for a screen reader.
 pub fn tempo_label(meter: Meter) -> String {
-    let beat = if meter.is_six_eight() { "nốt đen chấm" } else { "nốt đen" };
+    let beat = if meter.is_compound() { "nốt đen chấm" } else { "nốt đen" };
     format!("Nhịp độ, số {beat} mỗi phút")
 }
 
