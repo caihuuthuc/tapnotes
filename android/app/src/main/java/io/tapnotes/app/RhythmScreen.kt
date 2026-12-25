@@ -137,7 +137,7 @@ private fun Lesson(
         MeterSign(state)
         if (stopped && onPage != null) PageButton(Modifier.align(Alignment.TopEnd), onPage)
         MenuButton {
-            run.stop()
+            run.halt()
             onMenu(true)
         }
         Drawer(

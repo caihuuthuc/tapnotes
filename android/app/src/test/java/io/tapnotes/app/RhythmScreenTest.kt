@@ -7,6 +7,7 @@ import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsSelected
 import androidx.compose.ui.test.assertWidthIsAtLeast
 import androidx.compose.ui.test.getUnclippedBoundsInRoot
+import androidx.compose.ui.test.hasSetTextAction
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.StateRestorationTester
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
@@ -14,6 +15,7 @@ import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
+import androidx.compose.ui.test.performTextReplacement
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.height
 import java.io.File
@@ -29,7 +31,11 @@ import org.robolectric.RuntimeEnvironment
 import org.robolectric.annotation.Config
 import org.robolectric.annotation.GraphicsMode
 import uniffi.tapnotes_ffi.Column
+import uniffi.tapnotes_ffi.Frame
 import uniffi.tapnotes_ffi.Report
+import uniffi.tapnotes_ffi.Session
+import uniffi.tapnotes_ffi.SessionInterface
+import uniffi.tapnotes_ffi.Shelf
 
 private const val REMINDER = "Đo độ trễ của máy trước nhé?"
 private const val FIRST = "Nốt đen, tay phải"
@@ -281,6 +287,52 @@ class RhythmScreenTest {
         rule.waitForIdle()
         // Presses right after the last note are taken for taps.
         rule.pass(600)
+    }
+
+    /** A run that ends when the test says so, without sound. */
+    private class Told : SessionInterface by Session() {
+        var ended: Report? = null
+
+        override fun start(shelf: Shelf, name: String, bpm: UInt, only: UInt?, clicksOnly: Boolean) = true
+
+        override fun frame(manualMs: Double?) = ended?.let { Frame.Done(it) }.also { ended = null } ?: Frame.Idle
+    }
+
+    @Test
+    fun theMenuEndsALoopAndLeavesTheLastFullTimeToLookAt() {
+        val session = Told()
+        val run = Runner(state, session)
+        state.setLatency(80.0)
+        state.loop(true)
+        rule.setContent { App(state, run) }
+        openRhythm()
+        back()
+        rule.mainClock.autoAdvance = false
+        rule.runOnUiThread { run.start() }
+        session.ended = result(false)
+        frames()
+        assertTrue("the next time runs", run.running && run.last != null)
+        touch("Menu")
+        rule.mainClock.autoAdvance = true
+        rule.waitForIdle()
+        assertFalse(run.running)
+        back()
+        shows("Chưa đạt 50%")
+    }
+
+    @Test
+    fun aTempoTypedInTheMenuCountsAsSoonAsItCloses() {
+        state.setLatency(80.0)
+        home()
+        openRhythm()
+        back()
+        touch("Menu")
+        rule.onNode(hasSetTextAction()).performTextReplacement("90")
+        rule.mainClock.autoAdvance = false
+        rule.runOnUiThread { rule.activity.onBackPressedDispatcher.onBackPressed() }
+        rule.mainClock.advanceTimeBy(50)
+        assertEquals("while the menu still slides away", 90, state.bpm)
+        rule.mainClock.autoAdvance = true
     }
 
     @Test

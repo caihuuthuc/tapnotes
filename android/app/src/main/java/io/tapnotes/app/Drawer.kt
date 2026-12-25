@@ -36,6 +36,7 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
@@ -165,7 +166,7 @@ fun Drawer(
         enter = slideInHorizontally { -it },
         exit = slideOutHorizontally { -it },
     ) {
-        Panel(state, onPicked, onCalibrate, onBack)
+        Panel(state, open, onPicked, onCalibrate, onBack)
     }
 }
 
@@ -177,7 +178,7 @@ private fun Choices(content: @Composable () -> Unit) = FlowRow(
 ) { content() }
 
 @Composable
-private fun Panel(state: AppState, onPicked: () -> Unit, onCalibrate: () -> Unit, onBack: () -> Unit) {
+private fun Panel(state: AppState, open: Boolean, onPicked: () -> Unit, onCalibrate: () -> Unit, onBack: () -> Unit) {
     val focus = LocalFocusManager.current
     var error by remember { mutableStateOf<String?>(null) }
     var doomed by remember { mutableStateOf<String?>(null) }
@@ -193,6 +194,8 @@ private fun Panel(state: AppState, onPicked: () -> Unit, onCalibrate: () -> Unit
     // Closing the menu does not take the focus away first, so keep what was typed.
     val commitOnClose by rememberUpdatedState(::commit)
     DisposableEffect(Unit) { onDispose { commitOnClose() } }
+    // Not only once it has slid away: a run may start before.
+    LaunchedEffect(open) { if (!open) commit() }
 
     val import = rememberImport(state) {
         error = it
