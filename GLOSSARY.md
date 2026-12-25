@@ -36,6 +36,14 @@ _Avoid_: Using it for a **Built-in lesson**, which **Sight-reading** does not li
 One go at a piece in **Sight-reading**, from the count-in to the last bar, with only clicks (`Chạy`) or with its notes too (`Nghe mẫu`). It takes no taps and leaves no result.
 _Avoid_: **Run**, which is tapped and scored
 
+**Lecture** (bài giảng):
+Teaches one topic of music theory from the beginning, without questions or a score. **Lectures** come in one order of their own and are not on the **Path**.
+_Avoid_: Lesson, which is a piece to tap; using it for a **Lesson page** or an explanation page
+
+**Piano guide** (hướng dẫn tập đàn):
+The part of a **Lecture** that shows how to play what it taught on a piano: which keys, which fingers, in what order. The app listens to nothing and gives no score.
+_Avoid_: Thực hành, which is **Practice**
+
 **Cheatsheet** (bảng tra):
 Where the learner looks up a note on the staff, an **Interval**, a **Scale**, a **Key** or a **Chord**: they choose one and see it. It asks no questions, gives no score and does not teach from the beginning.
 _Avoid_: **Lecture**, which teaches a topic from the beginning
