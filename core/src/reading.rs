@@ -28,7 +28,7 @@ const SIGNS_FROM: usize = 5;
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord)]
 pub struct Question {
-    bass: bool,
+    hand: Hand,
     /// Position of the note, as `Pitch::diatonic`.
     d: i32,
     /// The sign before the note: -1 flat, 0 none, 1 sharp.
@@ -38,10 +38,6 @@ pub struct Question {
 }
 
 impl Question {
-    fn hand(&self) -> Hand {
-        if self.bass { Hand::Left } else { Hand::Right }
-    }
-
     fn name(&self) -> usize {
         self.d.rem_euclid(7) as usize
     }
@@ -84,7 +80,7 @@ impl level::Question for Question {
 
 /// Every question of a level.
 fn questions(level: usize) -> Vec<Question> {
-    let at = |hand: Hand, d| Question { bass: hand == Hand::Left, d, sign: 0, key: 0 };
+    let at = |hand: Hand, d| Question { hand, d, sign: 0, key: 0 };
     // C to G, as in the built-in lessons.
     let first = |hand| {
         let c = Pitch { step: Step::C, octave: if hand == Hand::Right { 4 } else { 3 }, alter: 0 }.diatonic();
@@ -102,7 +98,7 @@ fn questions(level: usize) -> Vec<Question> {
         4 => [Hand::Right, Hand::Left]
             .into_iter()
             .flat_map(|hand| (hand.range().0..=hand.range().1).map(move |d| at(hand, d)))
-            .filter(|q| !ledger_lines(step_offset(q.hand(), q.d)).is_empty())
+            .filter(|q| !ledger_lines(step_offset(q.hand, q.d)).is_empty())
             .collect(),
         5 => both()
             .flat_map(|q| [-1, 0, 1].map(|sign| Question { sign, ..q }))
@@ -311,8 +307,8 @@ impl Reading {
     /// The staff with the note on it.
     pub fn shapes(&self) -> Vec<Shape> {
         let q = self.question();
-        let offset = step_offset(q.hand(), q.d);
-        staff(q.hand(), offset, &ledger_lines(offset), q.key, q.sign)
+        let offset = step_offset(q.hand, q.d);
+        staff(q.hand, offset, &ledger_lines(offset), q.key, q.sign)
     }
 }
 
@@ -385,7 +381,7 @@ mod tests {
         assert_eq!(r.sign(), None);
         r.start(6, 0.0);
         // F4 in D major.
-        let q = Question { bass: false, d: 31, sign: 0, key: 2 };
+        let q = Question { hand: Hand::Right, d: 31, sign: 0, key: 2 };
         r.exercise.ask_for(q, choice(q.name(), q.alter()));
         assert_eq!(r.message(), "Rê trưởng. Nốt này tên gì?");
         assert!(!r.answer(3, 100.0));

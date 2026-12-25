@@ -2,9 +2,10 @@
 
 use serde::{Deserialize, Serialize};
 
-use super::{Aid, Choice, Lang, PIANO_SYMBOLS, Piano, Picture, Tone, names, sign_for, signs, staff_of, symbol, text};
+use super::{Aid, Choice, Lang, PIANO_SYMBOLS, Piano, Picture, Tone, names, sign_for, signs, symbol, text};
 use crate::intervals::INTERVALS;
 use crate::keys::Sound;
+use crate::lesson::Hand;
 use crate::notation::{bottom_line, ledger_lines, step_offset};
 use crate::theory::{Note, pitch};
 use crate::view::{STAFF_Y, empty_staff_at, whole_note};
@@ -36,13 +37,14 @@ pub struct Intervals {
     sign: i8,
     /// In `INTERVALS`.
     interval: usize,
-    bass: bool,
+    #[serde(rename = "bass", with = "super::as_bass")]
+    hand: Hand,
 }
 
 impl Default for Intervals {
     /// Đô and 3 trưởng.
     fn default() -> Intervals {
-        Intervals { name: 0, sign: 0, interval: 4, bass: false }
+        Intervals { name: 0, sign: 0, interval: 4, hand: Hand::Right }
     }
 }
 
@@ -85,7 +87,7 @@ impl Intervals {
 
     /// The lower note and the one above it, on the staff that is shown.
     fn notes(self) -> [Note; 2] {
-        let lowest = bottom_line(staff_of(self.bass)) - 2;
+        let lowest = bottom_line(self.hand) - 2;
         let low = lowest + (self.name as i32 - lowest).rem_euclid(7);
         let (number, semitones, _) = INTERVALS[self.interval];
         let high = low + number - 1;
@@ -128,12 +130,12 @@ impl Intervals {
         self.interval = i;
     }
 
-    pub fn bass(self) -> bool {
-        self.bass
+    pub fn hand(self) -> Hand {
+        self.hand
     }
 
-    pub fn choose_staff(&mut self, bass: bool) {
-        self.bass = bass;
+    pub fn choose_staff(&mut self, hand: Hand) {
+        self.hand = hand;
     }
 
     /// "Mi♭ lên Sol", "Quãng 3 trưởng" and "4 nửa cung".
@@ -151,7 +153,7 @@ impl Intervals {
 
     /// Both notes with their names and symbols, the lower one first.
     pub fn staff(self, lang: Lang) -> Picture {
-        let hand = staff_of(self.bass);
+        let hand = self.hand;
         let mut out = Picture::new(196.0, 126.0);
         out.add(Tone::Ink, empty_staff_at(hand, out.width, STAFF_Y));
         for (x, note) in [88.0, 152.0].into_iter().zip(self.notes()) {
@@ -222,10 +224,10 @@ mod tests {
     /// Every state that can be reached.
     fn all() -> Vec<Intervals> {
         let mut out = Vec::new();
-        for (name, sign, interval, bass) in
-            (0..7).flat_map(|n| [-1, 0, 1].into_iter().flat_map(move |s| (0..14).flat_map(move |i| [false, true].map(|b| (n, s, i, b)))))
+        for (name, sign, interval, hand) in
+            (0..7).flat_map(|n| [-1, 0, 1].into_iter().flat_map(move |s| (0..14).flat_map(move |i| [Hand::Right, Hand::Left].map(|b| (n, s, i, b)))))
         {
-            let x = Intervals { name, sign, interval, bass };
+            let x = Intervals { name, sign, interval, hand };
             if x.possible() {
                 out.push(x);
             }
@@ -275,7 +277,7 @@ mod tests {
                 assert!(y.possible() && y.name == name, "{x:?} {name}");
             }
         }
-        assert_eq!(all().iter().filter(|x| !x.bass).count(), all().len() / 2);
+        assert_eq!(all().iter().filter(|x| x.hand == Hand::Right).count(), all().len() / 2);
     }
 
     #[test]
@@ -323,7 +325,7 @@ mod tests {
     #[test]
     fn a_damaged_choice_becomes_the_first_one() {
         for x in [(7, 0, 4), (0, 2, 4), (0, 0, 14), (2, -1, 7)] {
-            let x = Intervals { name: x.0, sign: x.1, interval: x.2, bass: true };
+            let x = Intervals { name: x.0, sign: x.1, interval: x.2, hand: Hand::Left };
             assert_eq!(x.checked(), Intervals::default());
         }
         let x = look_up("Mi", "♭", "3 trưởng");

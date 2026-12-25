@@ -3,7 +3,7 @@
 use serde::{Deserialize, Serialize};
 
 use super::scales::raised_name;
-use super::{Aid, Choice, Chords, Lang, Picture, Tone, chords, staff_of};
+use super::{Aid, Choice, Chords, Lang, Picture, Tone, chords};
 use crate::chords::{Chord, DEGREES, on_degree};
 use crate::keys::{Key, Kind, SIGNATURES, Scale};
 use crate::lesson::Hand;
@@ -16,7 +16,8 @@ use crate::view::{STAFF_Y, empty_staff_at, signature};
 pub struct Keys {
     /// Sharps, or flats when negative.
     signature: i8,
-    bass: bool,
+    #[serde(rename = "bass", with = "super::as_bass")]
+    hand: Hand,
 }
 
 /// A chord of a key.
@@ -89,12 +90,12 @@ impl Keys {
         self.signature = i as i8 - 4;
     }
 
-    pub fn bass(self) -> bool {
-        self.bass
+    pub fn hand(self) -> Hand {
+        self.hand
     }
 
-    pub fn choose_staff(&mut self, bass: bool) {
-        self.bass = bass;
+    pub fn choose_staff(&mut self, hand: Hand) {
+        self.hand = hand;
     }
 
     /// "Hai dấu giáng", and "Si♭, Mi♭".
@@ -115,7 +116,7 @@ impl Keys {
 
     /// The signature alone.
     pub fn staff(self) -> Picture {
-        let hand = staff_of(self.bass);
+        let hand = self.hand;
         let mut out = Picture::new(196.0, 100.0);
         out.add(Tone::Ink, empty_staff_at(hand, out.width, STAFF_Y));
         out.add(Tone::Ink, signature(hand, self.signature));
@@ -154,7 +155,7 @@ impl Keys {
 
     /// The choices of `Hợp âm` that show chord `i` of a card, on the same staff.
     pub fn open(self, minor: bool, i: usize) -> Chords {
-        Chords::of(self.chords(minor)[i], self.bass)
+        Chords::of(self.chords(minor)[i], self.hand)
     }
 }
 
@@ -214,13 +215,13 @@ mod tests {
             assert!(x.signatures().iter().all(|c| c.chosen == (c.text == text)));
         }
         for i in 0..9 {
-            for bass in [false, true] {
+            for hand in [Hand::Right, Hand::Left] {
                 let mut x = at(i);
-                x.choose_staff(bass);
+                x.choose_staff(hand);
                 check(&x.staff(), &format!("{x:?}"));
             }
         }
-        assert_eq!(Keys { signature: 5, bass: true }.checked(), Keys::default());
+        assert_eq!(Keys { signature: 5, hand: Hand::Left }.checked(), Keys::default());
     }
 
     #[test]

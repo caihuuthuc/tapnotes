@@ -148,15 +148,11 @@ enum Asked {
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord)]
 pub struct Question {
-    bass: bool,
+    hand: Hand,
     asked: Asked,
 }
 
 impl Question {
-    fn hand(self) -> Hand {
-        if self.bass { Hand::Left } else { Hand::Right }
-    }
-
     /// The scale to hear after the answer; `None` for two neighbours.
     fn scale(self) -> Option<Scale> {
         let of = |key: Key| Scale {
@@ -220,7 +216,7 @@ impl level::Question for Question {
 
     fn all(level: usize) -> Vec<(Question, usize)> {
         let on = |hand| {
-            questions(level, hand).into_iter().map(move |(asked, i)| (Question { bass: hand == Hand::Left, asked }, i))
+            questions(level, hand).into_iter().map(move |(asked, i)| (Question { hand, asked }, i))
         };
         [Hand::Right, Hand::Left].into_iter().flat_map(on).collect()
     }
@@ -430,14 +426,14 @@ impl Keys {
         let q = self.question();
         match (q.asked, q.scale()) {
             (Asked::Step(notes), _) => Sound::pair(notes),
-            (_, scale) => Sound::scales(&scale.map(|s| s.pitches(q.hand())).into_iter().collect::<Vec<_>>()),
+            (_, scale) => Sound::scales(&scale.map(|s| s.pitches(q.hand)).into_iter().collect::<Vec<_>>()),
         }
     }
 
     /// The staff with what is asked about.
     pub fn staff(&self) -> Drawing {
         let q = self.question();
-        let hand = q.hand();
+        let hand = q.hand;
         match q.asked {
             Asked::Step(notes) => pairs(hand, &[(notes.map(|(d, sign)| (step_offset(hand, d), sign)), "")]),
             Asked::Degree { signature, d } => row(hand, signature, &[(step_offset(hand, d), None)], &[]),
@@ -491,8 +487,8 @@ mod tests {
         })
     }
 
-    fn ask(level: usize, bass: bool, asked: Asked) -> Keys {
-        let found = all(level).find(|(q, _)| *q == Question { bass, asked });
+    fn ask(level: usize, hand: Hand, asked: Asked) -> Keys {
+        let found = all(level).find(|(q, _)| *q == Question { hand, asked });
         found.unwrap_or_else(|| panic!("{asked:?} is not asked at {level}")).1
     }
 
@@ -525,16 +521,16 @@ mod tests {
     fn every_signature_names_its_major_and_minor_key_and_plays_the_scale() {
         for (signature, major, major_scale, minor, minor_scale, ..) in KEYS {
             let level = if signature.abs() <= 2 { 2 } else { 3 };
-            for bass in [false, true] {
-                let mut x = ask(level, bass, Asked::Key(Key { signature, minor: false }));
+            for hand in [Hand::Right, Hand::Left] {
+                let mut x = ask(level, hand, Asked::Key(Key { signature, minor: false }));
                 assert_eq!((x.message().as_str(), glyphs(&x)), ("Hoá biểu này là giọng trưởng nào?", signature.unsigned_abs() as usize));
                 assert_eq!((solve(&mut x), heard(&x)), (format!("đây là {major}"), major_scale.to_string()));
 
-                let mut x = ask(5, bass, Asked::Key(Key { signature, minor: true }));
+                let mut x = ask(5, hand, Asked::Key(Key { signature, minor: true }));
                 assert_eq!(x.message(), "Hoá biểu này là giọng thứ nào?");
                 assert_eq!((solve(&mut x), heard(&x)), (format!("đây là {minor}"), minor_scale.to_string()));
 
-                let mut x = ask(4, bass, Asked::Relative { signature });
+                let mut x = ask(4, hand, Asked::Relative { signature });
                 assert_eq!(x.message(), format!("{major} song song với giọng thứ nào?"));
                 assert_eq!((solve(&mut x), heard(&x)), (format!("{major} song song với {minor}"), minor_scale.to_string()));
             }
@@ -551,8 +547,8 @@ mod tests {
                 (Kind::NaturalMinor, minor.replace("thứ", "thứ tự nhiên"), minor_scale.to_string()),
                 (Kind::HarmonicMinor, minor.replace("thứ", "thứ hoà thanh"), raised.join(" ")),
             ] {
-                for bass in [false, true] {
-                    let mut x = ask(6, bass, Asked::Kind(Scale { signature, kind }));
+                for hand in [Hand::Right, Hand::Left] {
+                    let mut x = ask(6, hand, Asked::Kind(Scale { signature, kind }));
                     assert_eq!((x.message().as_str(), x.wide()), ("Gam này là gam gì?", true));
                     assert_eq!((solve(&mut x), heard(&x)), (format!("đây là {name}"), scale.clone()));
                     let harmonic = kind == Kind::HarmonicMinor;
@@ -587,14 +583,14 @@ mod tests {
             }
         }
         // A4 in D major.
-        let mut x = ask(1, false, Asked::Degree { signature: 2, d: 33 });
+        let mut x = ask(1, Hand::Right, Asked::Degree { signature: 2, d: 33 });
         assert_eq!((solve(&mut x).as_str(), x.counting()), ("La là bậc V của Rê trưởng (D)", true));
     }
 
     #[test]
     fn neighbours_are_a_half_or_a_whole_step_apart() {
         let ask = |low, high| {
-            let mut x = ask(0, false, Asked::Step([low, high]));
+            let mut x = ask(0, Hand::Right, Asked::Step([low, high]));
             assert_eq!(x.message(), "Hai nốt cách nhau nửa cung hay một cung?");
             (solve(&mut x), heard(&x))
         };
@@ -629,14 +625,14 @@ mod tests {
 
     #[test]
     fn a_miss_says_what_is_right_and_which_button_goes_on() {
-        let mut x = ask(2, false, Asked::Key(Key { signature: 2, minor: false }));
+        let mut x = ask(2, Hand::Right, Asked::Key(Key { signature: 2, minor: false }));
         assert!(!x.answer(3, 0.0));
         assert_eq!(x.message(), "Chưa đúng, đây là Rê trưởng (D). Bấm Rê để tiếp");
         assert_eq!(x.options(), ["Đô", "Sol", "✓ Rê", "✗ Fa", "Si♭"]);
         assert_eq!(x.symbols()[2], "D");
         assert_eq!(x.keyboard(), None);
 
-        let mut x = ask(0, false, Asked::Step([(30, 0), (31, 0)]));
+        let mut x = ask(0, Hand::Right, Asked::Step([(30, 0), (31, 0)]));
         assert_eq!(x.keyboard(), None);
         assert!(!x.answer(1, 0.0));
         assert_eq!(x.message(), "Chưa đúng, Mi đến Fa là nửa cung. Bấm Nửa cung để tiếp");

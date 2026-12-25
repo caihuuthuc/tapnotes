@@ -67,16 +67,12 @@ fn pitches(notes: [Note; 2]) -> [Pitch; 2] {
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord)]
 pub struct Question {
-    bass: bool,
+    hand: Hand,
     /// The lower one first.
     notes: [Note; 2],
 }
 
 impl Question {
-    fn hand(&self) -> Hand {
-        if self.bass { Hand::Left } else { Hand::Right }
-    }
-
     fn pitches(&self) -> [Pitch; 2] {
         pitches(self.notes)
     }
@@ -109,7 +105,7 @@ fn questions(level: usize) -> Vec<Question> {
             // Without a sign it would be a question of the level before.
             let fits = |high: &&Note| high.0 >= low.0 && (level != SIGNED || low.1 != 0 || high.1 != 0);
             let all = notes.iter().filter(fits);
-            out.extend(all.map(|&high| Question { bass: hand == Hand::Left, notes: [low, high] }));
+            out.extend(all.map(|&high| Question { hand, notes: [low, high] }));
         }
     }
     out.retain(|q| q.choice(level).is_some());
@@ -281,7 +277,7 @@ impl Intervals {
     /// The staff with the two notes on it.
     pub fn staff(&self) -> Drawing {
         let q = self.question();
-        draw(q.hand(), &[(q.notes, "")])
+        draw(q.hand, &[(q.notes, "")])
     }
 
     /// Only after a wrong answer: before, it would give the interval away.
@@ -318,13 +314,13 @@ mod tests {
     }
 
     /// The question of two notes given as step, octave and sign.
-    fn ask(level: usize, bass: bool, notes: [(Step, i8, i8); 2]) -> Intervals {
+    fn ask(level: usize, hand: Hand, notes: [(Step, i8, i8); 2]) -> Intervals {
         let mut x = at(level);
         let notes = notes.map(|(step, octave, alter)| {
             let natural = Pitch { step, octave, alter: 0 };
             (natural.diatonic(), alter)
         });
-        let q = Question { bass, notes };
+        let q = Question { hand, notes };
         x.ask_for(q, q.choice(level).unwrap());
         x
     }
@@ -361,7 +357,7 @@ mod tests {
     #[test]
     fn names_the_interval_of_two_notes() {
         use Step::*;
-        let named = |a, b| solve(ask(6, false, [a, b]));
+        let named = |a, b| solve(ask(6, Hand::Right, [a, b]));
         assert_eq!(named((C, 4, 0), (E, 4, 0)), "3 trưởng");
         assert_eq!(named((D, 4, 0), (F, 4, 0)), "3 thứ");
         assert_eq!(named((F, 4, 0), (B, 4, 0)), "4 tăng");
@@ -371,15 +367,15 @@ mod tests {
         assert_eq!(named((E, 4, -1), (D, 5, 0)), "7 trưởng");
         assert_eq!(named((F, 4, 1), (F, 4, 1)), "1 đúng");
         assert_eq!(named((B, 4, -1), (B, 5, -1)), "8 đúng");
-        assert_eq!(solve(ask(1, true, [(G, 2, 0), (F, 3, 0)])), "7");
+        assert_eq!(solve(ask(1, Hand::Left, [(G, 2, 0), (F, 3, 0)])), "7");
     }
 
     #[test]
     fn levels_have_the_notes_they_promise() {
         for level in 0..LEVELS.len() {
             let all = questions(level);
-            assert_eq!(all.iter().any(|q| q.bass), level > 0, "{level}");
-            assert!(all.iter().any(|q| !q.bass));
+            assert_eq!(all.iter().any(|q| q.hand == Hand::Left), level > 0, "{level}");
+            assert!(all.iter().any(|q| q.hand == Hand::Right));
             for q in all {
                 let [low, high] = q.pitches();
                 assert!(low.midi() <= high.midi() && high.midi() - low.midi() <= 12, "{q:?}");
@@ -442,7 +438,7 @@ mod tests {
 
     #[test]
     fn a_miss_names_the_interval_and_shows_the_keyboard() {
-        let mut x = ask(2, false, [(Step::G, 4, 0), (Step::B, 4, 0)]);
+        let mut x = ask(2, Hand::Right, [(Step::G, 4, 0), (Step::B, 4, 0)]);
         assert_eq!((x.message().as_str(), x.keyboard()), ("Quãng này là quãng gì?", None));
         assert!(!x.answer(2, 0.0));
         assert_eq!(x.message(), "Chưa đúng, đây là 3 trưởng. Bấm 3 trưởng để tiếp");
@@ -458,7 +454,7 @@ mod tests {
         assert!(x.answer(x.choice() as u32, 0.0));
         assert_eq!((x.keyboard(), x.points()), (None, 1));
 
-        let mut x = ask(0, false, [(Step::G, 4, 0), (Step::B, 4, 0)]);
+        let mut x = ask(0, Hand::Right, [(Step::G, 4, 0), (Step::B, 4, 0)]);
         assert_eq!((x.message().as_str(), x.counting(), at(2).counting()), ("Hai nốt cách nhau quãng mấy?", true, false));
         x.answer(0, 0.0);
         assert_eq!(x.message(), "Chưa đúng, đây là quãng 3. Bấm 3 để tiếp");

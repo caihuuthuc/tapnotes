@@ -43,11 +43,12 @@ fn names(ui: &mut Ui, label: &str, names: &[Choice], signs: &[Choice]) -> (Optio
     .inner
 }
 
-/// `Khoá Sol` or `Khoá Fa`. Gives whether the bass staff was asked for.
-fn staff_choice(ui: &mut Ui, bass: bool, lang: Lang) -> Option<bool> {
+/// `Khoá Sol` or `Khoá Fa`. Gives the staff that was asked for.
+fn staff_choice(ui: &mut Ui, hand: Hand, lang: Lang) -> Option<Hand> {
     let choice = |text: &str, chosen| Choice { text: text.into(), chosen, offered: true };
     let [treble, low] = lang.pick(["Khoá Sol", "Khoá Fa"], ["Treble clef", "Bass clef"]);
-    widgets::choices(ui, &[choice(treble, !bass), choice(low, bass)], 190.0, 34.0, 13.0).map(|i| i == 1)
+    widgets::choices(ui, &[choice(treble, hand == Hand::Right), choice(low, hand == Hand::Left)], 190.0, 34.0, 13.0)
+        .map(|i| [Hand::Right, Hand::Left][i])
 }
 
 fn title(ui: &mut Ui, text: &str) {
@@ -117,9 +118,9 @@ impl Cheatsheet {
         rect
     }
 
-    /// A card with the choice of staff and `staff` under it, and `words` on the right. Gives whether
-    /// the bass staff was asked for.
-    fn beside(&mut self, ui: &mut Ui, bass: bool, staff: &Picture, words: impl FnOnce(&mut Ui)) -> Option<bool> {
+    /// A card with the choice of staff and `staff` under it, and `words` on the right. Gives the
+    /// staff that was asked for.
+    fn beside(&mut self, ui: &mut Ui, hand: Hand, staff: &Picture, words: impl FnOnce(&mut Ui)) -> Option<Hand> {
         card()
             .show(ui, |ui| {
                 ui.set_width(ui.available_width());
@@ -128,7 +129,7 @@ impl Cheatsheet {
                     let clicked = ui.vertical(|ui| {
                         ui.set_width(half);
                         ui.add_space(4.0);
-                        let clicked = staff_choice(ui, bass, self.settings.lang);
+                        let clicked = staff_choice(ui, hand, self.settings.lang);
                         self.picture(ui, staff);
                         clicked
                     });
@@ -203,7 +204,7 @@ impl Cheatsheet {
 
         let [notes, interval, semitones] = now.words(lang);
         let mut listen = false;
-        self.beside(ui, now.bass(), &now.staff(lang), |ui| {
+        self.beside(ui, now.hand(), &now.staff(lang), |ui| {
             title(ui, &notes);
             ui.label(RichText::new(interval).font(font(14.0)).color(INK));
             ui.label(RichText::new(semitones).font(font(14.0)).color(MUTED));
@@ -211,7 +212,7 @@ impl Cheatsheet {
             listen = widgets::listen(ui, lang).clicked();
         })
         .into_iter()
-        .for_each(|bass| next.choose_staff(bass));
+        .for_each(|hand| next.choose_staff(hand));
         self.piano(ui, &now.whole_piano(), &now.piano(lang));
         if listen {
             self.player.start(now.sound());
@@ -238,7 +239,7 @@ impl Cheatsheet {
         });
         card().show(ui, |ui| {
             ui.add_space(4.0);
-            staff_choice(ui, now.bass(), lang).into_iter().for_each(|bass| next.choose_staff(bass));
+            staff_choice(ui, now.hand(), lang).into_iter().for_each(|hand| next.choose_staff(hand));
             self.picture(ui, &now.staff(lang));
         });
         self.piano(ui, &now.whole_piano(), &now.piano());
@@ -256,13 +257,13 @@ impl Cheatsheet {
         let mut next = now;
         row(ui, lang.pick("Hoá biểu", "Key signature"), &now.signatures()).into_iter().for_each(|i| next.choose_signature(i));
         let [count, signs] = now.words(lang);
-        self.beside(ui, now.bass(), &now.staff(), |ui| {
+        self.beside(ui, now.hand(), &now.staff(), |ui| {
             ui.add_space(26.0);
             ui.label(RichText::new(count).font(strong(16.0)).color(INK));
             ui.label(RichText::new(signs).font(font(14.0)).color(MUTED));
         })
         .into_iter()
-        .for_each(|bass| next.choose_staff(bass));
+        .for_each(|hand| next.choose_staff(hand));
 
         let opened = ui.horizontal_top(|ui| {
             const GAP: f32 = 8.0;
@@ -291,7 +292,7 @@ impl Cheatsheet {
         row(ui, lang.pick("Thể", "Inversion"), &now.inversions(lang)).into_iter().for_each(|i| next.choose_inversion(i));
         let [name, lowest, semitones] = now.words(lang);
         let mut listen = false;
-        self.beside(ui, now.bass(), &now.staff(lang), |ui| {
+        self.beside(ui, now.hand(), &now.staff(lang), |ui| {
             title(ui, &name);
             ui.label(RichText::new(lowest).font(font(14.0)).color(INK));
             ui.label(RichText::new(semitones).font(font(14.0)).color(MUTED));
@@ -299,7 +300,7 @@ impl Cheatsheet {
             listen = widgets::listen(ui, lang).clicked();
         })
         .into_iter()
-        .for_each(|bass| next.choose_staff(bass));
+        .for_each(|hand| next.choose_staff(hand));
         self.piano(ui, &now.whole_piano(), &now.piano(lang));
         widgets::small(ui, Chords::about_root(lang));
         if listen {

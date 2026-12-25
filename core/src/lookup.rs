@@ -131,9 +131,19 @@ fn sign_for(now: i8, offered: impl Fn(i8) -> bool) -> i8 {
     [now, 0, -1, 1].into_iter().find(|&sign| offered(sign)).unwrap_or(now)
 }
 
-/// The staff a tab shows.
-fn staff_of(bass: bool) -> Hand {
-    if bass { Hand::Left } else { Hand::Right }
+/// How the settings of the Cheatsheet keep the staff a tab shows: whether it is the bass staff.
+mod as_bass {
+    use serde::{Deserialize, Deserializer, Serializer};
+
+    use crate::lesson::Hand;
+
+    pub fn serialize<S: Serializer>(hand: &Hand, to: S) -> Result<S::Ok, S::Error> {
+        to.serialize_bool(*hand == Hand::Left)
+    }
+
+    pub fn deserialize<'de, D: Deserializer<'de>>(from: D) -> Result<Hand, D::Error> {
+        bool::deserialize(from).map(|bass| if bass { Hand::Left } else { Hand::Right })
+    }
 }
 
 fn clef_name(hand: Hand, lang: Lang) -> &'static str {
