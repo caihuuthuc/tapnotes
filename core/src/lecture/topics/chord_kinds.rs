@@ -1,7 +1,7 @@
 //! The Lectures on every interval and on the chords beyond major and minor.
 
 use super::super::Lecture;
-use super::{Shown, CHORDS, keyboards, left, pairs, progression, right, section, spelled, spread, stacked, then};
+use super::{Shown, CHORDS, heard_chords, keyboards, left, pairs, progression, right, section, spelled, spread, stacked, then};
 use crate::theory::Note;
 
 /// Two notes spelled as `C4 F4`.
@@ -63,7 +63,7 @@ pub fn qualities() -> Lecture {
                  Ở đây 4 tăng Fa–Si mở ra thành 6 thứ Mi–Đô.",
                 (
                     vec![stacked(0, &[("F4+B4", "nghịch"), ("E4+C5", "thuận")])],
-                    progression(0, &[("F4+B4", ""), ("E4+C5", "")]).1,
+                    heard_chords(["F4+B4", "E4+C5"]),
                 ),
             ),
         ],
@@ -129,7 +129,7 @@ pub fn more_triads() -> Lecture {
                     let hands = [("E3+C4+E4+G4", "C/E"), ("G3+C4+E4+G4", "C/G")];
                     let mut drawings = keyboards(&hands);
                     drawings.insert(0, stacked(0, &[("E4+G4+C5", "C/E"), ("G4+C5+E5", "C/G")]));
-                    (drawings, progression(0, &hands).1)
+                    (drawings, heard_chords(hands.map(|c| c.0)))
                 },
             ),
         ],

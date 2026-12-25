@@ -361,7 +361,7 @@ impl TapNotesApp {
     fn play_note(&mut self, pitch: Pitch) {
         self.note_sound = None;
         let score = Score {
-            events: vec![Event { tick: 0, kind: EventKind::Note { freq: pitch.freq(), ticks: TICKS_PER_QUARTER } }],
+            events: vec![Event { tick: 0, kind: EventKind::Note { pitch, ticks: TICKS_PER_QUARTER } }],
             length_ticks: TICKS_PER_QUARTER,
         };
         match play(score, Transport::new(150.0, TICKS_PER_QUARTER, 0.05)) {

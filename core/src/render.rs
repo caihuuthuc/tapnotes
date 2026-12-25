@@ -62,8 +62,8 @@ impl Mix {
         let voice = |e: &Event| {
             let voice = match e.kind {
                 EventKind::Click { accent } => Voice::Click { accent },
-                EventKind::Note { freq, ticks } => {
-                    Voice::Note { freq, secs: transport.secs_at(ticks as f64) - transport.secs_at(0.0) }
+                EventKind::Note { pitch, ticks } => {
+                    Voice::Note { freq: pitch.freq(), secs: transport.secs_at(ticks as f64) - transport.secs_at(0.0) }
                 }
             };
             ((transport.secs_at(e.tick as f64) * sr) as usize, voice)
@@ -140,7 +140,7 @@ pub fn render(lesson: &Lesson, bpm: f64, sample_rate: u32, clicks_only: bool) ->
 /// sound together. The last one comes last. `secs` is at least 0.3: `Transport` plays no faster.
 pub fn render_notes(notes: &[(u32, Pitch)], secs: f64, sample_rate: u32) -> Vec<f32> {
     debug_assert!(secs >= 60.0 / MAX_BPM, "notes of {secs} s would sound slower than asked");
-    let kind = |pitch: Pitch| EventKind::Note { freq: pitch.freq(), ticks: TICKS_PER_QUARTER };
+    let kind = |pitch: Pitch| EventKind::Note { pitch, ticks: TICKS_PER_QUARTER };
     let events = notes.iter().map(|&(at, p)| Event { tick: at * TICKS_PER_QUARTER, kind: kind(p) }).collect();
     let length_ticks = notes.last().map_or(0, |n| (n.0 + 1) * TICKS_PER_QUARTER);
     let transport = Transport::new(60.0 / secs, TICKS_PER_QUARTER, 0.05);

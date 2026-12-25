@@ -2,7 +2,7 @@
 
 use leptos::prelude::*;
 use tapnotes_core::lecture::{Lecture, Passage, Section, keyboard_of};
-use tapnotes_core::view::{Drawing, Shape};
+use tapnotes_core::view::Drawing;
 
 use crate::audio::{Place, Speaker};
 use crate::picture::picture;
@@ -14,8 +14,7 @@ const SMALL: f64 = 1.33;
 
 /// `drawings`, the keys of the sound at `place` going down as it is heard.
 fn pictures(speaker: Speaker, place: Place, drawings: Vec<Drawing>) -> impl IntoView {
-    let is_piano = |d: &Drawing| d.shapes.iter().any(|s| matches!(s, Shape::PianoKey { .. }));
-    let many = matches!(place, Place::Section(_)) && drawings.iter().filter(|d| is_piano(d)).count() > 2;
+    let many = matches!(place, Place::Section(_)) && drawings.iter().filter(|d| d.is_keyboard()).count() > 2;
     let drawings = StoredValue::new(drawings);
     let shown = move |i: usize| {
         let down = Memo::new(move |_| {
@@ -23,7 +22,7 @@ fn pictures(speaker: Speaker, place: Place, drawings: Vec<Drawing>) -> impl Into
             let here = drawings.with_value(|d| keyboard_of(d, &held) == Some(i));
             if here { held.keys } else { Default::default() }
         });
-        drawings.with_value(|d| picture(&d[i], if many && is_piano(&d[i]) { SMALL } else { SCALE }, down))
+        drawings.with_value(|d| picture(&d[i], if many && d[i].is_keyboard() { SMALL } else { SCALE }, down))
     };
     view! { <div class="pictures">{(0..drawings.with_value(Vec::len)).map(shown).collect_view()}</div> }
 }

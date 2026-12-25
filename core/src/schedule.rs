@@ -1,12 +1,12 @@
 //! What to play and when: a score of clicks and notes.
 
-use crate::lesson::{Hand, Lesson, Meter};
+use crate::lesson::{Hand, Lesson, Meter, Pitch};
 use crate::timeline::onsets;
 
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub enum EventKind {
     Click { accent: bool },
-    Note { freq: f64, ticks: u32 },
+    Note { pitch: Pitch, ticks: u32 },
 }
 
 #[derive(Clone, Copy, Debug, PartialEq)]
@@ -46,7 +46,7 @@ impl Score {
         for &hand in hands {
             for (tick, pitch, ticks) in onsets(lesson.hand(hand)) {
                 if let Some(p) = pitch {
-                    events.push(Event { tick, kind: EventKind::Note { freq: p.freq(), ticks } });
+                    events.push(Event { tick, kind: EventKind::Note { pitch: p, ticks } });
                 }
             }
         }

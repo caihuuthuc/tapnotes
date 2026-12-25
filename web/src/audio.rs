@@ -34,11 +34,11 @@ fn play_when_silenced() {
     }
 }
 
-/// How often the keys that are down are looked up.
-const KEYS_EVERY: Duration = Duration::from_millis(25);
+/// How often it is looked up which keys are down, and whether the sound is over.
+const LOOK_EVERY: Duration = Duration::from_millis(25);
 
-/// Starts `sound` and gives its source, its length in seconds, and what tells how many of them have passed. Must be called straight from a
-/// click handler: iOS only unlocks audio there.
+/// Starts `sound` and gives its source, its length in seconds, and what tells how many of them were heard.
+/// Must be called straight from a click handler: iOS only unlocks audio there.
 fn start(sound: &Sound) -> Result<(AudioBufferSourceNode, f64, impl Fn() -> f64 + 'static), JsValue> {
     let ctx = context()?;
     let _ = ctx.resume()?;
@@ -50,7 +50,11 @@ fn start(sound: &Sound) -> Result<(AudioBufferSourceNode, f64, impl Fn() -> f64 
     source.connect_with_audio_node(&ctx.destination())?;
     source.start()?;
     let from = ctx.current_time();
-    Ok((source, buffer.duration(), move || ctx.current_time() - from))
+    // Not in web-sys. A Bluetooth speaker may be a quarter of a second behind; it is known only once sound is out.
+    let latency = |ctx: &AudioContext| {
+        js_sys::Reflect::get(ctx, &"outputLatency".into()).ok().and_then(|l| l.as_f64()).unwrap_or(0.0)
+    };
+    Ok((source, buffer.duration(), move || ctx.current_time() - from - latency(&ctx)))
 }
 
 /// Which `Nghe` of a page a sound belongs to.
@@ -62,8 +66,8 @@ pub enum Place {
 
 struct Playing {
     source: AudioBufferSourceNode,
-    ends: Option<TimeoutHandle>,
-    keys: Option<IntervalHandle>,
+    /// Shows the keys and waits for the end.
+    timer: Option<IntervalHandle>,
 }
 
 /// What sounds on a page. It stops when the page is gone.
@@ -89,15 +93,12 @@ impl Speaker {
         speaker
     }
 
-    /// Ends the sound and its timers.
+    /// Ends the sound and its timer.
     fn silence(self) {
         if let Some(playing) = self.playing.try_update_value(Option::take).flatten() {
             let node: &web_sys::AudioScheduledSourceNode = playing.source.as_ref();
             let _ = node.stop();
-            if let Some(timer) = playing.ends {
-                timer.clear();
-            }
-            if let Some(timer) = playing.keys {
+            if let Some(timer) = playing.timer {
                 timer.clear();
             }
         }
@@ -121,16 +122,20 @@ impl Speaker {
             return;
         };
         self.failed.set(false);
-        let ends = set_timeout_with_handle(move || self.stop(), Duration::from_secs_f64(secs)).ok();
         let sound = sound.clone();
         let look = move || {
-            let held = sound.held_at(passed());
+            let now = passed();
+            if now >= secs {
+                self.stop();
+                return;
+            }
+            let held = sound.held_at(now);
             if self.held.with_untracked(|h| *h != held) {
                 self.held.set(held);
             }
         };
-        let keys = set_interval_with_handle(look, KEYS_EVERY).ok();
-        self.playing.set_value(Some(Playing { source, ends, keys }));
+        let timer = set_interval_with_handle(look, LOOK_EVERY).ok();
+        self.playing.set_value(Some(Playing { source, timer }));
         self.at.set(Some(place));
     }
 

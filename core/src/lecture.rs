@@ -45,7 +45,7 @@ impl Sound {
         let mut events = Vec::new();
         let mut tick = 0;
         for Strike { notes, ticks } in strikes {
-            let kind = |p: Pitch| EventKind::Note { freq: p.freq(), ticks: *ticks };
+            let kind = |p: Pitch| EventKind::Note { pitch: p, ticks: *ticks };
             events.extend(notes.iter().map(|n| Event { tick, kind: kind(n.0) }));
             tick += ticks;
         }
@@ -57,7 +57,7 @@ impl Sound {
         let mut tick = 0;
         let mut event = |&(p, ticks, step): &(Pitch, u32, u32)| {
             tick += step;
-            Event { tick: tick - step, kind: EventKind::Note { freq: p.freq(), ticks } }
+            Event { tick: tick - step, kind: EventKind::Note { pitch: p, ticks } }
         };
         let events = notes.iter().map(&mut event).collect();
         Sound::from(Score { events, length_ticks: tick })
@@ -71,7 +71,7 @@ impl Sound {
     /// Quarter notes, each with the place it starts at, counted in such notes. The last one comes last.
     fn placed(notes: &[(u32, Pitch)]) -> Sound {
         let ticks = TICKS_PER_QUARTER;
-        let event = |&(at, p): &(u32, Pitch)| Event { tick: at * ticks, kind: EventKind::Note { freq: p.freq(), ticks } };
+        let event = |&(at, p): &(u32, Pitch)| Event { tick: at * ticks, kind: EventKind::Note { pitch: p, ticks } };
         let length_ticks = notes.last().map_or(0, |n| (n.0 + 1) * ticks);
         Sound::from(Score { events: notes.iter().map(event).collect(), length_ticks })
     }
@@ -104,7 +104,7 @@ impl Sound {
     pub fn held_at(&self, secs: f64) -> Held {
         let now = Sound::transport().tick_at(secs);
         let note = |e: &Event| match e.kind {
-            EventKind::Note { freq, ticks } => Some((e.tick, ticks, (69.0 + 12.0 * (freq / 440.0).log2()).round() as i32)),
+            EventKind::Note { pitch, ticks } => Some((e.tick, ticks, pitch.midi())),
             EventKind::Click { .. } => None,
         };
         let notes: Vec<(u32, u32, i32)> = self.score.events.iter().filter_map(note).collect();
@@ -153,10 +153,9 @@ impl From<Score> for Sound {
 /// fewest others.
 pub fn keyboard_of(drawings: &[Drawing], held: &Held) -> Option<usize> {
     let fit = |d: &Drawing| {
-        let key = |s: &Shape| if let Shape::PianoKey { midi, on, .. } = *s { Some((midi, on)) } else { None };
-        let all: Vec<(i32, bool)> = d.shapes.iter().filter_map(key).collect();
-        let marked: BTreeSet<i32> = all.iter().filter(|k| k.1).map(|k| k.0).collect();
-        (!all.is_empty()).then(|| (held.chord.difference(&marked).count(), marked.len()))
+        let key = |s: &Shape| if let Shape::PianoKey { midi, on: true, .. } = *s { Some(midi) } else { None };
+        let marked: BTreeSet<i32> = d.shapes.iter().filter_map(key).collect();
+        d.is_keyboard().then(|| (held.chord.difference(&marked).count(), marked.len()))
     };
     let fits = drawings.iter().enumerate().filter_map(|(i, d)| Some((fit(d)?, i)));
     fits.min().map(|(_, i)| i)
@@ -418,7 +417,7 @@ mod tests {
             let shown = l.sections.into_iter().flat_map(|s| s.drawings);
             found.extend(guide.chain(shown).map(|d| (l.id, d)));
         }
-        found.retain(|(_, d)| d.shapes.iter().any(|s| matches!(s, Shape::PianoKey { .. })));
+        found.retain(|(_, d)| d.is_keyboard());
         found
     }
 
@@ -472,14 +471,14 @@ mod tests {
         for (id, p) in passages() {
             let struck: Vec<Pitch> = p.strikes.iter().flat_map(|s| s.notes.iter().map(|n| n.0)).collect();
             let sound = p.sound();
-            let heard: Vec<f64> = sound.score.events.iter().filter_map(|e| match e.kind {
-                EventKind::Note { freq, .. } => Some(freq),
+            let heard: Vec<Pitch> = sound.score.events.iter().filter_map(|e| match e.kind {
+                EventKind::Note { pitch, .. } => Some(pitch),
                 EventKind::Click { .. } => {
                     assert!(p.rhythm.is_some(), "{id}: a click");
                     None
                 }
             }).collect();
-            assert_eq!(heard, struck.iter().map(Pitch::freq).collect::<Vec<_>>(), "{id}");
+            assert_eq!(heard, struck, "{id}");
             // Under the staff the fingers stand in the order of the notes.
             let given: Vec<u8> = p.strikes.iter().flat_map(|s| s.notes.iter().map(|n| n.1)).collect();
             assert_eq!(fingers(&p.staff()), given, "{id}: {}", p.text);

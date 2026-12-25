@@ -153,11 +153,16 @@ fn spread(list: &[(&str, &str)]) -> Shown {
 
 /// `stacked` chords, two beats each.
 fn progression(signature: i8, list: &[(&str, &str)]) -> Shown {
-    let strike = |&(notes, _): &(&str, &str)| Strike {
+    (staff_and_keyboards(signature, list), heard_chords(list.iter().map(|c| c.0)))
+}
+
+/// How chords spelled as in `stacked` sound one after the other, two beats each.
+fn heard_chords<'a>(chords: impl IntoIterator<Item = &'a str>) -> Option<Sound> {
+    let strike = |notes| Strike {
         notes: chord(notes).into_iter().map(|p| (p, 0)).collect(),
         ticks: 2 * TICKS_PER_QUARTER,
     };
-    (staff_and_keyboards(signature, list), Some(Sound::of(&list.iter().map(strike).collect::<Vec<_>>())))
+    Some(Sound::of(&chords.into_iter().map(strike).collect::<Vec<_>>()))
 }
 
 /// Music in 4/4 as in `docs/score-text-format.md`, on one line, and how it sounds with its beats.
@@ -359,8 +364,9 @@ fn staves() -> Lecture {
                 "Mẹo nhớ nốt khoá Fa",
                 "Các nốt nằm trên dòng, từ dưới lên: Sol, Si, Rê, Fa, La. \
                  Các nốt nằm trong khe: La, Đô, Mi, Sol. \
-                 Nếu đã thuộc khoá Sol thì chỉ cần hạ xuống một bậc cùng loại: \
-                 Sol từ dòng 2 xuống dòng 1, La từ khe 2 xuống khe 1, các nốt khác cũng vậy.",
+                 Nếu đã thuộc khoá Sol thì cùng tên nốt ấy ở khoá Fa nằm thấp hơn một dòng hoặc một khe: \
+                 Sol từ dòng 2 xuống dòng 1, La từ khe 2 xuống khe 1. \
+                 Chỉ phải nhớ thêm hai nốt trên cùng: Sol ở khe 4 và La ở dòng 5.",
                 lines_and_spaces(Hand::Left),
             ),
             section(

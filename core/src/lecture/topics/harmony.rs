@@ -1,7 +1,7 @@
 //! The Lectures on how chords follow each other.
 
 use super::super::Lecture;
-use super::{HARMONY, heard, keyboards, left, progression, right, section, stacked, then, written};
+use super::{HARMONY, heard, heard_chords, keyboards, left, progression, right, section, stacked, written};
 
 pub fn on_degrees() -> Lecture {
     Lecture {
@@ -191,10 +191,9 @@ pub fn progressions() -> Lecture {
                 {
                     let jumping = [("C4+E4+G4", "C"), ("F4+A4+C5", "F"), ("G4+B4+D5", "G"), ("C4+E4+G4", "C")];
                     let joined = [("C4+E4+G4", "C"), ("C4+F4+A4", "F/C"), ("B3+D4+G4", "G/B"), ("C4+E4+G4", "C")];
-                    let (_, sound) = then(progression(0, &jumping), progression(0, &joined));
                     let mut drawings = vec![stacked(0, &jumping), stacked(0, &joined)];
                     drawings.extend(keyboards(&[jumping, joined].concat()));
-                    (drawings, sound)
+                    (drawings, heard_chords([jumping, joined].concat().iter().map(|c| c.0)))
                 },
             ),
         ],

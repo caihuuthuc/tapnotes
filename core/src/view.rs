@@ -191,6 +191,13 @@ pub struct Drawing {
     pub height: f64,
 }
 
+impl Drawing {
+    /// Whether it shows a piano.
+    pub fn is_keyboard(&self) -> bool {
+        self.shapes.iter().any(|s| matches!(s, Shape::PianoKey { .. }))
+    }
+}
+
 /// A note or rest of a bar.
 #[derive(Clone, Debug, PartialEq)]
 pub struct Note {

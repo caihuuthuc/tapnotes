@@ -1,7 +1,7 @@
 //! The Lectures on what a real score says besides its notes, and on how it is built.
 
 use super::super::{FINGERS_Y, Lecture, Passage, Sound};
-use super::{Shown, Hand, SCORES, heard, keyboards, left, music, piano, progression, right, section, spelled, strikes, then, written};
+use super::{Shown, Hand, SCORES, heard, heard_chords, keyboards, left, music, piano, right, section, spelled, strikes, then, written};
 use crate::clock::TICKS_PER_QUARTER;
 use crate::lesson::Pitch;
 use crate::notation::step_offset;
@@ -316,7 +316,7 @@ pub fn form() -> Lecture {
                     let bars = [c, c, c, c, f, f, c, c, g, f, c, c];
                     let mut drawings = keyboards(&bars);
                     drawings.insert(0, twelve_bars());
-                    (drawings, progression(0, &bars).1)
+                    (drawings, heard_chords(bars.map(|c| c.0)))
                 },
             ),
             section(
