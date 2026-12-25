@@ -1,7 +1,7 @@
 //! The Lectures on what a real score says besides its notes, and on how it is built.
 
 use super::super::{FINGERS_Y, Lecture, Passage, Sound};
-use super::{Hand, SCORES, heard, left, music, piano, progression, right, section, spelled, strikes, then, written};
+use super::{Shown, Hand, SCORES, heard, left, music, piano, progression, right, section, spelled, strikes, then, written};
 use crate::clock::TICKS_PER_QUARTER;
 use crate::lesson::Pitch;
 use crate::notation::step_offset;
@@ -69,7 +69,7 @@ fn even(notes: &str, step: u32, sounding: u32) -> Sound {
     Sound::timed(&spelled(notes).into_iter().map(|p| (p, sounding, step)).collect::<Vec<_>>())
 }
 
-fn dynamics() -> (Vec<Drawing>, Option<Sound>) {
+fn dynamics() -> Shown {
     let marked = Marked::new("C4 D4 E4 F4 G4 F4 E4 D4 C4/4")
         .words(108.0, 14.0, &[(0, "p"), (4, "f"), (8, "p")])
         .hairpin(1, 3, true)
@@ -78,14 +78,14 @@ fn dynamics() -> (Vec<Drawing>, Option<Sound>) {
     (vec![marked.drawing], Some(sound.with_loudness(&[(0, 0.15), (4 * QUARTER, 1.0), (8 * QUARTER, 0.15)])))
 }
 
-fn tempo() -> (Vec<Drawing>, Option<Sound>) {
+fn tempo() -> Shown {
     const TUNE: &str = "C4 E4 G4 E4";
     let marked = |word| Marked::new("C4 E4 G4 E4").words(10.0, 12.0, &[(0, word)]).drawing;
     let sound = even(TUNE, 3 * QUARTER / 2, 3 * QUARTER / 2).then(even(TUNE, QUARTER / 2, QUARTER / 2));
     (vec![marked("Largo"), marked("Allegro")], Some(sound))
 }
 
-fn articulation() -> (Vec<Drawing>, Option<Sound>) {
+fn articulation() -> Shown {
     const TUNE: &str = "C4 D4 E4 F4";
     let slurred = Marked::new(TUNE).slur(0, 3);
     let short = Marked::new(TUNE);
@@ -99,7 +99,7 @@ fn articulation() -> (Vec<Drawing>, Option<Sound>) {
     (vec![slurred.drawing, short.drawing, strong.drawing], Some(sound))
 }
 
-fn ornaments() -> (Vec<Drawing>, Option<Sound>) {
+fn ornaments() -> Shown {
     let trill = Marked::new("E4/2 C4/2").words(24.0, 13.0, &[(0, "tr")]);
     let mordent = Marked::new("E4/2 C4/2");
     let zigzag = stroke("M-9,3L-5,-2L-1,3L3,-2L7,3L10,-1", mordent.at[0].0, 20.0, 1.6);
@@ -127,7 +127,7 @@ fn ornaments() -> (Vec<Drawing>, Option<Sound>) {
     (vec![trill.drawing, mordent.drawing, grace.drawing], Some(sound))
 }
 
-fn repeats() -> (Vec<Drawing>, Option<Sound>) {
+fn repeats() -> Shown {
     let marked = Marked::new("C4 D4 E4 C4 E4/2 D4/2 D4/2 C4/2");
     let x = |i: usize| marked.at[i].0;
     let (first, end) = ((x(3) + x(4)) / 2.0, x(7) + 18.0);
@@ -148,7 +148,7 @@ fn repeats() -> (Vec<Drawing>, Option<Sound>) {
     (vec![drawing], Some(bar().then(half("E4 D4")).then(bar()).then(half("D4 C4"))))
 }
 
-fn pedal() -> (Vec<Drawing>, Option<Sound>) {
+fn pedal() -> Shown {
     let marked = Marked::new("C4 E4 G4 E4 C4/4").words(110.0, 11.0, &[(0, "Ped"), (4, "✱")]);
     let (x, _) = marked.at[4];
     let fermata = [stroke("M-9,0C-8,-13 8,-13 9,0", x, 22.0, 1.6), dot(x, 19.0, 1.8)];

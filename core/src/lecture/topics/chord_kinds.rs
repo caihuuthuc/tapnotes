@@ -1,9 +1,9 @@
 //! The Lectures on every interval and on the chords beyond major and minor.
 
-use super::super::{Lecture, Sound};
-use super::{CHORDS, left, pairs, piano, progression, right, section, spelled, spread, stacked, then};
+use super::super::Lecture;
+use super::{Shown, CHORDS, left, pairs, piano, progression, right, section, spelled, spread, stacked, then};
 use crate::intervals::Note;
-use crate::view::{Drawing, Under};
+use crate::view::Under;
 
 /// Two notes spelled as `C4 F4`.
 fn pair(notes: &str) -> [Note; 2] {
@@ -11,7 +11,7 @@ fn pair(notes: &str) -> [Note; 2] {
     notes.try_into().expect("two notes")
 }
 
-fn shown(list: &[(&str, &str)]) -> (Vec<Drawing>, Option<Sound>) {
+fn shown(list: &[(&str, &str)]) -> Shown {
     pairs(&list.iter().map(|&(notes, label)| (pair(notes), label)).collect::<Vec<_>>())
 }
 

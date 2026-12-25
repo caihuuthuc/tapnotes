@@ -502,6 +502,12 @@ const PIANO_KEY_WIDTH: f64 = 14.0;
 const NAME_SIZE: f64 = 10.0;
 /// Room for the widest name, "Sol♯".
 const NAME_WIDTH: f64 = 25.0;
+/// The lines names stand on: the usual ones, small ones, and small ones of black keys.
+const NAMES_Y: f64 = 73.0;
+const SMALL_NAMES_Y: f64 = 71.0;
+const BLACK_NAMES_Y: f64 = 80.0;
+/// From a line of names down to "Đô giữa".
+const UNDER_NAMES: f64 = 12.0;
 
 /// Semitones above C of the white keys.
 const WHITE: [i32; 7] = [0, 2, 4, 5, 7, 9, 11];
@@ -563,7 +569,7 @@ fn names_apart(at: &[f64], notes: &[Pitch]) -> Vec<Shape> {
         pushed += push;
     }
     let back = pushed / named.len() as f64;
-    let name = |(x, p)| Shape::Text { x: x - back, y: 73.0, size: NAME_SIZE, text: key_name(p) };
+    let name = |(x, p)| Shape::Text { x: x - back, y: NAMES_Y, size: NAME_SIZE, text: key_name(p) };
     named.into_iter().map(name).collect()
 }
 
@@ -581,7 +587,7 @@ pub fn neighbours_keyboard(notes: &[Pitch]) -> Drawing {
 
 /// Those of black keys stand in a line of their own: only keys of one colour are far enough apart.
 fn small_names(at: &[f64], notes: &[Pitch]) -> Vec<Shape> {
-    let y = |p: Pitch| if black(p.midi().rem_euclid(12)) { 80.0 } else { 71.0 };
+    let y = |p: Pitch| if black(p.midi().rem_euclid(12)) { BLACK_NAMES_Y } else { SMALL_NAMES_Y };
     let name = |(&x, &p): (&f64, &Pitch)| Shape::Text { x, y: y(p), size: 7.5, text: key_name(p) };
     at.iter().zip(notes).map(name).collect()
 }
@@ -632,7 +638,7 @@ pub(crate) fn lecture_keyboard(notes: &[(Pitch, Option<u8>)], under: Under) -> D
             _ => None,
         };
         let taken = written.iter().filter_map(near).reduce(f64::max);
-        let y = taken.map_or(73.0, |y| if y > 73.0 { 92.0 } else { 85.0 });
+        let y = taken.map_or(NAMES_Y, |y| y.max(NAMES_Y) + UNDER_NAMES);
         shapes.push(Shape::Text { x: middle_c, y, size: 8.5, text: "Đô giữa".into() });
         height = written.iter().filter_map(|s| if let Shape::Text { y, .. } = s { Some(*y) } else { None }).fold(y, f64::max) + 5.0;
     }
@@ -659,7 +665,7 @@ pub fn steps_keyboard(notes: &[Pitch]) -> Drawing {
 
 fn steps(at: &[f64], notes: &[Pitch]) -> Vec<Shape> {
     let step = |(x, p): (&[f64], &[Pitch])| {
-        Shape::Text { x: (x[0] + x[1]) / 2.0, y: 73.0, size: NAME_SIZE, text: step_text(p[0], p[1]).to_string() }
+        Shape::Text { x: (x[0] + x[1]) / 2.0, y: NAMES_Y, size: NAME_SIZE, text: step_text(p[0], p[1]).to_string() }
     };
     at.windows(2).zip(notes.windows(2)).map(step).collect()
 }

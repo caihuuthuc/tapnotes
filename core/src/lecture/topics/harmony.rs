@@ -1,7 +1,7 @@
 //! The Lectures on how chords follow each other.
 
 use super::super::Lecture;
-use super::{HARMONY, heard, left, progression, right, section, stacked, written};
+use super::{HARMONY, heard, left, progression, right, section, then, written};
 
 pub fn on_degrees() -> Lecture {
     Lecture {
@@ -80,7 +80,7 @@ pub fn on_degrees() -> Lecture {
             ),
             right("Bậc iii rồi bậc IV, vẫn hình tay ấy: Mi thứ sang Fa trưởng.", "E4+G4+B4=135/2 F4+A4+C5=135/2"),
             right(
-                "Bậc V rồi bậc vi: Sol trưởng sang La thứ. Bậc cuối, vii°, bạn đã gặp ở phần hợp âm giảm.",
+                "Bậc V rồi bậc vi: Sol trưởng sang La thứ. Bậc cuối, vii°, bạn đã gặp ở mục “Giảm và tăng”.",
                 "G4+B4+D5=135/2 A4+C5+E5=135/2",
             ),
             right(
@@ -191,8 +191,7 @@ pub fn progressions() -> Lecture {
                 {
                     let jumping = [("C4+E4+G4", "C"), ("F4+A4+C5", "F"), ("G4+B4+D5", "G"), ("C4+E4+G4", "C")];
                     let joined = [("C4+E4+G4", "C"), ("C4+F4+A4", "F/C"), ("B3+D4+G4", "G/B"), ("C4+E4+G4", "C")];
-                    let both = progression(0, &[jumping, joined].concat()).1;
-                    (vec![stacked(0, &jumping), stacked(0, &joined)], both)
+                    then(progression(0, &jumping), progression(0, &joined))
                 },
             ),
         ],

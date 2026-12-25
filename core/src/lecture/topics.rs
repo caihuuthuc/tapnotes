@@ -76,8 +76,11 @@ fn heard(notes: &str) -> Option<Sound> {
     Some(Sound::melody(&spelled(notes)))
 }
 
+/// What a section shows, and what it plays.
+type Shown = (Vec<Drawing>, Option<Sound>);
+
 /// Two notes at a time side by side on the treble staff, each pair with its label, and how they sound.
-fn pairs(list: &[([Note; 2], &str)]) -> (Vec<Drawing>, Option<Sound>) {
+fn pairs(list: &[([Note; 2], &str)]) -> Shown {
     let mut heard = Vec::new();
     for (i, &(notes, _)) in (0..).zip(list) {
         heard.extend((3 * i..).zip(pitches(&notes)));
@@ -107,7 +110,7 @@ fn chord(notes: &str) -> Vec<Pitch> {
 }
 
 /// `stacked` chords; the notes of each sound one by one and then together.
-fn spread(list: &[(&str, &str)]) -> (Vec<Drawing>, Option<Sound>) {
+fn spread(list: &[(&str, &str)]) -> Shown {
     let mut heard = Vec::new();
     let mut place = 0;
     for notes in list.iter().map(|c| chord(c.0)) {
@@ -120,7 +123,7 @@ fn spread(list: &[(&str, &str)]) -> (Vec<Drawing>, Option<Sound>) {
 }
 
 /// `stacked` chords, two beats each.
-fn progression(signature: i8, list: &[(&str, &str)]) -> (Vec<Drawing>, Option<Sound>) {
+fn progression(signature: i8, list: &[(&str, &str)]) -> Shown {
     let strike = |&(notes, _): &(&str, &str)| Strike {
         notes: chord(notes).into_iter().map(|p| (p, 0)).collect(),
         ticks: 2 * TICKS_PER_QUARTER,
@@ -129,12 +132,12 @@ fn progression(signature: i8, list: &[(&str, &str)]) -> (Vec<Drawing>, Option<So
 }
 
 /// Music in 4/4 as in `docs/score-text-format.md`, on one line, and how it sounds with its beats.
-fn music(score: &str) -> (Vec<Drawing>, Option<Sound>) {
+fn music(score: &str) -> Shown {
     music_in(4, score)
 }
 
 /// As `music`, with `beats` over the bar as in `Meter`.
-fn music_in(beats: u8, score: &str) -> (Vec<Drawing>, Option<Sound>) {
+fn music_in(beats: u8, score: &str) -> Shown {
     let lesson = lesson(beats, score);
     let only = (!score.contains("L:")).then_some(Hand::Right);
     (vec![one_line(&lesson, only)], Some(Sound::with_beats(&lesson)))
@@ -152,16 +155,13 @@ fn middle_c() -> Drawing {
     drawing
 }
 
-/// What one section shows and plays, and then the other.
-fn then(
-    (mut drawings, sound): (Vec<Drawing>, Option<Sound>),
-    (more, other): (Vec<Drawing>, Option<Sound>),
-) -> (Vec<Drawing>, Option<Sound>) {
+/// The two halves of a section, shown and played one after the other.
+fn then((mut drawings, sound): Shown, (more, other): Shown) -> Shown {
     drawings.extend(more);
     (drawings, sound.zip(other).map(|(a, b)| a.then(b)))
 }
 
-fn section(title: &'static str, text: &'static str, (drawings, sound): (Vec<Drawing>, Option<Sound>)) -> Section {
+fn section(title: &'static str, text: &'static str, (drawings, sound): Shown) -> Section {
     Section { title, text, drawings, sound }
 }
 

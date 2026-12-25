@@ -2,8 +2,8 @@
 
 use std::f64::consts::PI;
 
-use super::super::{Lecture, Passage, Sound};
-use super::{SCALES, heard, left, lesson, music, piano, right, section, spelled, written};
+use super::super::{Lecture, Passage};
+use super::{Shown, SCALES, heard, left, lesson, music, piano, right, section, spelled, written};
 use crate::keys::Key;
 use crate::lesson::Hand;
 use crate::view::{Drawing, Shape, Under, row};
@@ -18,7 +18,7 @@ fn signed(text: &'static str, score: &str, fingers: &[u8]) -> Passage {
 }
 
 /// The notes of a scale on the staff, and on the piano with the steps between them.
-fn scale(notes: &str, names: &[&str]) -> (Vec<Drawing>, Option<Sound>) {
+fn scale(notes: &str, names: &[&str]) -> Shown {
     (vec![written(0, notes, names), piano(&spelled(notes), Under::Steps)], heard(notes))
 }
 
@@ -176,7 +176,7 @@ pub fn minor_scales() -> Lecture {
                 "Gam thứ hoà thanh",
                 "Nâng nốt thứ bảy lên nửa cung, Sol thành Sol♯, để nó kéo mạnh về La hơn. \
                  Giữa Fa và Sol♯ giờ rộng một cung rưỡi, nghe hơi lạ tai. \
-                 Dạng này hay gặp nhất khi nhiều nốt của giọng thứ vang cùng lúc, sẽ học ở Phần 3 và Phần 4.",
+                 Dạng này hay gặp nhất khi nhiều nốt của gam thứ vang cùng lúc, sẽ học ở Phần 3 và Phần 4.",
                 scale(HARMONIC, &["La", "Si", "Đô", "Rê", "Mi", "Fa", "Sol♯", "La"]),
             ),
             section(
@@ -316,7 +316,7 @@ pub fn fifths() -> Lecture {
         guide: vec![
             left(
                 "Đi theo chiều kim đồng hồ bằng tay trái: Đô, Sol, Rê, La, Mi, Si. \
-                 Lên một quãng 5 rồi xuống một quãng 4 thì cũng đến nốt tiếp theo của vòng, mà tay không phải chạy xa.",
+                 Từ Đô lên Sol, rồi từ Sol xuống Rê thấp hơn: vẫn đến đúng nốt tiếp theo của vòng, mà tay không phải chạy xa.",
                 "C3=5 G3=1 D3=4 A3=1 E3=3 B3=1/2",
             ),
             right(

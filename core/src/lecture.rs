@@ -358,9 +358,22 @@ impl Finished {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::lesson::NAMES_VI;
 
     fn passages() -> impl Iterator<Item = (&'static str, Passage)> {
         all().into_iter().flat_map(|l| l.guide.into_iter().map(move |p| (l.id, p)))
+    }
+
+    /// Those of the Piano guides and of the sections.
+    fn every_keyboard() -> Vec<(&'static str, Drawing)> {
+        let mut found = Vec::new();
+        for l in all() {
+            let guide = l.guide.iter().flat_map(Passage::keyboards);
+            let shown = l.sections.into_iter().flat_map(|s| s.drawings);
+            found.extend(guide.chain(shown).map(|d| (l.id, d)));
+        }
+        found.retain(|(_, d)| d.shapes.iter().any(|s| matches!(s, Shape::PianoKey { .. })));
+        found
     }
 
     fn texts(drawing: &Drawing) -> Vec<&str> {
@@ -461,25 +474,37 @@ mod tests {
         assert_eq!(y("C4=1"), Some(85.0));
     }
 
+    /// The semitones from Đô to the key called `name`, if that is the name of one.
+    fn semitones(name: &str) -> Option<i32> {
+        let step = NAMES_VI.iter().position(|&n| n == name.trim_end_matches(['♯', '♭']))?;
+        let sign: i32 = if name.ends_with('♯') { 1 } else if name.ends_with('♭') { -1 } else { 0 };
+        Some(([0, 2, 4, 5, 7, 9, 11][step] + sign).rem_euclid(12))
+    }
+
     #[test]
     fn a_name_stands_under_its_key() {
-        for (id, p) in passages() {
-            for keyboard in p.keyboards() {
-                let mut keys: Vec<f64> = keyboard.shapes.iter().filter_map(|s| match *s {
-                    Shape::PianoKey { x, w, on: true, .. } => Some(x + w / 2.0),
-                    _ => None,
-                }).collect();
-                let mut names: Vec<f64> = keyboard.shapes.iter().filter_map(|s| match s {
-                    Shape::Text { x, y, text, .. } if *y > 61.0 && text != "Đô giữa" => Some(*x),
-                    _ => None,
-                }).collect();
-                keys.sort_by(f64::total_cmp);
-                names.sort_by(f64::total_cmp);
-                assert_eq!(names.len(), keys.len(), "{id}");
-                // A white key is 14 wide.
-                assert!(names.iter().zip(&keys).all(|(n, k)| (n - k).abs() <= 7.0), "{id}: {names:?} {keys:?}");
+        let mut named: usize = 0;
+        for (id, keyboard) in every_keyboard() {
+            let mut names: Vec<(f64, i32)> = keyboard.shapes.iter().filter_map(|s| match s {
+                Shape::Text { x, text, .. } => Some((*x, semitones(text)?)),
+                _ => None,
+            }).collect();
+            if names.is_empty() {
+                continue;
             }
+            named += 1;
+            names.sort_by(|a, b| a.0.total_cmp(&b.0));
+            let mut keys: Vec<f64> = keyboard.shapes.iter().filter_map(|s| match *s {
+                Shape::PianoKey { x, w, on: true, .. } => Some(x + w / 2.0),
+                _ => None,
+            }).collect();
+            keys.sort_by(f64::total_cmp);
+            let on: Vec<i32> = keys_on(&keyboard).iter().map(|k| k % 12).collect();
+            assert_eq!(names.iter().map(|n| n.1).collect::<Vec<_>>(), on, "{id}");
+            // A white key is 14 wide.
+            assert!(names.iter().zip(&keys).all(|(n, k)| (n.0 - k).abs() <= 7.0), "{id}: {names:?} {keys:?}");
         }
+        assert!(named > passages().map(|(_, p)| p.keyboards().len()).sum::<usize>(), "sections have named keys too");
     }
 
     #[test]
@@ -596,16 +621,21 @@ mod tests {
         for l in all() {
             let passages = l.guide.iter().flat_map(|p| p.keyboards().into_iter().chain([p.staff()]));
             for d in l.sections.iter().flat_map(|s| s.drawings.clone()).chain(passages) {
-                let mut words: Vec<(f64, f64, f64)> = d.shapes.iter().filter_map(|s| match s {
+                // Left, right, top and bottom.
+                let words: Vec<[f64; 4]> = d.shapes.iter().filter_map(|s| match s {
                     Shape::Text { x, y, size, text } => {
                         let half = text.chars().count() as f64 * size * 0.25;
-                        Some((*y, x - half, x + half))
+                        Some([x - half, x + half, y - size * 0.7, *y])
                     }
                     _ => None,
                 }).collect();
-                words.sort_by(|a, b| a.partial_cmp(b).unwrap());
-                assert!(words.iter().all(|w| w.1 >= 0.0 && w.2 <= d.width), "{}: {words:?}", l.id);
-                assert!(words.windows(2).all(|w| w[0].0 != w[1].0 || w[0].2 < w[1].1), "{}: {words:?}", l.id);
+                assert!(words.iter().all(|w| w[0] >= 0.0 && w[1] <= d.width), "{}: {words:?}", l.id);
+                for (i, a) in words.iter().enumerate() {
+                    for b in &words[i + 1..] {
+                        let apart = a[1] < b[0] || b[1] < a[0] || a[3] <= b[2] || b[3] <= a[2];
+                        assert!(apart, "{}: {a:?} {b:?}", l.id);
+                    }
+                }
             }
         }
     }
