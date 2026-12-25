@@ -1,6 +1,7 @@
 //! Plays the sounds of a Lecture through Web Audio, one at a time.
 
 use std::cell::RefCell;
+use std::collections::BTreeSet;
 use std::time::Duration;
 
 use leptos::prelude::*;
@@ -34,9 +35,12 @@ fn play_when_silenced() {
     }
 }
 
-/// Starts `sound` and gives its source and its length in seconds. Must be called straight from a
+/// How often the keys that are down are looked up.
+const KEYS_EVERY: Duration = Duration::from_millis(25);
+
+/// Starts `sound` and gives its source, its length in seconds, and what tells how many of them have passed. Must be called straight from a
 /// click handler: iOS only unlocks audio there.
-fn start(sound: &Sound) -> Result<(AudioBufferSourceNode, f64), JsValue> {
+fn start(sound: &Sound) -> Result<(AudioBufferSourceNode, f64, impl Fn() -> f64 + 'static), JsValue> {
     let ctx = context()?;
     let _ = ctx.resume()?;
     let samples = sound.samples(ctx.sample_rate() as u32);
@@ -46,7 +50,8 @@ fn start(sound: &Sound) -> Result<(AudioBufferSourceNode, f64), JsValue> {
     source.set_buffer(Some(&buffer));
     source.connect_with_audio_node(&ctx.destination())?;
     source.start()?;
-    Ok((source, buffer.duration()))
+    let from = ctx.current_time();
+    Ok((source, buffer.duration(), move || ctx.current_time() - from))
 }
 
 /// Which `Nghe` of a page a sound belongs to.
@@ -59,12 +64,15 @@ pub enum Place {
 struct Playing {
     source: AudioBufferSourceNode,
     ends: Option<TimeoutHandle>,
+    keys: Option<IntervalHandle>,
 }
 
 /// What sounds on a page. It stops when the page is gone.
 #[derive(Clone, Copy)]
 pub struct Speaker {
     at: RwSignal<Option<Place>>,
+    /// The keys that are down in what sounds.
+    down: RwSignal<BTreeSet<i32>>,
     /// The last sound could not be played.
     failed: RwSignal<bool>,
     playing: StoredValue<Option<Playing>, LocalStorage>,
@@ -72,18 +80,25 @@ pub struct Speaker {
 
 impl Speaker {
     pub fn new() -> Speaker {
-        let speaker =
-            Speaker { at: RwSignal::new(None), failed: RwSignal::new(false), playing: StoredValue::new_local(None) };
+        let speaker = Speaker {
+            at: RwSignal::new(None),
+            down: RwSignal::default(),
+            failed: RwSignal::new(false),
+            playing: StoredValue::new_local(None),
+        };
         on_cleanup(move || speaker.silence());
         speaker
     }
 
-    /// Ends the sound and the timer waiting for its end.
+    /// Ends the sound and its timers.
     fn silence(self) {
         if let Some(playing) = self.playing.try_update_value(Option::take).flatten() {
             let node: &web_sys::AudioScheduledSourceNode = playing.source.as_ref();
             let _ = node.stop();
             if let Some(timer) = playing.ends {
+                timer.clear();
+            }
+            if let Some(timer) = playing.keys {
                 timer.clear();
             }
         }
@@ -92,17 +107,31 @@ impl Speaker {
     pub fn stop(self) {
         self.silence();
         self.at.set(None);
+        self.down.set(BTreeSet::new());
+    }
+
+    /// The keys that are down in the sound of `place`.
+    pub fn keys(self, place: Place) -> BTreeSet<i32> {
+        if self.at.get() == Some(place) { self.down.get() } else { BTreeSet::new() }
     }
 
     fn play(self, place: Place, sound: &Sound) {
         self.stop();
-        let Ok((source, secs)) = start(sound) else {
+        let Ok((source, secs, passed)) = start(sound) else {
             self.failed.set(true);
             return;
         };
         self.failed.set(false);
         let ends = set_timeout_with_handle(move || self.stop(), Duration::from_secs_f64(secs)).ok();
-        self.playing.set_value(Some(Playing { source, ends }));
+        let sound = sound.clone();
+        let look = move || {
+            let down = sound.keys_at(passed());
+            if self.down.with_untracked(|d| *d != down) {
+                self.down.set(down);
+            }
+        };
+        let keys = set_interval_with_handle(look, KEYS_EVERY).ok();
+        self.playing.set_value(Some(Playing { source, ends, keys }));
         self.at.set(Some(place));
     }
 

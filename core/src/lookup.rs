@@ -208,7 +208,7 @@ impl Piano {
             for &(midi, x, _) in keys.iter().filter(|k| k.2 == is_black) {
                 let mark = marks.iter().find(|m| m.0 == midi);
                 let tone = mark.map_or(Tone::Ink, |m| m.1);
-                let key = Shape::PianoKey { x: x - w / 2.0, y: 0.0, w, h, black: is_black, on: mark.is_some() };
+                let key = Shape::PianoKey { x: x - w / 2.0, y: 0.0, w, h, black: is_black, on: mark.is_some(), midi };
                 out.add(tone, [key]);
                 if mark.is_some_and(|m| m.2) {
                     out.add(tone, [Shape::Mark { cx: x, cy: h - 9.0, r: 3.6 }]);

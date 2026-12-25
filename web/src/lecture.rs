@@ -1,7 +1,8 @@
 //! One Lecture: what it teaches from top to bottom, then its Piano guide.
 
 use leptos::prelude::*;
-use tapnotes_core::lecture::{Lecture, Passage, Section};
+use tapnotes_core::lecture::{Lecture, Passage, Section, keyboard_of};
+use tapnotes_core::view::Drawing;
 
 use crate::audio::{Place, Speaker};
 use crate::picture::picture;
@@ -9,13 +10,27 @@ use crate::picture::picture;
 /// Pixels for a unit of a drawing.
 const SCALE: f64 = 1.9;
 
+/// `drawings`, the keys of the sound at `place` going down as it is heard.
+fn pictures(speaker: Speaker, place: Place, drawings: Vec<Drawing>) -> impl IntoView {
+    let drawings = StoredValue::new(drawings);
+    let shown = move |i: usize| {
+        let down = Memo::new(move |_| {
+            let keys = speaker.keys(place);
+            let here = drawings.with_value(|d| keyboard_of(d, &keys) == Some(i));
+            if here { keys } else { Default::default() }
+        });
+        drawings.with_value(|d| picture(&d[i], SCALE, down))
+    };
+    view! { <div class="pictures">{(0..drawings.with_value(Vec::len)).map(shown).collect_view()}</div> }
+}
+
 fn section(speaker: Speaker, i: usize, section: Section) -> impl IntoView {
     let Section { title, text, drawings, sound } = section;
     view! {
         <section>
             <h2>{title}</h2>
             <p>{text}</p>
-            <div class="pictures">{drawings.iter().map(|d| picture(d, SCALE)).collect_view()}</div>
+            {pictures(speaker, Place::Section(i), drawings)}
             {sound.map(|s| speaker.button(Place::Section(i), s))}
         </section>
     }
@@ -35,13 +50,11 @@ fn guide(speaker: Speaker, passages: Vec<Passage>) -> impl IntoView {
             {move || {
                 let i = at.get();
                 let passage = passages.with_value(|p| p[i].clone());
+                let drawings = std::iter::once(passage.staff()).chain(passage.keyboards()).collect();
                 view! {
                     <p class="where">{format!("Đoạn {}/{count} · {}", i + 1, passage.hand_name())}</p>
                     <p class="how">{passage.text}</p>
-                    <div class="pictures">
-                        {picture(&passage.staff(), SCALE)}
-                        {passage.keyboards().iter().map(|k| picture(k, SCALE)).collect_view()}
-                    </div>
+                    {pictures(speaker, Place::Passage(i), drawings)}
                     {speaker.button(Place::Passage(i), passage.sound())}
                 }
             }}

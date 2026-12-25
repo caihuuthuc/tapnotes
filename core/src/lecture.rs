@@ -86,9 +86,26 @@ impl Sound {
         self
     }
 
+    fn transport() -> Transport {
+        Transport::new(TEMPO.into(), TICKS_PER_QUARTER, 0.05)
+    }
+
+    /// The MIDI numbers of the keys held down `secs` after the start. A key comes up a little before its note
+    /// ends, so that the same note struck again is seen to be struck.
+    pub fn keys_at(&self, secs: f64) -> BTreeSet<i32> {
+        let now = Sound::transport().tick_at(secs);
+        let held = |e: &Event| {
+            let EventKind::Note { freq, ticks } = e.kind else { return None };
+            let (start, ticks) = (e.tick as f64, ticks as f64);
+            let end = start + ticks - (ticks / 4.0).min(1.0);
+            (start..end).contains(&now).then(|| (69.0 + 12.0 * (freq / 440.0).log2()).round() as i32)
+        };
+        self.score.events.iter().filter_map(held).collect()
+    }
+
     /// Mono samples.
     pub fn samples(&self, sample_rate: u32) -> Vec<f32> {
-        let transport = Transport::new(TEMPO.into(), TICKS_PER_QUARTER, 0.05);
+        let transport = Sound::transport();
         let mut samples = Mix::score(&self.score, &transport, sample_rate).samples();
         if !self.loudness.is_empty() {
             for (i, sample) in samples.iter_mut().enumerate() {
@@ -114,6 +131,18 @@ impl From<Score> for Sound {
     fn from(score: Score) -> Sound {
         Sound { score, loudness: Vec::new() }
     }
+}
+
+/// Which of `drawings` shows `keys` being played: the keyboard that marks the most of them, and the fewest others.
+pub fn keyboard_of(drawings: &[Drawing], keys: &BTreeSet<i32>) -> Option<usize> {
+    let fit = |d: &Drawing| {
+        let key = |s: &Shape| if let Shape::PianoKey { midi, on, .. } = *s { Some((midi, on)) } else { None };
+        let all: Vec<(i32, bool)> = d.shapes.iter().filter_map(key).collect();
+        let marked: BTreeSet<i32> = all.iter().filter(|k| k.1).map(|k| k.0).collect();
+        (!all.is_empty()).then(|| (keys.difference(&marked).count(), marked.len()))
+    };
+    let fits = drawings.iter().enumerate().filter_map(|(i, d)| Some((fit(d)?, i)));
+    fits.min().map(|(_, i)| i)
 }
 
 /// One thought of a Lecture.
@@ -550,6 +579,54 @@ mod tests {
         // 72 quarter notes a minute: six of them take five seconds.
         let secs = p.sound().samples(1000).len() as f64 / 1000.0;
         assert!((5.0..5.5).contains(&secs), "{secs}");
+    }
+
+    #[test]
+    fn the_keys_that_sound_are_down_and_come_up_before_the_next() {
+        let sound = Passage::new("", Hand::Right, strikes("C4=1 C4=1 C4+Eb4+G4=135")).sound();
+        // A quarter note takes 5/6 of a second, the first one starts at 0.05.
+        let at = |quarters: f64| sound.keys_at(0.05 + quarters * 5.0 / 6.0).into_iter().collect::<Vec<_>>();
+        assert!(at(-0.03).is_empty());
+        assert_eq!(at(0.01), [60]);
+        assert!(at(0.95).is_empty());
+        assert_eq!(at(1.01), [60]);
+        assert_eq!(at(2.5), [60, 63, 67]);
+        assert!(at(3.0).is_empty());
+    }
+
+    #[test]
+    fn a_chord_is_played_on_its_own_keyboard() {
+        let keyboards = Passage::new("", Hand::Right, strikes("C4+E4+G4+B4=1235 C4+E4+G4=135 C4+Eb4+G4=135")).keyboards();
+        let of = |keys: &[i32]| keyboard_of(&keyboards, &keys.iter().copied().collect());
+        assert_eq!([of(&[60, 64, 67, 71]), of(&[60, 64, 67]), of(&[60, 63, 67])], [Some(0), Some(1), Some(2)]);
+        // A staff is no keyboard, and one without marks shows every key.
+        let first = &all()[0].sections[0].drawings[0];
+        let staff = Drawing { shapes: Vec::new(), width: 1.0, height: 1.0 };
+        assert_eq!(keyboard_of(&[staff.clone(), first.clone()], &BTreeSet::from([60])), Some(1));
+        assert_eq!(keyboard_of(&[staff], &BTreeSet::from([60])), None);
+    }
+
+    #[test]
+    fn a_keyboard_has_every_key_that_is_heard() {
+        let keys = |d: &Drawing| -> BTreeSet<i32> {
+            d.shapes.iter().filter_map(|s| if let Shape::PianoKey { midi, .. } = *s { Some(midi) } else { None }).collect()
+        };
+        let check = |id, drawings: Vec<Drawing>, sound: Sound| {
+            let there: BTreeSet<i32> = drawings.iter().flat_map(keys).collect();
+            let length = sound.score.length_ticks;
+            let heard = (0..length).flat_map(|t| sound.keys_at(Sound::transport().secs_at(t as f64 + 0.01)));
+            assert!(there.is_empty() || heard.into_iter().all(|k| there.contains(&k)), "{id}");
+        };
+        for l in all() {
+            for p in &l.guide {
+                check(l.id, p.keyboards(), p.sound());
+            }
+            for s in l.sections {
+                if let Some(sound) = s.sound {
+                    check(l.id, s.drawings, sound);
+                }
+            }
+        }
     }
 
     #[test]

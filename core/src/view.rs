@@ -175,8 +175,8 @@ pub enum Shape {
     StaffLine { x1: f64, x2: f64, y: f64, width: f64 },
     Rect { x: f64, y: f64, w: f64, h: f64 },
     Dot { cx: f64, cy: f64, r: f64 },
-    /// A key of the piano, ink outlined; `on` tints it.
-    PianoKey { x: f64, y: f64, w: f64, h: f64, black: bool, on: bool },
+    /// A key of the piano, ink outlined; `on` tints it. `midi` is the note it plays.
+    PianoKey { x: f64, y: f64, w: f64, h: f64, black: bool, on: bool, midi: i32 },
     /// A blue dot on a key.
     Mark { cx: f64, cy: f64, r: f64 },
     /// `size` units high, centred on `x`, its baseline at `y`.

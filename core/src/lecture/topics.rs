@@ -7,11 +7,11 @@ use crate::chords::{self, Chord, Kind};
 use crate::clock::TICKS_PER_QUARTER;
 use crate::intervals;
 use crate::lesson::{Hand, Lesson, Meter, Pitch};
-use crate::notation::step_offset;
+use crate::notation::{ledger_lines, step_offset};
 use crate::sheet::one_line;
 use crate::text::{self, parse_pitch};
 use crate::theory::{Note, key_alter};
-use crate::view::{self, Drawing, Shape, Under, lecture_keyboard, row};
+use crate::view::{self, Drawing, STAFF_WIDTH, Shape, Under, empty_staff_at, key_name, lecture_keyboard, line, offset_y, row, whole_note};
 
 mod chord_kinds;
 mod harmony;
@@ -147,12 +147,32 @@ fn lesson(beats: u8, score: &str) -> Lesson {
     text::read(score, "Bài giảng", Meter(beats), TEMPO).expect("the music of a Lecture is valid")
 }
 
-/// Middle C on both staves. The time signature is left out: it is taught later.
+/// Middle C between the two staves, which stand so close that its ledger line is the only line between them.
 fn middle_c() -> Drawing {
-    let (mut drawings, _) = music("R: 1/C4\nL: 1/C4");
-    let mut drawing = drawings.remove(0);
-    drawing.shapes.retain(|s| !matches!(s, Shape::Text { .. }));
-    drawing
+    const X: f64 = 68.0;
+    let offset = step_offset(Hand::Right, C);
+    let bottom = offset_y(offset) + 5.0 * step_offset(Hand::Left, C) as f64;
+    let mut shapes = view::empty_staff(Hand::Right, STAFF_WIDTH);
+    shapes.extend(empty_staff_at(Hand::Left, STAFF_WIDTH, bottom));
+    shapes.push(line(4.0, offset_y(8), 4.0, bottom, 1.0));
+    shapes.extend(whole_note(X, offset, &ledger_lines(offset), None));
+    shapes.push(Shape::Text { x: X + 34.0, y: offset_y(offset) + 3.5, size: 10.0, text: "Đô giữa".into() });
+    Drawing { shapes, width: STAFF_WIDTH, height: bottom + 12.0 }
+}
+
+/// The notes on the five lines of the staff of `hand`, then those in its four spaces, with their names.
+fn lines_and_spaces(hand: Hand) -> Shown {
+    let bottom = C - step_offset(hand, C);
+    let every_second = |first: i32, count: i32| -> Vec<Pitch> {
+        (0..count).map(|i| Pitch::from_diatonic(first + 2 * i, 0)).collect()
+    };
+    let shown = |notes: Vec<Pitch>| {
+        let names: Vec<String> = notes.iter().map(|&p| key_name(p)).collect();
+        let named_notes: Vec<(Note, &str)> =
+            notes.iter().zip(&names).map(|(p, name)| ((p.diatonic(), 0), name.as_str())).collect();
+        (vec![named(hand, &named_notes)], Some(Sound::melody(&notes)))
+    };
+    then(shown(every_second(bottom, 5)), shown(every_second(bottom + 1, 4)))
 }
 
 /// The two halves of a section, shown and played one after the other.
@@ -210,11 +230,17 @@ fn keys() -> Lecture {
         about: "Tìm nốt Đô và gọi tên các phím trắng",
         sections: vec![
             section(
-                "Phím trắng và phím đen",
+                "Bên trái thấp, bên phải cao",
                 "Phím càng về bên phải kêu càng cao, càng về bên trái kêu càng thấp. \
-                 Phím đen xếp thành nhóm hai phím rồi nhóm ba phím, lặp lại suốt cây đàn. \
+                 Bấm Nghe để nghe các phím trắng lần lượt từ trái sang phải. \
+                 Phím nào đang kêu thì phím đó có màu xanh đậm.",
+                (vec![piano(&[], Under::Nothing)], Some(Sound::melody(&whites(C - 7, 15)))),
+            ),
+            section(
+                "Nhóm hai và nhóm ba phím đen",
+                "Phím đen xếp thành nhóm hai phím rồi nhóm ba phím, lặp lại suốt cây đàn. \
                  Hai phím tô xanh là một nhóm hai phím đen: nhìn các nhóm này để biết mình đang ở đâu.",
-                (vec![piano(&pitches(&[(C, 1), (D, 1)]), Under::Nothing)], Some(Sound::melody(&whites(C - 7, 15)))),
+                (vec![piano(&pitches(&[(C, 1), (D, 1)]), Under::Nothing)], Some(Sound::melody(&pitches(&[(C, 1), (D, 1)])))),
             ),
             section(
                 "Bảy tên nốt",
@@ -281,6 +307,14 @@ fn staves() -> Lecture {
                 ),
             ),
             section(
+                "Mẹo nhớ nốt khoá Sol",
+                "Hình đầu là các nốt nằm trên dòng, từ dòng 1 lên dòng 5: Mi, Sol, Si, Rê, Fa. \
+                 Hình sau là các nốt nằm trong khe, từ khe 1 lên khe 4: Fa, La, Đô, Mi. \
+                 Từ dòng lên dòng, hay từ khe lên khe, luôn bỏ qua đúng một tên. \
+                 Chỉ cần nhớ nốt thấp nhất rồi đọc cách một tên là ra cả dãy.",
+                lines_and_spaces(Hand::Right),
+            ),
+            section(
                 "Khoá Fa",
                 "Khoá Fa dành cho các nốt thấp, thường do tay trái đánh. \
                  Hai dấu chấm của khoá nằm hai bên dòng 4: nốt nằm trên dòng đó là Fa.",
@@ -293,11 +327,21 @@ fn staves() -> Lecture {
                 ),
             ),
             section(
+                "Mẹo nhớ nốt khoá Fa",
+                "Các nốt nằm trên dòng, từ dưới lên: Sol, Si, Rê, Fa, La. \
+                 Các nốt nằm trong khe: La, Đô, Mi, Sol. \
+                 Nếu đã thuộc khoá Sol thì chỉ cần hạ xuống một bậc cùng loại: \
+                 Sol từ dòng 2 xuống dòng 1, La từ khe 2 xuống khe 1, các nốt khác cũng vậy.",
+                lines_and_spaces(Hand::Left),
+            ),
+            section(
                 "Đô giữa nối hai khuông",
                 "Nhạc cho piano viết trên hai khuông: khoá Sol ở trên, khoá Fa ở dưới. \
-                 Đô giữa nằm trên một dòng kẻ phụ, ngay dưới khuông trên và ngay trên khuông dưới. \
-                 Hai cách viết ấy là cùng một phím đàn.",
-                (vec![middle_c()], line(&[(C, 0)])),
+                 Đô giữa nằm trên một dòng kẻ phụ, ngay giữa hai khuông. \
+                 Trong bản nhạc, hai khuông cách xa nhau hơn: tay phải đánh thì nốt này viết sát khuông trên, \
+                 tay trái đánh thì viết sát khuông dưới. \
+                 Viết ở đâu cũng là cùng một phím đàn.",
+                (vec![middle_c(), piano(&whites(C, 1), Under::Names)], line(&[(C, 0)])),
             ),
         ],
         guide: vec![

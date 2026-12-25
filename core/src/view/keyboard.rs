@@ -40,7 +40,7 @@ fn piano_from(first: i32, octaves: i32, notes: &[Pitch]) -> (Vec<Shape>, Vec<f64
         let (w, h) = if is_black { (9.0, 37.0) } else { (PIANO_KEY_WIDTH, 60.0) };
         for key in (0..12 * octaves).filter(|&k| black(k) == is_black) {
             let (on, middle) = (marked.contains(&key), key_middle(key));
-            shapes.push(Shape::PianoKey { x: middle - w / 2.0, y: 1.0, w, h, black: is_black, on });
+            shapes.push(Shape::PianoKey { x: middle - w / 2.0, y: 1.0, w, h, black: is_black, on, midi: first + key });
             if on {
                 shapes.push(Shape::Mark { cx: middle, cy: h - 6.0, r: 2.8 });
             }
