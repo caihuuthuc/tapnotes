@@ -158,6 +158,8 @@ git config core.hooksPath scripts/hooks
 git config branch.learning-path.mergeoptions --no-ff
 ```
 
+The push check reads the files on disk, so it refuses a branch that is not the commit checked out, and a tree with uncommitted changes.
+
 Git does not check a merge with conflicts, nor one that you finish with `git commit` or `git merge --continue` after the check failed. Run the check with `-Android` before you commit the first; undo the second with `git merge --abort`, fix the branch and merge again.
 
 Git worktrees in `.claude/worktrees/` need a junction to `applog-crate`, because `desktop/Cargo.toml` points to it with a relative path. Create it once:
