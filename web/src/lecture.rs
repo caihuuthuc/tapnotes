@@ -15,9 +15,9 @@ fn pictures(speaker: Speaker, place: Place, drawings: Vec<Drawing>) -> impl Into
     let drawings = StoredValue::new(drawings);
     let shown = move |i: usize| {
         let down = Memo::new(move |_| {
-            let keys = speaker.keys(place);
-            let here = drawings.with_value(|d| keyboard_of(d, &keys) == Some(i));
-            if here { keys } else { Default::default() }
+            let held = speaker.held(place);
+            let here = drawings.with_value(|d| keyboard_of(d, &held) == Some(i));
+            if here { held.keys } else { Default::default() }
         });
         drawings.with_value(|d| picture(&d[i], SCALE, down))
     };

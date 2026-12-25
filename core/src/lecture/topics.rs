@@ -546,10 +546,16 @@ fn triads() -> Lecture {
     let shown = |list: &[Chord]| {
         let names: Vec<String> = list.iter().map(|c| c.symbol()).collect();
         let labelled: Vec<(Chord, &str)> = list.iter().copied().zip(names.iter().map(String::as_str)).collect();
-        (vec![chords::draw(Hand::Right, 0, &labelled)], Some(Sound::placed(&chords::spread(list.iter().copied()).notes)))
+        let keyboard = |&(chord, symbol): &(Chord, &str)| {
+            let mut drawing = piano(&chord.pitches(), Under::Names);
+            // Left of the names, whose lowest is under middle C.
+            drawing.shapes.push(Shape::Text { x: 42.0, y: 73.0, size: 10.0, text: format!("Hợp âm {symbol}") });
+            drawing
+        };
+        let staff = chords::draw(Hand::Right, 0, &labelled);
+        let drawings = std::iter::once(staff).chain(labelled.iter().map(keyboard)).collect();
+        (drawings, Some(Sound::placed(&chords::spread(list.iter().copied()).notes)))
     };
-    let (mut one, sound) = shown(&[chord(C, Kind::Major)]);
-    one.push(piano(&chord(C, Kind::Major).pitches(), Under::Names));
     Lecture {
         id: "triads",
         part: CHORDS,
@@ -561,7 +567,7 @@ fn triads() -> Lecture {
                 "Hợp âm là từ ba nốt trở lên vang cùng lúc. \
                  Lấy một nốt làm nốt gốc, chồng thêm hai quãng 3 lên trên là có hợp âm ba. \
                  Từ Đô: Đô, Mi, Sol, gọi là hợp âm Đô trưởng, viết tắt là C.",
-                (one, sound),
+                shown(&[chord(C, Kind::Major)]),
             ),
             section(
                 "Trưởng và thứ",

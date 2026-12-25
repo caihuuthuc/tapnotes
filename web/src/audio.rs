@@ -1,11 +1,10 @@
 //! Plays the sounds of a Lecture through Web Audio, one at a time.
 
 use std::cell::RefCell;
-use std::collections::BTreeSet;
 use std::time::Duration;
 
 use leptos::prelude::*;
-use tapnotes_core::lecture::Sound;
+use tapnotes_core::lecture::{Held, Sound};
 use wasm_bindgen::JsValue;
 use web_sys::{AudioBufferSourceNode, AudioContext};
 
@@ -72,7 +71,7 @@ struct Playing {
 pub struct Speaker {
     at: RwSignal<Option<Place>>,
     /// The keys that are down in what sounds.
-    down: RwSignal<BTreeSet<i32>>,
+    held: RwSignal<Held>,
     /// The last sound could not be played.
     failed: RwSignal<bool>,
     playing: StoredValue<Option<Playing>, LocalStorage>,
@@ -82,7 +81,7 @@ impl Speaker {
     pub fn new() -> Speaker {
         let speaker = Speaker {
             at: RwSignal::new(None),
-            down: RwSignal::default(),
+            held: RwSignal::default(),
             failed: RwSignal::new(false),
             playing: StoredValue::new_local(None),
         };
@@ -107,12 +106,12 @@ impl Speaker {
     pub fn stop(self) {
         self.silence();
         self.at.set(None);
-        self.down.set(BTreeSet::new());
+        self.held.set(Held::default());
     }
 
     /// The keys that are down in the sound of `place`.
-    pub fn keys(self, place: Place) -> BTreeSet<i32> {
-        if self.at.get() == Some(place) { self.down.get() } else { BTreeSet::new() }
+    pub fn held(self, place: Place) -> Held {
+        if self.at.get() == Some(place) { self.held.get() } else { Held::default() }
     }
 
     fn play(self, place: Place, sound: &Sound) {
@@ -125,9 +124,9 @@ impl Speaker {
         let ends = set_timeout_with_handle(move || self.stop(), Duration::from_secs_f64(secs)).ok();
         let sound = sound.clone();
         let look = move || {
-            let down = sound.keys_at(passed());
-            if self.down.with_untracked(|d| *d != down) {
-                self.down.set(down);
+            let held = sound.held_at(passed());
+            if self.held.with_untracked(|h| *h != held) {
+                self.held.set(held);
             }
         };
         let keys = set_interval_with_handle(look, KEYS_EVERY).ok();
