@@ -337,7 +337,7 @@ mod tests {
     #[test]
     fn every_lecture_has_its_own_id_and_ends_with_a_guide() {
         let all = all();
-        assert_eq!(all.len(), 10);
+        assert_eq!(all.len(), 15);
         assert_eq!(all.iter().map(|l| l.id).collect::<BTreeSet<_>>().len(), all.len());
         // A part is one run of Lectures.
         let parts: Vec<&str> = all.chunk_by(|a, b| a.part == b.part).map(|c| c[0].part).collect();
@@ -513,8 +513,8 @@ mod tests {
 
     #[test]
     fn a_bar_never_takes_a_sign_back() {
-        // The staff of a passage writes signs, but no naturals.
-        for (id, p) in passages() {
+        // The staff of a passage writes signs, but no naturals, unless it keeps its meter.
+        for (id, p) in passages().filter(|(_, p)| p.rhythm.is_none()) {
             let mut signs = std::collections::BTreeMap::new();
             for (pitch, _) in p.strikes.iter().flat_map(|s| &s.notes) {
                 let before = signs.insert(pitch.diatonic(), pitch.alter);

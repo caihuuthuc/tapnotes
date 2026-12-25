@@ -5,9 +5,9 @@ status: In Progress
 assignee:
   - '@claude'
 created_date: '2026-12-25T06:58:05Z'
-updated_date: '2026-12-25T06:59:19Z'
+updated_date: '2026-12-25T07:44:09Z'
 field_updated_at:
-  content: '2026-12-25T06:59:19.074Z'
+  content: '2026-12-25T07:44:09.043Z'
 labels: []
 dependencies: []
 type: feature
@@ -17,6 +17,8 @@ workflow_history:
     status: In Progress
   - at: '2026-12-25T06:59:19Z'
     checked: {ac: [1]}
+  - at: '2026-12-25T07:44:09Z'
+    checked: {ac: [2]}
 ---
 
 ## Description
@@ -34,7 +36,7 @@ Part 5, real scores: dynamics, tempo, articulation, ornaments, repeats; phrases 
 ## Acceptance Criteria
 <!-- AC:BEGIN -->
 - [x] #1 Part 1 has its seven Lectures
-- [ ] #2 Part 2 has its six Lectures
+- [x] #2 Part 2 has its six Lectures
 - [ ] #3 Part 3 has its five Lectures
 - [ ] #4 Part 4 has its four Lectures
 - [ ] #5 Part 5 has its two Lectures

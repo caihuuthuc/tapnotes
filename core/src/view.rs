@@ -168,8 +168,8 @@ const FLAT: &str = "M-2.9,-13.2H-1.9V-1.5C0,-3.8 3.5,-3.2 2.9,-0.3C2.4,2 -0.6,3.
 const NATURAL: &str = "M-2.7,-9H-1.8V4.4H-2.7ZM1.8,-4.4H2.7V9H1.8ZM-2.7,-2.4L2.7,-4.4V-2L-2.7,0Z\
     M-2.7,2L2.7,0V2.4L-2.7,4.4Z";
 /// Where a key signature puts its signs, in steps above the bottom line of the treble staff.
-const KEY_SHARPS: [i32; 4] = [8, 5, 9, 6];
-const KEY_FLATS: [i32; 4] = [4, 7, 3, 6];
+const KEY_SHARPS: [i32; 7] = [8, 5, 9, 6, 3, 7, 4];
+const KEY_FLATS: [i32; 7] = [4, 7, 3, 6, 2, 5, 1];
 
 /// The flags of a stem that points down.
 const FLAG_DOWN: &str = "M-0.7,0L0.7,0C1.5,-8 14,-10 7,-23L6,-22.6C10,-12 3.5,-11 -0.7,-7Z";
@@ -374,7 +374,7 @@ pub(crate) fn whole_note(x: f64, offset: i32, ledgers: &[i32], sign: Option<i8>)
     out
 }
 
-/// `key` is up to four sharps, or flats when negative.
+/// `key` is up to seven sharps, or flats when negative. Notes stand clear of four.
 pub(crate) fn signature(hand: Hand, key: i8) -> impl Iterator<Item = Shape> {
     let places = if key > 0 { KEY_SHARPS } else { KEY_FLATS };
     // The bass staff has every name two steps lower.
@@ -536,23 +536,23 @@ fn piano_drawing(shapes: Vec<Shape>) -> Drawing {
 /// two octaves above the C at or below the lowest.
 pub fn keyboard(notes: &[Pitch]) -> Drawing {
     let (mut shapes, at) = piano(notes);
-    shapes.extend(names_apart(&at, notes));
+    shapes.extend(names_apart(&at, notes, NAME_WIDTH, NAME_SIZE));
     piano_drawing(shapes)
 }
 
 /// The names of the keys of `notes`, whose middles are `at`. Those of keys close together move apart, as far to the
-/// left as to the right.
-fn names_apart(at: &[f64], notes: &[Pitch]) -> Vec<Shape> {
+/// left as to the right, until they are `width` apart.
+fn names_apart(at: &[f64], notes: &[Pitch], width: f64, size: f64) -> Vec<Shape> {
     let mut named: Vec<(f64, Pitch)> = at.iter().copied().zip(notes.iter().copied()).collect();
     named.dedup_by_key(|n| n.1.midi());
     let mut pushed = 0.0;
     for i in 1..named.len() {
-        let push = (named[i - 1].0 + NAME_WIDTH - named[i].0).max(0.0);
+        let push = (named[i - 1].0 + width - named[i].0).max(0.0);
         named[i].0 += push;
         pushed += push;
     }
     let back = pushed / named.len() as f64;
-    let name = |(x, p)| Shape::Text { x: x - back, y: 73.0, size: NAME_SIZE, text: key_name(p) };
+    let name = |(x, p)| Shape::Text { x: x - back, y: 73.0, size, text: key_name(p) };
     named.into_iter().map(name).collect()
 }
 
@@ -603,7 +603,9 @@ pub(crate) fn lecture_keyboard(notes: &[(Pitch, Option<u8>)], under: Under) -> D
     let small = pitches.windows(2).any(|p| p[1].midi() - p[0].midi() <= 2) && !pitches.iter().any(|&p| is_black(p));
     let written = match under {
         Under::Names if small => small_names(&at, &pitches),
-        Under::Names => names_apart(&at, &pitches),
+        // A whole scale with its black keys has no room for more.
+        Under::Names if pitches.len() > 5 => names_apart(&at, &pitches, 14.0, 7.5),
+        Under::Names => names_apart(&at, &pitches, NAME_WIDTH, NAME_SIZE),
         Under::Steps => steps(&at, &pitches),
         Under::Nothing => Vec::new(),
     };

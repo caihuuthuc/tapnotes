@@ -1,15 +1,19 @@
 //! The Lectures, in the order they are learned in.
 
+use std::collections::HashMap;
+
 use super::{Lecture, Passage, Section, Sound, TEMPO, strikes};
 use crate::chords::{self, Chord, Kind};
 use crate::intervals::{self, Note};
 use crate::lesson::{Hand, Lesson, Meter, Pitch};
 use crate::notation::step_offset;
+use crate::reading::key_alter;
 use crate::sheet::one_line;
-use crate::text;
+use crate::text::{self, parse_pitch};
 use crate::view::{Drawing, Shape, Under, lecture_keyboard, row};
 
 mod rhythm;
+mod scales;
 
 /// The parts of the course.
 const READING: &str = "Phần 1. Đọc nốt và nhịp";
@@ -42,6 +46,28 @@ fn piano(notes: &[Pitch], under: Under) -> Drawing {
 fn named(hand: Hand, notes: &[(Note, &str)]) -> Drawing {
     let place = |&((d, alter), _): &(Note, &str)| (step_offset(hand, d), (alter != 0).then_some(alter));
     row(hand, 0, &notes.iter().map(place).collect::<Vec<_>>(), &notes.iter().map(|n| n.1).collect::<Vec<_>>())
+}
+
+/// Pitches as in `docs/score-text-format.md`: `F#4 G4`.
+fn spelled(notes: &str) -> Vec<Pitch> {
+    notes.split_whitespace().map(|n| parse_pitch(n).unwrap_or_else(|| panic!("not a pitch: {n}"))).collect()
+}
+
+/// Notes on the treble staff under a key signature, with `labels` underneath. A sign, or a natural, stands only
+/// where the signature and the notes before do not give it.
+fn written(signature: i8, notes: &str, labels: &[&str]) -> Drawing {
+    let mut signs = HashMap::new();
+    let place = |p: Pitch| {
+        let d = p.diatonic();
+        let given = signs.insert(d, p.alter).unwrap_or(key_alter(signature, d.rem_euclid(7) as usize));
+        (step_offset(Hand::Right, d), (given != p.alter).then_some(p.alter))
+    };
+    row(Hand::Right, signature, &spelled(notes).into_iter().map(place).collect::<Vec<_>>(), labels)
+}
+
+/// How `spelled` notes sound one after the other.
+fn heard(notes: &str) -> Option<Sound> {
+    Some(Sound::melody(&spelled(notes)))
 }
 
 /// Music in 4/4 as in `docs/score-text-format.md`, on one line, and how it sounds with its beats.
@@ -90,6 +116,11 @@ pub fn all() -> Vec<Lecture> {
         rhythm::sixteenths(),
         rhythm::compound(),
         scale(),
+        scales::accidentals(),
+        scales::major_keys(),
+        scales::minor_scales(),
+        scales::fifths(),
+        scales::degrees(),
         the_intervals(),
         triads(),
     ]
