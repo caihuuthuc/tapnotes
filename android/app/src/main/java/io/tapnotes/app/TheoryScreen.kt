@@ -8,6 +8,7 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
+import androidx.compose.foundation.layout.IntrinsicSize
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -30,6 +31,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.mutableStateOf
@@ -41,19 +43,20 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.input.pointer.pointerInput
-import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.contentDescription
-import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.TextUnit
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.em
 import androidx.compose.ui.unit.sp
 import kotlinx.coroutines.delay
 import uniffi.tapnotes_ffi.Drawing
 import uniffi.tapnotes_ffi.Guide
 import uniffi.tapnotes_ffi.Keyboard
+import uniffi.tapnotes_ffi.Screen
+import uniffi.tapnotes_ffi.Step
 import uniffi.tapnotes_ffi.TheoryCard
 import uniffi.tapnotes_ffi.TheoryTopic
 import uniffi.tapnotes_ffi.TheoryTrainer
@@ -72,16 +75,24 @@ private val TheoryTopic.about: String
         TheoryTopic.CHORDS -> "Ba nốt trở lên cùng vang"
     }
 
-/** Music theory: a list of topics, then the levels of one. */
+/** Music theory: a list of topics, then the levels of one, or the level of `opening` first. */
 @Composable
 fun TheoryScreen(
     state: AppState,
     load: (TheoryTopic) -> TheoryTrainer = { TheoryTrainer(it, state.theory(it), Math.random()) },
+    opening: Step? = null,
+    onStep: (Step) -> Unit = {},
     onHome: () -> Unit,
 ) {
     val trainers = remember { TheoryTopic.entries.associateWith(load) }
     DisposableEffect(Unit) { onDispose { trainers.values.forEach { it.stop(); it.close() } } }
-    var topic by rememberSaveable { mutableStateOf<TheoryTopic?>(null) }
+    var topic by rememberSaveable { mutableStateOf((opening?.screen as? Screen.Theory)?.topic) }
+    // The level the topic opens with, instead of its list.
+    var level by remember { mutableStateOf(opening?.level) }
+    fun open(to: TheoryTopic?, at: UInt? = null) {
+        level = at
+        topic = to
+    }
     Box(Modifier.fillMaxSize().background(Ink.bg).pointerInput(Unit) { detectTapGestures { } }) {
         Column(
             Modifier.fillMaxSize().safeDrawingPadding().padding(8.dp),
@@ -91,21 +102,31 @@ fun TheoryScreen(
             when (val open = topic) {
                 null -> {
                     Heading("‹ Trang chủ", "Nhạc lý", onHome)
-                    Box(Modifier.weight(1f), contentAlignment = Alignment.Center) {
-                        Row(Modifier.heightIn(max = 360.dp), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                            for ((each, trainer) in trainers) {
-                                Card(
-                                    each.title,
-                                    each.about,
-                                    "Đang ở ${trainer.place()}",
-                                    { topic = each },
-                                    Modifier.weight(1f, fill = false).widthIn(max = 360.dp),
-                                ) { TopicPicture(each) }
-                            }
+                    // Each at most 360 dp wide.
+                    Cards(360.dp * trainers.size + CardGap * (trainers.size - 1), Modifier.weight(1f)) { size ->
+                        for ((each, trainer) in trainers) {
+                            Card(
+                                each.title,
+                                each.about,
+                                "Đang ở ${trainer.place()}",
+                                { open(each) },
+                                size,
+                            ) { TopicPicture(each) }
                         }
                     }
                 }
-                else -> Topic(state, open, trainers.getValue(open)) { topic = null }
+                else -> key(open) {
+                    Topic(
+                        state,
+                        open,
+                        trainers.getValue(open),
+                        level,
+                        onStep = { step ->
+                            val to = step.screen
+                            if (to is Screen.Theory) open(to.topic, step.level) else onStep(step)
+                        },
+                    ) { open(null) }
+                }
             }
         }
     }
@@ -116,7 +137,14 @@ private enum class Theory { Levels, Guide, Question }
 
 /** The levels of a topic, and the questions of one. */
 @Composable
-private fun ColumnScope.Topic(state: AppState, topic: TheoryTopic, trainer: TheoryTrainer, onTopics: () -> Unit) {
+private fun ColumnScope.Topic(
+    state: AppState,
+    topic: TheoryTopic,
+    trainer: TheoryTrainer,
+    opening: UInt?,
+    onStep: (Step) -> Unit,
+    onTopics: () -> Unit,
+) {
     var shown by rememberSaveable { mutableStateOf(Theory.Levels) }
     var card by remember { mutableStateOf(trainer.card()) }
     var askedAt by remember { mutableLongStateOf(SystemClock.uptimeMillis()) }
@@ -145,6 +173,7 @@ private fun ColumnScope.Topic(state: AppState, topic: TheoryTopic, trainer: Theo
         sounds.stop()
         shown = Theory.Levels
     }
+    LaunchedEffect(Unit) { opening?.let(::start) }
     // After each answer: let the notes sound, then go on if it was right.
     LaunchedEffect(answers) {
         if (answers == 0) return@LaunchedEffect
@@ -160,7 +189,7 @@ private fun ColumnScope.Topic(state: AppState, topic: TheoryTopic, trainer: Theo
     when {
         shown == Theory.Levels -> {
             Heading("‹ Nhạc lý", topic.title, onTopics)
-            Levels(trainer.levels(), trainer.current().toInt()) { start(it.toUInt()) }
+            Levels(trainer.levels(state.stored()), trainer.current().toInt()) { start(it.toUInt()) }
         }
         shown == Theory.Guide -> {
             Heading("‹ Các cấp", card.title, ::toLevels)
@@ -168,7 +197,8 @@ private fun ColumnScope.Topic(state: AppState, topic: TheoryTopic, trainer: Theo
         }
         pass != null -> Passed(
             pass,
-            onNext = { start(card.level + 1u) },
+            remember(card) { trainer.after(state.stored()) },
+            onNext = { if (it.screen == Screen.Theory(topic)) start(it.level) else onStep(it) },
             onAgain = { start(card.level) },
             onLevels = ::toLevels,
         )
@@ -188,7 +218,7 @@ private fun ColumnScope.Topic(state: AppState, topic: TheoryTopic, trainer: Theo
             }
         }
     }
-    if (!saved) Text("Không lưu được tiến độ trên máy này", color = Ink.error)
+    if (!saved) ErrorLine("Không lưu được tiến độ trên máy này")
 }
 
 /** The top row of a question: the way back, how far the level is, and its page again. */
@@ -219,13 +249,7 @@ private fun ColumnScope.Question(card: TheoryCard, onAnswer: (UInt) -> Unit) {
         Picture(card.staff, Modifier.weight(1.3f).fillMaxHeight())
         Box(Modifier.weight(1f)) { card.keyboard?.let { Piano(it, Modifier.height(100.dp)) } }
     }
-    Text(
-        card.message,
-        Modifier.semantics { liveRegion = LiveRegionMode.Polite },
-        fontSize = 20.sp,
-        fontWeight = FontWeight.SemiBold,
-        color = if (card.wrong != null) Ink.error else Ink.text,
-    )
+    Message(card.message, card.wrong != null)
     val size = when {
         card.counting -> 24.sp
         // "Sol trưởng" has to fit, seven in a row.
@@ -248,11 +272,11 @@ fun Answers(
     val many = options.size > 8
     Column(Modifier.widthIn(max = 720.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
         options.withIndex().chunked(if (many) (options.size + 1) / 2 else options.size).forEach { row ->
-            Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+            Row(Modifier.height(IntrinsicSize.Min), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                 for ((i, name) in row) {
                     OutlinedButton(
                         { onAnswer(i.toUInt()) },
-                        Modifier.weight(1f).height(if (many) 52.dp else 72.dp),
+                        Modifier.weight(1f).fillMaxHeight().heightIn(min = if (many) 52.dp else 72.dp),
                         shape = RoundedCornerShape(24.dp),
                         colors = when (i.toUInt()) {
                             solution -> filled(Ink.good)
@@ -264,12 +288,13 @@ fun Answers(
                         Column(horizontalAlignment = Alignment.CenterHorizontally) {
                             Text(
                                 name,
-                                fontSize = if (many) 15.sp else size,
+                                fontSize = (if (many) 15.sp else size).let { it.atMost(it.value.dp * 1.4f) },
+                                lineHeight = 1.2.em,
                                 fontWeight = FontWeight.SemiBold,
                                 textAlign = TextAlign.Center,
                                 maxLines = if (many) 2 else 1,
                             )
-                            symbols.getOrNull(i)?.let { Text(it, fontSize = 15.sp, lineHeight = 18.sp) }
+                            symbols.getOrNull(i)?.let { Text(it, fontSize = 15.sp.atMost(21.dp), lineHeight = 1.2.em) }
                         }
                     }
                 }
@@ -281,18 +306,31 @@ fun Answers(
 /** Explains the level: a picture, a few sentences, and what it sounds like. */
 @Composable
 fun ColumnScope.GuidePage(guide: Guide, onPlay: () -> Unit, onStart: () -> Unit) {
+    GuidePage(guide.text, onPlay, onStart) {
+        Column(it, verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            Picture(guide.staff, Modifier.weight(1.2f).fillMaxWidth())
+            Piano(guide.keyboard, Modifier.weight(1f))
+        }
+    }
+}
+
+/** A page that explains something: `picture` on the left half, the text and the buttons on the right. */
+@Composable
+fun ColumnScope.GuidePage(
+    text: String,
+    onPlay: () -> Unit,
+    onStart: () -> Unit,
+    picture: @Composable (Modifier) -> Unit,
+) {
     Row(
         Modifier.weight(1f).widthIn(max = 720.dp).fillMaxWidth(),
         horizontalArrangement = Arrangement.spacedBy(24.dp),
     ) {
-        Column(Modifier.weight(1f).fillMaxHeight(), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-            Picture(guide.staff, Modifier.weight(1.2f).fillMaxWidth())
-            Piano(guide.keyboard, Modifier.weight(1f))
-        }
+        picture(Modifier.weight(1f).fillMaxHeight())
         Column(Modifier.weight(1f).fillMaxHeight(), verticalArrangement = Arrangement.spacedBy(8.dp)) {
             Box(Modifier.weight(1f), contentAlignment = Alignment.CenterStart) {
                 Text(
-                    guide.text,
+                    text,
                     Modifier.verticalScroll(rememberScrollState()),
                     fontSize = 17.sp,
                     lineHeight = 25.sp,

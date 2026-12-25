@@ -1,7 +1,7 @@
-//! A whole lesson mixed to samples in one go, for players that take a finished buffer.
+//! Mixes lessons, notes and clicks to samples.
 
 use crate::clock::{MAX_BPM, TICKS_PER_QUARTER, Transport};
-use crate::lesson::{Lesson, Pitch};
+use crate::lesson::{Hand, Lesson, Pitch};
 use crate::practice::{CALIBRATION_CLICKS, CALIBRATION_GAP_SECS, CALIBRATION_WARMUP};
 use crate::schedule::{Event, EventKind, Score};
 use crate::synth::{RELEASE_SECS, click, note_sample};
@@ -18,22 +18,122 @@ pub fn calibration_clicks(sample_rate: u32) -> Vec<f32> {
     out
 }
 
-/// Mono samples: the count-in, then `lesson` with a click on every whole count.
-/// `clicks_only` leaves its notes out, to be read rather than echoed.
+/// Mono sound that a player reads a piece at a time.
+pub trait Sound: Send {
+    fn frames(&self) -> usize;
+    /// Fills `out` with what sounds from frame `first`; silence past the end.
+    fn read(&self, first: usize, out: &mut [f32]);
+}
+
+impl Sound for Vec<f32> {
+    fn frames(&self) -> usize {
+        self.len()
+    }
+
+    fn read(&self, first: usize, out: &mut [f32]) {
+        let rest = self.get(first..).unwrap_or(&[]);
+        let n = rest.len().min(out.len());
+        out[..n].copy_from_slice(&rest[..n]);
+        out[n..].fill(0.0);
+    }
+}
+
+enum Voice {
+    Click { accent: bool },
+    Note { freq: f64, secs: f64 },
+}
+
+/// Clicks and notes that are mixed only when read. A lesson may last minutes: making all of its
+/// samples first would keep the learner waiting for the count-in.
+pub struct Mix {
+    /// The frame each starts at.
+    voices: Vec<(usize, Voice)>,
+    frames: usize,
+    sample_rate: u32,
+    accent: Vec<f32>,
+    normal: Vec<f32>,
+}
+
+impl Mix {
+    /// `score`, timed by `transport`.
+    pub fn score(score: &Score, transport: &Transport, sample_rate: u32) -> Mix {
+        let sr = sample_rate as f64;
+        let end = transport.secs_at(score.length_ticks as f64) + RELEASE_SECS + 0.1;
+        let voice = |e: &Event| {
+            let voice = match e.kind {
+                EventKind::Click { accent } => Voice::Click { accent },
+                EventKind::Note { freq, ticks } => {
+                    Voice::Note { freq, secs: transport.secs_at(ticks as f64) - transport.secs_at(0.0) }
+                }
+            };
+            ((transport.secs_at(e.tick as f64) * sr) as usize, voice)
+        };
+        Mix {
+            voices: score.events.iter().map(voice).collect(),
+            frames: (end * sr) as usize,
+            sample_rate,
+            accent: click(true, sample_rate),
+            normal: click(false, sample_rate),
+        }
+    }
+
+    /// The count-in, then `lesson` with a click on every whole count.
+    /// `clicks_only` leaves its notes out, to be read rather than echoed.
+    pub fn lesson(lesson: &Lesson, bpm: f64, sample_rate: u32, clicks_only: bool) -> Mix {
+        Mix::hands(lesson, bpm, sample_rate, if clicks_only { &[] } else { &[Hand::Left, Hand::Right] })
+    }
+
+    /// As `lesson`, with the notes of `hands` alone; only clicks when there are none.
+    pub fn hands(lesson: &Lesson, bpm: f64, sample_rate: u32, hands: &[Hand]) -> Mix {
+        let meter = lesson.meter();
+        let score = Score::of_hands(lesson, true, hands);
+        let mut mix = Mix::score(&score, &meter.transport(bpm, meter.count_in_secs(bpm)), sample_rate);
+        mix.voices.extend((0..meter.count_in()).map(|i| {
+            // In 6/8 it sounds like a bar of the lesson; the 3 2 1 of the others has no accent.
+            let accent = meter.is_six_eight() && meter.strong_count(meter.count_in() - i);
+            let at = (i as f64 * meter.click_secs(bpm) * sample_rate as f64) as usize;
+            (at, Voice::Click { accent })
+        }));
+        mix
+    }
+
+    /// All of it at once.
+    pub fn samples(&self) -> Vec<f32> {
+        let mut out = vec![0.0; self.frames];
+        self.read(0, &mut out);
+        out
+    }
+}
+
+impl Sound for Mix {
+    fn frames(&self) -> usize {
+        self.frames
+    }
+
+    /// Allocates nothing: the audio callback calls it.
+    fn read(&self, first: usize, out: &mut [f32]) {
+        out.fill(0.0);
+        let sr = self.sample_rate as f64;
+        let end = self.frames.min(first + out.len());
+        for (start, voice) in &self.voices {
+            let len = match voice {
+                Voice::Click { .. } => self.normal.len(),
+                Voice::Note { secs, .. } => ((secs + RELEASE_SECS) * sr) as usize,
+            };
+            for frame in first.max(*start)..end.min(start + len) {
+                let i = frame - start;
+                out[frame - first] += match voice {
+                    Voice::Click { accent } => if *accent { self.accent[i] } else { self.normal[i] },
+                    Voice::Note { freq, secs } => note_sample(*freq, i as f64 / sr, *secs),
+                };
+            }
+        }
+    }
+}
+
+/// Mono samples of [`Mix::lesson`], for players that take a finished buffer.
 pub fn render(lesson: &Lesson, bpm: f64, sample_rate: u32, clicks_only: bool) -> Vec<f32> {
-    let meter = lesson.meter();
-    let mut score = Score::from_lesson(lesson, true);
-    if clicks_only {
-        score.events.retain(|e| matches!(e.kind, EventKind::Click { .. }));
-    }
-    let mut out = render_score(&score, &meter.transport(bpm, meter.count_in_secs(bpm)), sample_rate);
-    for i in 0..meter.count_in() {
-        // In 6/8 it sounds like a bar of the lesson; the 3 2 1 of the others has no accent.
-        let accent = meter.is_six_eight() && meter.strong_count(meter.count_in() - i);
-        let at = (i as f64 * meter.click_secs(bpm) * sample_rate as f64) as usize;
-        add(&mut out, at, click(accent, sample_rate).into_iter());
-    }
-    out
+    Mix::lesson(lesson, bpm, sample_rate, clicks_only).samples()
 }
 
 /// Mono samples of one note, 0.4 s long.
@@ -55,42 +155,14 @@ pub fn render_notes(notes: &[(u32, Pitch)], secs: f64, sample_rate: u32) -> Vec<
     let kind = |pitch: Pitch| EventKind::Note { freq: pitch.freq(), ticks: TICKS_PER_QUARTER };
     let events = notes.iter().map(|&(at, p)| Event { tick: at * TICKS_PER_QUARTER, kind: kind(p) }).collect();
     let length_ticks = notes.last().map_or(0, |n| (n.0 + 1) * TICKS_PER_QUARTER);
-    render_score(&Score { events, length_ticks }, &Transport::new(60.0 / secs, TICKS_PER_QUARTER, 0.05), sample_rate)
-}
-
-/// Mono samples of `score`, timed by `transport`.
-pub fn render_score(score: &Score, transport: &Transport, sample_rate: u32) -> Vec<f32> {
-    let sr = sample_rate as f64;
-    let end = transport.secs_at(score.length_ticks as f64) + RELEASE_SECS + 0.1;
-    let mut out = vec![0.0f32; (end * sr) as usize];
-    let (accent, normal) = (click(true, sample_rate), click(false, sample_rate));
-    for e in &score.events {
-        let f = (transport.secs_at(e.tick as f64) * sr) as usize;
-        match e.kind {
-            EventKind::Click { accent: a } => {
-                add(&mut out, f, if a { &accent } else { &normal }.iter().copied());
-            }
-            EventKind::Note { freq, ticks } => {
-                let dur = transport.secs_at(ticks as f64) - transport.secs_at(0.0);
-                let n = ((dur + RELEASE_SECS) * sr) as usize;
-                add(&mut out, f, (0..n).map(|i| note_sample(freq, i as f64 / sr, dur)));
-            }
-        }
-    }
-    out
-}
-
-/// Mixes `samples` into `out` from `frame`; what runs past the end is dropped.
-fn add(out: &mut [f32], frame: usize, samples: impl Iterator<Item = f32>) {
-    for (o, s) in out.iter_mut().skip(frame).zip(samples) {
-        *o += s;
-    }
+    let transport = Transport::new(60.0 / secs, TICKS_PER_QUARTER, 0.05);
+    Mix::score(&Score { events, length_ticks }, &transport, sample_rate).samples()
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::builtins;
+    use crate::{builtins, songs};
     use crate::lesson::{Duration, Element, Item, Lesson, Step};
 
     const SR: u32 = 48_000;
@@ -167,7 +239,7 @@ mod tests {
 
     #[test]
     fn notes_start_after_the_count_in() {
-        let lesson = &builtins::all()[0]; // quarter notes from the first beat
+        let lesson = &builtins::all()[4]; // quarter notes from the first beat
         let (with, without) = (render(lesson, 60.0, SR, false), render(&silent(), 60.0, SR, false));
         let beat = SR as usize;
         assert_eq!(with[..3 * beat], without[..3 * beat]);
@@ -177,13 +249,29 @@ mod tests {
 
     #[test]
     fn clicks_only_leaves_the_notes_out() {
-        let mut lesson = builtins::all()[0].clone();
+        let mut lesson = builtins::all()[4].clone();
         let clicks = render(&lesson, 60.0, SR, true);
         assert_ne!(clicks, render(&lesson, 60.0, SR, false));
         // The same two bars, with nothing written in them.
         let rest = Item::Single { dur: Duration::Whole, elem: Element::Rest };
         (lesson.left, lesson.right) = (vec![rest.clone(); 2], vec![rest; 2]);
         assert_eq!(clicks, render(&lesson, 60.0, SR, false));
+    }
+
+    #[test]
+    fn only_the_hands_asked_for_sound() {
+        let lesson = &songs::all()[2];
+        let of = |hands: &[Hand]| Mix::hands(lesson, 120.0, SR, hands).samples();
+        // The same piece with nothing written for the other hand.
+        let alone = |silent: Hand| {
+            let mut one = lesson.clone();
+            *one.hand_mut(silent) = vec![Item::Single { dur: Duration::Whole, elem: Element::Rest }; lesson.bars as usize];
+            render(&one, 120.0, SR, false)
+        };
+        assert!(of(&[Hand::Right]) == alone(Hand::Left));
+        assert!(of(&[Hand::Left]) == alone(Hand::Right));
+        assert!(of(&[Hand::Left, Hand::Right]) == render(lesson, 120.0, SR, false));
+        assert!(of(&[]) == render(lesson, 120.0, SR, true));
     }
 
     #[test]
@@ -208,11 +296,31 @@ mod tests {
     #[test]
     fn a_score_alone_has_no_count_in() {
         let score = Score::from_lesson(&silent(), true);
-        let out = render_score(&score, &silent().meter().transport(60.0, 0.2), SR);
+        let out = Mix::score(&score, &silent().meter().transport(60.0, 0.2), SR).samples();
         let lead = (0.2 * SR as f64) as usize;
         assert!(out[..lead].iter().all(|s| *s == 0.0));
         assert_eq!(&out[lead..][..click(true, SR).len()], &click(true, SR)[..]);
         assert_eq!(out.len(), ((0.2 + 4.0 + RELEASE_SECS + 0.1) * SR as f64) as usize);
+    }
+
+    #[test]
+    fn a_piece_at_a_time_sounds_like_the_whole() {
+        let lesson = &builtins::all()[4];
+        let whole = render(lesson, 120.0, SR, false);
+        let mix = Mix::lesson(lesson, 120.0, SR, false);
+        assert_eq!(mix.frames(), whole.len());
+        // Past the end too, as a player reads on until it is stopped.
+        let mut padded = whole.clone();
+        padded.resize(whole.len() + 5_000, 0.0);
+        for sound in [&mix as &dyn Sound, &whole] {
+            let mut pieces = vec![9.0; padded.len()];
+            let mut first = 0;
+            for piece in pieces.chunks_mut(441) {
+                sound.read(first, piece);
+                first += piece.len();
+            }
+            assert_eq!(pieces, padded);
+        }
     }
 
     #[test]

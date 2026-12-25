@@ -2,15 +2,30 @@
 
 python phone.py show                  text on screen, one item per line
 python phone.py tap "Nhạc lý" "Quãng"  tap in order, then show
+                                      A text further down a list is scrolled to
 python phone.py shot out.png          screenshot
 python phone.py walk out.png "Nhạc lý" + "Quãng" +
                                       tap in order, a screenshot at every "+", all on one sheet
-python phone.py up                    emulator started, app built, installed and opened
+python phone.py walk out.png "Thực hành" "Thị tấu" "Khúc hoan ca" "Chạy" +1 +3.5
+                                      for a screen that moves: "+3.5" is 3.5 seconds after the last tap. Prints when it
+                                      was taken, as one takes a moment, and whether the app was playing sound
+python phone.py up                    emulator started, app built, installed and opened; ends once the app stays on screen
 python phone.py pass ear 3            level 3 played from 19 points to its pass, by guessing;
                                       also "intervals", "keys", "chords" and "reading". Overwrites its progress
-python phone.py readme                the Android pictures of README.md taken again, about four minutes.
+python phone.py start                 how long the longest lesson takes from ▶ to its count-in, three times; fails over 500 ms.
                                       Puts the progress on the emulator back at the end
+python phone.py readme [home ear]     the Android pictures of README.md taken again, all ten or those named, by the end
+                                      of docs/images/android-*.png; all take about four minutes.
+                                      Puts the progress on the emulator back at the end
+python phone.py save progress.xml     the progress on the emulator copied to a file
+python phone.py restore progress.xml  the progress put back from that file
+
+--font 2 and --size 740x360 (dp, lying down) before show, tap, shot or walk: the app opened again with
+that text size or screen, for this one command:
+python phone.py --font 2 --size 740x360 walk out.png "Nhạc lý" +
 """
+import argparse
+import contextlib
 import io
 import json
 import os
@@ -19,14 +34,16 @@ import statistics
 import subprocess
 import sys
 import time
+import typing
 from html import escape, unescape
+from xml.etree import ElementTree
 
 SDK = os.path.expandvars(r"%LOCALAPPDATA%\Android\Sdk")
 ADB = SDK + r"\platform-tools\adb.exe"
 ROOT = os.path.abspath(os.path.join(os.path.dirname(__file__), *[".."] * 3))
 APP = "io.tapnotes.app"
 # Where the levels of each exercise are, by the name its progress is stored under.
-WAYS = {"ear": ["Luyện tai"], "intervals": ["Nhạc lý", "Quãng"], "keys": ["Nhạc lý", "Gam và giọng"], "chords": ["Nhạc lý", "Hợp âm"], "reading": ["Đọc nốt"]}
+WAYS = {"ear": ["Thực hành", "Luyện tai"], "intervals": ["Nhạc lý", "Quãng"], "keys": ["Nhạc lý", "Gam và giọng"], "chords": ["Nhạc lý", "Hợp âm"], "reading": ["Thực hành", "Đọc nốt"]}
 DUMP = "/sdcard/tapnotes-ui.xml"
 
 
@@ -34,8 +51,20 @@ def adb(*args):
     return subprocess.run([ADB, "-e", *args], capture_output=True, check=True).stdout
 
 
-def nodes():
-    """(text, x, y) of everything on screen that has text; x, y is its centre."""
+class Node(typing.NamedTuple):
+    text: str
+    app: str
+    box: tuple  # x1, y1, x2, y2 of the part that the list around it shows
+    scrolls: bool
+
+    def seen(self):
+        """Whether enough of it shows to be tapped; a list keeps a sliver of the next row at its edge."""
+        x1, y1, x2, y2 = self.box
+        return x2 - x1 >= 20 and y2 - y1 >= 20
+
+
+def dump():
+    """Every node on screen."""
     for _ in range(8):
         # The dump fails while the screen animates; without rm, cat would return the previous one.
         xml = adb("shell", f"rm -f {DUMP}; uiautomator dump {DUMP} >/dev/null 2>&1; cat {DUMP} 2>/dev/null; true").decode("utf8")
@@ -44,38 +73,87 @@ def nodes():
     else:
         sys.exit("cannot read the screen")
     found = []
-    for node in re.findall(r"<node [^>]*>", xml):
-        attr = dict(re.findall(r'([\w-]+)="([^"]*)"', node))
-        text = unescape(attr.get("text") or attr.get("content-desc") or "")
-        if text:
-            x1, y1, x2, y2 = map(int, re.findall(r"\d+", attr["bounds"]))
-            found.append((text, (x1 + x2) // 2, (y1 + y2) // 2))
+
+    def add(node, frame):
+        x1, y1, x2, y2 = map(int, re.findall(r"-?\d+", node.get("bounds")))
+        if frame:
+            x1, y1, x2, y2 = max(x1, frame[0]), max(y1, frame[1]), min(x2, frame[2]), min(y2, frame[3])
+        box, scrolls = (x1, y1, x2, y2), node.get("scrollable") == "true"
+        found.append(Node(node.get("text") or node.get("content-desc") or "", node.get("package"), box, scrolls))
+        for child in node:
+            add(child, box if scrolls else frame)
+
+    for node in ElementTree.fromstring(xml):
+        add(node, None)
     return found
 
 
+def nodes():
+    """(text, x, y) of everything on screen that has text; x, y is its centre."""
+    return [(n.text, (n.box[0] + n.box[2]) // 2, (n.box[1] + n.box[3]) // 2) for n in dump() if n.text]
+
+
+def find(text, screen):
+    seen = [n for n in screen if n.text and n.seen()]
+    return next((n for n in seen if n.text == text), None) or next((n for n in seen if text in n.text), None)
+
+
+def scroll_to(text, screen):
+    """Scrolls every list on screen to its ends until the text shows."""
+    for x1, y1, x2, y2 in [n.box for n in screen if n.scrolls and n.seen()]:
+        x, y, dx, dy = (x1 + x2) // 2, (y1 + y2) // 2, (x2 - x1) * 2 // 5, (y2 - y1) * 2 // 5
+        moved = False
+        # Back to the start first, which is one swipe where a list was just opened.
+        for sx, sy in [(0, -dy), (0, dy), (-dx, 0), (dx, 0)]:
+            if sx and moved:
+                break  # it goes up and down, so not sideways
+            for _ in range(30):
+                adb("shell", "input", "swipe", *map(str, (x + sx, y + sy, x - sx, y - sy, 400)))
+                before, screen = screen, dump()
+                if hit := find(text, screen):
+                    return hit
+                if screen == before:
+                    break
+                moved = moved or bool(sy)
+    sys.exit(f"{text!r} is not on screen, nor further along a list: {[n.text for n in screen if n.text]}")
+
+
 def tap(text):
-    screen = nodes()
-    hits = [n for n in screen if n[0] == text] or [n for n in screen if text in n[0]]
-    if not hits:
-        sys.exit(f"{text!r} is not on screen: {[n[0] for n in screen]}")
-    adb("shell", "input", "tap", str(hits[0][1]), str(hits[0][2]))
+    """Returns when it tapped."""
+    screen = dump()
+    x1, y1, x2, y2 = (find(text, screen) or scroll_to(text, screen)).box
+    at = time.monotonic()
+    adb("shell", "input", "tap", str((x1 + x2) // 2), str((y1 + y2) // 2))
     time.sleep(0.5)
+    return at
 
 
 def screenshot():
     return adb("exec-out", "screencap", "-p")
 
 
+def playing():
+    """Whether the app has sound playing."""
+    uid = re.search(r"uid:(\d+)", adb("shell", "pm", "list", "packages", "-U", APP).decode("utf8"))[1]
+    players = adb("shell", "dumpsys", "audio").decode("utf8", "replace").splitlines()
+    return any(f"u/pid:{uid}/" in line and "state:started" in line for line in players)
+
+
 def walk(path, steps):
     from PIL import Image
 
-    shots = []
+    shots, tapped = [], time.monotonic()
     for step in steps:
-        if step == "+":
+        if re.fullmatch(r"\+\d+(\.\d+)?", step):
+            time.sleep(max(0, tapped + float(step) - time.monotonic()))
+            taken = time.monotonic() - tapped
+            shots.append(Image.open(io.BytesIO(screenshot())).convert("RGB"))
+            print(f"{step}: taken at {taken:.1f} s, {'sound' if playing() else 'no sound'}", flush=True)
+        elif step == "+":
             nodes()  # waits until the screen is idle, so that it shows what the tap opened
             shots.append(Image.open(io.BytesIO(screenshot())).convert("RGB"))
         else:
-            tap(step)
+            tapped = tap(step)
     if not shots:
         sys.exit('no "+": nothing to save')
     # Two in a row, each 1000 wide.
@@ -90,6 +168,27 @@ def open_app():
     adb("shell", "am", "force-stop", APP)
     adb("shell", "am", "start", "-W", "-n", f"{APP}/.MainActivity")
     time.sleep(1)
+
+
+@contextlib.contextmanager
+def screen_as(font, size):
+    """The app opened with this text size and screen size in dp; both are reset at the end."""
+    if not font and not size:
+        yield
+        return
+    try:
+        if font:
+            adb("shell", "settings", "put", "system", "font_scale", font)
+        if size:
+            long, short = sorted((int(n) for n in size.split("x")), reverse=True)
+            adb("shell", "wm", "size", f"{short * 3}x{long * 3}")
+            adb("shell", "wm", "density", "480")
+        open_app()
+        yield
+    finally:
+        adb("shell", "settings", "put", "system", "font_scale", "1.0")
+        adb("shell", "wm", "size", "reset")
+        adb("shell", "wm", "density", "reset")
 
 
 def up():
@@ -113,6 +212,18 @@ def up():
     env = {"JAVA_HOME": r"C:\Program Files\Android\Android Studio\jbr", "ANDROID_HOME": SDK, **os.environ}
     subprocess.run([ROOT + r"\android\gradlew.bat", "-p", "android", "-q", "installDebug"], cwd=ROOT, env=env, check=True)
     open_app()
+    # A phone that has just started may still put its launcher over the app.
+    steady = 0
+    for _ in range(30):
+        if any(n.app == APP for n in dump()):
+            steady += 1
+            if steady == 4:
+                return
+            time.sleep(2)
+        else:
+            steady = 0
+            open_app()
+    sys.exit("the app does not stay on screen")
 
 
 PREFS = "shared_prefs/tapnotes.xml"
@@ -126,6 +237,12 @@ def read_prefs():
 def write_prefs(xml):
     adb("shell", "am", "force-stop", APP)
     subprocess.run([ADB, "-e", "shell", f"run-as {APP} sh -c 'cat > {PREFS}'"], input=xml.encode("utf8"), check=True)
+    adb("shell", "sync")  # else it is lost when the emulator is shut down right after
+
+
+def prefs_xml(prefs):
+    entries = "".join(f'<string name="tapnotes.{key}">{escape(value)}</string>' for key, value in prefs.items())
+    return f"<?xml version='1.0' encoding='utf-8' standalone='yes' ?><map>{entries}</map>"
 
 
 def almost(key, level):
@@ -173,7 +290,10 @@ def course(level, *levels):
 NEW = (0, 0)
 README_PREFS = {
     "lesson": "Nhịp 6/8, 4 ô",
+    "pages": json.dumps(["Nhịp 6/8, 4 ô"], ensure_ascii=False),
     "bpm": "60",
+    # The lessons that come before the reading level below.
+    "progress": json.dumps({name: [0, 0, 70] for name in ["Nốt đen, tay phải", "Nốt trắng và nốt tròn, tay phải", "Dấu lặng đen, tay trái", "Móc đơn, tay trái"]}, ensure_ascii=False),
     "reading": course(2, (3, 0), (2, 0), (0, 6), *[NEW] * 5),
     "intervals": course(3, (3, 0), (3, 0), (2, 0), (0, 8), *[NEW] * 3),
     "keys": course(5, (3, 0), (3, 0), (2, 0), (2, 0), (1, 0), (0, 4), NEW),
@@ -203,6 +323,7 @@ def play_lesson(save):
     lead = 2.05  # from the tap that starts it to the first note
     for tries in range(5):
         open_app()
+        tap("Thực hành")
         tap("Luyện nhịp")
         x, y = next(n[1:] for n in nodes() if n[0] == "▶")
         taps = [(lead + n * eighth, 1900) for n in right] + [(lead + n * eighth, 400) for n in left]
@@ -223,9 +344,57 @@ def play_lesson(save):
     save("rhythm-result")
 
 
-def readme():
+def start():
+    """Times the start of 32 bars at 40 BPM, the longest a lesson can be."""
+    def note(step, octave, dur):
+        return {"single": {"dur": dur, "elem": {"note": {"step": step, "octave": octave, "alter": 0}}}}
+
+    lesson = {
+        "name": "Dài nhất", "beats": 4, "bars": 32, "tempo": 40,
+        "left": [note("C", 3, "quarter")] * 128, "right": [note("E", 4, "eighth")] * 256,
+    }
+    file = json.dumps({"format": "tapnotes", "version": 1, "lesson": lesson}, ensure_ascii=False)
+    before = read_prefs()
+    try:
+        write_prefs(prefs_xml({**README_PREFS, "lessons": json.dumps([file], ensure_ascii=False), "lesson": lesson["name"], "bpm": "40"}))
+        open_app()
+        tap("Thực hành")
+        tap("Luyện nhịp")
+        times = []
+        for _ in range(3):
+            adb("logcat", "-c")
+            tap("▶")
+            for _ in range(40):
+                log = adb("logcat", "-d", "-v", "raw", "-s", "TapNotes:I").decode("utf8")
+                found = re.search(r"count-in after (\d+) ms", log)
+                if found:
+                    break
+                time.sleep(0.5)
+            else:
+                sys.exit("no count-in after 20 s")
+            called = re.search(r"(.+): session\.start took (\d+) ms", log)
+            if called[1] != lesson["name"]:
+                sys.exit(f"the app started {called[1]}, not the lesson of 32 bars")
+            times.append(int(found[1]))
+            print(f"session.start took {called[2]} ms, count-in after {found[1]} ms", flush=True)
+            adb("shell", "input", "keyevent", "4")  # Back ends the run
+            time.sleep(1)
+    finally:
+        write_prefs(before)
+    if max(times) > 500:
+        sys.exit("too slow: over 500 ms")
+
+
+PICTURES = ["home", "reading", "levels", "scales", "intervals", "chords", "ear", "rhythm", "rhythm-result", "sheet"]
+
+
+def readme(wanted):
     from PIL import Image
 
+    unknown = [name for name in wanted if name not in PICTURES]
+    if unknown:
+        sys.exit(f"no picture {', '.join(unknown)}; there are {', '.join(PICTURES)}")
+    wanted = wanted or PICTURES
     shots = {}
 
     def save(name):
@@ -246,38 +415,49 @@ def readme():
     demo("battery", "-e", "level", "100", "-e", "plugged", "false")
     demo("notifications", "-e", "visible", "false")
     try:
-        entries = "".join(f'<string name="tapnotes.{key}">{escape(value)}</string>' for key, value in README_PREFS.items())
-        write_prefs(f"<?xml version='1.0' encoding='utf-8' standalone='yes' ?><map>{entries}</map>")
-        open_app()
-        nodes()
-        save("home")
-        level("reading", 3)
-        save("reading")
-        open_app()
-        tap("Nhạc lý")
-        tap("Hợp âm")
-        nodes()
-        save("levels")
-        level("keys", 6)
-        tap("?")
-        nodes()
-        save("scales")
+        write_prefs(prefs_xml(README_PREFS))
+        if "home" in wanted:
+            open_app()
+            nodes()
+            save("home")
+        if "reading" in wanted:
+            level("reading", 3)
+            save("reading")
+        if "levels" in wanted:
+            open_app()
+            tap("Nhạc lý")
+            tap("Hợp âm")
+            nodes()
+            save("levels")
+        if "scales" in wanted:
+            level("keys", 6)
+            tap("?")
+            nodes()
+            save("scales")
         for key, number in [("intervals", 4), ("chords", 4), ("ear", 9)]:
-            level(key, number)
-            miss()
-            save(key)
-        play_lesson(save)
+            if key in wanted:
+                level(key, number)
+                miss()
+                save(key)
+        if "sheet" in wanted:
+            open_app()
+            for text in ["Thực hành", "Thị tấu", "Khúc hoan ca"]:
+                tap(text)
+            nodes()
+            save("sheet")
+        if "rhythm" in wanted or "rhythm-result" in wanted:
+            play_lesson(save)
     finally:
         demo("exit")
         write_prefs(before)
     # Only now, so that a run that fails halfway changes no picture.
-    for name, shot in shots.items():
+    for name in wanted:
+        shot = shots[name]
         shot.resize((1200, 1200 * shot.height // shot.width), Image.LANCZOS).save(f"{ROOT}/docs/images/android-{name}.png", optimize=True)
 
 
-if __name__ == "__main__":
-    sys.stdout.reconfigure(encoding="utf8")
-    match sys.argv[1:]:
+def main(command):
+    match command:
         case ["shot", path]:
             with open(path, "wb") as f:
                 f.write(screenshot())
@@ -293,9 +473,30 @@ if __name__ == "__main__":
         case ["pass", key, level] if key in WAYS:
             play(key, int(level))
             print(*(n[0] for n in nodes()), sep="\n")
-        case ["readme"]:
-            readme()
+        case ["start"]:
+            start()
+        case ["readme", *names]:
+            readme(names)
+        case ["save", path]:
+            # Read first, so that a failure leaves an earlier file as it was.
+            xml = read_prefs()
+            with open(path, "w", encoding="utf8", newline="") as f:
+                f.write(xml)
+        case ["restore", path]:
+            with open(path, encoding="utf8", newline="") as f:
+                write_prefs(f.read())
         case ["show"]:
             print(*(n[0] for n in nodes()), sep="\n")
         case _:
             sys.exit(__doc__)
+
+
+if __name__ == "__main__":
+    sys.stdout.reconfigure(encoding="utf8")
+    options = argparse.ArgumentParser(usage=__doc__, add_help=False)
+    options.add_argument("--font")
+    options.add_argument("--size")
+    options.add_argument("command", nargs=argparse.REMAINDER)
+    args = options.parse_args()
+    with screen_as(args.font, args.size):
+        main(args.command)

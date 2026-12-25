@@ -40,7 +40,7 @@ L: <các ô nhịp của tay trái, ngăn bằng |>
 ```
 
 - `R:` tay phải (khuông khóa Sol). `L:` tay trái (khuông khóa Fa). Dòng không có tiền tố là tay phải.
-- Mỗi tay một dòng. Hai tay phải có **cùng số ô nhịp**, từ 1 đến 8.
+- Mỗi tay một dòng. Hai tay phải có **cùng số ô nhịp**, từ 1 đến 32.
 - Chỉ viết một tay thì tay kia là dấu lặng toàn bài.
 
 ## Token

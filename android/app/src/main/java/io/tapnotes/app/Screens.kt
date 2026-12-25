@@ -19,9 +19,12 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
+import androidx.compose.material3.HorizontalDivider
+import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
@@ -31,18 +34,38 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.TextUnit
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import uniffi.tapnotes_ffi.Report
+import uniffi.tapnotes_ffi.Step
 import uniffi.tapnotes_ffi.clickCounts
 
 private val veil = Color.White.copy(alpha = 0.7f)
+
+/** A size of text that does not follow the text size of the system: for signs, and where there is no room to grow. */
+@Composable
+fun Dp.asText(): TextUnit = with(LocalDensity.current) { toSp() }
+
+/** This size, but never larger than `limit`, for text that cannot scroll. */
+@Composable
+fun TextUnit.atMost(limit: Dp): TextUnit = with(LocalDensity.current) { minOf(toDp(), limit).toSp() }
+
+/** Something that went wrong, which a screen reader tells at once. */
+@Composable
+fun ErrorLine(text: String) =
+    Text(text, Modifier.semantics { liveRegion = LiveRegionMode.Polite }, color = Ink.error)
 
 /** The only way to start: the middle of the screen, while nothing runs. */
 @Composable
@@ -56,26 +79,52 @@ fun StartTarget(onStart: () -> Unit) {
                 .semantics { contentDescription = "Chạy" },
             contentAlignment = Alignment.Center,
         ) {
-            Text("▶", fontSize = 64.sp, color = Ink.text.copy(alpha = 0.25f))
+            // Smaller than what takes the tap, so that it covers no notes.
+            Box(Modifier.size(64.dp).background(Ink.bg, CircleShape), contentAlignment = Alignment.Center) {
+                Text("▶", fontSize = 32.dp.asText(), color = Ink.text)
+            }
         }
     }
 }
 
+/** Over the zones, which still get the taps that land on it. */
+@Composable
+fun Notice(text: String, modifier: Modifier) {
+    Text(
+        text,
+        modifier
+            .safeDrawingPadding()
+            .padding(8.dp)
+            .clip(RoundedCornerShape(16.dp))
+            .background(Ink.bg)
+            .padding(horizontal = 16.dp, vertical = 8.dp),
+        color = Ink.text,
+        textAlign = TextAlign.Center,
+    )
+}
+
 /** Top left, over everything but the menu itself. */
 @Composable
-fun MenuButton(onClick: () -> Unit) {
+fun MenuButton(onClick: () -> Unit) = RoundButton("≡", "Menu", Modifier, onClick)
+
+/** Opens the page of the lesson, while nothing runs. */
+@Composable
+fun PageButton(modifier: Modifier, onClick: () -> Unit) = RoundButton("?", "Xem lại giải thích", modifier, onClick)
+
+@Composable
+private fun RoundButton(sign: String, name: String, modifier: Modifier, onClick: () -> Unit) {
     Box(
-        Modifier
+        modifier
             .safeDrawingPadding()
             .padding(8.dp)
             .size(48.dp)
             .clip(CircleShape)
             .background(Ink.bg)
             .clickable(role = Role.Button, onClick = onClick)
-            .semantics { contentDescription = "Menu" },
+            .semantics { contentDescription = name },
         contentAlignment = Alignment.Center,
     ) {
-        Text("≡", fontSize = 24.sp, color = Ink.text)
+        Text(sign, fontSize = 24.sp, color = Ink.text)
     }
 }
 
@@ -92,8 +141,8 @@ fun MeterSign(state: AppState) {
             .height(48.dp)
             .wrapContentHeight(unbounded = true)
             .clearAndSetSemantics { contentDescription = "Nhịp ${meta.beats}/${meta.unit}" },
-        fontSize = 25.sp,
-        lineHeight = 23.sp,
+        fontSize = 25.dp.asText(),
+        lineHeight = 23.dp.asText(),
         fontWeight = FontWeight.Bold,
         color = Ink.text,
     )
@@ -105,7 +154,7 @@ fun CountOverlay(count: Int, strong: Boolean, last: String?) {
     Box(Modifier.fillMaxSize().background(veil), contentAlignment = Alignment.Center) {
         Text(
             "$count",
-            fontSize = 160.sp,
+            fontSize = 160.dp.asText(),
             fontWeight = if (strong) FontWeight.Black else FontWeight.Normal,
             color = if (strong) Ink.text else Ink.muted,
         )
@@ -121,35 +170,61 @@ fun CountOverlay(count: Int, strong: Boolean, last: String?) {
     }
 }
 
-/** A page over the zones; touches stop here. */
+/** A page over the zones; touches stop here. `buttons` stay in view below what scrolls. */
 @Composable
-private fun Overlay(content: @Composable () -> Unit) {
-    Box(Modifier.fillMaxSize().background(Ink.bg).pointerInput(Unit) { detectTapGestures { } }) {
+private fun Overlay(
+    place: Alignment.Vertical = Alignment.Top,
+    buttons: @Composable (() -> Unit)? = null,
+    content: @Composable () -> Unit,
+) {
+    Column(
+        Modifier.fillMaxSize().background(Ink.bg).pointerInput(Unit) { detectTapGestures { } }.safeDrawingPadding()
+    ) {
         Column(
             Modifier
-                .fillMaxSize()
-                .safeDrawingPadding()
+                .weight(1f)
+                .fillMaxWidth()
                 .verticalScroll(rememberScrollState())
                 .padding(start = 16.dp, end = 16.dp, top = 64.dp, bottom = 16.dp),
             horizontalAlignment = Alignment.CenterHorizontally,
-            verticalArrangement = Arrangement.spacedBy(12.dp),
+            verticalArrangement = Arrangement.spacedBy(12.dp, place),
         ) { content() }
+        buttons?.let {
+            HorizontalDivider(color = Ink.outline)
+            it()
+        }
     }
 }
 
 @Composable
-private fun Primary(text: String, onClick: () -> Unit) {
-    Button(onClick, Modifier.widthIn(min = 200.dp).heightIn(min = 48.dp)) { Text(text) }
+private fun Primary(text: String, modifier: Modifier = Modifier, onClick: () -> Unit) {
+    Button(onClick, modifier.widthIn(min = 200.dp).heightIn(min = 48.dp)) { Text(text, textAlign = TextAlign.Center) }
 }
 
+/** `next` is the next step on the Path, once the run is passed. */
 @Composable
-fun ResultsScreen(report: Report, onAgain: () -> Unit, onClose: () -> Unit) {
+fun ResultsScreen(report: Report, next: Step?, onNext: (Step) -> Unit, onAgain: () -> Unit, onClose: () -> Unit) {
     val shownAt = remember(report) { SystemClock.uptimeMillis() }
     // A hand still tapping must not close the result it has not seen.
     fun press(action: () -> Unit) {
         if (SystemClock.uptimeMillis() - shownAt >= 500) action()
     }
-    Overlay {
+    Overlay(buttons = {
+        Row(
+            Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(12.dp, Alignment.CenterHorizontally),
+        ) {
+            if (next == null) {
+                Primary("Chạy lại") { press(onAgain) }
+            } else {
+                // A long name wraps, so that the other two keep their place.
+                Primary(next.text, Modifier.weight(1f, fill = false)) { press { onNext(next) } }
+                OutlinedButton({ press(onAgain) }, Modifier.heightIn(min = 48.dp)) { Text("Chạy lại") }
+            }
+            TextButton({ press(onClose) }) { Text("Đóng") }
+        }
+    }) {
         report.verdict?.let {
             Text(
                 it,
@@ -187,10 +262,6 @@ fun ResultsScreen(report: Report, onAgain: () -> Unit, onClose: () -> Unit) {
             }
         }
         Text(report.latency, color = Ink.muted, textAlign = TextAlign.Center)
-        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-            Primary("Chạy lại") { press(onAgain) }
-            TextButton({ press(onClose) }) { Text("Đóng") }
-        }
     }
 }
 
@@ -228,7 +299,7 @@ fun CalibrationScreen(
                 Text("Đã nhận ${calibration.taps} lần gõ", color = Ink.text)
             }
             // At the bottom, where a tap for the click will not land on it.
-            TextButton(onCancel, Modifier.align(Alignment.BottomCenter).padding(16.dp)) { Text("Huỷ") }
+            TextButton(onCancel, Modifier.align(Alignment.BottomCenter).safeDrawingPadding().padding(16.dp)) { Text("Huỷ") }
         }
         is Calibration.Done -> Overlay {
             val ms = calibration.ms?.let { Math.round(it) }
@@ -237,10 +308,37 @@ fun CalibrationScreen(
                 Primary("Lưu") { onSave(ms.toDouble()) }
             } else {
                 Text("Chưa đo được, hãy gõ đúng theo từng tiếng click", textAlign = TextAlign.Center)
-                Primary("Thử lại", onRetry)
+                Primary("Thử lại", onClick = onRetry)
             }
             TextButton(onCancel) { Text("Huỷ") }
         }
+    }
+}
+
+/** Comes once, before the first lesson. Both buttons lead on to it. */
+@Composable
+fun ReminderScreen(onCalibrate: () -> Unit, onSkip: () -> Unit) {
+    Overlay(Alignment.CenterVertically) {
+        Text(
+            "Đo độ trễ của máy trước nhé?",
+            Modifier.semantics { heading() },
+            fontSize = 24.sp,
+            fontWeight = FontWeight.SemiBold,
+            color = Ink.text,
+            textAlign = TextAlign.Center,
+        )
+        Text(
+            "Máy nào cũng phát tiếng và nhận chạm chậm một chút.\nĐo một lần để gõ đúng không bị chấm sai.",
+            fontSize = 17.sp,
+            lineHeight = 25.sp,
+            color = Ink.text,
+            textAlign = TextAlign.Center,
+        )
+        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+            Primary("Hiệu chỉnh", onClick = onCalibrate)
+            OutlinedButton(onSkip, Modifier.heightIn(min = 48.dp)) { Text("Bỏ qua") }
+        }
+        Text("Bỏ qua thì vẫn đo được sau: Menu › Hiệu chỉnh tay", color = Ink.muted, textAlign = TextAlign.Center)
     }
 }
 

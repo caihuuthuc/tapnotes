@@ -4,11 +4,13 @@
 - Chạy thử app Android trên máy ảo: `.claude/skills/run-tapnotes-android/SKILL.md`.
 - Chạy thử app desktop: `.claude/skills/run-tapnotes-desktop/SKILL.md`.
 - `web/` ngừng phát triển: bỏ qua phần web trong mọi task, kể cả khi tiêu chí của task có nhắc web.
-- Review theo `CODING_STANDARDS.md`.
+- Tiêu chí cần người nghe hoặc cần điện thoại thật: nêu ra cho người dùng trước khi viết code, vì chỉ họ kiểm tra được.
+- Review theo `CODING_STANDARDS.md`. Commit chưa review: `scripts/unreviewed.ps1`.
 - Định dạng file text của bài: `docs/score-text-format.md`.
 - Tổng quan repo, build và test: `README.md`.
 - Cách tập, cách chấm và từng cấp của mỗi bài tập: `docs/exercises.md`.
 - Nhánh: `main` chỉ nhận PR từ `develop` (check `from-develop`), `develop` chỉ nhận PR từ nhánh làm việc. Quy trình: skill `git-flow`.
+- Merge vào `learning-path`: hook tự chạy `scripts/check.ps1 -Android` (vài phút), nên chạy lệnh merge ở nền và để hook kiểm tra thay vì tự chạy trước.
 - Thay đổi nhỏ (vài file): làm trực tiếp, không tạo ticket hay subagent, review nhiều nhất một lần.
 
 <!-- BACKLOG.MD GUIDELINES START -->

@@ -7,6 +7,7 @@ import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import uniffi.tapnotes_ffi.Shelf
+import uniffi.tapnotes_ffi.Stored
 import uniffi.tapnotes_ffi.TheoryTopic
 import uniffi.tapnotes_ffi.parseBpm
 
@@ -26,11 +27,26 @@ class AppState(context: Context) {
         }
     }
 
-    val shelf = Shelf(prefs.getString("tapnotes.lessons", null), prefs.getString("tapnotes.progress", null))
+    val shelf = Shelf(
+        prefs.getString("tapnotes.lessons", null),
+        prefs.getString("tapnotes.progress", null),
+        prefs.getString("tapnotes.pages", null),
+    )
 
-    // A saved name that no longer exists falls back to the first built-in lesson.
-    var lesson by mutableStateOf(shelf.meta(prefs.getString("tapnotes.lesson", null) ?: "").name)
+    var lesson by mutableStateOf(chosen())
         private set
+
+    init {
+        // Kept from the first start on: progress alone would later pass for that of an earlier build.
+        val edit = prefs.edit().putString("tapnotes.lesson", lesson)
+        if (shelf.renamed().isNotEmpty()) {
+            // In one go, so that no lesson loses its progress.
+            edit.putString("tapnotes.lessons", shelf.stored()).putString("tapnotes.progress", shelf.progress())
+            prefs.getString("tapnotes.piece", null)?.let { shelf.renamed()[it] }?.let { edit.putString("tapnotes.piece", it) }
+        }
+        edit.commit()
+    }
+
     var bpm by mutableIntStateOf(
         prefs.getString("tapnotes.bpm", null)?.let(::parseBpm)?.toInt()
             ?: shelf.meta(lesson).tempo.toInt()
@@ -38,7 +54,7 @@ class AppState(context: Context) {
         private set
 
     /** The hand practised, 0 (left) or 1 (right); `null` for both. */
-    var only by mutableStateOf(prefs.getString("tapnotes.hand", null)?.toIntOrNull()?.takeIf { it in 0..1 })
+    var only by mutableStateOf(savedHand("tapnotes.hand"))
         private set
 
     /** Play the lesson again and again until stopped. */
@@ -48,12 +64,49 @@ class AppState(context: Context) {
     /** The notes neither sound nor light up: the learner has to read them. */
     var clicksOnly by mutableStateOf(prefs.getString("tapnotes.clicks", null) == "1")
         private set
+
+    /** The piece read last in Sight-reading; `null` before the first. */
+    var piece by mutableStateOf(prefs.getString("tapnotes.piece", null))
+        private set
+
+    /** The hand shown in Sight-reading, as `only`. */
+    var pieceHand by mutableStateOf(savedHand("tapnotes.piece_hand"))
+        private set
+
+    /** The names of the notes are shown in Sight-reading. */
+    var noteNames by mutableStateOf(prefs.getString("tapnotes.piece_names", null) == "1")
+        private set
     private var latency by mutableDoubleStateOf(
         device.getString("tapnotes.latency_ms", null)?.toDoubleOrNull() ?: Double.NaN
     )
 
     /** The calibrated delay, if there is one. */
     val manualMs: Double? get() = latency.takeUnless { it.isNaN() }
+
+    private fun savedHand(key: String): Int? = prefs.getString(key, null)?.toIntOrNull()?.takeIf { it in 0..1 }
+
+    /** The lesson of last time. A name that no longer exists falls back to the first built-in lesson. */
+    private fun chosen(): String {
+        val saved = prefs.getString("tapnotes.lesson", null)
+        if (saved != null) return shelf.meta(shelf.renamed()[saved] ?: saved).name
+        // Earlier builds stored it only when it was picked, but these tell of a learner from before.
+        val kept = listOf("lessons", "progress", "bpm", "hand", "loop", "clicks").any { prefs.contains("tapnotes.$it") }
+        return shelf.first(kept || device.contains("tapnotes.latency_ms"))
+    }
+
+    /** Whether the page of the lesson is to open by itself, which is once. */
+    fun openPage(): Boolean {
+        if (!shelf.openPage(lesson)) return false
+        put("tapnotes.pages", shelf.pages())
+        return true
+    }
+
+    /** Whether to remind of calibrating before the lesson opens, which is once on each phone. */
+    fun remind(): Boolean {
+        if (!shelf.reminds(lesson, manualMs != null, device.contains("tapnotes.reminded"))) return false
+        device.edit().putString("tapnotes.reminded", "1").commit()
+        return true
+    }
 
     private fun put(key: String, value: String): Boolean =
         prefs.edit().putString(key, value).commit()
@@ -63,6 +116,12 @@ class AppState(context: Context) {
         lesson = meta.name
         tempo(meta.tempo.toInt())
         put("tapnotes.lesson", lesson)
+    }
+
+    /** Picks a lesson as the next step on the Path, which only both hands always pass. */
+    fun follow(name: String) {
+        practise(null)
+        pick(name)
     }
 
     fun tempo(value: Int) {
@@ -83,6 +142,21 @@ class AppState(context: Context) {
     fun clicks(only: Boolean) {
         clicksOnly = only
         put("tapnotes.clicks", if (only) "1" else "")
+    }
+
+    fun openPiece(name: String) {
+        piece = name
+        put("tapnotes.piece", name)
+    }
+
+    fun showHand(hand: Int?) {
+        pieceHand = hand
+        put("tapnotes.piece_hand", hand?.toString() ?: "")
+    }
+
+    fun nameNotes(on: Boolean) {
+        noteNames = on
+        put("tapnotes.piece_names", if (on) "1" else "")
     }
 
     /** The lesson was passed at `bpm`; `false` when that could not be written. */
@@ -110,6 +184,16 @@ class AppState(context: Context) {
     fun ear(): String? = prefs.getString("tapnotes.ear", null)
 
     fun saveEar(stored: String): Boolean = put("tapnotes.ear", stored)
+
+    /** The progress the Path is worked out from. */
+    fun stored() = Stored(
+        rhythm = shelf.progress(),
+        reading = reading(),
+        intervals = theory(TheoryTopic.INTERVALS),
+        keys = theory(TheoryTopic.KEYS),
+        chords = theory(TheoryTopic.CHORDS),
+        ear = ear(),
+    )
 
     fun setLatency(ms: Double?): Boolean {
         if (!device.edit().putString("tapnotes.latency_ms", ms?.toString() ?: "").commit()) return false

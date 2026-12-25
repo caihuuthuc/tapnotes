@@ -1,5 +1,5 @@
-//! The read-only lessons that ship with the app: twelve short ones, one rhythm each, then longer
-//! ones that mix them. Each hand stays in one position: C to G,
+//! The read-only lessons that ship with the app: four for one hand, twelve short ones, one rhythm
+//! each, then longer ones that mix them. Each hand stays in one position: C to G,
 //! in C3 on the left and C4 on the right.
 
 use crate::lesson::{Duration, Element, Item, Lesson, Pitch, Step};
@@ -66,12 +66,41 @@ fn counted(name: &str, beats: u8, tempo: u16, left: (&str, &str), right: (&str, 
 }
 
 /// Each group of `all`: its name and the index of its first lesson.
-pub const GROUPS: [(&str, usize); 2] = [("Từng kiểu nhịp", 0), ("Bài dài", 12)];
+pub const GROUPS: [(&str, usize); 3] = [("Một tay", 0), ("Từng kiểu nhịp", 4), ("Bài dài", 16)];
 
 pub fn all() -> Vec<Lesson> {
-    let mut all = short();
+    let mut all = one_hand();
+    all.extend(short());
     all.extend(long());
     all
+}
+
+fn one_hand() -> Vec<Lesson> {
+    let silent = ("1/r | 1/r | 1/r | 1/r", "");
+    vec![
+        counted(
+            "Nốt đen, tay phải",
+            4,
+            70,
+            silent,
+            ("1 2 3 4 | 1 2 3 4 | 1 2 3 4 | 1 2 3 4", "CDEF GFED CDEF GEDC"),
+        ),
+        counted("Nốt trắng và nốt tròn, tay phải", 4, 70, silent, ("1 3 | 1 | 1 3 | 1", "CE G FD C")),
+        counted(
+            "Dấu lặng đen, tay trái",
+            4,
+            70,
+            ("1 2/r 3 4/r | 1 2 3 4/r | 1 2/r 3 4/r | 1 2 3 4/r", "CG CEG GE GEC"),
+            silent,
+        ),
+        counted(
+            "Móc đơn, tay trái",
+            4,
+            70,
+            ("1 & 2 & 3 4 | 1 2 3 & 4 & | 1 & 2 & 3 & 4 & | 1 & 2 & 3 4", "CDEFGG GFEDCD CDEFGFED EFEDCC"),
+            silent,
+        ),
+    ]
 }
 
 fn long() -> Vec<Lesson> {
@@ -300,24 +329,50 @@ fn short() -> Vec<Lesson> {
 mod tests {
     use super::*;
     use crate::lesson::{Hand, Step, validate};
+    use crate::practice::percent;
+    use crate::run::Run;
     use crate::timeline;
 
     #[test]
     fn builtins_are_valid_and_named_apart() {
         let all = all();
-        assert_eq!(all.len(), 28);
+        assert_eq!(all.len(), 32);
         let names: std::collections::HashSet<_> = all.iter().map(|l| &l.name).collect();
         assert_eq!(names.len(), all.len());
         for l in &all {
             assert_eq!(validate(l), Ok(()), "{}", l.name);
         }
-        assert_eq!(all[0].name, "Nốt đen, hai tay cùng lúc");
-        assert_eq!(all[11].name, "3 chọi 2: trái 2 móc đơn, phải chùm ba");
     }
 
     #[test]
-    fn the_second_group_starts_at_the_first_longer_lesson() {
-        assert_eq!(all()[GROUPS[1].1].name, "Đen và trắng, 4 ô");
+    fn each_group_starts_at_its_first_lesson() {
+        let firsts = GROUPS.map(|(group, first)| (group, all()[first].name.clone()));
+        let expected = [
+            ("Một tay", "Nốt đen, tay phải"),
+            ("Từng kiểu nhịp", "Nốt đen, hai tay cùng lúc"),
+            ("Bài dài", "Đen và trắng, 4 ô"),
+        ];
+        assert_eq!(firsts, expected.map(|(group, name)| (group, name.to_string())));
+    }
+
+    #[test]
+    fn the_first_lessons_are_for_one_hand_and_pass_with_both_chosen() {
+        let sounding = |l: &Lesson, hand| timeline::onsets(l.hand(hand)).iter().any(|n| n.1.is_some());
+        let lessons = &all()[..GROUPS[1].1];
+        let hands: Vec<_> = lessons.iter().map(|l| (sounding(l, Hand::Left), sounding(l, Hand::Right))).collect();
+        assert_eq!(hands, [(false, true), (false, true), (true, false), (true, false)]);
+        for l in lessons {
+            assert!(l.beats == 4 && l.bars <= 4, "{}", l.name);
+            let hand = if sounding(l, Hand::Left) { Hand::Left } else { Hand::Right };
+            let mut run = Run::new(l.clone(), None, 60.0, 20.0);
+            // Three beats of count-in, then a second for each beat.
+            for (tick, pitch, _) in timeline::onsets(l.hand(hand)) {
+                if pitch.is_some() {
+                    run.tap(hand, 3.0 + tick as f64 / 12.0);
+                }
+            }
+            assert_eq!(percent(&run.finish(0.0)), Some(100), "{}", l.name);
+        }
     }
 
     /// A tune that one hand plays without moving: C to G, in C3 on the left and C4 on the right.
@@ -336,10 +391,11 @@ mod tests {
     }
 
     #[test]
-    fn builtin_right_hands_play_a_tune() {
-        for l in all() {
+    fn builtin_lessons_have_a_tune() {
+        for (i, l) in all().into_iter().enumerate() {
+            let hand = if [2, 3].contains(&i) { Hand::Left } else { Hand::Right };
             let mut pitches: Vec<i32> =
-                timeline::onsets(&l.right).into_iter().filter_map(|(_, p, _)| p).map(|p| p.diatonic()).collect();
+                timeline::onsets(l.hand(hand)).into_iter().filter_map(|(_, p, _)| p).map(|p| p.diatonic()).collect();
             pitches.dedup();
             assert!(pitches.len() > 2, "{}", l.name);
         }

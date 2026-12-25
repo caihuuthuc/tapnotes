@@ -2,6 +2,7 @@
 //! and a piano for the exercises.
 
 use std::collections::BTreeSet;
+use std::ops::Range;
 
 use crate::lesson::{Hand, Lesson, Meter, Pitch};
 use crate::notation::{beam_groups, elements, ledger_lines};
@@ -11,10 +12,10 @@ pub const WIDTH: f64 = 300.0;
 pub const ROW: f64 = 60.0;
 /// Note heads sit this far below the top of their row.
 const HEAD_Y: f64 = 45.0;
-const STEM: f64 = 35.0;
-const STEM_WIDTH: f64 = 1.4;
+pub(crate) const STEM: f64 = 35.0;
+pub(crate) const STEM_WIDTH: f64 = 1.4;
 /// From the middle of a head to its stem.
-const STEM_DX: f64 = 5.6;
+pub(crate) const STEM_DX: f64 = 5.6;
 /// The next bar starts to glide in this long before its first beat, so that it is halfway on the beat.
 const LEAD_SECS: f64 = 0.25;
 /// From the middle of one bar to the next.
@@ -42,6 +43,11 @@ pub struct Glyph {
     pub x: f64,
 }
 
+/// Where a note stands that starts `tick` into the `ticks` a row shows.
+fn across(tick: u32, ticks: u32) -> f64 {
+    14.0 + tick as f64 / ticks as f64 * (WIDTH - 28.0)
+}
+
 pub fn layout(lesson: &Lesson, hand: Hand) -> Vec<Glyph> {
     let bar_ticks = lesson.bar_ticks();
     elements(lesson.hand(hand))
@@ -52,7 +58,7 @@ pub fn layout(lesson: &Lesson, hand: Hand) -> Vec<Glyph> {
             rest: el.pitch.is_none(),
             tied: el.tied,
             bar: el.tick / bar_ticks,
-            x: 14.0 + (el.tick % bar_ticks) as f64 / bar_ticks as f64 * (WIDTH - 28.0),
+            x: across(el.tick % bar_ticks, bar_ticks),
         })
         .collect()
 }
@@ -136,7 +142,7 @@ pub fn look(place: i64) -> Look {
 pub const STAFF_WIDTH: f64 = 130.0;
 pub const STAFF_HEIGHT: f64 = 100.0;
 /// The bottom line.
-const STAFF_Y: f64 = 70.0;
+pub(crate) const STAFF_Y: f64 = 70.0;
 
 // Clefs, heads and flags are the outlines of desktop/src/draw/glyph.rs, one unit being a tenth of a staff space.
 const HEAD: &str = "M-6.3,1.8C-6.3,-4.5 6.3,-8.5 6.3,-1.8C6.3,4.5 -6.3,8.5 -6.3,1.8Z";
@@ -165,7 +171,12 @@ const NATURAL: &str = "M-2.7,-9H-1.8V4.4H-2.7ZM1.8,-4.4H2.7V9H1.8ZM-2.7,-2.4L2.7
 const KEY_SHARPS: [i32; 4] = [8, 5, 9, 6];
 const KEY_FLATS: [i32; 4] = [4, 7, 3, 6];
 
-fn dotted(ticks: u32) -> bool {
+/// The flags of a stem that points down.
+const FLAG_DOWN: &str = "M-0.7,0L0.7,0C1.5,-8 14,-10 7,-23L6,-22.6C10,-12 3.5,-11 -0.7,-7Z";
+const DOUBLE_FLAG_DOWN: &str = "M-0.7,0L0.7,0C1.5,-6 12,-7 9,-17C11,-21 9,-25 7,-28L6,-27.6\
+    C11,-18 3.5,-17 -0.7,-14L-0.7,-8C1,-11 5,-12 8,-15.5C8,-10 3,-9 -0.7,-6Z";
+
+pub(crate) fn dotted(ticks: u32) -> bool {
     matches!(ticks, 36 | 18 | 9)
 }
 
@@ -218,11 +229,11 @@ pub struct Bar {
     pub beams: Vec<Shape>,
 }
 
-fn dot(cx: f64, cy: f64, r: f64) -> Shape {
+pub(crate) fn dot(cx: f64, cy: f64, r: f64) -> Shape {
     Shape::Dot { cx, cy, r }
 }
 
-fn line(x1: f64, y1: f64, x2: f64, y2: f64, width: f64) -> Shape {
+pub(crate) fn line(x1: f64, y1: f64, x2: f64, y2: f64, width: f64) -> Shape {
     Shape::Line { x1, y1, x2, y2, width }
 }
 
@@ -230,15 +241,15 @@ fn block(x: f64, y: f64) -> Shape {
     Shape::Rect { x, y, w: 12.0, h: 5.0 }
 }
 
-fn fill(d: String, x: f64, y: f64) -> Shape {
+pub(crate) fn fill(d: String, x: f64, y: f64) -> Shape {
     Shape::Fill { d, x, y }
 }
 
-fn stroke(d: &str, x: f64, y: f64, width: f64) -> Shape {
+pub(crate) fn stroke(d: &str, x: f64, y: f64, width: f64) -> Shape {
     Shape::Stroke { d: d.to_string(), x, y, width }
 }
 
-fn rest_shape(g: Glyph, x: f64, cy: f64) -> Vec<Shape> {
+pub(crate) fn rest_shape(g: Glyph, x: f64, cy: f64) -> Vec<Shape> {
     let mut out = Vec::new();
     match g.ticks {
         // A whole rest hangs, a half rest sits.
@@ -264,26 +275,34 @@ fn rest_shape(g: Glyph, x: f64, cy: f64) -> Vec<Shape> {
     out
 }
 
-fn note_shape(g: Glyph, x: f64, cy: f64, flagged: bool) -> Vec<Shape> {
-    let head = match g.ticks {
+/// The outline of a note head.
+pub(crate) fn head(ticks: u32) -> String {
+    match ticks {
         48.. => WHOLE.to_string(),
         24..48 => format!("{HEAD}{HALF_HOLE}"),
         _ => HEAD.to_string(),
-    };
-    let mut out = vec![fill(head, x, cy)];
+    }
+}
+
+/// The outline of the flags of a note outside a beam, from the tip of its stem.
+pub(crate) fn flag(ticks: u32, up: bool) -> Option<&'static str> {
+    match ticks {
+        3 => Some(if up { DOUBLE_FLAG } else { DOUBLE_FLAG_DOWN }),
+        // A triplet note is written as an eighth.
+        4 | 6 | 9 => Some(if up { FLAG } else { FLAG_DOWN }),
+        _ => None,
+    }
+}
+
+fn note_shape(g: Glyph, x: f64, cy: f64, flagged: bool) -> Vec<Shape> {
+    let mut out = vec![fill(head(g.ticks), x, cy)];
     if dotted(g.ticks) {
         out.push(dot(x + 13.0, cy, 1.8));
     }
     if g.ticks < 48 {
         let (sx, tip) = (x + STEM_DX, cy - STEM);
         out.push(line(sx, cy - 1.6, sx, tip, STEM_WIDTH));
-        let flag = match g.ticks {
-            3 => Some(DOUBLE_FLAG),
-            // A triplet note is written as an eighth.
-            4 | 6 | 9 => Some(FLAG),
-            _ => None,
-        };
-        if let Some(d) = flag.filter(|_| flagged) {
+        if let Some(d) = flag(g.ticks, true).filter(|_| flagged) {
             out.push(fill(d.to_string(), sx, tip));
         }
     }
@@ -300,11 +319,16 @@ pub fn beat_note(meter: Meter) -> Vec<Shape> {
     note_shape(g, g.x, STEM + 1.0, false)
 }
 
-fn offset_y(offset: i32) -> f64 {
-    STAFF_Y - offset as f64 * 5.0
+pub(crate) fn offset_y(offset: i32) -> f64 {
+    step_y(STAFF_Y, offset)
 }
 
-fn sign_glyph(sign: i8) -> String {
+/// Where a note stands `offset` steps above the bottom line, which is at `bottom`.
+pub(crate) fn step_y(bottom: f64, offset: i32) -> f64 {
+    bottom - offset as f64 * 5.0
+}
+
+pub(crate) fn sign_glyph(sign: i8) -> String {
     match sign {
         1.. => SHARP,
         0 => NATURAL,
@@ -315,14 +339,20 @@ fn sign_glyph(sign: i8) -> String {
 
 /// The five lines and the clef.
 fn empty_staff(hand: Hand, width: f64) -> Vec<Shape> {
-    let staff_line = |o| Shape::StaffLine { x1: 4.0, x2: width - 4.0, y: offset_y(o), width: 0.8 };
+    empty_staff_at(hand, width, STAFF_Y)
+}
+
+/// `empty_staff` with its bottom line at `bottom`.
+pub(crate) fn empty_staff_at(hand: Hand, width: f64, bottom: f64) -> Vec<Shape> {
+    let y = |offset| step_y(bottom, offset);
+    let staff_line = |o| Shape::StaffLine { x1: 4.0, x2: width - 4.0, y: y(o), width: 0.8 };
     let mut out: Vec<Shape> = (0..=8).step_by(2).map(staff_line).collect();
     // The treble clef curls round the G line, the dots of the bass clef sit round the F line.
     match hand {
-        Hand::Right => out.push(fill(TREBLE.to_string(), 24.0, offset_y(2))),
+        Hand::Right => out.push(fill(TREBLE.to_string(), 24.0, y(2))),
         Hand::Left => {
-            out.push(fill(BASS.to_string(), 24.0, offset_y(6)));
-            out.extend([-5.0, 5.0].map(|dy| dot(37.0, offset_y(6) + dy, 1.9)));
+            out.push(fill(BASS.to_string(), 24.0, y(6)));
+            out.extend([-5.0, 5.0].map(|dy| dot(37.0, y(6) + dy, 1.9)));
         }
     }
     out
@@ -333,7 +363,7 @@ fn plain(sign: i8) -> Option<i8> {
     (sign != 0).then_some(sign)
 }
 
-fn whole_note(x: f64, offset: i32, ledgers: &[i32], sign: Option<i8>) -> Vec<Shape> {
+pub(crate) fn whole_note(x: f64, offset: i32, ledgers: &[i32], sign: Option<i8>) -> Vec<Shape> {
     let y = offset_y(offset);
     let mut out = Vec::new();
     if let Some(sign) = sign {
@@ -345,7 +375,7 @@ fn whole_note(x: f64, offset: i32, ledgers: &[i32], sign: Option<i8>) -> Vec<Sha
 }
 
 /// `key` is up to four sharps, or flats when negative.
-fn signature(hand: Hand, key: i8) -> impl Iterator<Item = Shape> {
+pub(crate) fn signature(hand: Hand, key: i8) -> impl Iterator<Item = Shape> {
     let places = if key > 0 { KEY_SHARPS } else { KEY_FLATS };
     // The bass staff has every name two steps lower.
     let down = if hand == Hand::Left { 2 } else { 0 };
@@ -416,6 +446,27 @@ fn sign_steps(above: i8, below: i8) -> i32 {
 /// Steps above the bottom line, and the sign before the note as `row` takes it.
 pub type StaffNote = (i32, Option<i8>);
 
+/// The notes of a chord, from low to high, over each other at `x`: their ledger lines, and then each
+/// note with its sign, from high to low.
+pub(crate) fn chord(x: f64, notes: &[StaffNote]) -> (Vec<Shape>, Vec<Vec<Shape>>) {
+    let ledgers: BTreeSet<i32> = notes.iter().flat_map(|&(offset, _)| ledger_lines(offset)).collect();
+    let ledgers = ledgers.iter().map(|&o| line(x - 13.0, offset_y(o), x + 13.0, offset_y(o), 0.8)).collect();
+    // The lowest sign of each column so far, from the top down.
+    let mut lowest: [Option<(i32, i8)>; 2] = [None; 2];
+    let mut note = |&(offset, sign): &StaffNote| {
+        let mut out = Vec::new();
+        if let Some(sign) = sign {
+            let free = |l: &Option<(i32, i8)>| l.is_none_or(|(o, above)| o - offset >= sign_steps(above, sign));
+            let column = lowest.iter().position(free).unwrap_or(1);
+            lowest[column] = Some((offset, sign));
+            out.push(fill(sign_glyph(sign), x - CHORD_SIGN_X[column], offset_y(offset)));
+        }
+        out.push(fill(CHORD_WHOLE.to_string(), x, offset_y(offset)));
+        out
+    };
+    (ledgers, notes.iter().rev().map(&mut note).collect())
+}
+
 /// Chords of whole notes one after the other under a key signature. The notes of each go from low to
 /// high, a third or more apart; a label goes under each chord.
 pub fn chords(hand: Hand, key: i8, chords: &[(Vec<StaffNote>, &str)]) -> Drawing {
@@ -424,19 +475,9 @@ pub fn chords(hand: Hand, key: i8, chords: &[(Vec<StaffNote>, &str)]) -> Drawing
     shapes.extend(signature(hand, key));
     for (i, (notes, label)) in chords.iter().enumerate() {
         let x = CHORD_X + i as f64 * CHORD_GAP;
-        let ledgers: BTreeSet<i32> = notes.iter().flat_map(|&(offset, _)| ledger_lines(offset)).collect();
-        shapes.extend(ledgers.iter().map(|&o| line(x - 13.0, offset_y(o), x + 13.0, offset_y(o), 0.8)));
-        // The lowest sign of each column so far, from the top down.
-        let mut lowest: [Option<(i32, i8)>; 2] = [None; 2];
-        for &(offset, sign) in notes.iter().rev() {
-            if let Some(sign) = sign {
-                let free = |l: &Option<(i32, i8)>| l.is_none_or(|(o, above)| o - offset >= sign_steps(above, sign));
-                let column = lowest.iter().position(free).unwrap_or(1);
-                lowest[column] = Some((offset, sign));
-                shapes.push(fill(sign_glyph(sign), x - CHORD_SIGN_X[column], offset_y(offset)));
-            }
-            shapes.push(fill(CHORD_WHOLE.to_string(), x, offset_y(offset)));
-        }
+        let (ledgers, notes) = chord(x, notes);
+        shapes.extend(ledgers);
+        shapes.extend(notes.into_iter().flatten());
         if !label.is_empty() {
             shapes.push(Shape::Text { x, y: 98.0, size: 11.0, text: label.to_string() });
         }
@@ -502,9 +543,21 @@ pub fn keyboard(notes: &[Pitch]) -> Drawing {
     }
     let back = pushed / named.len() as f64;
     for (x, p) in named {
-        let text = p.name_vi().trim_end_matches(|c: char| c.is_ascii_digit()).to_string();
-        shapes.push(Shape::Text { x: x - back, y: 73.0, size: NAME_SIZE, text });
+        shapes.push(Shape::Text { x: x - back, y: 73.0, size: NAME_SIZE, text: key_name(p) });
     }
+    piano_drawing(shapes)
+}
+
+/// "Fa♯", without the octave.
+pub(crate) fn key_name(p: Pitch) -> String {
+    p.name_vi().trim_end_matches(|c: char| c.is_ascii_digit()).to_string()
+}
+
+/// `keyboard` for white keys next to each other: the names are small, each right under its key.
+pub fn neighbours_keyboard(notes: &[Pitch]) -> Drawing {
+    let (mut shapes, at) = piano(notes);
+    let name = |(x, &p): (f64, &Pitch)| Shape::Text { x, y: 71.0, size: 7.5, text: key_name(p) };
+    shapes.extend(at.into_iter().zip(notes).map(name));
     piano_drawing(shapes)
 }
 
@@ -570,26 +623,47 @@ pub fn bars(lesson: &Lesson, hand: Hand) -> Vec<Bar> {
     let glyphs = layout(lesson, hand);
     let beams = beams(lesson, hand, &glyphs);
     let mut out = vec![Bar::default(); lesson.bars as usize];
-    for (i, &g) in glyphs.iter().enumerate() {
-        let shapes = if g.rest {
-            rest_shape(g, g.x, HEAD_Y - 15.0)
-        } else {
-            let beamed = beams.iter().any(|b| b.notes.len() >= 2 && b.notes.contains(&i));
-            note_shape(g, g.x, HEAD_Y, !beamed)
-        };
-        out[g.bar as usize].notes.push(Note {
-            start: g.start,
-            end: g.start + g.ticks,
-            rest: g.rest,
-            downbeat: g.x == 14.0,
-            grade: None,
-            shapes,
-        });
+    for (i, g) in glyphs.iter().enumerate() {
+        out[g.bar as usize].notes.push(ungraded(&glyphs, &beams, i));
     }
     for (bar, _, shape) in joins(&glyphs, &beams) {
         out[bar as usize].beams.push(shape);
     }
     out
+}
+
+fn ungraded(glyphs: &[Glyph], beams: &[Beam], i: usize) -> Note {
+    let g = glyphs[i];
+    let shapes = if g.rest {
+        rest_shape(g, g.x, HEAD_Y - 15.0)
+    } else {
+        let beamed = beams.iter().any(|b| b.notes.len() >= 2 && b.notes.contains(&i));
+        note_shape(g, g.x, HEAD_Y, !beamed)
+    };
+    Note { start: g.start, end: g.start + g.ticks, rest: g.rest, downbeat: g.x == 14.0, grade: None, shapes }
+}
+
+/// Where `excerpt` puts what starts at `tick`.
+pub fn excerpt_x(ticks: &Range<u32>, tick: u32) -> f64 {
+    across(tick - ticks.start, ticks.end - ticks.start)
+}
+
+/// The notes of one hand that start in `ticks`, spread over the width of one bar, with a line
+/// between bars. `ticks` cuts no beam and no tie.
+pub fn excerpt(lesson: &Lesson, hand: Hand, ticks: Range<u32>) -> Bar {
+    let mut glyphs = layout(lesson, hand);
+    let shown: Vec<usize> = (0..glyphs.len()).filter(|&i| ticks.contains(&glyphs[i].start)).collect();
+    for &i in &shown {
+        glyphs[i].x = excerpt_x(&ticks, glyphs[i].start);
+    }
+    let beams = beams(lesson, hand, &glyphs);
+    let notes = shown.iter().map(|&i| ungraded(&glyphs, &beams, i)).collect();
+    let joined = joins(&glyphs, &beams).into_iter().filter(|(_, notes, _)| notes.iter().all(|i| shown.contains(i)));
+    let barlines = ticks.clone().skip(1).filter(|t| t % lesson.bar_ticks() == 0).map(|t| {
+        let x = excerpt_x(&ticks, t) - 15.0;
+        line(x, HEAD_Y - STEM, x, HEAD_Y + 5.0, 1.0)
+    });
+    Bar { notes, beams: joined.map(|(_, _, shape)| shape).chain(barlines).collect() }
 }
 
 /// The bars of a hand that was played: each note graded, with its offset under it unless it was
@@ -641,7 +715,7 @@ mod tests {
 
     #[test]
     fn bars_split_notes_and_beams_by_bar() {
-        let lesson = &builtins::all()[0];
+        let lesson = &builtins::all()[4];
         let out = bars(lesson, Hand::Right);
         assert_eq!(out.len(), lesson.bars as usize);
         let first = &out[0].notes[0];
@@ -652,7 +726,7 @@ mod tests {
 
     #[test]
     fn marks_skip_rests_and_notes_on_time() {
-        let lesson = &builtins::all()[3]; // quarter, quarter rest, ...
+        let lesson = &builtins::all()[7]; // quarter, quarter rest, ...
         let out = marked_bars(lesson, Hand::Right, &[Some(5.0), Some(-62.0), None, Some(50.0)]);
         let notes: Vec<&Note> = out.iter().flat_map(|b| &b.notes).collect();
         let grades: Vec<_> = notes.iter().map(|n| n.grade).collect();
@@ -712,7 +786,7 @@ mod tests {
 
     #[test]
     fn layout_places_notes_by_time_within_each_bar() {
-        let lesson = &builtins::all()[0];
+        let lesson = &builtins::all()[4];
         let g = layout(lesson, Hand::Right);
         assert_eq!(g.len(), onsets(&lesson.right).len());
         let second_bar = g.iter().find(|n| n.bar == 1).unwrap();
@@ -724,7 +798,7 @@ mod tests {
     fn short_notes_of_a_beat_share_a_beam() {
         use crate::lesson::{Duration::*, Element, Item, Pitch, Step};
         let note = |dur| Item::Single { dur, elem: Element::Note(Pitch { step: Step::C, octave: 4, alter: 0 }) };
-        let mut lesson = builtins::all()[0].clone();
+        let mut lesson = builtins::all()[4].clone();
         // Beat 1: eighth, two sixteenths. Beat 2: a triplet with one rest. Then a lone eighth.
         let c = Element::Note(Pitch { step: Step::C, octave: 4, alter: 0 });
         lesson.right = vec![
@@ -958,7 +1032,7 @@ mod tests {
     fn a_lone_sixteenth_beside_a_longer_note_gets_a_stub() {
         use crate::lesson::{Duration::*, Element, Item, Pitch, Step};
         let note = |dur| Item::Single { dur, elem: Element::Note(Pitch { step: Step::C, octave: 4, alter: 0 }) };
-        let mut lesson = builtins::all()[0].clone();
+        let mut lesson = builtins::all()[4].clone();
         lesson.right = vec![note(DottedEighth), note(Sixteenth)];
         let glyphs = layout(&lesson, Hand::Right);
         let g = beams(&lesson, Hand::Right, &glyphs);

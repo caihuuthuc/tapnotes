@@ -1,23 +1,34 @@
 package io.tapnotes.app
 
+import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.junit4.createComposeRule
+import androidx.compose.ui.test.onAllNodesWithText
+import androidx.compose.ui.test.onFirst
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performScrollTo
+import androidx.compose.ui.test.performSemanticsAction
+import androidx.compose.ui.text.TextLayoutResult
+import androidx.compose.ui.unit.dp
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.RuntimeEnvironment
+import org.robolectric.annotation.Config
+import org.robolectric.annotation.GraphicsMode
 import uniffi.tapnotes_ffi.TheoryTopic
 import uniffi.tapnotes_ffi.TheoryTrainer
 
 private const val ASKED = "Quãng này là quãng gì?"
 
 /** Asks the same questions every time, and remembers what the screen told it. */
-private class Trainer(topic: TheoryTopic) : TheoryTrainer(topic, null, 0.0) {
+private class Trainer(topic: TheoryTopic, stored: String? = null) : TheoryTrainer(topic, stored, 0.0) {
     var stops = 0
     val answeredAfter = mutableListOf<Double>()
 
@@ -173,6 +184,31 @@ class TheoryScreenTest {
     }
 
     @Test
+    fun afterAPassTheButtonLeadsToTheTopicWhoseTurnItIs() {
+        state.passAll()
+        state.saveTheory(TheoryTopic.KEYS, almost(7))
+        state.saveTheory(TheoryTopic.CHORDS, "")
+        val keys = Trainer(TheoryTopic.KEYS, almost(7))
+        rule.setContent {
+            TheoryScreen(state, { if (it == TheoryTopic.KEYS) keys else trainers.getValue(it) }) {}
+        }
+        press("Gam và giọng")
+        press("Ba loại gam")
+        val right = Trainer(TheoryTopic.KEYS, almost(7)).use {
+            it.start(6u, 0.0)
+            it.answer(0u, 0.0)
+            it.card().solution!!.toInt()
+        }
+        press(keys.card().options[right])
+        rule.pass(keys.card().showMs.toLong() + 400)
+        press("Hợp âm · Cấp 1 · Trưởng hay thứ")
+        rule.onNodeWithText("Cấp 1 · Trưởng hay thứ").assertIsDisplayed()
+        press("Bắt đầu")
+        press("‹ Các cấp")
+        rule.onNodeWithText("Thể đảo").assertIsDisplayed()
+    }
+
+    @Test
     fun backLeadsFromAQuestionToTheLevelsThenToTheTopics() {
         toLevels("Gam và giọng")
         press("Ba loại gam")
@@ -181,5 +217,31 @@ class TheoryScreenTest {
         press("‹ Các cấp")
         press("‹ Nhạc lý")
         rule.onNodeWithText("Hai nốt cách nhau bao xa").assertIsDisplayed()
+    }
+
+    /** The room of a small phone lying down, between its system bars and beside its camera. */
+    @Test
+    @Config(qualifiers = "w640dp-h308dp-land", fontScale = 2f)
+    @GraphicsMode(GraphicsMode.Mode.NATIVE)
+    fun withLargeTextTheAnswersFitTheirButtonsAndLeaveTheStaffRoom() {
+        toLevels("Gam và giọng")
+        val keys = trainers.getValue(TheoryTopic.KEYS)
+        for (level in 1..7) {
+            rule.onNodeWithText("$level").performScrollTo().performClick()
+            press("Bắt đầu")
+            for (text in keys.card().options + keys.card().symbols) {
+                val layouts = mutableListOf<TextLayoutResult>()
+                rule.onAllNodesWithText(text, useUnmergedTree = true).onFirst()
+                    .performSemanticsAction(SemanticsActions.GetTextLayoutResult) { it(layouts) }
+                val layout = layouts.single()
+                assertFalse("level $level cuts $text", layout.didOverflowHeight)
+                val breaks = (1 until layout.lineCount).map { text[layout.getLineStart(it) - 1] }
+                assertTrue("level $level breaks a word of $text", breaks.all { it == ' ' })
+            }
+            val message = rule.onNodeWithText(keys.card().message).fetchSemanticsNode().boundsInRoot.top
+            val bar = rule.onNodeWithText("0/20").fetchSemanticsNode().boundsInRoot.bottom
+            assertTrue("level $level: the staff has ${message - bar} px", message - bar >= with(rule.density) { 48.dp.toPx() })
+            press("‹ Các cấp")
+        }
     }
 }

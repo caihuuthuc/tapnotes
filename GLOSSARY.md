@@ -9,8 +9,36 @@ One play-through of a lesson, from the count-in to the results.
 _Avoid_: Take, session
 
 **Built-in lesson** (bài luyện nhịp):
-A lesson that ships with the app and cannot be changed. There are two groups: one rhythm each (từng kiểu nhịp), then longer ones that mix them (bài dài).
+A lesson that ships with the app and cannot be changed. There are three groups: for one hand alone (một tay), then one rhythm each for both hands (từng kiểu nhịp), then longer ones that mix them (bài dài).
 _Avoid_: Bài có sẵn
+
+**Lesson page** (giải thích):
+Explains the rhythm of a **Built-in lesson** before its first **Run**: the notes with their **Counts**, a few sentences and how it sounds. Not every lesson has one.
+_Avoid_: Using it for the page before a **Level** of an exercise, which is the explanation page
+
+**Practice** (thực hành):
+The exercises that train the eye, the hands and the ear: rhythm practice, note reading, **Sight-reading** and **Ear training**. The other group is music theory (nhạc lý): **Intervals**, **Scales** and **Keys**, and **Chords**.
+_Avoid_: Using it for rhythm practice (luyện nhịp) alone
+
+**Sight-reading** (thị tấu):
+Reading a piece from both staves, pitch and duration together, while keeping time and without stopping to correct. The learner plays an instrument or reads silently; the app listens to nothing and gives no score.
+_Avoid_: Using it for **Ear training**, or for naming one note at a time, which is note reading (đọc nốt)
+
+**Song** (bài hát):
+A familiar tune that ships with the app for **Sight-reading**, with the melody in the right hand and a simple accompaniment in the left.
+_Avoid_: Using it for a **Built-in lesson**, which is there for its rhythm
+
+**Piece** (bài):
+What **Sight-reading** opens: a **Song**, or a lesson the learner imported, which rhythm practice has too.
+_Avoid_: Using it for a **Built-in lesson**, which **Sight-reading** does not list
+
+**Read-through** (chạy bài):
+One go at a piece in **Sight-reading**, from the count-in to the last bar, with only clicks (`Chạy`) or with its notes too (`Nghe mẫu`). It takes no taps and leaves no result.
+_Avoid_: **Run**, which is tapped and scored
+
+**Cheatsheet** (bảng tra):
+Where the learner looks up a note on the staff, an **Interval**, a **Scale**, a **Key** or a **Chord**: they choose one and see it. It asks no questions, gives no score and does not teach from the beginning.
+_Avoid_: **Lecture**, which teaches a topic from the beginning
 
 **Calibration**:
 Tapping along to clicks to measure the device's delay, which later **Runs** take off.
@@ -30,6 +58,21 @@ _Avoid_: Using it for the number of beats in a bar
 **Level** (cấp):
 One step of an exercise, passed by collecting points. Levels are numbered 1, 2, 3 and any of them may be opened at any time.
 _Avoid_: Bậc, which is a **Degree**
+
+**Path** (lộ trình):
+The one order in which the app advises a beginner to learn, across the exercises: their **Levels** and the **Built-in lessons**. It never locks: what is not due yet still opens.
+_Avoid_: Mở khoá, khoá cấp
+
+**Stage** (chặng):
+One of the seven parts of the **Path**, taken in order. Exercises that share a stage do not wait for each other.
+
+**Step** (bước):
+One item of the **Path**: a **Level** of an exercise or a **Built-in lesson**. `Học tiếp` opens the first one not passed yet.
+_Avoid_: Using it for a **Half step** or **whole step**, always written with its first word, or for the letter of a note, which only the code calls a step
+
+**Early** (chưa tới lượt):
+Said of a **Step** not passed yet, while something of an earlier **Stage**, or an earlier **Step** of the same exercise, is not passed. For **Built-in lessons** earlier means on the **Path**, not in their list. It still opens; the app says what to learn first.
+_Avoid_: Khoá. A tap before its note is early too (sớm), which has nothing to do with the **Path**
 
 **Interval** (quãng):
 The distance between two notes: a number counted in note names, both ends included, and a quality (đúng, trưởng, thứ, tăng, giảm).

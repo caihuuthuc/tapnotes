@@ -3,6 +3,7 @@
 use std::collections::BTreeMap;
 
 use crate::lesson::{Hand, Lesson};
+use crate::timeline::plays;
 
 #[derive(Clone, Debug, Default, PartialEq)]
 pub struct Progress {
@@ -36,6 +37,30 @@ impl Progress {
         self.best.remove(name);
     }
 
+    pub fn rename(&mut self, from: &str, to: &str) {
+        if let Some(best) = self.best.remove(from) {
+            self.best.insert(to.to_string(), best);
+        }
+    }
+
+    /// Whether any lesson was passed, with any choice of hands.
+    pub fn any(&self) -> bool {
+        self.best.values().flatten().any(|&bpm| bpm > 0)
+    }
+
+    /// Whether the lesson counts as passed: at any tempo, with both hands or with the only one that plays.
+    pub fn passed(&self, lesson: &Lesson) -> bool {
+        let Some(best) = self.best.get(&lesson.name) else { return false };
+        let alone = |hand, other| best[slot(Some(hand))] > 0 && plays(lesson, hand) && !plays(lesson, other);
+        best[slot(None)] > 0 || alone(Hand::Left, Hand::Right) || alone(Hand::Right, Hand::Left)
+    }
+
+    /// What stands above the lesson list: how many of `lessons` are passed.
+    pub fn passed_label(&self, lessons: &[Lesson]) -> String {
+        let passed = lessons.iter().filter(|l| self.passed(l)).count();
+        format!("Đã qua {passed}/{} bài", lessons.len())
+    }
+
     /// What the lesson list says: the best tempo, ticked once it reaches the lesson's own.
     pub fn badge(&self, lesson: &Lesson, only: Option<Hand>) -> Option<String> {
         let bpm = self.best.get(&lesson.name)?[slot(only)];
@@ -51,7 +76,7 @@ mod tests {
 
     #[test]
     fn keeps_the_fastest_pass_of_each_choice_of_hands() {
-        let lesson = &builtins::all()[0]; // 80 BPM
+        let lesson = &builtins::all()[4]; // 80 BPM
         let mut p = Progress::default();
         p.pass(&lesson.name, None, 70);
         p.pass(&lesson.name, None, 60);
@@ -60,6 +85,50 @@ mod tests {
         assert_eq!(p.badge(lesson, None).as_deref(), Some("70 BPM"));
         assert_eq!(p.badge(lesson, Some(Hand::Left)).as_deref(), Some("✓ 80 BPM"));
         assert_eq!(p.badge(lesson, Some(Hand::Right)), None);
+    }
+
+    #[test]
+    fn a_lesson_counts_as_passed_at_any_tempo_with_every_hand_that_plays() {
+        let all = builtins::all();
+        let (right, left, both) = (&all[0], &all[3], &all[4]);
+        let after = |lesson: &Lesson, only, bpm| {
+            let mut p = Progress::default();
+            p.pass(&lesson.name, only, bpm);
+            p.passed(lesson)
+        };
+        assert!(!Progress::default().passed(both));
+        assert!(after(both, None, 20));
+        assert!(!after(both, Some(Hand::Left), 200) && !after(both, Some(Hand::Right), 200));
+        assert!(after(right, None, 20) && after(right, Some(Hand::Right), 20));
+        assert!(!after(right, Some(Hand::Left), 200));
+        assert!(after(left, Some(Hand::Left), 20) && !after(left, Some(Hand::Right), 200));
+    }
+
+    #[test]
+    fn the_count_leaves_out_what_does_not_pass_a_lesson() {
+        let all = builtins::all();
+        let mut p = Progress::default();
+        assert_eq!(p.passed_label(&all), "Đã qua 0/32 bài");
+        p.pass(&all[0].name, Some(Hand::Right), 40);
+        p.pass(&all[4].name, None, 40);
+        p.pass(&all[5].name, Some(Hand::Left), 40);
+        p.pass("Của tôi", None, 40);
+        assert_eq!(p.passed_label(&all), "Đã qua 2/32 bài");
+    }
+
+    #[test]
+    fn a_renamed_lesson_takes_its_progress_along() {
+        let mut p = Progress::default();
+        assert!(!p.any());
+        p.pass("A", Some(Hand::Left), 80);
+        let mut lesson = builtins::all()[4].clone();
+        p.rename("A", "A (2)");
+        p.rename("B", "B (2)");
+        lesson.name = "A".into();
+        assert_eq!(p.badge(&lesson, Some(Hand::Left)), None);
+        lesson.name = "A (2)".into();
+        assert_eq!(p.badge(&lesson, Some(Hand::Left)).as_deref(), Some("✓ 80 BPM"));
+        assert!(p.any());
     }
 
     #[test]

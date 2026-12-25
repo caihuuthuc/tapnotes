@@ -11,7 +11,6 @@ import androidx.activity.enableEdgeToEdge
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.lightColorScheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -21,7 +20,8 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Modifier
-import uniffi.tapnotes_ffi.strongCount
+import uniffi.tapnotes_ffi.Screen
+import uniffi.tapnotes_ffi.Step
 
 class MainActivity : ComponentActivity() {
     private var runner: Runner? = null
@@ -44,7 +44,7 @@ class MainActivity : ComponentActivity() {
         val state = AppState(applicationContext)
         val run = Runner(state).also { runner = it }
         setContent {
-            MaterialTheme(colorScheme = lightColorScheme(primary = Ink.blue)) { App(state, run) }
+            MaterialTheme(colorScheme = Ink.scheme) { App(state, run) }
         }
     }
 
@@ -64,10 +64,10 @@ class MainActivity : ComponentActivity() {
     }
 }
 
-private enum class Page { Home, Rhythm, Reading, Theory, Ear }
+private enum class Page { Home, Practice, Rhythm, Reading, Sight, Theory, Ear }
 
 @Composable
-private fun App(state: AppState, run: Runner) {
+internal fun App(state: AppState, run: Runner) {
     LaunchedEffect(run.running) {
         while (run.running) withFrameNanos { run.frame() }
     }
@@ -76,8 +76,36 @@ private fun App(state: AppState, run: Runner) {
 
     var menu by rememberSaveable { mutableStateOf(false) }
     var page by rememberSaveable { mutableStateOf(Page.Home) }
+    // The step the page opens with: a level instead of its list. A lesson is chosen in `state`. Not kept: the page keeps where it is.
+    var opening by remember { mutableStateOf<Step?>(null) }
+    fun open(to: Page, step: Step? = null) {
+        opening = step
+        page = to
+    }
+    fun follow(step: Step) {
+        // The result it may come from has been seen.
+        run.report = null
+        val to = when (val screen = step.screen) {
+            is Screen.Rhythm -> {
+                state.follow(screen.lesson)
+                Page.Rhythm
+            }
+            is Screen.Reading -> Page.Reading
+            is Screen.Theory -> Page.Theory
+            is Screen.Ear -> Page.Ear
+        }
+        open(to, step)
+    }
 
-    BackHandler(page != Page.Home) { page = Page.Home }
+    // The same way back however an exercise was opened.
+    fun leave() {
+        page = when (page) {
+            Page.Rhythm, Page.Reading, Page.Sight, Page.Ear -> Page.Practice
+            Page.Practice, Page.Theory, Page.Home -> Page.Home
+        }
+    }
+
+    BackHandler(page != Page.Home, ::leave)
     BackHandler(run.running || run.report != null || run.calibration != null) {
         // The first press ends a run, the next one closes what it left to look at.
         if (run.running) {
@@ -94,61 +122,24 @@ private fun App(state: AppState, run: Runner) {
         when (page) {
             Page.Home -> HomeScreen(
                 state,
-                onRhythm = { page = Page.Rhythm },
-                onRead = { page = Page.Reading },
-                onTheory = { page = Page.Theory },
-                onEar = { page = Page.Ear },
+                onStep = ::follow,
+                onPractice = { open(Page.Practice) },
+                onTheory = { open(Page.Theory) },
             )
-            Page.Reading -> ReadingScreen(state) { page = Page.Home }
-            Page.Theory -> TheoryScreen(state) { page = Page.Home }
-            Page.Ear -> EarScreen(state) { page = Page.Home }
-            Page.Rhythm -> RhythmScreen(state, run, menu, { menu = it }) { page = Page.Home }
+            Page.Practice -> PracticeScreen(
+                state,
+                onRhythm = { open(Page.Rhythm) },
+                onRead = { open(Page.Reading) },
+                onSight = { open(Page.Sight) },
+                onEar = { open(Page.Ear) },
+                onHome = ::leave,
+            )
+            Page.Reading -> ReadingScreen(state, opening = opening, onStep = ::follow, onBack = ::leave)
+            Page.Sight -> SightScreen(state, run, onBack = ::leave)
+            Page.Theory -> TheoryScreen(state, opening = opening, onStep = ::follow, onHome = ::leave)
+            Page.Ear -> EarScreen(state, opening = opening, onStep = ::follow, onBack = ::leave)
+            Page.Rhythm -> RhythmScreen(state, run, menu, { menu = it }, ::follow, ::leave)
         }
         run.error?.let { ErrorDialog(it) { run.error = null } }
-    }
-}
-
-/** The lesson to tap along to, and what a run leads to. */
-@Composable
-private fun RhythmScreen(state: AppState, run: Runner, menu: Boolean, onMenu: (Boolean) -> Unit, onHome: () -> Unit) {
-    Box(Modifier.fillMaxSize()) {
-        Zones(state, run.tick, run::tap)
-        if (!run.running && run.report == null && run.calibration == null) StartTarget(run::start)
-        run.count?.let {
-            val beats = remember(state.lesson) { state.shelf.meta(state.lesson).beats }
-            CountOverlay(it, strongCount(beats, it.toUInt()), run.last?.verdict)
-        }
-        run.report?.let { ResultsScreen(it, onAgain = run::start) { run.report = null } }
-        run.calibration?.let { calibration ->
-            CalibrationScreen(
-                calibration,
-                onSave = { ms ->
-                    if (!state.setLatency(ms)) run.error = "Không lưu được độ trễ trên máy này"
-                    run.stop()
-                },
-                onRetry = run::calibrate,
-                onCancel = run::stop,
-            )
-        }
-        MeterSign(state)
-        MenuButton {
-            run.stop()
-            onMenu(true)
-        }
-        Drawer(
-            menu,
-            state,
-            onClose = { onMenu(false) },
-            onPicked = { onMenu(false) },
-            onCalibrate = {
-                onMenu(false)
-                run.calibrate()
-            },
-            onHome = {
-                onMenu(false)
-                run.report = null
-                onHome()
-            },
-        )
     }
 }
