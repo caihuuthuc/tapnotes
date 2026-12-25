@@ -279,8 +279,14 @@ fn keys() -> Lecture {
             section(
                 "Nhóm hai và nhóm ba phím đen",
                 "Phím đen xếp thành nhóm hai phím rồi nhóm ba phím, lặp lại suốt cây đàn. \
-                 Hai phím tô xanh là một nhóm hai phím đen: nhìn các nhóm này để biết mình đang ở đâu.",
-                (vec![piano(&pitches(&[(C, 1), (D, 1)]), Under::Nothing)], Some(Sound::melody(&pitches(&[(C, 1), (D, 1)])))),
+                 Hình đầu tô xanh một nhóm hai, hình sau tô xanh một nhóm ba. \
+                 Nhìn các nhóm này để biết mình đang ở đâu.",
+                {
+                    let (two, three) = (pitches(&[(C, 1), (D, 1)]), pitches(&[(F, 1), (G, 1), (A, 1)]));
+                    let drawings = [&two, &three].map(|group| piano(group, Under::Nothing));
+                    // A beat of rest between the groups.
+                    (drawings.into(), Some(Sound::placed(&[0, 1, 3, 4, 5].into_iter().zip([two, three].concat()).collect::<Vec<_>>())))
+                },
             ),
             section(
                 "Bảy tên nốt",
