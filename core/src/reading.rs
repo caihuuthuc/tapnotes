@@ -229,7 +229,7 @@ impl Reading {
     }
 
     fn asks(&self) -> bool {
-        self.solution().is_none()
+        self.solution_name().is_none()
     }
 
     /// The sign the answer will have; `None` on the levels without signs.
@@ -262,22 +262,22 @@ impl Reading {
         }
     }
 
-    /// The name to point out, once there was an answer.
-    pub fn solution(&self) -> Option<u32> {
+    /// The name to point out, once there was an answer; `solution` counts names with their signs.
+    pub fn solution_name(&self) -> Option<u32> {
         self.exercise.solution().map(|c| c % 7)
     }
 
     /// The wrong name pressed last, unless only its sign was wrong.
-    pub fn wrong(&self) -> Option<u32> {
-        self.exercise.wrong().map(|c| c % 7).filter(|&name| Some(name) != self.solution())
+    pub fn wrong_name(&self) -> Option<u32> {
+        self.exercise.wrong().map(|c| c % 7).filter(|&name| Some(name) != self.solution_name())
     }
 
     /// What the seven buttons say, from C.
     pub fn names(&self) -> Vec<String> {
         let label = |name: usize| {
             let mark = match Some(name as u32) {
-                n if n == self.solution() => "✓ ",
-                n if n == self.wrong() => "✗ ",
+                n if n == self.solution_name() => "✓ ",
+                n if n == self.wrong_name() => "✗ ",
                 _ => "",
             };
             format!("{mark}{}", signed(name, self.sign))
@@ -294,7 +294,7 @@ impl Reading {
     pub fn message(&self) -> String {
         let q = self.question();
         let name = signed(q.name(), q.alter());
-        match (self.solution(), self.exercise.wrong()) {
+        match (self.solution_name(), self.exercise.wrong()) {
             (None, _) if q.key != 0 => {
                 format!("{} trưởng. Nốt này tên gì?", Key { signature: q.key, minor: false }.tonic_name())
             }
@@ -360,14 +360,14 @@ mod tests {
         name(&mut r, 100.0);
         r.next(0.0);
         let q = r.question();
-        assert_eq!((q.name(), r.solution(), r.points()), (0, None, 2));
+        assert_eq!((q.name(), r.solution_name(), r.points()), (0, None, 2));
         assert!(!r.answer(1, 100.0));
         r.next(0.5); // not yet
-        assert_eq!((r.question(), r.solution(), r.wrong(), r.points()), (q, Some(0), Some(1), 1));
+        assert_eq!((r.question(), r.solution_name(), r.wrong_name(), r.points()), (q, Some(0), Some(1), 1));
         assert_eq!(r.message(), "Chưa đúng, đây là Đô. Bấm Đô để tiếp");
         assert_eq!(r.names()[..3], ["✓ Đô", "✗ Rê", "Mi"]);
         assert!(!r.answer(2, 100.0));
-        assert_eq!((r.wrong(), r.points()), (Some(2), 1)); // costs nothing more
+        assert_eq!((r.wrong_name(), r.points()), (Some(2), 1)); // costs nothing more
         assert!(r.answer(0, 100.0));
         assert_eq!((r.points(), r.message().as_str()), (1, "Đúng, Đô"));
         assert!(r.answer(1, 100.0)); // ignored
@@ -387,7 +387,7 @@ mod tests {
         assert!(!r.answer(3, 100.0));
         // The sign is given away too, and only the name is left to press.
         r.choose_sign(-1);
-        assert_eq!((r.sign(), r.solution(), r.wrong()), (Some(1), Some(3), None));
+        assert_eq!((r.sign(), r.solution_name(), r.wrong_name()), (Some(1), Some(3), None));
         assert_eq!(r.names()[3], "✓ Fa♯");
         assert!(r.answer(3, 100.0));
         assert_eq!(r.sound().notes[0].1.name_vi(), "Fa♯4");

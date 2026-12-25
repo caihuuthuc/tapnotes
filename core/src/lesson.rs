@@ -237,7 +237,6 @@ pub enum Misfit {
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
 pub struct Lesson {
     pub name: String,
-    /// The number in `Meter`.
     /// `beats` in files, from before it had a type.
     #[serde(rename = "beats")]
     pub meter: Meter,
