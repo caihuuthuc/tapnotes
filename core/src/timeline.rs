@@ -21,6 +21,11 @@ pub fn onsets(items: &[Item]) -> Vec<(u32, Option<Pitch>, u32)> {
     out
 }
 
+/// Whether the lesson has notes for `hand`.
+pub fn plays(lesson: &Lesson, hand: Hand) -> bool {
+    onsets(lesson.hand(hand)).iter().any(|(_, pitch, _)| pitch.is_some())
+}
+
 fn hand_ticks(lesson: &Lesson, hand: Hand) -> u32 {
     lesson.hand(hand).iter().map(Item::ticks).sum()
 }

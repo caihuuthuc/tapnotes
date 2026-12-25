@@ -7,15 +7,17 @@ use tapnotes_core::chords::{self, Chords};
 use tapnotes_core::intervals::{self, Intervals};
 use tapnotes_core::keys::{self, Keys};
 use tapnotes_core::level::GOAL;
+use tapnotes_core::path;
 use tapnotes_core::render::{render_notes, render_pairs};
 use tapnotes_core::view::Drawing;
 
+use crate::path::{Step, Stored};
 use crate::reading::{Level, Pass};
 
 /// How long the pairs of a page about intervals sound.
 const GUIDE_MS: u32 = 2200;
 
-#[derive(Clone, Copy, uniffi::Enum)]
+#[derive(Clone, Copy, Debug, PartialEq, uniffi::Enum)]
 pub enum TheoryTopic {
     Intervals,
     Keys,
@@ -98,6 +100,16 @@ enum Exercise {
     Intervals(Intervals),
     Keys(Keys),
     Chords(Chords),
+}
+
+impl Exercise {
+    fn on_path(&self) -> path::Exercise {
+        match self {
+            Exercise::Intervals(_) => path::Exercise::Intervals,
+            Exercise::Keys(_) => path::Exercise::Keys,
+            Exercise::Chords(_) => path::Exercise::Chords,
+        }
+    }
 }
 
 /// The same for every topic: their exercises have these functions in common.
@@ -189,8 +201,16 @@ impl TheoryTrainer {
         sound.ms()
     }
 
-    pub fn levels(&self) -> Vec<Level> {
-        each!(&*self.exercise.lock().unwrap(), x => x.rows()).into_iter().map(Level::from).collect()
+    pub fn levels(&self, stored: Stored) -> Vec<Level> {
+        let exercise = self.exercise.lock().unwrap();
+        let rows = each!(&*exercise, x => x.rows());
+        stored.advise(exercise.on_path(), rows.into_iter().map(Level::from).collect())
+    }
+
+    /// Where to go on once this level is passed; `None` at the end of the Path.
+    pub fn after(&self, stored: Stored) -> Option<Step> {
+        let exercise = self.exercise.lock().unwrap();
+        stored.after(exercise.on_path(), each!(&*exercise, x => x.level()))
     }
 
     /// The level to go on with.
@@ -261,7 +281,7 @@ mod tests {
         assert_eq!((card.solution, card.wrong, card.options.len()), (right, None, 4));
         assert!(!x.answer(0, 100.0));
         assert!(x.next(0.5));
-        assert_eq!((x.card().solution, x.current(), x.levels().len()), (None, 2, 7));
+        assert_eq!((x.card().solution, x.current(), x.levels(Stored::default()).len()), (None, 2, 7));
         assert!(x.card().keyboard.is_none());
     }
 
@@ -291,7 +311,7 @@ mod tests {
         // Three or four notes of 0.5 s, then the chord.
         assert_eq!(times.into_iter().collect::<Vec<_>>(), [triad.show_ms, triad.show_ms + 500]);
         let back = TheoryTrainer::new(TheoryTopic::Chords, Some(x.stored()), 0.0);
-        assert_eq!((back.card().title.as_str(), back.levels().len()), ("Cấp 5 · Bảy át", 7));
+        assert_eq!((back.card().title.as_str(), back.levels(Stored::default()).len()), ("Cấp 5 · Bảy át", 7));
     }
 
     #[test]
@@ -306,6 +326,6 @@ mod tests {
         x.start(6, 0.0);
         assert!(x.card().wide && x.card().symbols.is_empty());
         let back = TheoryTrainer::new(TheoryTopic::Keys, Some(x.stored()), 0.0);
-        assert_eq!((back.card().title, back.levels()[0].title.as_str()), (x.card().title, "Cung và nửa cung"));
+        assert_eq!((back.card().title, back.levels(Stored::default())[0].title.as_str()), (x.card().title, "Cung và nửa cung"));
     }
 }

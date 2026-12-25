@@ -1,9 +1,9 @@
 //! Staff geometry: where pitches and ticks go on the grand staff, and what to draw for them.
 
-use std::collections::HashMap;
-
-pub use tapnotes_core::notation::{El, beam_groups, bottom_line, elements, ledger_lines, step_offset};
-use tapnotes_core::lesson::{Hand, Item};
+use tapnotes_core::lesson::Hand;
+pub use tapnotes_core::notation::{
+    El, beam_groups, bottom_line, elements, ledger_lines, shown_accidentals, stem_up, step_offset,
+};
 
 /// Pixels between two staff lines. One step (line to space) is half of it.
 pub const LINE_GAP: f32 = 10.0;
@@ -25,31 +25,6 @@ pub fn diatonic_at(hand: Hand, offset: i32) -> i32 {
 pub fn clamp_to_range(hand: Hand, diatonic: i32) -> i32 {
     let (lo, hi) = hand.range();
     diatonic.clamp(lo, hi)
-}
-
-/// Stems point up for notes below the middle line.
-pub fn stem_up(offset: i32) -> bool {
-    offset < 4
-}
-
-/// The accidental to draw before each element: shown when it differs from what the bar
-/// has had so far on that line or space (natural at the start of every bar).
-pub fn shown_accidentals(items: &[Item], bar_ticks: u32) -> Vec<Option<i8>> {
-    let mut state: HashMap<i32, i8> = HashMap::new();
-    let mut bar = 0;
-    elements(items)
-        .iter()
-        .map(|el| {
-            if el.tick / bar_ticks != bar {
-                bar = el.tick / bar_ticks;
-                state.clear();
-            }
-            // A tied note is the same one: its accidental is not written again.
-            let p = el.pitch.filter(|_| !el.tied)?;
-            let current = state.insert(p.diatonic(), p.alter).unwrap_or(0);
-            (current != p.alter).then_some(p.alter)
-        })
-        .collect()
 }
 
 /// Where bars go on screen. Every bar is as wide as the others.
@@ -122,16 +97,10 @@ impl Layout {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use tapnotes_core::lesson::{Duration, Element, Item, Pitch, Step};
+    use tapnotes_core::lesson::{Pitch, Step};
 
     fn d(step: Step, octave: i8) -> i32 {
         Pitch { step, octave, alter: 0 }.diatonic()
-    }
-    fn note(dur: Duration, step: Step, octave: i8, alter: i8) -> Item {
-        Item::Single { dur, elem: Element::Note(Pitch { step, octave, alter }) }
-    }
-    fn rest(dur: Duration) -> Item {
-        Item::Single { dur, elem: Element::Rest }
     }
 
     #[test]
@@ -146,20 +115,6 @@ mod tests {
         assert_eq!(ledger_lines(-3), vec![-2]);
         assert_eq!(ledger_lines(11), vec![10]);
         assert_eq!(ledger_lines(5), Vec::<i32>::new());
-        assert!(stem_up(3) && !stem_up(4));
-    }
-
-    #[test]
-    fn accidentals_within_bar() {
-        use Duration::*;
-        let items = vec![
-            note(Quarter, Step::F, 4, 1),
-            note(Quarter, Step::F, 4, 0),
-            note(Quarter, Step::F, 4, 1),
-            rest(Quarter),
-            note(Whole, Step::F, 4, 1),
-        ];
-        assert_eq!(shown_accidentals(&items, 48), vec![Some(1), Some(0), Some(1), None, Some(1)]);
     }
 
     #[test]

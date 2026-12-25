@@ -3,7 +3,7 @@
 use crate::clock::{MAX_BPM, MIN_BPM};
 use crate::lesson::{Hand, Lesson, Meter};
 use crate::tap::{HandResult, match_taps, median};
-use crate::timeline::onsets;
+use crate::timeline::{onsets, plays};
 
 const MAX_WINDOW_MS: f64 = 250.0;
 /// A tap this close to its note, early or late, is on time.
@@ -111,6 +111,18 @@ pub fn parse_bpm(text: &str) -> Option<u32> {
 pub fn tempo_label(meter: Meter) -> String {
     let beat = if meter.is_six_eight() { "nốt đen chấm" } else { "nốt đen" };
     format!("Nhịp độ, số {beat} mỗi phút")
+}
+
+/// What to tell the learner before a run that cannot be scored: the lesson has notes, but none
+/// for `only`, the hand practised.
+pub fn no_notes_for(lesson: &Lesson, only: Option<Hand>) -> Option<String> {
+    let (name, other, choice) = match only? {
+        Hand::Left => ("trái", Hand::Right, "Phải"),
+        Hand::Right => ("phải", Hand::Left, "Trái"),
+    };
+    (!plays(lesson, only?) && plays(lesson, other)).then(|| {
+        format!("Bài này không có nốt cho tay {name} nên không chấm được. Chọn {choice} hoặc Hai tay trong Menu.")
+    })
 }
 
 /// How a note was played.
@@ -244,6 +256,25 @@ mod tests {
     }
 
     #[test]
+    fn a_lesson_without_notes_for_the_hand_chosen_says_so() {
+        let all = crate::builtins::all();
+        let for_the_right = all.iter().find(|l| l.name == "Nốt đen, tay phải").unwrap();
+        assert_eq!(
+            no_notes_for(for_the_right, Some(Hand::Left)).as_deref(),
+            Some("Bài này không có nốt cho tay trái nên không chấm được. Chọn Phải hoặc Hai tay trong Menu.")
+        );
+        assert_eq!(no_notes_for(for_the_right, Some(Hand::Right)), None);
+        assert_eq!(no_notes_for(for_the_right, None), None);
+
+        let for_the_left = all.iter().find(|l| l.name == "Móc đơn, tay trái").unwrap();
+        let told = no_notes_for(for_the_left, Some(Hand::Right)).unwrap();
+        assert!(told.contains("tay phải") && told.contains("Chọn Trái"));
+
+        let for_both = all.iter().find(|l| l.name == "Chùm ba").unwrap();
+        assert_eq!(no_notes_for(for_both, Some(Hand::Left)), None);
+    }
+
+    #[test]
     fn a_run_is_passed_at_eighty_percent_and_extra_taps_count_against_it() {
         let hand = |good, missed, extra| {
             Some(HandResult { offsets_ms: [vec![Some(0.0); good], vec![None; missed]].concat(), extra })
@@ -287,7 +318,7 @@ mod tests {
 
     #[test]
     fn note_times_skip_rests() {
-        let lesson = &crate::builtins::all()[3]; // quarter, quarter rest, ...
+        let lesson = &crate::builtins::all()[7]; // quarter, quarter rest, ...
         let t = note_times_ms(lesson, Hand::Right, 60.0);
         assert_eq!(&t[..2], &[0.0, 2000.0]);
     }

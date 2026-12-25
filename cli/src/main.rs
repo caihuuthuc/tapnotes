@@ -1,19 +1,23 @@
-//! Lists, shows, checks and adds lessons in the desktop app's database. For people and AI agents.
+//! Lists, shows, previews, checks and adds lessons in the desktop app's database. For people and AI agents.
+
+mod preview;
 
 use std::path::Path;
 use std::process::ExitCode;
 
-use tapnotes_core::builtins;
-use tapnotes_core::file::unique_name;
+use tapnotes_core::file::{file_stem, unique_name};
 use tapnotes_core::lesson::Lesson;
 use tapnotes_core::store::{Store, data_dir};
-use tapnotes_core::text;
+use tapnotes_core::{builtins, songs, text};
 
 const HELP: &str = "tapnotes-cli list
 tapnotes-cli show <tên bài>
+tapnotes-cli preview <tên bài> --out <thư mục>
+tapnotes-cli preview <file.txt> --out <thư mục> [--beats 2|3|4|6] [--tempo <40..200>]
 tapnotes-cli check <file.txt> [--name <tên>] [--beats 2|3|4|6] [--tempo <40..200>]
 tapnotes-cli add   <file.txt> [--name <tên>] [--beats 2|3|4|6] [--tempo <40..200>]
 
+preview ghi khuông nhạc (.svg) và âm thanh (.wav) vào thư mục.
 Mặc định: --name Untitled, --beats 4, --tempo 80. --beats 6 là nhịp 6/8.
 --tempo đếm phách mỗi phút: nốt đen, ở 6/8 là đen chấm.
 Định dạng file: docs/score-text-format.md";
@@ -39,6 +43,7 @@ fn run(args: &[String], db: &Path) -> Result<String, String> {
         ["--help" | "-h"] => Ok(HELP.into()),
         ["list"] => list(db),
         ["show", name] => show(db, name),
+        ["preview", rest @ ..] => preview(db, rest),
         [command @ ("check" | "add"), rest @ ..] => add(db, rest, *command == "add"),
         _ => Err(HELP.into()),
     }
@@ -51,10 +56,11 @@ fn open(db: &Path) -> Result<Store, String> {
     Store::open(db).map_err(|e| e.to_string())
 }
 
-/// Every name in use, the built-in ones first.
+/// Every name in use: Built-in lessons, Songs, then the user's own.
 fn names(store: &Store) -> Result<Vec<String>, String> {
     let saved = store.list().map_err(|e| e.to_string())?;
-    Ok(builtins::all().into_iter().map(|l| l.name).chain(saved.into_iter().map(|(_, name)| name)).collect())
+    let shipped = builtins::all().into_iter().chain(songs::all()).map(|l| l.name);
+    Ok(shipped.chain(saved.into_iter().map(|(_, name)| name)).collect())
 }
 
 fn list(db: &Path) -> Result<String, String> {
@@ -69,32 +75,91 @@ fn list(db: &Path) -> Result<String, String> {
 }
 
 fn show(db: &Path, name: &str) -> Result<String, String> {
-    if let Some(l) = builtins::all().into_iter().find(|l| l.name == name) {
-        return Ok(text::write(&l));
-    }
-    let store = open(db)?;
-    let saved = store.list().map_err(|e| e.to_string())?;
-    let (id, _) = saved.into_iter().find(|(_, n)| n == name).ok_or_else(|| format!("Không có bài \"{name}\""))?;
-    let lesson = store.load(id).map_err(|e| format!("{name}: {e}"))?;
-    Ok(text::write(&lesson))
+    Ok(text::write(&find(db, name)?))
 }
 
-/// `check`, and `add` when `save` is set.
-fn add(db: &Path, args: &[&str], save: bool) -> Result<String, String> {
-    let (mut file, mut name, mut beats, mut tempo) = (None, None, 4u8, 80u16);
+/// The lesson or Song called `name`.
+fn find(db: &Path, name: &str) -> Result<Lesson, String> {
+    let named = |l: &Lesson| l.name == name;
+    if let Some(l) = builtins::all().into_iter().find(named) {
+        return Ok(l);
+    }
+    // Before the Songs: the desktop editor lets a lesson take the name of one.
+    let store = open(db)?;
+    let saved = store.list().map_err(|e| e.to_string())?;
+    if let Some((id, _)) = saved.into_iter().find(|(_, n)| n == name) {
+        return store.load(id).map_err(|e| format!("{name}: {e}"));
+    }
+    songs::all().into_iter().find(named).ok_or_else(|| format!("Không có bài \"{name}\""))
+}
+
+/// What follows a command.
+struct Options<'a> {
+    /// A file, or for `preview` also the name of a lesson.
+    source: &'a str,
+    name: Option<String>,
+    beats: Option<u8>,
+    tempo: Option<u16>,
+    out: Option<&'a str>,
+}
+
+fn options<'a>(args: &[&'a str]) -> Result<Options<'a>, String> {
+    let (mut source, mut name, mut beats, mut tempo, mut out) = (None, None, None, None, None);
     let mut args = args.iter();
     while let Some(&arg) = args.next() {
         let mut value = || args.next().copied().ok_or_else(|| format!("{arg} thiếu giá trị"));
         match arg {
             "--name" => name = Some(value()?.trim().to_string()),
-            "--beats" => beats = value()?.parse().map_err(|_| "--beats phải là 2, 3, 4 hoặc 6")?,
-            "--tempo" => tempo = value()?.parse().map_err(|_| "--tempo phải là một số")?,
-            _ if file.is_none() && !arg.starts_with('-') => file = Some(arg),
+            "--beats" => beats = Some(value()?.parse().map_err(|_| "--beats phải là 2, 3, 4 hoặc 6")?),
+            "--tempo" => tempo = Some(value()?.parse().map_err(|_| "--tempo phải là một số")?),
+            "--out" => out = Some(value()?),
+            _ if source.is_none() && !arg.starts_with('-') => source = Some(arg),
             _ => return Err(format!("Không hiểu \"{arg}\"\n\n{HELP}")),
         }
     }
-    let file = file.ok_or(HELP)?;
-    let content = std::fs::read_to_string(file).map_err(|e| format!("{file}: {e}"))?;
+    Ok(Options { source: source.ok_or(HELP)?, name, beats, tempo, out })
+}
+
+/// The lesson written in `content`, with the defaults for what was not given.
+fn parse(content: &str, name: &str, beats: Option<u8>, tempo: Option<u16>) -> Result<Lesson, String> {
+    text::parse(content, name, beats.unwrap_or(4), tempo.unwrap_or(80)).map_err(|e| e.to_string())
+}
+
+fn read(file: &str) -> Result<String, String> {
+    std::fs::read_to_string(file).map_err(|e| format!("{file}: {e}"))
+}
+
+fn preview(db: &Path, args: &[&str]) -> Result<String, String> {
+    let Options { source, name: None, beats, tempo, out: Some(out) } = options(args)? else {
+        return Err(HELP.into());
+    };
+    let file = Path::new(source);
+    let lesson = if file.is_file() {
+        let name = file.file_stem().unwrap_or_default().to_string_lossy();
+        parse(&read(source)?, &name, beats, tempo)?
+    } else if beats.is_some() || tempo.is_some() {
+        return Err("--beats và --tempo chỉ dùng cho file text; bài có tên giữ nhịp và tempo của nó".into());
+    } else {
+        find(db, source)?
+    };
+    let dir = Path::new(out);
+    std::fs::create_dir_all(dir).map_err(|e| format!("{out}: {e}"))?;
+    let stem = file_stem(&lesson.name);
+    let mut written = Vec::new();
+    for (ending, content) in [("svg", preview::svg(&lesson).into_bytes()), ("wav", preview::wav(&lesson))] {
+        let path = dir.join(format!("{stem}.{ending}"));
+        std::fs::write(&path, content).map_err(|e| format!("{}: {e}", path.display()))?;
+        written.push(path.display().to_string());
+    }
+    Ok(written.join("\n"))
+}
+
+/// `check`, and `add` when `save` is set.
+fn add(db: &Path, args: &[&str], save: bool) -> Result<String, String> {
+    let Options { source, name, beats, tempo, out: None } = options(args)? else {
+        return Err(HELP.into());
+    };
+    let content = read(source)?;
     let store = open(db)?;
     let taken = names(&store)?;
     let name = match name {
@@ -103,7 +168,7 @@ fn add(db: &Path, args: &[&str], save: bool) -> Result<String, String> {
         Some(n) => n,
         None => unique_name("Untitled", &taken),
     };
-    let lesson = text::parse(&content, &name, beats, tempo).map_err(|e| e.to_string())?;
+    let lesson = parse(&content, &name, beats, tempo)?;
     if !save {
         return Ok("Hợp lệ".into());
     }

@@ -2,6 +2,8 @@
 
 Source of truth for the Android app; its colours are in `Zones.kt`. The web app is deprecated, so its notes below are history.
 
+The drawings are `docs/design/*.figcraft`, each page with a picture beside it. To read or change one, follow `.claude/skills/draw-tapnotes-design/SKILL.md`.
+
 ## Principles
 
 1. **White page, black notes.** Like printed music; colour only for actions and the sounding note.
@@ -20,9 +22,9 @@ Source of truth for the Android app; its colours are in `Zones.kt`. The web app 
 | `grey-400` | `#C4C7CC` | outlines |
 | `grey-700` | `#5F6368` | secondary text |
 | `ink-900` | `#111111` | notes and primary text |
-| `blue-pastel` | `#E3EFFF` | left hand's half, a marked piano key |
+| `blue-pastel` | `#E3EFFF` | left hand's half, a marked piano key, the bar of a piece that is due |
 | `pink-pastel` | `#FFE5EF` | right hand's half |
-| `blue-500` | `#1677FF` | idle panel, primary action, active pip |
+| `blue-500` | `#126FF0` | idle panel, primary action, chosen chip, active pip |
 | `blue-700` | `#0A64E0` | sounding note, dot on a marked piano key |
 | `violet-600` | `#7C3AED` | sounding note on the downbeat |
 | `red-500` | `#D93A3A` | stop action |
@@ -42,7 +44,7 @@ Source of truth for the Android app; its colours are in `Zones.kt`. The web app 
 | `text` | ink-900 | |
 | `text-muted` | grey-700 | 6.0:1 on `bg` |
 | `text-error` | red-700 | 5.6:1 on `bg` |
-| `action-primary` | blue-500 | Chạy |
+| `action-primary` | blue-500 | Chạy, a chosen chip (white text 4.6:1) |
 | `action-danger` | red-500 | Dừng (white text 4.6:1) |
 | `beat-idle` | blue-500 | |
 | `beat-flash` | blue-700 | sounding note |
@@ -87,23 +89,32 @@ The web and Android apps share these.
 
 | Component | Spec |
 |---|---|
-| **Home** | the first page: four equal cards, "Luyện nhịp", "Đọc nốt", "Nhạc lý" and "Luyện tai", 2 dp blue border, radius 20, 12 dp apart, in one row at most 960 dp wide (web: without "Luyện tai", two in a row in portrait). Each has a picture, a line on what it is, and where the learner is, for "Nhạc lý" a line for each topic. On Android, Back on another page leads here. |
+| **Home** | the first page: on top "TapNotes" and, on Android, the only filled button, "Học tiếp", a thin line and the next step of the Path ("Đọc nốt · Cấp 1 · Khoá Sol", "Luyện nhịp · Nốt đen, tay phải"), 19 bold, one line cut with "…"; when the Path is finished "✓ Bạn đã qua hết lộ trình. Luyện lại phần nào cũng được." in `green-700` instead. Below, two equal cards, "Thực hành" ("Nhịp, đọc nốt, thị tấu, luyện tai") and "Nhạc lý" ("Quãng, gam, hợp âm"), 2 dp blue border, radius 20, 12 dp apart, in one row at most 960 dp wide (web: "Luyện nhịp", "Đọc nốt" and "Nhạc lý", two in a row in portrait). Each has a picture and a line on what it is; where the learner is stands in "Học tiếp" and on the pages behind the cards (web: also on the cards). On Android all of the text on the cards shows: with large text the picture shrinks to 48 dp, then each card grows as high as it needs and the row scrolls. On Android, Back on "Thực hành" and "Nhạc lý" leads here. |
+| **Practice** | Android: "‹ Trang chủ", "Thực hành", then the cards "Luyện nhịp", "Đọc nốt", "Thị tấu" and "Luyện tai", as on Home. Back on each of the four leads here, also when "Học tiếp" opened it. |
 | **Zones** | two equal halves, the two tap targets: left `blue-pastel`, right `pink-pastel`, no divider. The hand not practised has its notes at opacity .3. |
 | **Rows** | one row per bar, all the same size: the one before (opacity .55), current (1), then two more (.75, .39). Geometry in `core/src/view.rs`. |
 | **Menu button** | 48 dp white circle, top left. |
-| **Start** | Android: faint ▶ in a 128 dp circle at the centre, Back stops. Web: a "Chạy" / "Dừng" button next to the menu button. |
-| **Results** | the verdict (green when passed), then the bars of each practised hand, notes coloured by grade (a beam or tie too when its notes share one, else `ink-900`), the offset in ms (or "bỏ") under those not on time; then "Chạy lại" and "Đóng". Column at most 600 dp. |
-| **Time signature** | two digits, 25 bold, line height 23, `ink-900`, no background; right of the run button (web) or the menu button (Android), on every lesson, also while it runs. Takes no taps. Read out as "Nhịp 6/8". |
-| **Count-in** | 3, 2, 1 at 160 sp on a 70% white veil; in 6/8 6 to 1, with 5, 4, 2 and 1 in regular weight, `grey-700`; while looping, the last verdict with it. |
-| **Drawer** | at most 360 dp: "‹ Trang chủ", tempo stepper with the note BPM counts (quarter, or dotted quarter in 6/8), hand choice (Trái / Phải / Hai tay), loop, clicks only, latency, lessons with the best tempo passed, "Thêm bài". |
-| **Levels** | Đọc nốt, Luyện tai and each topic of Nhạc lý, full screen: back ("‹ Trang chủ" or "‹ Nhạc lý") and the title, then a card for each level, four in a row, five for the ten of Luyện tai (two in portrait, web), radius 16; the current one has a 2 dp blue border. Each: number, title, what is in it, and "Chưa học", "Đang học 7/20" or its stars. |
-| **Reading** | "‹ Các cấp", level, one progress bar of 20 points, one note on its staff, message, seven name buttons up to 96 dp high with 26 sp text (four and three in portrait, web). From level 6, a row ♭ / Thường / ♯ above them. After a miss the right name turns green with ✓, the pressed one red with ✗. A passed level shows its stars and the mean time per note. |
-| **Topics** | "‹ Trang chủ", "Nhạc lý", then one card as on Home for each topic there is ("Quãng", "Gam và giọng", "Hợp âm"), side by side, each at most 360 dp wide. |
-| **Theory question** | as Reading, with a round 48 dp "?" at the right of the top row ("Xem lại giải thích"); notes side by side, the lower first; one button per answer, intervals from narrow to wide, keys by their signature: none, sharps, flats. Up to 8 answers: one row, 72 dp high; 9 or 14: two rows of 52 dp. A button for a key or a chord has its symbol under the name, 15 sp ("Rê", "D"); more than five answers in a row are 15 sp too, but for numbers. The notes of a chord stand one above the other, signs that would touch in two columns before them. A scale is eight notes on a staff as wide as the row, with no keyboard beside it. In portrait (web) 4 answers make two rows and 14 make four of 56 dp. The buttons and the staff stay in place from question to answer. |
+| **Page button** | Android: "?" in a 48 dp white circle, top right ("Xem lại giải thích"), only while nothing runs or is shown over the zones, and only on a lesson with a page. |
+| **Lesson page** | Android, as Explanation page: "‹ Luyện nhịp" and the lesson; on the left a box, radius 16, for each hand that plays, the right hand (`pink-pastel`) above the left (`blue-pastel`), its name in 14 SemiBold and up to two bars across its width. Under them one row of Counts, inside the box when there is one hand: on a beat bold, `ink-900`; between them ("và", "e", "a", "la", "li", and 2, 3, 5, 6 of 6/8) regular, `grey-700`. On the right the text, "Nghe thử" and "Bắt đầu". With large text each half scrolls. |
+| **Reminder to calibrate** | Android, full screen, centred: "Đo độ trễ của máy trước nhé?" 24 SemiBold, two lines on why, the filled "Hiệu chỉnh" and "Bỏ qua", and in `text-muted` where to find it later. Back skips it. |
+| **Notice** | Android: at the bottom centre over both zones, before and during a run that cannot be scored: `text` on white, radius 16. Taps go through it. |
+| **Start** | Android: ▶, 32 dp in `ink-900`, on a white 64 dp disc at the centre; a tap counts within 128 dp. Back stops. Web: a "Chạy" / "Dừng" button next to the menu button. |
+| **Results** | the verdict (green when passed), then the bars of each practised hand, notes coloured by grade (a beam or tie too when its notes share one, else `ink-900`), the offset in ms (or "bỏ") under those not on time; then "Chạy lại" and "Đóng". On Android these two stay in view at the bottom, under a line, while the rest scrolls; after a passed run on the Path the filled button names the next step ("Bài sau · Móc đơn, tay trái", "Đọc nốt · Cấp 1 · Khoá Sol") and "Chạy lại" is outlined; a long name wraps. Column at most 600 dp. |
+| **Time signature** | two digits, 25 bold, line height 23, `ink-900`, no background, the same size whatever the text size (Android); right of the run button (web) or the menu button (Android), on every lesson, also while it runs. Takes no taps. Read out as "Nhịp 6/8". |
+| **Count-in** | 3, 2, 1 at 160 dp, whatever the text size, on a 70% white veil; in 6/8 6 to 1, with 5, 4, 2 and 1 in regular weight, `grey-700`; while looping, the last verdict with it. |
+| **Drawer** | at most 360 dp: "‹ Thực hành" (web: "‹ Trang chủ"), tempo stepper with the note BPM counts (quarter, or dotted quarter in 6/8), hand choice (Trái / Phải / Hai tay), loop, clicks only, latency, lessons with the best tempo passed, "Thêm bài". On Android "Đã qua 6/32 bài" stands above the lessons, and one whose turn has not come is `text-muted` with "Nên học trước: …" under its name, 12 SemiBold. With large text the buttons go on to the next line and none is cut. |
+| **Levels** | Đọc nốt, Luyện tai and each topic of Nhạc lý, full screen: back ("‹ Thực hành" or "‹ Nhạc lý"; web: also "‹ Trang chủ") and the title, then a card for each level, four in a row, five for the ten of Luyện tai (two in portrait, web), radius 16; the current one has a 2 dp blue border. Each: number, title, what is in it, and "Chưa học", "Đang học 7/20" or its stars. On Android a level whose turn has not come is faded by colour, not by opacity: `surface-bar`, `text-muted` (5.4:1), no border unless it is the current one; what is in it is cut to one line, the points move to the top right corner ("3/20") and "Nên học trước: Đọc nốt cấp 6" stands at the bottom, never cut. It is pressed like the others. With large text the cards grow and the list scrolls. |
+| **Reading** | "‹ Các cấp", level, one progress bar of 20 points and (Android) a round 48 dp "?" for the page of the level ("Xem lại giải thích"), one note on its staff, message, seven name buttons up to 96 dp high with 26 sp text (four and three in portrait, web). From level 6, a row ♭ / Thường / ♯ above them. After a miss the right name turns green with ✓, the pressed one red with ✗. A passed level shows its stars and the mean time per note; its filled button names the next level ("Cấp 5 · Dòng kẻ phụ"), with the exercise before it when that changes ("Quãng · Cấp 1 · Đếm tới 5"), or a lesson ("Luyện nhịp · Nốt đen, hai tay cùng lúc"); a long name wraps. On Android, with large text the message stops at 28 dp and the names at 32 dp, their buttons stay at least 48 dp high, and from 150% the progress bar makes room for the staff. |
+| **Topics** | "‹ Trang chủ", "Nhạc lý", then one card as on Home for each topic there is ("Quãng", "Gam và giọng", "Hợp âm"), with where the learner is below ("Đang ở cấp 4/7"), side by side, each at most 360 dp wide. |
+| **Pieces** | Android: "‹ Thực hành", "Thị tấu", then one list, at most 720 dp wide: "Bài hát" and, when there are any, "Bài đã thêm", each 14 SemiBold `text-muted`, with a row of at least 48 dp for each piece: its name 18, on the right "4/4 · 8 ô nhịp" in `text-muted`. The piece read last is `blue-500` bold with "Đọc gần nhất" under it. At the end "Thêm bài". |
+| **Sheet** | Android: "‹ Thị tấu", the piece, 20 bold, one line cut with "…", the outlined "Nghe mẫu" and the filled "Chạy". Under it scroll the chips "Trái", "Phải", "Hai tay" and "Tên nốt" with the tempo stepper ("♩ = 100" between "−" and "+"), wrapped with large text, then the whole piece, on white, as wide as the screen: the treble staff above the bass staff, clefs on every line, the time signature on the first, whole bars only. The lines of a staff are 10 dp apart with both hands and 15 dp with one; a bar too wide for the screen makes the whole piece smaller. Names of notes stand in one row under each staff. Geometry in `core/src/sheet.rs`. |
+| **Read-through** | Android, while "Chạy" or "Nghe mẫu" sounds: no bar on top; on the left, 64 dp wide, a 56 dp round "■" ("Dừng") and under it the count-in, 56 dp high whatever the text size, weighted as in Count-in. Beside it the same lines of music, scaled down until any two that follow each other fit, centred. The bar that is due, the first one during the count-in, is `blue-pastel` from the top to the bottom of its line; no note changes colour. Its line stands on top and glides there in 0.5 s, but for the last lines, which stay where the piece ends. It cannot be scrolled by hand. Read out as "Đang ở ô nhịp 5". |
+| **Theory question** | as Reading, the "?" also on the web; notes side by side, the lower first; one button per answer, intervals from narrow to wide, keys by their signature: none, sharps, flats. Up to 8 answers: one row, 72 dp high; 9 or 14: two rows of 52 dp. A button for a key or a chord has its symbol under the name, 15 sp ("Rê", "D"); more than five answers in a row are 15 sp too, but for numbers. With large text the text grows by at most 40% and the buttons of a row grow with it, so none is cut (Android). The notes of a chord stand one above the other, signs that would touch in two columns before them. A scale is eight notes on a staff as wide as the row, with no keyboard beside it. In portrait (web) 4 answers make two rows and 14 make four of 56 dp. The buttons and the staff stay in place from question to answer. |
 | **Ear question** | Android. As Theory question, but no staff: an 88 dp `blue-500` circle with a white loudspeaker, under it "Nghe lại", or "Đang phát…" while it sounds. It plays by itself; neither the screen nor its labels tell what. After an answer the staff takes its place on a 240 dp card, `green-700` border, "✓ Đúng là: 5 đúng"; after a wrong one a card before it, `red-700`, "✗ Bạn chọn: 4 đúng", from the same first note or root. A tap on a card plays it. A chord sounds together while it is asked for; after the answer its notes come one by one, then together. |
 | **No sound** | instead of an ear question: "Máy không phát được tiếng" in `red-700`, a line that the points are kept, and "Thử lại". No answer buttons. |
-| **Explanation page** | "‹ Các cấp" and the level; on the left two labelled examples on a staff and the keyboard for the first (in "Hợp âm" two or three chords; in "Gam và giọng" from level 2 one scale, its degrees I to VII underneath, and its keyboard), on the right two or three sentences, "Nghe thử" and "Bắt đầu"; one column in portrait (web). Opens by itself the first time and from "?", while the clock stands still. |
+| **Explanation page** | "‹ Các cấp" and the level; on the left two labelled examples on a staff and the keyboard for the first (in "Hợp âm" two or three chords; in "Gam và giọng" from level 2 one scale, its degrees I to VII underneath, and its keyboard; in "Đọc nốt", Android, two to five notes of the level on one staff, their names underneath, and the same notes on the keyboard), on the right two or three sentences, "Nghe thử" and "Bắt đầu"; one column in portrait (web). Opens by itself the first time and from "?", while the clock stands still. |
 | **Keyboard** | (of two notes) two octaves from C, only to look at: white keys and `ink-900` ones, the two notes' keys `blue-pastel` with a `blue-700` dot, their names underneath, and above it "Sol đến Si: 4 nửa cung" in 14 sp `text-muted`. On the explanation page and after a wrong answer (right of the staff, below it in portrait), never while a question is open. |
+| **Keyboard of a reading level** | the notes of the page marked and named, above it "Các nốt này trên phím đàn". White keys next to each other have small names, each right under its key. |
 | **Keyboard of a chord** | the keys of all its notes marked and named; above it the semitones from each to the next, "4 + 3 nửa cung". |
 | **Keyboard of a scale** | the same keys with all eight notes marked; underneath, between neighbours, "1", "½" or "1½" (cung), and above "Rê trưởng (D): 1 1 ½ 1 1 1 ½ cung". On the explanation pages of "Gam và giọng". |
 
@@ -123,6 +134,42 @@ The mean time per question must be under the limit. First guesses, to be tuned a
 | Hợp âm | 5 | 5 s | 2.5 s |
 | Hợp âm | 6–7 | 10 s | 5 s |
 | Luyện tai | 1–10 | 5 s | 2.5 s |
+
+## Cheatsheet (Windows)
+
+`cheatsheet/`, drawn in `desktop-cheatsheet.png`. It has colours of its own, after Notion; they are in `cheatsheet/src/look.rs`.
+
+| Token | Hex | Use |
+|---|---|---|
+| ink / muted | `#1A1A1A` / `#5D5B54` | notes and text / labels and explanations |
+| line | `#787671` | lines of the staff, a switch that is off |
+| border / canvas | `#E5E3DF` / `#F6F5F4` | outlines, the line under the tabs / behind what is not chosen |
+| accent on tint | `#5645D4` on `#E6E0F5` | what is chosen |
+| failure on tint | `#A02E6D` on `#FDE0EC` | a notice that something went wrong |
+| landmark on tint | `#793400` on `#FFE8D4` | landmark notes, and a notice |
+
+Corners: 8 for buttons, 10 for notices, 12 for cards. Segoe UI, Semibold for what stands out; 12 is the smallest text, 11 under narrow keys.
+
+| Component | Spec |
+|---|---|
+| **Window** | "TapNotes · Bảng tra", 480 × 760 at first, at least 480 × 420, white, above other windows; at the right of the main screen until it is moved. It has no title bar: dragging any place moves it, the outer 5 px resize it. |
+| **Language** | Vietnamese at first. This table gives the Vietnamese texts; the English ones stand beside them in the code and leave the layout as it is. English names notes with letters ("C", "E♭") and intervals with "P1" to "P8". |
+| **Tabs** | "Nốt", "Quãng", "Gam", "Giọng", "Hợp âm": 14, `muted`, 44 high; the open one Semibold `ink` with a 2 px line under it. The keys 1 to 5 open them from left to right. The page below scrolls. |
+| **Nốt** | the hint and the switch "Hiện hết tên", off at first; the treble staff from Đô giữa to La, the bass staff from Mi to Đô giữa, each in a card; then what is said about the note, and the keyboard. A name has its symbol under it, "C4", 12 in `muted`, on the staves and on the keyboard. Landmarks are `landmark`, their names and keys on its tint; the note looked up is `accent` on `tint` from top to bottom, on both staves when it is Đô giữa. Pointing shows a note for as long as it lasts, a click keeps it. The card says "La" with "A4" beside it, "Trên Sol một bậc", "Khe 2, khoá Sol", or "Chưa chọn nốt nào." on `canvas`. |
+| **Choices** | rows of buttons as wide as each other, 38 high and 6 apart, under a label of 12 in `muted`: on `canvas`; the chosen one Semibold `accent` on `tint` with an `accent` outline; one that does not go with the other choices `#A4A097` on white, outlined, and cannot be clicked. The seven names with ♭ ♮ ♯ beside them stand first; a name is never faded, it takes the sign that goes with it. The text of a row is 2 smaller when one of its buttons has no room for it. |
+| **Keyboard** | above the keys of a tab, all 88 of a real piano, 23 high, only to look at: the notes shown are `accent`, Đô giữa is on the landmark tint with "C4" under it, and a `tint` area widens from the part that is shown down to the keys below. |
+| **Quãng** | "Nốt dưới", then the 14 intervals in two rows; a card with "Khoá Sol" / "Khoá Fa", 34 high, the two notes with names and symbols on the staff, and right of it "Mi♭ lên Sol" 20 Semibold, "Quãng 3 trưởng", "4 nửa cung" and "Nghe"; the keyboard with both names and symbols. |
+| **Gam** | "Nốt chủ", "Loại gam", the name of the scale 20 Semibold with "Nghe" at the right; a card with the choice of staff and the eight notes under their key signature, names, symbols and degrees below, the raised VII `accent`; the keyboard with "1", "½" or "1½" between the notes, and in words what VII is raised from. |
+| **Giọng** | "Hoá biểu", 4♭ to 4♯; a card with the signature on the staff, "Hai dấu giáng" and "Si♭, Mi♭"; then a card for the major key and one for the minor, side by side: name 17 Semibold with its symbol, a button of 38 for each of I, IV and V, and "Song song: Sol thứ" or "Bậc VII nâng: Fa♯". A chord opens in "Hợp âm". |
+| **Hợp âm** | "Nốt gốc", "Loại hợp âm", "Thể"; a card as in "Quãng" with the notes over each other, their names right of the staff from high to low, the root `accent`, and "La thứ (Am)", "Đảo 1, Đô thấp nhất", "4 + 5 nửa cung" and "Nghe"; the keyboard with the names and symbols. |
+| **Mẹo nhớ** | the last row of every tab, folded; what each line is about is Semibold. |
+| **Nghe** | the only filled button: white on `accent`, 120 × 40, with ▶. It plays what the tab shows: two notes one after the other, a scale upwards, a chord note by note and then together. Nothing plays by itself; another choice, another tab or hiding the window stops it, a second press starts it anew. |
+| **Menu** | the button with three lines, left of the pin, 34 × 38 without a fill. It opens a white card with lines of 38: "Trợ giúp", "Giới thiệu", and the other language in its own name, "English" or "Tiếng Việt". |
+| **Trợ giúp**, **Giới thiệu** | take the place of the tab, none of which is then underlined; a tab, "Đóng" or Esc closes them. The help has three parts, "Phím tắt", "Cửa sổ" and "Tra cứu", laid out like the memory aids. The other says the name, "Phiên bản 0.1.0" and what the Cheatsheet is. |
+| **✕** | at the far right, 34 × 38 without a fill; it hides the window. Its tooltip is "Ẩn". |
+| **Pin** | between the menu and ✕, 36 × 38: `accent` on `tint` when the window stays above others, else outlined. Its tooltip is "Luôn nằm trên cùng". |
+| **Notice** | on top of the page while another program holds the hot key: "Ctrl+Alt+N đang được chương trình khác dùng." in `landmark` Semibold, "Mở bảng tra bằng biểu tượng ở khay hệ thống." under it. In `failure` after "Nghe" could not play, until something else is chosen: "Máy không phát được tiếng.", "Kiểm tra loa hoặc tai nghe rồi bấm Nghe lại." |
+| **Tray** | the icon of the app; a click shows the window, a right click opens "Hiện", "Trợ giúp", "Giới thiệu" and "Thoát". |
 
 ## Cross-platform
 

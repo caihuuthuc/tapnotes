@@ -53,17 +53,21 @@ import kotlinx.coroutines.delay
 import uniffi.tapnotes_ffi.AnswerStaff
 import uniffi.tapnotes_ffi.EarCard
 import uniffi.tapnotes_ffi.EarTrainer
+import uniffi.tapnotes_ffi.Screen
+import uniffi.tapnotes_ffi.Step
 import uniffi.tapnotes_ffi.earPicture
 
 /** `Guide` is the page that explains the level. */
 private enum class Ear { Levels, Guide, Question }
 
-/** Training the ear: pick a level, then name the interval or the chord that is only heard. */
+/** Training the ear: pick a level, or begin with `opening`, then name the interval or the chord that is only heard. */
 @Composable
 fun EarScreen(
     state: AppState,
     trainer: EarTrainer = remember { EarTrainer(state.ear(), Math.random()) },
-    onHome: () -> Unit,
+    opening: Step? = null,
+    onStep: (Step) -> Unit = {},
+    onBack: () -> Unit,
 ) {
     DisposableEffect(Unit) { onDispose { trainer.stop(); trainer.close() } }
     var shown by remember { mutableStateOf(Ear.Levels) }
@@ -158,6 +162,7 @@ fun EarScreen(
             sounds.stop()
         }
     }
+    LaunchedEffect(Unit) { opening?.let { start(it.level) } }
     BackHandler(shown != Ear.Levels) { toLevels() }
     Box(Modifier.fillMaxSize().background(Ink.bg).pointerInput(Unit) { detectTapGestures { } }) {
         Column(
@@ -168,8 +173,8 @@ fun EarScreen(
             val pass = card.pass
             when {
                 shown == Ear.Levels -> {
-                    Heading("‹ Trang chủ", "Luyện tai", onHome)
-                    Levels(trainer.levels(), trainer.current().toInt()) { start(it.toUInt()) }
+                    Heading("‹ Thực hành", "Luyện tai", onBack)
+                    Levels(trainer.levels(state.stored()), trainer.current().toInt()) { start(it.toUInt()) }
                 }
                 shown == Ear.Guide && !silent -> {
                     Heading("‹ Các cấp", card.title, ::toLevels)
@@ -177,7 +182,8 @@ fun EarScreen(
                 }
                 pass != null && !silent -> Passed(
                     pass,
-                    onNext = { start(card.level + 1u) },
+                    remember(card) { trainer.after(state.stored()) },
+                    onNext = { if (it.screen is Screen.Ear) start(it.level) else onStep(it) },
                     onAgain = { start(card.level) },
                     onLevels = ::toLevels,
                 )
@@ -192,7 +198,7 @@ fun EarScreen(
                     }
                 }
             }
-            if (!saved) Text("Không lưu được tiến độ trên máy này", color = Ink.error)
+            if (!saved) ErrorLine("Không lưu được tiến độ trên máy này")
         }
     }
 }
@@ -214,13 +220,7 @@ private fun ColumnScope.Question(
             }
         }
     }
-    Text(
-        card.message,
-        Modifier.semantics { liveRegion = LiveRegionMode.Polite },
-        fontSize = 20.sp,
-        fontWeight = FontWeight.SemiBold,
-        color = if (card.wrong != null) Ink.error else Ink.text,
-    )
+    Message(card.message, card.wrong != null)
     Answers(card.options, card.solution, card.wrong, 18.sp, onAnswer)
 }
 

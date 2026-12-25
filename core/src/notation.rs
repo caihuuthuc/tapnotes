@@ -1,5 +1,7 @@
 //! What both apps draw: the notes of a hand one by one, and which of them share a beam.
 
+use std::collections::HashMap;
+
 use crate::clock::TICKS_PER_QUARTER;
 use crate::lesson::{Duration, Element, Hand, Item, Meter, Pitch, Step};
 
@@ -122,6 +124,31 @@ pub fn beam_groups(items: &[Item], meter: Meter) -> Vec<Vec<usize>> {
     groups
 }
 
+/// Stems point up for notes below the middle line.
+pub fn stem_up(offset: i32) -> bool {
+    offset < 4
+}
+
+/// The accidental to draw before each element: shown when it differs from what the bar
+/// has had so far on that line or space (natural at the start of every bar).
+pub fn shown_accidentals(items: &[Item], bar_ticks: u32) -> Vec<Option<i8>> {
+    let mut state: HashMap<i32, i8> = HashMap::new();
+    let mut bar = 0;
+    elements(items)
+        .iter()
+        .map(|el| {
+            if el.tick / bar_ticks != bar {
+                bar = el.tick / bar_ticks;
+                state.clear();
+            }
+            // A tied note is the same one: its accidental is not written again.
+            let p = el.pitch.filter(|_| !el.tied)?;
+            let current = state.insert(p.diatonic(), p.alter).unwrap_or(0);
+            (current != p.alter).then_some(p.alter)
+        })
+        .collect()
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -147,5 +174,23 @@ mod tests {
             Item::Triplet([Element::Rest; 3]),
         ];
         assert_eq!(beam_groups(&items, Meter(4)), vec![vec![0, 1], vec![6, 7, 8]]);
+    }
+
+    #[test]
+    fn stems_point_up_below_the_middle_line() {
+        assert!(stem_up(3) && !stem_up(4));
+    }
+
+    #[test]
+    fn accidentals_within_bar() {
+        use Duration::*;
+        let items = vec![
+            note(Quarter, Step::F, 4, 1),
+            note(Quarter, Step::F, 4, 0),
+            note(Quarter, Step::F, 4, 1),
+            rest(Quarter),
+            note(Whole, Step::F, 4, 1),
+        ];
+        assert_eq!(shown_accidentals(&items, 48), vec![Some(1), Some(0), Some(1), None, Some(1)]);
     }
 }

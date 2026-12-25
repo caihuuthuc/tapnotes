@@ -1,6 +1,7 @@
 package io.tapnotes.app
 
 import android.graphics.Paint
+import android.graphics.Typeface
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.Canvas
@@ -17,6 +18,7 @@ import androidx.compose.foundation.layout.only
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawing
 import androidx.compose.foundation.layout.windowInsetsPadding
+import androidx.compose.material3.lightColorScheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
@@ -44,6 +46,7 @@ import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import uniffi.tapnotes_ffi.Bar
+import uniffi.tapnotes_ffi.Count
 import uniffi.tapnotes_ffi.Geometry
 import uniffi.tapnotes_ffi.Grade
 import uniffi.tapnotes_ffi.Shape
@@ -57,7 +60,7 @@ object Ink {
     val text = Color(0xFF111111)
     val muted = Color(0xFF5F6368)
     val outline = Color(0xFFC4C7CC)
-    val blue = Color(0xFF1677FF)
+    val blue = Color(0xFF126FF0)
     val sounding = Color(0xFF0A64E0)
     val downbeat = Color(0xFF7C3AED)
     val left = Color(0xFFE3EFFF)
@@ -69,6 +72,14 @@ object Ink {
     val late = Color(0xFFB0216B)
     val missed = Color(0xFF70757A)
     val staff = Color(0xFF8A8F94)
+
+    /** What Material fills by itself: what is chosen, and dialogs. Its own colours are tinted violet, which is the downbeat. */
+    val scheme = lightColorScheme(
+        primary = blue,
+        secondaryContainer = blue,
+        onSecondaryContainer = bg,
+        surfaceContainerHigh = bg,
+    )
 }
 
 /** The two halves of the screen, one per hand, told apart by their backgrounds. */
@@ -144,12 +155,13 @@ private fun BarRow(bar: Bar, place: Int, tick: Double?) {
     }
 }
 
-/** One bar of the results, each note in the colour of its grade. */
+/** One bar of the results, each note in the colour of its grade; without `marks` there is no room for them. */
 @Composable
-fun MarkedBar(bar: Bar) {
+fun MarkedBar(bar: Bar, marks: Boolean = true) {
     val g = remember { geometry() }
     val paths = remember(bar) { HashMap<String, Path>() }
-    Canvas(Modifier.fillMaxWidth().aspectRatio((g.width / g.markedRow).toFloat())) {
+    val height = if (marks) g.markedRow else g.row - g.markedTop
+    Canvas(Modifier.fillMaxWidth().aspectRatio((g.width / height).toFloat())) {
         scale(size.width / g.width.toFloat(), pivot = Offset.Zero) {
             translate(0f, -g.markedTop.toFloat()) {
                 for (note in bar.notes) {
@@ -163,6 +175,26 @@ fun MarkedBar(bar: Bar) {
                     note.shapes.forEach { draw(it, color, paths) }
                 }
                 bar.beams.forEach { draw(it, Ink.text, paths) }
+            }
+        }
+    }
+}
+
+/** How high the row of `Counts` is, where a bar is as wide as `geometry` says. */
+private const val COUNTS_ROW = 22.0
+
+/** The Counts under the notes of a page: those on a beat stand out. */
+@Composable
+fun Counts(counts: List<Count>, modifier: Modifier) {
+    val g = remember { geometry() }
+    val spoken = "Đếm: " + counts.joinToString(" ") { it.label }
+    Canvas(
+        modifier.fillMaxWidth().aspectRatio((g.width / COUNTS_ROW).toFloat()).semantics { contentDescription = spoken }
+    ) {
+        scale(size.width / g.width.toFloat(), pivot = Offset.Zero) {
+            for (count in counts) {
+                val color = if (count.strong) Ink.text else Ink.muted
+                write(count.label, count.x, COUNTS_ROW - 7, 15.0, color, bold = count.strong)
             }
         }
     }
@@ -235,13 +267,18 @@ private fun DrawScope.draw(shape: Shape, color: Color, paths: HashMap<String, Pa
             shape.r.toFloat(),
             Offset(shape.cx.toFloat(), shape.cy.toFloat()),
         )
-        is Shape.Text -> drawIntoCanvas {
-            val paint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-                this.color = color.toArgb()
-                textSize = shape.size.toFloat()
-                textAlign = Paint.Align.CENTER
-            }
-            it.nativeCanvas.drawText(shape.text, shape.x.toFloat(), shape.y.toFloat(), paint)
-        }
+        is Shape.Text -> write(shape.text, shape.x, shape.y, shape.size, color)
     }
 }
+
+/** Centred on `x`, the baseline at `y`. */
+private fun DrawScope.write(text: String, x: Double, y: Double, size: Double, color: Color, bold: Boolean = false) =
+    drawIntoCanvas {
+        val paint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+            this.color = color.toArgb()
+            textSize = size.toFloat()
+            textAlign = Paint.Align.CENTER
+            if (bold) typeface = Typeface.DEFAULT_BOLD
+        }
+        it.nativeCanvas.drawText(text, x.toFloat(), y.toFloat(), paint)
+    }

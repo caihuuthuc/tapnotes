@@ -23,7 +23,8 @@ if ($Emulator) { $targets += @('-t', 'x86_64') }
 cargo ndk -P 26 @targets -o android/app/src/main/jniLibs build -p tapnotes-ffi --release
 if ($LASTEXITCODE -ne 0) { throw 'cargo ndk build failed' }
 
+$target = if ($env:CARGO_TARGET_DIR) { $env:CARGO_TARGET_DIR } else { 'target' }
 cargo run -q -p tapnotes-ffi --bin uniffi-bindgen -- generate `
-    --library target/aarch64-linux-android/release/libtapnotes_ffi.so `
+    --library $target/aarch64-linux-android/release/libtapnotes_ffi.so `
     --language kotlin --no-format --out-dir android/app/src/main/java
 if ($LASTEXITCODE -ne 0) { throw 'uniffi-bindgen failed' }

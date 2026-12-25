@@ -3,7 +3,8 @@
 An app for learning to read rhythm with both hands: the right hand follows the treble staff, the left hand follows the bass staff. The app itself is in Vietnamese.
 
 - **Desktop (Windows)**: write lessons. Enter notes, listen to them, save, and export a `.tapnotes` file to share.
-- **Android**: practise by tapping along with a lesson, and train note reading, music theory and the ear.
+- **Android**: practise by tapping along with a lesson, train note reading, music theory and the ear, with one path for beginners through all of them, and sight-read familiar songs.
+- **Cheatsheet (Windows)**: a small window above the others to look up music theory while another app has the focus.
 - **Web**: deprecated; use the Android app.
 
 How each exercise works, its scoring and its levels: [docs/exercises.md](docs/exercises.md).
@@ -14,33 +15,38 @@ How each exercise works, its scoring and its levels: [docs/exercises.md](docs/ex
 
 | Home | Rhythm practice |
 |---|---|
-| ![Home screen with four cards: rhythm, note reading, theory and ear training](docs/images/android-home.png) | ![A 6/8 lesson playing, the left hand on blue and the right hand on pink, the notes due now in blue](docs/images/android-rhythm.png) |
+| ![Home screen with a button for the next step to learn and two cards: practice and music theory](docs/images/android-home.png) | ![A 6/8 lesson playing, the left hand on blue and the right hand on pink, the notes due now in violet](docs/images/android-rhythm.png) |
 | **Result of a run, note by note** | **Note reading** |
-| ![Result of a run: 69%, each note green, early, or missed, with its error in ms](docs/images/android-rhythm-result.png) | ![A note on the treble staff and seven buttons with note names](docs/images/android-reading.png) |
+| ![Result of a run: 65%, each note green, early, or missed, with its error in ms](docs/images/android-rhythm-result.png) | ![A note on the treble staff and seven buttons with note names](docs/images/android-reading.png) |
 | **Intervals, after a wrong answer** | **Scales and keys, the page of a level** |
-| ![Two notes on the bass staff, the right answer in green, and a keyboard with both notes marked](docs/images/android-intervals.png) | ![The B minor scale with its degrees, a keyboard with the steps between the notes, and an explanation](docs/images/android-scales.png) |
+| ![Two notes on the treble staff, the right answer in green, and a keyboard with both notes marked](docs/images/android-intervals.png) | ![The B minor scale with its degrees, a keyboard with the steps between the notes, and an explanation](docs/images/android-scales.png) |
 | **Chords, after a wrong answer** | **Ear training on chords** |
-| ![An E minor chord in first inversion with a keyboard beside it](docs/images/android-chords.png) | ![The chosen chord and the right one side by side, each on its own staff](docs/images/android-ear.png) |
-| **The levels of a topic** | |
-| ![Seven chord levels, one of them passed with three stars](docs/images/android-levels.png) | |
+| ![A B♭ augmented chord in first inversion with a keyboard beside it](docs/images/android-chords.png) | ![The chosen chord and the right one side by side, each on its own staff](docs/images/android-ear.png) |
+| **The levels of a topic** | **Sight-reading** |
+| ![Seven chord levels: three passed, the others faded with what to learn first](docs/images/android-levels.png) | ![A song on the treble and bass staves, with buttons for the hands and the names of the notes](docs/images/android-sheet.png) |
 
 ### Desktop
 
 ![The desktop editor with a lesson on two staves, the note tools above it and the list of lessons on the left](docs/images/desktop-app.png)
+
+### Cheatsheet
+
+![The Cheatsheet with A minor in its first inversion: the choices, the notes on a staff with their names, and their keys on a piano](docs/images/cheatsheet.png)
 
 ## Folders
 
 | Folder | Contents |
 |---|---|
 | `core/` | Shared Rust code: the lesson model, file format, SQLite storage, sound |
-| `cli/` | `tapnotes-cli`: show, check and add lessons from text files |
+| `cheatsheet/` | The Cheatsheet (egui); its executable is `tapnotes-cheatsheet` |
+| `cli/` | `tapnotes-cli`: show, preview, check and add lessons from text files |
 | `desktop/` | The lesson editor (egui); its executable is `tapnotes` |
 | `web/` | The web app (Leptos), deprecated |
 | `ffi/` | The Rust bridge for the Android app (UniFFI) |
 | `android/` | The Android app (Kotlin, Compose) |
 | `scripts/` | Build and check scripts |
 
-## Requirements (desktop)
+## Requirements (desktop and Cheatsheet)
 
 - Windows 10/11.
 - Rust 1.88 or later (edition 2024): <https://rustup.rs>.
@@ -52,7 +58,7 @@ How each exercise works, its scoring and its levels: [docs/exercises.md](docs/ex
   D:\GitHub\applog-crate\
   ```
 
-  `desktop/Cargo.toml` points to it with `path = "../../applog-crate"`.
+  `desktop/Cargo.toml` and `cheatsheet/Cargo.toml` point to it with `path = "../../applog-crate"`.
 
 ## Build and run the desktop app
 
@@ -90,9 +96,27 @@ If the build reports `Access is denied`, `tapnotes.exe` is still running. Stop i
 taskkill /IM tapnotes.exe /F
 ```
 
+## Build and run the Cheatsheet
+
+```powershell
+cargo run -p tapnotes-cheatsheet --release
+```
+
+The executable is `target\release\tapnotes-cheatsheet.exe`, a single file that runs from wherever you copy it. It does not start with Windows by itself.
+
+- The tabs `Nốt`, `Quãng`, `Gam`, `Giọng` and `Hợp âm` open with a click or the keys 1 to 5. What a tab needs is chosen with its buttons; the answer is on a staff, on a piano and in words. The small piano has all 88 keys and shows where the large keys below it are. `Mẹo nhớ` unfolds what helps to work it out without the Cheatsheet.
+- `Nghe` in `Quãng`, `Gam` and `Hợp âm` plays what is shown. Another choice, another tab or hiding the window stops it.
+- `Ctrl+Alt+N` shows it and hides it again, from any app. `Esc` hides it while it has the focus.
+- It has no title bar: drag any empty place to move it, an edge or a corner to resize it.
+- X hides it too. It stays in the system tray: click the icon to show it, right-click for `Hiện`, `Trợ giúp`, `Giới thiệu` and `Thoát`. Only `Thoát` ends it.
+- The menu at the top opens `Trợ giúp` (help) and `Giới thiệu` (about, with the version), and changes the language: Vietnamese at first, or English, where the notes are C D E instead of Đô Rê Mi.
+- The pin keeps it above other windows, or lets it go behind them.
+- Starting it a second time shows the one that is there.
+- Position, size, pin, language and what was chosen in each tab are remembered in `%APPDATA%\TapNotes\cheatsheet\cheatsheet.json`. Delete the file to start afresh.
+
 ## CLI
 
-`tapnotes-cli` lists, shows, checks and adds lessons in the data of the desktop app:
+`tapnotes-cli` lists, shows, previews, checks and adds lessons in the data of the desktop app:
 
 ```powershell
 cargo run -q -p tapnotes-cli -- --help
@@ -112,7 +136,7 @@ Run a single Kotlin test class while working on a screen (leave out `-Only` to r
 powershell -ExecutionPolicy Bypass -File scripts/test-kotlin.ps1 -Only TheoryScreenTest
 ```
 
-Check before pushing (runs the tests and clippy; add `-Android` to build and test the Android app too):
+Check before pushing (runs the tests, clippy and a test of the release script; add `-Android` to build and test the Android app too):
 
 ```powershell
 powershell -ExecutionPolicy Bypass -File scripts/check.ps1
@@ -126,11 +150,14 @@ Where tests go, agreed for every change:
 
 GitHub runs the check with `-Android` for every PR into `develop`, and once more after the merge.
 
-To have git run the check on every push, turn it on once per clone:
+To have git run the check on every push, and with `-Android` on every merge into `learning-path`, where GitHub does not run it, turn it on once per clone. The second line is needed because git runs no hook for a fast-forward:
 
 ```powershell
 git config core.hooksPath scripts/hooks
+git config branch.learning-path.mergeoptions --no-ff
 ```
+
+Git does not check a merge with conflicts, nor one that you finish with `git commit` or `git merge --continue` after the check failed. Run the check with `-Android` before you commit the first; undo the second with `git merge --abort`, fix the branch and merge again.
 
 Git worktrees in `.claude/worktrees/` need a junction to `applog-crate`, because `desktop/Cargo.toml` points to it with a relative path. Create it once:
 
@@ -178,7 +205,7 @@ To only build the release, add `-NoServe`. The result is in `web/dist/` (ignored
 
 ## Android
 
-A native app that runs in landscape: rhythm practice, note reading, theory (intervals, scales and keys, chords) and ear training. How each one works and is scored: [docs/exercises.md](docs/exercises.md).
+A native app that runs in landscape: rhythm practice, note reading, sight-reading, theory (intervals, scales and keys, chords) and ear training. How each one works and is scored: [docs/exercises.md](docs/exercises.md).
 
 You need Android Studio (SDK, NDK). Install once:
 
@@ -212,6 +239,6 @@ One command builds and signs the APK for a real device (arm64):
 powershell -ExecutionPolicy Bypass -File scripts/release-android.ps1
 ```
 
-The first time, the command creates a signing key at `%USERPROFILE%\tapnotes-release.jks` and asks for a password; after that it only asks for the password to sign. To avoid typing it, put `TAPNOTES_KEY_PASSWORD=<password>` in a `.env` file in the root folder (git ignores this file; the password is stored on the machine as plain text). Back up the key file and the password: without them an installed app cannot be updated. To use a key stored elsewhere, add `-Keystore <path>`.
+The first time, the command creates a signing key at `%USERPROFILE%\tapnotes-release.jks` and asks for a password; after that it only asks for the password to sign. To avoid typing it, put `TAPNOTES_KEY_PASSWORD=<password>` in a `.env` file in the root folder (git ignores this file; the password is stored on the machine as plain text). Back up the key file and the password: without them an installed app cannot be updated. To use a key stored elsewhere, add `-Keystore <path>`; the file must exist.
 
-The APK is `android/app/build/outputs/apk/release/tapnotes.apk`. Its `versionCode` is the number of commits, so the script stops when something is not committed. If the device has a debug build, uninstall it first, because it is signed with a different key.
+The APK is `android/app/build/outputs/apk/release/tapnotes.apk`. Its `versionCode` is the number of commits, so with uncommitted changes the script builds the last commit without them, in a temporary checkout beside the repo; that takes longer. If the device has a debug build, uninstall it first, because it is signed with a different key.

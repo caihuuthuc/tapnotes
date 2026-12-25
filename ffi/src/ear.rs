@@ -6,9 +6,11 @@ use tapnotes_core::audio::Playback;
 use tapnotes_core::ear::{self, Ear, NOTE_SECS};
 use tapnotes_core::lesson::Pitch;
 use tapnotes_core::level::GOAL;
+use tapnotes_core::path::Exercise;
 use tapnotes_core::render::render_notes;
 use tapnotes_core::view::Drawing;
 
+use crate::path::{Step, Stored};
 use crate::reading::{Level, Pass};
 use crate::theory::Guide;
 
@@ -132,18 +134,19 @@ impl EarTrainer {
         self.sound.lock().unwrap().as_ref().is_some_and(Playback::failed)
     }
 
-    pub fn levels(&self) -> Vec<Level> {
-        self.ear.lock().unwrap().rows().into_iter().map(Level::from).collect()
+    pub fn levels(&self, stored: Stored) -> Vec<Level> {
+        let rows = self.ear.lock().unwrap().rows();
+        stored.advise(Exercise::Ear, rows.into_iter().map(Level::from).collect())
+    }
+
+    /// Where to go on once this level is passed; `None` at the end of the Path.
+    pub fn after(&self, stored: Stored) -> Option<Step> {
+        stored.after(Exercise::Ear, self.ear.lock().unwrap().level())
     }
 
     /// The level to go on with.
     pub fn current(&self) -> u32 {
         self.ear.lock().unwrap().current() as u32
-    }
-
-    /// Where the learner is: "cấp 3/10".
-    pub fn place(&self) -> String {
-        self.ear.lock().unwrap().place()
     }
 
     pub fn stored(&self) -> String {

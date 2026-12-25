@@ -1,6 +1,7 @@
 //! The count-notation text format, see `docs/score-text-format.md`.
 
 use tapnotes_core::builtins;
+use tapnotes_core::file::{from_json, to_json};
 use tapnotes_core::lesson::{Duration, Element, Item, Lesson, LessonError, Pitch, Step, validate};
 use tapnotes_core::text::{ErrorKind, parse, write};
 
@@ -146,7 +147,7 @@ fn lesson_rules_still_apply() {
     };
     assert_eq!(invalid("1", 5), LessonError::BadBeats);
     assert_eq!(invalid("", 4), LessonError::BadBars);
-    assert_eq!(invalid("1|1|1|1|1|1|1|1|1", 4), LessonError::BadBars);
+    assert_eq!(invalid(&["1"; 33].join("|"), 4), LessonError::BadBars);
     let e = parse("1", " ", 4, 80).unwrap_err();
     assert_eq!(e.kind, ErrorKind::Invalid(LessonError::EmptyName));
 }
@@ -172,4 +173,26 @@ fn written_text_parses_back_to_the_same_lesson() {
 fn written_text_starts_with_a_header_and_spells_every_pitch() {
     let text = write(&ok("1 2", 2));
     assert_eq!(text, "# T, --beats 2 --tempo 80\nR: 1/C4 2/C4\nL: 1/r\n");
+}
+
+/// Read from text, then written to a file and read again.
+#[test]
+fn a_lesson_has_room_for_a_whole_song() {
+    let lesson = ok(&["1"; 32].join("|"), 4);
+    assert_eq!(lesson.bars, 32);
+    assert_eq!(from_json(&to_json(&lesson)).unwrap(), lesson);
+}
+
+#[test]
+fn one_bar_too_many_is_refused_with_the_limit() {
+    let text = ["1"; 33].join("|");
+    let from_text = parse(&text, "T", 4, 80).unwrap_err().to_string();
+    assert!(from_text.contains("Số ô nhịp phải từ 1 đến 32"), "{from_text}");
+
+    let mut lesson = ok(&["1"; 32].join("|"), 4);
+    lesson.bars = 33;
+    lesson.left.push(lesson.left[0].clone());
+    lesson.right.push(lesson.right[0].clone());
+    let from_file = from_json(&to_json(&lesson)).unwrap_err().to_string();
+    assert!(from_file.contains("Số ô nhịp phải từ 1 đến 32"), "{from_file}");
 }

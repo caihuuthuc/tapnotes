@@ -650,12 +650,12 @@ mod tests {
     }
 
     #[test]
-    fn add_bar_stops_at_eight() {
-        let mut l = empty(4, 7);
+    fn add_bar_stops_at_thirty_two() {
+        let mut l = empty(4, 31);
         assert!(add_bar(&mut l));
-        assert_eq!(l.bars, 8);
+        assert_eq!(l.bars, 32);
         assert!(!add_bar(&mut l));
-        assert_eq!(l.bars, 8);
+        assert_eq!(l.bars, 32);
     }
 
     #[test]
