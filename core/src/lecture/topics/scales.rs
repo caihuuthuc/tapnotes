@@ -46,7 +46,7 @@ pub fn accidentals() -> Lecture {
             section(
                 "Nốt trùng âm",
                 "Hai nốt khác tên mà cùng một phím đàn là hai nốt trùng âm: Đô♯ và Rê♭, Fa♯ và Sol♭. \
-                 Viết tên nào là tuỳ giọng của bài, để mỗi tên nốt trong gam chỉ dùng một lần. \
+                 Viết tên nào là tuỳ gam, để mỗi tên nốt trong gam chỉ dùng một lần. \
                  Phím trắng cũng có tên thứ hai: Mi♯ là phím Fa, Đô♭ là phím Si. \
                  Đôi khi có dấu thăng kép, hình chữ x, nâng một cung, và dấu giáng kép ♭♭, hạ một cung.",
                 (
@@ -106,7 +106,8 @@ pub fn major_keys() -> Lecture {
             ),
             section(
                 "Hoá biểu",
-                "Bài viết ở giọng Sol trưởng thì hầu như nốt Fa nào cũng thăng. \
+                "Bài dùng các nốt của gam Sol trưởng và lấy Sol làm nốt chủ gọi là bài ở giọng Sol trưởng. \
+                 Trong bài ấy hầu như nốt Fa nào cũng thăng. \
                  Để khỏi ghi đi ghi lại, dấu thăng được đặt một lần ngay sau khoá, gọi là hoá biểu. \
                  Dấu ở hoá biểu có hiệu lực cho cả bài, với mọi nốt cùng tên dù cao hay thấp. \
                  Đây lại là gam Sol trưởng, nốt thứ bảy vẫn là Fa♯.",
@@ -175,7 +176,7 @@ pub fn minor_scales() -> Lecture {
                 "Gam thứ hoà thanh",
                 "Nâng nốt thứ bảy lên nửa cung, Sol thành Sol♯, để nó kéo mạnh về La hơn. \
                  Giữa Fa và Sol♯ giờ rộng một cung rưỡi, nghe hơi lạ tai. \
-                 Dạng này hay gặp nhất khi dựng hợp âm trong giọng thứ.",
+                 Dạng này hay gặp nhất khi nhiều nốt của giọng thứ vang cùng lúc, sẽ học ở Phần 3 và Phần 4.",
                 scale(HARMONIC, &["La", "Si", "Đô", "Rê", "Mi", "Fa", "Sol♯", "La"]),
             ),
             section(
@@ -281,7 +282,7 @@ pub fn fifths() -> Lecture {
         sections: vec![
             section(
                 "Mỗi bước thêm một dấu thăng",
-                "Từ Đô đếm lên năm tên nốt: Đô, Rê, Mi, Fa, Sol. Khoảng cách ấy là một quãng 5. \
+                "Từ Đô đếm lên năm tên nốt: Đô, Rê, Mi, Fa, Sol. Từ Đô đến Sol là một quãng 5. \
                  Đi lên một quãng 5 thì giọng mới có thêm đúng một dấu thăng: \
                  Sol trưởng một dấu, Rê trưởng hai dấu, La trưởng ba dấu.",
                 (

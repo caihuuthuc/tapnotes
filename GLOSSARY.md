@@ -52,7 +52,7 @@ _Avoid_: **Lecture**, which teaches a topic from the beginning
 Tapping along to clicks to measure the device's delay, which later **Runs** take off.
 
 **Beat** (phách):
-The steady pulse of a lesson: a quarter note in 2/4, 3/4 and 4/4, a dotted quarter in 6/8. A 6/8 bar has two.
+The steady pulse of a lesson: a quarter note in 2/4, 3/4 and 4/4, a dotted quarter in 6/8, and in 9/8 and 12/8, which only the **Lectures** have. A 6/8 bar has two.
 _Avoid_: Calling the eighth note of 6/8 a beat
 
 **BPM**:
@@ -60,7 +60,7 @@ _Avoid_: Calling the eighth note of 6/8 a beat
 _Avoid_: Reading it as quarter notes a minute in every meter
 
 **Count** (số đếm):
-The label that places a note in its bar. The whole numbers are the **Beats** in 2/4, 3/4 and 4/4, but the six eighths in 6/8, where beats fall on 1 and 4.
+The label that places a note in its bar. The whole numbers are the **Beats** in 2/4, 3/4 and 4/4, but the eighths in 6/8, 9/8 and 12/8, where a beat falls on every third one from 1.
 _Avoid_: Using it for the number of beats in a bar
 
 **Level** (cấp):

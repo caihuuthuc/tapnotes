@@ -1,7 +1,7 @@
 //! The Lectures on every interval and on the chords beyond major and minor.
 
 use super::super::{Lecture, Sound};
-use super::{CHORDS, left, pairs, piano, progression, right, section, spelled, spread, stacked};
+use super::{CHORDS, left, pairs, piano, progression, right, section, spelled, spread, stacked, then};
 use crate::intervals::Note;
 use crate::view::{Drawing, Under};
 
@@ -13,15 +13,6 @@ fn pair(notes: &str) -> [Note; 2] {
 
 fn shown(list: &[(&str, &str)]) -> (Vec<Drawing>, Option<Sound>) {
     pairs(&list.iter().map(|&(notes, label)| (pair(notes), label)).collect::<Vec<_>>())
-}
-
-/// Two rows of pairs, heard one after the other.
-fn both(
-    (mut drawings, sound): (Vec<Drawing>, Option<Sound>),
-    (more, other): (Vec<Drawing>, Option<Sound>),
-) -> (Vec<Drawing>, Option<Sound>) {
-    drawings.extend(more);
-    (drawings, sound.zip(other).map(|(a, b)| a.then(b)))
 }
 
 pub fn qualities() -> Lecture {
@@ -44,7 +35,7 @@ pub fn qualities() -> Lecture {
                  Quãng 2 có 1 hoặc 2 nửa cung, quãng 3 có 3 hoặc 4. \
                  Quãng 6 có 8 hoặc 9, quãng 7 có 10 hoặc 11. \
                  Từ nốt chủ của gam trưởng đi lên, quãng nào cũng là đúng hoặc trưởng.",
-                both(
+                then(
                     shown(&[("E4 F4", "2 thứ"), ("C4 D4", "2 trưởng"), ("D4 F4", "3 thứ"), ("C4 E4", "3 trưởng")]),
                     shown(&[("E4 C5", "6 thứ"), ("C4 A4", "6 trưởng"), ("D4 C5", "7 thứ"), ("C4 B4", "7 trưởng")]),
                 ),
@@ -93,7 +84,7 @@ pub fn qualities() -> Lecture {
             ),
             left(
                 "Đảo quãng bằng tay trái: Đô–Mi, rồi giữ Mi và đưa Đô lên quãng 8 thành Mi–Đô.",
-                "C3+E3=54/2 E3+C4=41/2",
+                "C3+E3=53/2 E3+C4=31/2",
             ),
         ],
     }
@@ -133,7 +124,8 @@ pub fn more_triads() -> Lecture {
                 "Ký hiệu có gạch chéo",
                 "Chữ sau gạch chéo là nốt trầm nhất: C/E là Đô trưởng với Mi ở dưới cùng, C/G là với Sol. \
                  Khi đệm, tay phải đánh hợp âm C, tay trái đánh nốt sau gạch chéo. \
-                 Nốt trầm cũng có thể nằm ngoài hợp âm, ví dụ C/B.",
+                 Nốt trầm cũng có thể nằm ngoài hợp âm, ví dụ C/B. \
+                 Khuông nhạc ghi thể đảo cho một tay, còn phím đàn và tiếng mẫu là cách chia hai tay.",
                 (
                     vec![
                         stacked(0, &[("E4+G4+C5", "C/E"), ("G4+C5+E5", "C/G")]),
@@ -145,7 +137,7 @@ pub fn more_triads() -> Lecture {
         ],
         guide: vec![
             right(
-                "Hợp âm Si giảm bằng ngón 1, 3, 5, toàn phím trắng: hai khoảng cách đều hẹp như nhau.",
+                "Hợp âm Si giảm bằng ngón 1, 3, 5, toàn phím trắng: hai quãng 3 đều hẹp như nhau.",
                 "B3=1 D4=3 F4=5 B3+D4+F4=135",
             ),
             right(
@@ -203,9 +195,9 @@ pub fn sevenths() -> Lecture {
             section(
                 "Bảy át kéo về chủ",
                 "Trong G7 có quãng 5 giảm Si–Fa. Si muốn lên Đô, Fa muốn xuống Mi. \
-                 Hai nốt ấy đi xong thì đúng là hợp âm Đô trưởng. \
+                 Hai nốt ấy đi xong, cộng với Sol giữ yên, là đủ hợp âm Đô trưởng. \
                  Đó là lý do G7 rồi C nghe như một câu đã nói hết.",
-                progression(0, &[("B3+D4+F4+G4", "G7"), ("C4+E4+G4", "C")]),
+                progression(0, &[("B3+D4+F4+G4", "G7/B"), ("C4+E4+G4", "C")]),
             ),
             section(
                 "Đảo và bỏ bớt nốt",

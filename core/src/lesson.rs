@@ -190,7 +190,7 @@ impl Meter {
         if self.is_compound() { 6 } else { 3 }
     }
 
-    /// Whether the count-in number `n` stands out: in 6/8 the two that fall on a beat.
+    /// Whether the count-in number `n` stands out: when beats are three eighths, those that fall on one.
     pub fn strong_count(self, n: u32) -> bool {
         !self.is_compound() || n.is_multiple_of(3)
     }

@@ -81,7 +81,7 @@ pub fn parse(text: &str, name: &str, beats: u8, tempo: u16) -> Result<Lesson, Te
     Ok(lesson)
 }
 
-/// As `parse`, in any meter.
+/// The notes as `parse` reads them, in any meter and not validated.
 pub(crate) fn read(text: &str, name: &str, meter: Meter, tempo: u16) -> Result<Lesson, TextError> {
     // (line number, bars) of each hand.
     let mut hands: [Option<(usize, Vec<&str>)>; 2] = [None, None];

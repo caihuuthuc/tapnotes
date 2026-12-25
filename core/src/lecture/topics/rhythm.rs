@@ -1,7 +1,7 @@
 //! The Lectures on rhythm. Their music is written as in `docs/score-text-format.md`.
 
 use super::super::{Lecture, Passage};
-use super::{READING, lesson, music, music_in, section};
+use super::{READING, lesson, music, music_in, section, then};
 use crate::lesson::Hand;
 
 /// A passage in bars of `beats`, as in `Meter`, with its fingers in order.
@@ -233,13 +233,6 @@ pub fn sixteenths() -> Lecture {
 }
 
 pub fn compound() -> Lecture {
-    let (mut both, three_four) = music_in(3, "1 & 2 & 3 &");
-    let (six_eight, sound) = music_in(6, "1 2 3 4 5 6");
-    both.extend(six_eight);
-    let one_then_the_other = three_four.zip(sound).map(|(a, b)| a.then(b));
-    let (mut wide, nine) = music_in(9, "1 2 3 4 5 6 7 8 9");
-    let (twelve_eight, twelve) = music_in(12, "1 2 3 4 5 6 7 8 9 10 11 12");
-    wide.extend(twelve_eight);
     Lecture {
         id: "compound",
         part: READING,
@@ -266,14 +259,14 @@ pub fn compound() -> Lecture {
                  Nhịp 3/4 gộp thành ba nhóm hai nốt, nhịp 6/8 gộp thành hai nhóm ba nốt. \
                  Nhìn các gạch ngang là nhận ra. \
                  Bấm Nghe để nghe ô 3/4 trước, rồi đến ô 6/8.",
-                (both, one_then_the_other),
+                then(music_in(3, "1 & 2 & 3 &"), music_in(6, "1 2 3 4 5 6")),
             ),
             section(
                 "Nhịp 9/8 và 12/8",
                 "Hai nhịp này cũng có phách chia ba, chỉ khác số phách. \
                  Lấy số trên chia cho 3: 9/8 có ba phách, 12/8 có bốn phách. \
                  Nhịp 12/8 hay gặp trong các bài ballad chậm và blues.",
-                (wide, nine.zip(twelve).map(|(a, b)| a.then(b))),
+                then(music_in(9, "1 2 3 4 5 6 7 8 9"), music_in(12, "1 2 3 4 5 6 7 8 9 10 11 12")),
             ),
         ],
         guide: vec![

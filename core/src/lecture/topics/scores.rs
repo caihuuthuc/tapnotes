@@ -1,7 +1,7 @@
 //! The Lectures on what a real score says besides its notes, and on how it is built.
 
 use super::super::{FINGERS_Y, Lecture, Passage, Sound};
-use super::{Hand, SCORES, heard, left, music, piano, progression, right, section, spelled, strikes, written};
+use super::{Hand, SCORES, heard, left, music, piano, progression, right, section, spelled, strikes, then, written};
 use crate::clock::TICKS_PER_QUARTER;
 use crate::lesson::Pitch;
 use crate::notation::step_offset;
@@ -74,7 +74,7 @@ fn dynamics() -> (Vec<Drawing>, Option<Sound>) {
         .words(108.0, 14.0, &[(0, "p"), (4, "f"), (8, "p")])
         .hairpin(1, 3, true)
         .hairpin(5, 7, false);
-    let sound = even("C4 D4 E4 F4 G4 F4 E4 D4 C4", QUARTER, QUARTER);
+    let sound = even("C4 D4 E4 F4 G4 F4 E4 D4", QUARTER, QUARTER).then(even("C4", 4 * QUARTER, 4 * QUARTER));
     (vec![marked.drawing], Some(sound.with_loudness(&[(0, 0.15), (4 * QUARTER, 1.0), (8 * QUARTER, 0.15)])))
 }
 
@@ -149,7 +149,7 @@ fn repeats() -> (Vec<Drawing>, Option<Sound>) {
 }
 
 fn pedal() -> (Vec<Drawing>, Option<Sound>) {
-    let marked = Marked::new("C4 E4 G4 E4 C4/4").words(110.0, 11.0, &[(0, "Ped"), (3, "✱")]);
+    let marked = Marked::new("C4 E4 G4 E4 C4/4").words(110.0, 11.0, &[(0, "Ped"), (4, "✱")]);
     let (x, _) = marked.at[4];
     let fermata = [stroke("M-9,0C-8,-13 8,-13 9,0", x, 22.0, 1.6), dot(x, 19.0, 1.8)];
     let notes: Vec<(Pitch, u32, u32)> = (0..)
@@ -268,15 +268,7 @@ pub fn form() -> Lecture {
         (vec![written(0, notes, names), piano(&spelled(notes), Under::Names)], heard(notes))
     };
     // Heard one after the other, each drawn on its own.
-    let in_turn = |scores: &[&str]| {
-        let mut parts = scores.iter().map(|s| music(s));
-        let (mut drawings, mut sound) = parts.next().expect("some music");
-        for (more, other) in parts {
-            drawings.extend(more);
-            sound = sound.zip(other).map(|(a, b)| a.then(b));
-        }
-        (drawings, sound)
-    };
+    let in_turn = |scores: &[&str]| scores.iter().map(|s| music(s)).reduce(then).expect("some music");
     Lecture {
         id: "form",
         part: SCORES,
@@ -301,7 +293,7 @@ pub fn form() -> Lecture {
             section(
                 "Ngũ cung",
                 "Gam ngũ cung chỉ có năm nốt: gam trưởng bỏ bậc IV và bậc VII. \
-                 Không còn nửa cung nào nên các nốt đánh cùng nhau đều êm, rất dễ ứng tác. \
+                 Không còn nửa cung nào nên không có chỗ nào chỏi gắt, rất dễ ứng tác. \
                  Dân ca nhiều nơi dùng gam năm nốt, trong đó có Việt Nam. \
                  Cùng năm nốt ấy mà lấy La làm chủ thì thành ngũ cung thứ.",
                 scale(PENTATONIC, &["Đô", "Rê", "Mi", "Sol", "La", "Đô"]),
@@ -320,7 +312,7 @@ pub fn form() -> Lecture {
                  Tiếng mẫu đánh mỗi ô một hợp âm ngắn. \
                  Hết mười hai ô thì quay lại từ đầu.",
                 {
-                    let (c, f, g) = (("C4+E4+Bb4", ""), ("C4+Eb4+A4", ""), ("B3+F4+G4", ""));
+                    let (c, f, g) = (("C4+E4+Bb4", ""), ("C4+Eb4+F4+A4", ""), ("B3+F4+G4", ""));
                     let bars = [c, c, c, c, f, f, c, c, g, f, c, c];
                     (vec![twelve_bars()], progression(0, &bars).1)
                 },
@@ -348,7 +340,7 @@ pub fn form() -> Lecture {
             ),
             right(
                 "Ngũ cung trưởng từ Đô: 1, 2, 3 rồi luồn ngón cái sang Sol. \
-                 Thử đổi thứ tự các nốt tuỳ ý, nghe thế nào cũng thuận.",
+                 Thử đổi thứ tự các nốt tuỳ ý, nghe thế nào cũng xuôi tai.",
                 "C4=1 D4=2 E4=3 G4=1 A4=2 C5=4",
             ),
             right(

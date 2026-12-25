@@ -547,23 +547,23 @@ fn piano_drawing(shapes: Vec<Shape>) -> Drawing {
 /// two octaves above the C at or below the lowest.
 pub fn keyboard(notes: &[Pitch]) -> Drawing {
     let (mut shapes, at) = piano(notes);
-    shapes.extend(names_apart(&at, notes, NAME_WIDTH, NAME_SIZE));
+    shapes.extend(names_apart(&at, notes));
     piano_drawing(shapes)
 }
 
 /// The names of the keys of `notes`, whose middles are `at`. Those of keys close together move apart, as far to the
-/// left as to the right, until they are `width` apart.
-fn names_apart(at: &[f64], notes: &[Pitch], width: f64, size: f64) -> Vec<Shape> {
+/// left as to the right.
+fn names_apart(at: &[f64], notes: &[Pitch]) -> Vec<Shape> {
     let mut named: Vec<(f64, Pitch)> = at.iter().copied().zip(notes.iter().copied()).collect();
     named.dedup_by_key(|n| n.1.midi());
     let mut pushed = 0.0;
     for i in 1..named.len() {
-        let push = (named[i - 1].0 + width - named[i].0).max(0.0);
+        let push = (named[i - 1].0 + NAME_WIDTH - named[i].0).max(0.0);
         named[i].0 += push;
         pushed += push;
     }
     let back = pushed / named.len() as f64;
-    let name = |(x, p)| Shape::Text { x: x - back, y: 73.0, size, text: key_name(p) };
+    let name = |(x, p)| Shape::Text { x: x - back, y: 73.0, size: NAME_SIZE, text: key_name(p) };
     named.into_iter().map(name).collect()
 }
 
@@ -579,8 +579,10 @@ pub fn neighbours_keyboard(notes: &[Pitch]) -> Drawing {
     piano_drawing(shapes)
 }
 
+/// Those of black keys stand in a line of their own: only keys of one colour are far enough apart.
 fn small_names(at: &[f64], notes: &[Pitch]) -> Vec<Shape> {
-    let name = |(&x, &p): (&f64, &Pitch)| Shape::Text { x, y: 71.0, size: 7.5, text: key_name(p) };
+    let y = |p: Pitch| if black(p.midi().rem_euclid(12)) { 80.0 } else { 71.0 };
+    let name = |(&x, &p): (&f64, &Pitch)| Shape::Text { x, y: y(p), size: 7.5, text: key_name(p) };
     at.iter().zip(notes).map(name).collect()
 }
 
@@ -610,13 +612,14 @@ pub(crate) fn lecture_keyboard(notes: &[(Pitch, Option<u8>)], under: Under) -> D
             None => Shape::Mark { cx: x, cy: low - 3.0, r: 2.8 },
         });
     }
-    // Only white keys are far enough apart for small names right under them.
-    let small = pitches.windows(2).any(|p| p[1].midi() - p[0].midi() <= 2) && !pitches.iter().any(|&p| is_black(p));
+    // Small names stand right under their keys, where larger ones would crowd or stand under another key.
+    let neighbours = pitches.windows(2).any(|p| p[1].midi() - p[0].midi() <= 2);
+    let wide = names_apart(&at, &pitches);
+    let far = |(s, &key): (&Shape, &f64)| matches!(s, Shape::Text { x, .. } if (x - key).abs() > PIANO_KEY_WIDTH / 2.0);
+    let small = neighbours && !pitches.iter().any(|&p| is_black(p)) || wide.iter().zip(&at).any(far);
     let written = match under {
         Under::Names if small => small_names(&at, &pitches),
-        // A whole scale with its black keys has no room for more.
-        Under::Names if pitches.len() > 5 => names_apart(&at, &pitches, 14.0, 7.5),
-        Under::Names => names_apart(&at, &pitches, NAME_WIDTH, NAME_SIZE),
+        Under::Names => wide,
         Under::Steps => steps(&at, &pitches),
         Under::Nothing => Vec::new(),
     };
@@ -624,10 +627,14 @@ pub(crate) fn lecture_keyboard(notes: &[(Pitch, Option<u8>)], under: Under) -> D
     if under != Under::Nothing {
         let middle_c = key_middle(60 - FIRST);
         // Right under its key, or below what is written there.
-        let taken = written.iter().any(|s| matches!(s, Shape::Text { x, .. } if (x - middle_c).abs() < 28.0));
-        let y = if taken { 85.0 } else { 73.0 };
+        let near = |s: &Shape| match s {
+            Shape::Text { x, y, .. } if (x - middle_c).abs() < 28.0 => Some(*y),
+            _ => None,
+        };
+        let taken = written.iter().filter_map(near).reduce(f64::max);
+        let y = taken.map_or(73.0, |y| if y > 73.0 { 92.0 } else { 85.0 });
         shapes.push(Shape::Text { x: middle_c, y, size: 8.5, text: "Đô giữa".into() });
-        height = y + 5.0;
+        height = written.iter().filter_map(|s| if let Shape::Text { y, .. } = s { Some(*y) } else { None }).fold(y, f64::max) + 5.0;
     }
     shapes.extend(written);
     Drawing { shapes, width: 2.0 * KEYS_X + 7.0 * OCTAVES as f64 * PIANO_KEY_WIDTH, height }

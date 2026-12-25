@@ -48,9 +48,9 @@ pub fn on_degrees() -> Lecture {
                         ("B4+D5+F5", "ii°"),
                         ("C4+E4+G4", "III"),
                         ("D4+F4+A4", "iv"),
-                        ("E4+G#4+B4", "V"),
                         ("F4+A4+C5", "VI"),
                         ("G4+B4+D5", "VII"),
+                        ("E4+G#4+B4", "V"),
                     ],
                 ),
             ),
@@ -80,7 +80,7 @@ pub fn on_degrees() -> Lecture {
             ),
             right("Bậc iii rồi bậc IV, vẫn hình tay ấy: Mi thứ sang Fa trưởng.", "E4+G4+B4=135/2 F4+A4+C5=135/2"),
             right(
-                "Bậc V rồi bậc vi: Sol trưởng sang La thứ. Bậc cuối, vii°, bạn đã gặp ở bài hợp âm giảm.",
+                "Bậc V rồi bậc vi: Sol trưởng sang La thứ. Bậc cuối, vii°, bạn đã gặp ở phần hợp âm giảm.",
                 "G4+B4+D5=135/2 A4+C5+E5=135/2",
             ),
             right(
@@ -171,7 +171,7 @@ pub fn progressions() -> Lecture {
             ),
             section(
                 "Vòng I, vi, IV, V",
-                "Bắt đầu từ chủ, xuống dần rồi dừng ở át, nên cứ hết vòng là muốn quay lại từ đầu. \
+                "Bắt đầu từ chủ, nốt gốc xuống dần Đô, La, Fa rồi dừng ở át, nên cứ hết vòng là muốn quay lại từ đầu. \
                  Rất nhiều bản tình ca xưa dùng vòng này.",
                 progression(0, &[("C4+E4+G4", "I"), ("C4+E4+A4", "vi"), ("C4+F4+A4", "IV"), ("B3+D4+G4", "V")]),
             ),
@@ -180,7 +180,7 @@ pub fn progressions() -> Lecture {
                 "Đi từ hạ át sang át rồi về chủ, mỗi bước nốt gốc xuống một quãng 5. \
                  Đây là xương sống của nhạc jazz, thường chơi bằng hợp âm bảy: Dm7, G7, Cmaj7. \
                  Thêm vi ở đầu thì thành vi, ii, V, I, vẫn đi theo vòng quãng 5.",
-                progression(0, &[("D4+F4+A4+C5", "Dm7"), ("D4+F4+G4+B4", "G7"), ("C4+E4+G4+B4", "Cmaj7")]),
+                progression(0, &[("D4+F4+A4+C5", "Dm7"), ("D4+F4+G4+B4", "G7/D"), ("C4+E4+G4+B4", "Cmaj7")]),
             ),
             section(
                 "Nối hợp âm",
@@ -238,15 +238,16 @@ pub fn beyond() -> Lecture {
                 "Nốt treo",
                 "Nốt treo là nốt của hợp âm trước được giữ lại khi hợp âm đã đổi. \
                  Fa của hợp âm F còn ngân trên nền C, nghe chỏi, rồi mới xuống Mi. \
-                 Khác với nốt lướt, nó rơi vào phách mạnh, vì vậy nghe rất da diết.",
-                progression(0, &[("C4+F4+A4", "F"), ("C4+F4+G4", "treo"), ("C4+E4+G4", "C")]),
+                 Khác với nốt lướt, nó rơi vào phách mạnh, vì vậy nghe rất da diết. \
+                 Tiếng mẫu đánh lại Fa cho dễ nghe.",
+                progression(0, &[("C4+F4+A4", "F/C"), ("C4+F4+G4", "treo"), ("C4+E4+G4", "C")]),
             ),
             section(
                 "Hợp âm mượn",
                 "Đang ở Đô trưởng, có thể mượn một hợp âm của Đô thứ, giọng cùng tên. \
                  Hay gặp nhất là iv, Fm, thay cho F: chỉ một nốt La hạ xuống La♭. \
                  Câu nhạc tối đi trong chốc lát rồi sáng lại khi về C.",
-                progression(0, &[("C4+E4+G4", "C"), ("C4+F4+A4", "F"), ("C4+F4+Ab4", "Fm"), ("C4+E4+G4", "C")]),
+                progression(0, &[("C4+E4+G4", "C"), ("C4+F4+A4", "F/C"), ("C4+F4+Ab4", "Fm/C"), ("C4+E4+G4", "C")]),
             ),
             section(
                 "Át phụ",
@@ -267,7 +268,7 @@ pub fn beyond() -> Lecture {
                  Nếu bản nhạc ở lại đó lâu, hoá biểu cũng được đổi theo.",
                 progression(
                     0,
-                    &[("C4+E4+G4", "C"), ("C4+E4+A4", "Am"), ("C4+D4+F#4+A4", "D7"), ("B3+D4+G4", "G")],
+                    &[("C4+E4+G4", "C"), ("C4+E4+A4", "Am/C"), ("C4+D4+F#4+A4", "D7/C"), ("B3+D4+G4", "G/B")],
                 ),
             ),
         ],
@@ -281,8 +282,8 @@ pub fn beyond() -> Lecture {
                 "C4+F4+A4=135/2 C4+F4+Ab4=135/2 C4+E4+G4=135/4",
             ),
             right(
-                "Chuyển sang Sol trưởng: Am, D7 bỏ nốt La, rồi G. Ngón 4 ở Fa♯ bước lên Sol là lúc về nhà mới.",
-                "C4+E4+A4=135/2 C4+D4+F#4=124/2 B3+D4+G4=125/4",
+                "Chuyển sang Sol trưởng: Am, D7 bỏ nốt La, rồi G. Ngón 4 đánh Fa♯, rồi ngón 5 đánh Sol ngay trên nó: đó là lúc về nhà mới.",
+                "C4+E4+A4=125/2 C4+D4+F#4=124/2 B3+D4+G4=125/4",
             ),
             left(
                 "Nốt gốc của đoạn chuyển giọng: Đô, La, Rê, Sol.",

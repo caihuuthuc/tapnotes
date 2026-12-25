@@ -79,6 +79,7 @@ impl Sound {
 
     /// This one and then `other`, both at full loudness.
     fn then(mut self, other: Sound) -> Sound {
+        debug_assert!(self.loudness.is_empty() && other.loudness.is_empty());
         let start = self.score.length_ticks;
         self.score.events.extend(other.score.events.into_iter().map(|e| Event { tick: start + e.tick, ..e }));
         self.score.length_ticks += other.score.length_ticks;
@@ -458,6 +459,27 @@ mod tests {
         assert_eq!(y("C3=5 G3=1"), Some(73.0));
         assert_eq!(y("C3=5 B3=1"), Some(85.0));
         assert_eq!(y("C4=1"), Some(85.0));
+    }
+
+    #[test]
+    fn a_name_stands_under_its_key() {
+        for (id, p) in passages() {
+            for keyboard in p.keyboards() {
+                let mut keys: Vec<f64> = keyboard.shapes.iter().filter_map(|s| match *s {
+                    Shape::PianoKey { x, w, on: true, .. } => Some(x + w / 2.0),
+                    _ => None,
+                }).collect();
+                let mut names: Vec<f64> = keyboard.shapes.iter().filter_map(|s| match s {
+                    Shape::Text { x, y, text, .. } if *y > 61.0 && text != "Đô giữa" => Some(*x),
+                    _ => None,
+                }).collect();
+                keys.sort_by(f64::total_cmp);
+                names.sort_by(f64::total_cmp);
+                assert_eq!(names.len(), keys.len(), "{id}");
+                // A white key is 14 wide.
+                assert!(names.iter().zip(&keys).all(|(n, k)| (n - k).abs() <= 7.0), "{id}: {names:?} {keys:?}");
+            }
+        }
     }
 
     #[test]

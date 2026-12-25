@@ -152,6 +152,15 @@ fn middle_c() -> Drawing {
     drawing
 }
 
+/// What one section shows and plays, and then the other.
+fn then(
+    (mut drawings, sound): (Vec<Drawing>, Option<Sound>),
+    (more, other): (Vec<Drawing>, Option<Sound>),
+) -> (Vec<Drawing>, Option<Sound>) {
+    drawings.extend(more);
+    (drawings, sound.zip(other).map(|(a, b)| a.then(b)))
+}
+
 fn section(title: &'static str, text: &'static str, (drawings, sound): (Vec<Drawing>, Option<Sound>)) -> Section {
     Section { title, text, drawings, sound }
 }
