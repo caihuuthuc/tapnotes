@@ -4,9 +4,10 @@
 use std::collections::BTreeSet;
 use std::ops::Range;
 
-use crate::lesson::{Hand, Lesson, Meter, Pitch};
+use crate::lesson::{Hand, Lesson, Meter, Pitch, SEMITONES};
 use crate::notation::{beam_groups, elements, ledger_lines};
 use crate::practice::{Grade, grade, offset_text};
+use crate::theory::key_signs;
 
 pub const WIDTH: f64 = 300.0;
 pub const ROW: f64 = 60.0;
@@ -167,10 +168,6 @@ const FLAT: &str = "M-2.9,-13.2H-1.9V-1.5C0,-3.8 3.5,-3.2 2.9,-0.3C2.4,2 -0.6,3.
     M-1.9,-0.3V2.9C0,1.8 1.2,0.6 1.2,-0.9C1.2,-2.3 -0.9,-2.1 -1.9,-0.3Z";
 const NATURAL: &str = "M-2.7,-9H-1.8V4.4H-2.7ZM1.8,-4.4H2.7V9H1.8ZM-2.7,-2.4L2.7,-4.4V-2L-2.7,0Z\
     M-2.7,2L2.7,0V2.4L-2.7,4.4Z";
-/// Where a key signature puts its signs, in steps above the bottom line of the treble staff.
-const KEY_SHARPS: [i32; 7] = [8, 5, 9, 6, 3, 7, 4];
-const KEY_FLATS: [i32; 7] = [4, 7, 3, 6, 2, 5, 1];
-
 /// The flags of a stem that points down.
 const FLAG_DOWN: &str = "M-0.7,0L0.7,0C1.5,-8 14,-10 7,-23L6,-22.6C10,-12 3.5,-11 -0.7,-7Z";
 const DOUBLE_FLAG_DOWN: &str = "M-0.7,0L0.7,0C1.5,-6 12,-7 9,-17C11,-21 9,-25 7,-28L6,-27.6\
@@ -378,11 +375,14 @@ pub(crate) fn whole_note(x: f64, offset: i32, ledgers: &[i32], sign: Option<i8>)
 
 /// `key` is up to seven sharps, or flats when negative. Notes stand clear of four.
 pub(crate) fn signature(hand: Hand, key: i8) -> impl Iterator<Item = Shape> {
-    let places = if key > 0 { KEY_SHARPS } else { KEY_FLATS };
+    // On the treble staff the sharps go no lower than A4, the flats no lower than F4: steps above E4.
+    let lowest = if key > 0 { 3 } else { 1 };
     // The bass staff has every name two steps lower.
     let down = if hand == Hand::Left { 2 } else { 0 };
-    let signs = places.into_iter().take(key.unsigned_abs() as usize).enumerate();
-    signs.map(move |(i, place)| fill(sign_glyph(key), 46.0 + i as f64 * 7.0, offset_y(place - down)))
+    key_signs(key).enumerate().map(move |(i, (name, sign))| {
+        let place = lowest + (name as i32 - 2 - lowest).rem_euclid(7);
+        fill(sign_glyph(sign), 46.0 + i as f64 * 7.0, offset_y(place - down))
+    })
 }
 
 /// One whole note, `offset` steps above the bottom line, on the staff of `hand` with its clef.
@@ -511,16 +511,13 @@ const BLACK_NAMES_Y: f64 = 80.0;
 /// From a line of names down to "Đô giữa".
 const UNDER_NAMES: f64 = 12.0;
 
-/// Semitones above C of the white keys.
-const WHITE: [i32; 7] = [0, 2, 4, 5, 7, 9, 11];
-
 fn black(key: i32) -> bool {
-    !WHITE.contains(&(key % 12))
+    !SEMITONES.contains(&(key % 12))
 }
 
 /// The middle of a key, counted from the first one; a black one stands over the gap between its neighbours.
 fn key_middle(key: i32) -> f64 {
-    let whites = key / 12 * 7 + WHITE.iter().filter(|&&w| w < key % 12).count() as i32;
+    let whites = key / 12 * 7 + SEMITONES.iter().filter(|&&w| w < key % 12).count() as i32;
     KEYS_X + PIANO_KEY_WIDTH * (whites as f64 + if black(key) { 0.0 } else { 0.5 })
 }
 

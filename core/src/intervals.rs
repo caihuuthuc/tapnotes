@@ -3,11 +3,11 @@
 
 use std::ops::Range;
 
+use crate::keys::Sound;
 use crate::lesson::{Hand, Pitch};
 use crate::level::{self, Exercise, Limits};
-use crate::keys::Sound;
 use crate::notation::{bottom_line, step_offset};
-use crate::reading::{rare, signed};
+use crate::theory::{Note, rare, signed};
 use crate::view::{Drawing, keyboard, pairs};
 
 /// Title and what is in it.
@@ -60,9 +60,6 @@ fn answers(level: usize) -> Answers {
         _ => Answers::Names(0..14),
     }
 }
-
-/// A note as `Pitch::diatonic` and its sign.
-pub(crate) type Note = (i32, i8);
 
 fn pitches(notes: [Note; 2]) -> [Pitch; 2] {
     notes.map(|(d, sign)| Pitch::from_diatonic(d, sign))

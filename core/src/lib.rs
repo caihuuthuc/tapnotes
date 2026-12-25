@@ -28,5 +28,6 @@ pub mod store;
 pub mod synth;
 pub mod tap;
 pub mod text;
+mod theory;
 pub mod timeline;
 pub mod view;

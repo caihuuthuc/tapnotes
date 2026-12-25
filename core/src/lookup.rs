@@ -3,9 +3,8 @@
 
 use serde::{Deserialize, Serialize};
 
-use crate::intervals::Note;
-use crate::keys::{letter, note_name, pitch};
 use crate::lesson::{Hand, Pitch};
+use crate::theory::{Note, letter, note_name, pitch};
 use crate::view::Shape;
 
 mod chords;

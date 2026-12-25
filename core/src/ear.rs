@@ -2,11 +2,11 @@
 //! direction of the second note to every interval up to the octave, then three of chords.
 
 use crate::chords::{self, Chord, Kind, SEVENTH_NAMES};
-use crate::intervals::{self, INTERVALS, Note, draw};
+use crate::intervals::{self, INTERVALS, draw};
 use crate::keys::{Guide, Sound};
 use crate::lesson::{Hand, Pitch};
 use crate::level::{self, Exercise, Limits};
-use crate::reading::rare;
+use crate::theory::{Note, rare};
 use crate::view::{Drawing, Shape};
 
 /// How long to leave a right interval on screen before `next`, in ms.

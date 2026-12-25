@@ -1,21 +1,16 @@
 //! Learning to read: one note on a staff at a time, to be named. Eight levels, from five notes
 //! to key signatures; any of them may be opened at any time.
 
-use std::collections::BTreeSet;
-
-use serde::{Deserialize, Serialize};
-
-use crate::intervals::{Keyboard, Note};
-use crate::keys::{Guide, Key, Sound, pitch};
-use crate::lesson::{Hand, NAMES_VI, Pitch, Step};
-use crate::level::{self, GOAL, LevelRow, Limits, MISSED_WEIGHT, Pass, Progress, pick, title};
+use crate::intervals::Keyboard;
+use crate::keys::{Guide, Key, Sound};
+use crate::lesson::{Hand, Pitch, Step};
+use crate::level::{self, Exercise, Limits};
 use crate::notation::{bottom_line, ledger_lines, step_offset};
+use crate::theory::{Note, key_alter, pitch, rare, signed};
 use crate::view::{Shape, keyboard, neighbours_keyboard, row, staff};
 
 /// How long to leave a right answer on screen before `next`, in ms.
 pub const SHOW_MS: u32 = 700;
-/// For the mean time per note.
-const LIMITS: Limits = Limits { two: 3000.0, three: 1500.0, slowest: 10_000.0 };
 
 /// Title and what is in it.
 const LEVELS: [(&str, &str); 8] = [
@@ -32,7 +27,7 @@ const LEVELS: [(&str, &str); 8] = [
 const SIGNS_FROM: usize = 5;
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord)]
-struct Question {
+pub struct Question {
     bass: bool,
     /// Position of the note, as `Pitch::diatonic`.
     d: i32,
@@ -56,18 +51,35 @@ impl Question {
     }
 }
 
-/// What the key signature does to the note of that name.
-pub(crate) fn key_alter(key: i8, name: usize) -> i8 {
-    // F C G D A E B, by name; flats come in the other way round.
-    const SHARPS: [usize; 7] = [3, 0, 4, 1, 5, 2, 6];
-    let n = key.unsigned_abs() as usize;
-    let hit = if key > 0 { SHARPS[..n].contains(&name) } else { SHARPS[7 - n..].contains(&name) };
-    if hit { key.signum() } else { 0 }
+/// The number of an answer: one for each name with each sign.
+fn choice(name: usize, sign: i8) -> usize {
+    7 * (sign + 1) as usize + name
 }
 
-/// Mi♯, Si♯, Đô♭ and Fa♭ would only confuse here.
-pub(crate) fn rare(name: usize, sign: i8) -> bool {
-    matches!((name, sign), (2 | 6, 1) | (0 | 3, -1))
+impl level::Question for Question {
+    const LEVELS: &'static [(&'static str, &'static str)] = &LEVELS;
+    const UNIT: &'static str = "nốt";
+
+    fn limits(_: usize) -> Limits {
+        Limits { two: 3000.0, three: 1500.0, slowest: 10_000.0 }
+    }
+
+    fn all(level: usize) -> Vec<(Question, usize)> {
+        questions(level).into_iter().map(|q| (q, choice(q.name(), q.alter()))).collect()
+    }
+
+    /// Every name can be pressed, also one no note of the level has.
+    fn answers(_: &[(Question, usize)]) -> usize {
+        3 * 7
+    }
+
+    /// Under a key signature most notes are plain: without this, not looking at it would do.
+    fn shares(asked: &[(Question, usize)]) -> Vec<f64> {
+        let by_key = |q: &Question| q.key != 0 && q.alter() != 0;
+        let altered = asked.iter().filter(|a| by_key(&a.0)).count();
+        let boost = if altered == 0 { 1.0 } else { (asked.len() - altered) as f64 / altered as f64 };
+        asked.iter().map(|a| if by_key(&a.0) { boost } else { 1.0 }).collect()
+    }
 }
 
 /// Every question of a level.
@@ -188,148 +200,50 @@ fn guide(level: usize) -> Guide {
     }
 }
 
-#[derive(Serialize, Deserialize)]
-struct Stored {
-    level: usize,
-    levels: [Progress; LEVELS.len()],
-    /// Whether the page of the level was opened; earlier versions had no pages.
-    #[serde(default)]
-    seen: [bool; LEVELS.len()],
-}
-
-#[derive(Clone, Copy, PartialEq)]
-enum State {
-    Asked,
-    /// Named wrongly: the name is given away, and has to be pressed to go on.
-    Missed { pressed: u32 },
-    Right,
-    /// The level is passed.
-    Passed,
-}
-
+/// The course of the exercise, with the sign that is chosen before a name is pressed.
 pub struct Reading {
-    level: usize,
-    levels: [Progress; LEVELS.len()],
-    seen: [bool; LEVELS.len()],
-    /// Named wrongly since the level was opened.
-    missed: BTreeSet<Question>,
-    note: Option<Question>,
-    /// The sign chosen for the answer.
+    exercise: Exercise<Question>,
     sign: i8,
-    state: State,
-    /// Stars and mean time of the pass to show after this answer.
-    pass: Option<(u32, f64)>,
 }
 
-/// `name` counts from C = 0.
-pub(crate) fn signed(name: usize, alter: i8) -> String {
-    let sign = match alter {
-        1 => "♯",
-        -1 => "♭",
-        _ => "",
-    };
-    format!("{}{sign}", NAMES_VI[name])
+/// Everything but what the sign has a part in is as in the other exercises.
+impl std::ops::Deref for Reading {
+    type Target = Exercise<Question>;
+
+    fn deref(&self) -> &Exercise<Question> {
+        &self.exercise
+    }
 }
 
 impl Reading {
     /// `stored` is what `to_stored` returned earlier; anything else is a fresh start. Every
     /// `random` here is in `0.0..1.0`.
     pub fn load(stored: Option<&str>, random: f64) -> Reading {
-        let stored = stored.and_then(|s| serde_json::from_str(s).ok());
-        let Stored { level, mut levels, seen } =
-            stored.unwrap_or(Stored { level: 0, levels: Default::default(), seen: Default::default() });
-        levels = levels.map(Progress::checked);
-        let mut out = Reading {
-            level: 0,
-            levels,
-            seen,
-            missed: BTreeSet::new(),
-            note: None,
-            sign: 0,
-            state: State::Asked,
-            pass: None,
-        };
-        out.start(level, random);
-        out
+        Reading { exercise: Exercise::load(stored, random), sign: 0 }
     }
 
-    pub fn to_stored(&self) -> String {
-        let stored = Stored { level: self.level, levels: self.levels, seen: self.seen };
-        serde_json::to_string(&stored).expect("numbers always serialize")
-    }
-
-    /// Opens a level, where it was left.
-    pub fn start(&mut self, level: usize, random: f64) {
-        self.level = level.min(LEVELS.len() - 1);
-        self.missed.clear();
-        self.pass = None;
-        self.ask(random);
-    }
-
-    /// Whether the page of the open level is still to be shown. `false` from then on.
-    pub fn see(&mut self) -> bool {
-        !std::mem::replace(&mut self.seen[self.level], true)
+    /// Opens a level, where it was left. `true` the first time: its page comes before the note.
+    pub fn start(&mut self, level: usize, random: f64) -> bool {
+        self.sign = 0;
+        self.exercise.start(level, random)
     }
 
     pub fn guide(&self) -> Guide {
-        guide(self.level)
+        guide(self.level())
     }
 
-    pub fn level(&self) -> usize {
-        self.level
-    }
-
-    /// The level to go on with: the one after a level just passed.
-    pub fn current(&self) -> usize {
-        level::current(self.level, &self.levels)
-    }
-
-    pub fn summary(&self) -> String {
-        format!("Đang ở cấp {}/{}", self.current() + 1, LEVELS.len())
-    }
-
-    pub fn rows(&self) -> Vec<LevelRow> {
-        level::rows(&LEVELS, &self.levels)
-    }
-
-    pub fn title(&self) -> String {
-        title(self.level, LEVELS[self.level].0)
-    }
-
-    pub fn points(&self) -> u32 {
-        // A full bar while the answer that passed the level is on screen.
-        if self.pass.is_some() { GOAL } else { self.levels[self.level].points }
-    }
-
-    fn note(&self) -> Question {
-        self.note.expect("asked on load")
-    }
-
-    /// Any question but the last one.
-    fn ask(&mut self, random: f64) {
-        let all = questions(self.level);
-        // Under a key signature most notes are plain: without this, not looking at it would do.
-        let altered = all.iter().filter(|q| q.key != 0 && q.alter() != 0).count();
-        let boost = if altered == 0 { 1.0 } else { (all.len() - altered) as f64 / altered as f64 };
-        let weigh = |q: &Question| {
-            let key = if q.key != 0 && q.alter() != 0 { boost } else { 1.0 };
-            key * if self.missed.contains(q) { MISSED_WEIGHT } else { 1.0 }
-        };
-        let weighted: Vec<_> =
-            all.iter().filter(|q| Some(**q) != self.note).map(|q| (*q, weigh(q))).collect();
-        self.note = pick(&weighted, random);
-        self.sign = 0;
-        self.state = State::Asked;
+    fn asks(&self) -> bool {
+        self.solution().is_none()
     }
 
     /// The sign the answer will have; `None` on the levels without signs.
     pub fn sign(&self) -> Option<i8> {
-        (self.level >= SIGNS_FROM).then_some(self.sign)
+        (self.level() >= SIGNS_FROM).then_some(self.sign)
     }
 
     pub fn choose_sign(&mut self, sign: i8) {
         // After a miss the right one stays.
-        if self.level >= SIGNS_FROM && self.state == State::Asked {
+        if self.level() >= SIGNS_FROM && self.asks() {
             self.sign = sign.clamp(-1, 1);
         }
     }
@@ -337,24 +251,9 @@ impl Reading {
     /// `name` counts from C = 0; `ms` is how long the note has been on screen.
     /// Whether the note is right now. After that, answers do nothing until `next`.
     pub fn answer(&mut self, name: u32, ms: f64) -> bool {
-        let q = self.note();
-        let right = name as usize == q.name() && self.sign == q.alter();
-        let p = &mut self.levels[self.level];
-        match self.state {
-            State::Right | State::Passed => return true,
-            State::Missed { .. } if right => self.state = State::Right,
-            State::Missed { .. } => self.state = State::Missed { pressed: name },
-            State::Asked if right => {
-                self.state = State::Right;
-                self.missed.remove(&q);
-                self.pass = p.right(ms, &LIMITS);
-            }
-            State::Asked => {
-                self.state = State::Missed { pressed: name };
-                self.missed.insert(q);
-                p.wrong();
-                self.sign = q.alter();
-            }
+        let right = self.exercise.answer(choice(name as usize, self.sign) as u32, ms);
+        if !self.asks() {
+            self.sign = self.question().alter();
         }
         right
     }
@@ -362,36 +261,19 @@ impl Reading {
     /// The next note once this one is right, or `passed`.
     pub fn next(&mut self, random: f64) {
         if self.is_right() {
-            if self.pass.is_some() {
-                self.state = State::Passed;
-            } else {
-                self.ask(random);
-            }
+            self.exercise.next(random);
+            self.sign = 0;
         }
-    }
-
-    /// Whether the note was named right, so that it is time for `next`.
-    pub fn is_right(&self) -> bool {
-        self.state == State::Right
-    }
-
-    /// The level was passed: there is no question until `start`.
-    pub fn passed(&self) -> Option<Pass> {
-        let pass = self.pass.filter(|_| self.state == State::Passed)?;
-        Some(Pass::new(self.level, &LEVELS.map(|l| l.0), pass, &LIMITS, "nốt"))
     }
 
     /// The name to point out, once there was an answer.
     pub fn solution(&self) -> Option<u32> {
-        (self.state != State::Asked).then(|| self.note().name() as u32)
+        self.exercise.solution().map(|c| c % 7)
     }
 
     /// The wrong name pressed last, unless only its sign was wrong.
     pub fn wrong(&self) -> Option<u32> {
-        match self.state {
-            State::Missed { pressed } => Some(pressed).filter(|&p| Some(p) != self.solution()),
-            _ => None,
-        }
+        self.exercise.wrong().map(|c| c % 7).filter(|&name| Some(name) != self.solution())
     }
 
     /// What the seven buttons say, from C.
@@ -409,26 +291,26 @@ impl Reading {
 
     /// What to hear after an answer: the note.
     pub fn sound(&self) -> Sound {
-        let q = self.note();
+        let q = self.question();
         Sound { notes: vec![(0, Pitch::from_diatonic(q.d, q.alter()))], secs: 0.4 }
     }
 
     pub fn message(&self) -> String {
-        let q = self.note();
+        let q = self.question();
         let name = signed(q.name(), q.alter());
-        match self.state {
-            State::Asked if q.key != 0 => {
+        match (self.solution(), self.exercise.wrong()) {
+            (None, _) if q.key != 0 => {
                 format!("{} trưởng. Nốt này tên gì?", Key { signature: q.key, minor: false }.tonic_name())
             }
-            State::Asked => "Nốt này tên gì?".into(),
-            State::Missed { .. } => format!("Chưa đúng, đây là {name}. Bấm {name} để tiếp"),
-            State::Right | State::Passed => format!("Đúng, {name}"),
+            (None, _) => "Nốt này tên gì?".into(),
+            (_, Some(_)) => format!("Chưa đúng, đây là {name}. Bấm {name} để tiếp"),
+            _ => format!("Đúng, {name}"),
         }
     }
 
     /// The staff with the note on it.
     pub fn shapes(&self) -> Vec<Shape> {
-        let q = self.note();
+        let q = self.question();
         let offset = step_offset(q.hand(), q.d);
         staff(q.hand(), offset, &ledger_lines(offset), q.key, q.sign)
     }
@@ -437,11 +319,13 @@ impl Reading {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::lesson::NAMES_VI;
+    use crate::level::{GOAL, Pass};
 
     /// Names the note right.
     fn name(r: &mut Reading, ms: f64) {
-        r.choose_sign(r.note().alter());
-        assert!(r.answer(r.note().name() as u32, ms));
+        r.choose_sign(r.question().alter());
+        assert!(r.answer(r.question().name() as u32, ms));
     }
 
     fn pass(r: &mut Reading, ms: f64) -> Pass {
@@ -456,13 +340,13 @@ mod tests {
     #[test]
     fn twenty_points_pass_a_level() {
         let mut r = Reading::load(None, 0.0);
-        assert_eq!(r.summary(), "Đang ở cấp 1/8");
+        assert_eq!(r.place(), "cấp 1/8");
         let p = pass(&mut r, 2400.0);
         assert_eq!((p.title.as_str(), p.stars.as_str()), ("Qua cấp 1 · Khoá Sol", "★★☆"));
         assert_eq!(p.mean, "Trung bình 2,4 giây mỗi nốt");
         assert_eq!(p.hint.as_deref(), Some("Dưới 1,5 giây được ★★★"));
         assert_eq!(p.next.as_deref(), Some("Cấp 2 · Khoá Fa"));
-        assert_eq!((r.summary().as_str(), r.rows()[0].state.as_str()), ("Đang ở cấp 2/8", "★★☆"));
+        assert_eq!((r.place().as_str(), r.rows()[0].state.as_str()), ("cấp 2/8", "★★☆"));
         // A slower pass does not take a star away.
         r.start(0, 0.0);
         assert_eq!(pass(&mut r, 60_000.0).stars, "★☆☆");
@@ -479,11 +363,11 @@ mod tests {
         r.next(0.0);
         name(&mut r, 100.0);
         r.next(0.0);
-        let q = r.note();
+        let q = r.question();
         assert_eq!((q.name(), r.solution(), r.points()), (0, None, 2));
         assert!(!r.answer(1, 100.0));
         r.next(0.5); // not yet
-        assert_eq!((r.note(), r.solution(), r.wrong(), r.points()), (q, Some(0), Some(1), 1));
+        assert_eq!((r.question(), r.solution(), r.wrong(), r.points()), (q, Some(0), Some(1), 1));
         assert_eq!(r.message(), "Chưa đúng, đây là Đô. Bấm Đô để tiếp");
         assert_eq!(r.names()[..3], ["✓ Đô", "✗ Rê", "Mi"]);
         assert!(!r.answer(2, 100.0));
@@ -501,7 +385,8 @@ mod tests {
         assert_eq!(r.sign(), None);
         r.start(6, 0.0);
         // F4 in D major.
-        r.note = Some(Question { bass: false, d: 31, sign: 0, key: 2 });
+        let q = Question { bass: false, d: 31, sign: 0, key: 2 };
+        r.exercise.ask_for(q, choice(q.name(), q.alter()));
         assert_eq!(r.message(), "Rê trưởng. Nốt này tên gì?");
         assert!(!r.answer(3, 100.0));
         // The sign is given away too, and only the name is left to press.
@@ -524,9 +409,8 @@ mod tests {
             let mut r = Reading::load(None, 0.0);
             r.start(level, 0.0);
             let hits = (0..1000).filter(|i| {
-                r.note = None;
-                r.ask(*i as f64 / 1000.0);
-                r.note().alter() != 0
+                r.exercise.ask_anew(*i as f64 / 1000.0);
+                r.question().alter() != 0
             });
             assert!((480..=520).contains(&hits.count()));
         }
@@ -535,12 +419,11 @@ mod tests {
     #[test]
     fn a_missed_note_comes_up_more() {
         let mut r = Reading::load(None, 0.0);
-        let missed = r.note();
+        let missed = r.question();
         r.answer(6, 100.0);
         let hits = (0..700).filter(|i| {
-            r.note = None;
-            r.ask(*i as f64 / 700.0);
-            r.note() == missed
+            r.exercise.ask_anew(*i as f64 / 700.0);
+            r.question() == missed
         });
         assert!((299..=301).contains(&hits.count())); // 3 of the 7 shares
     }
@@ -551,13 +434,13 @@ mod tests {
         r.start(3, 0.3);
         name(&mut r, 100.0);
         let back = Reading::load(Some(&r.to_stored()), 0.0);
-        assert_eq!((back.level, back.levels), (3, r.levels));
+        assert_eq!((back.level(), back.to_stored()), (3, r.to_stored()));
         // The second is what earlier versions kept.
         let p = r#"{"points":99,"stars":9,"answers":0,"ms":0}"#;
         let wild = format!(r#"{{"level":99,"levels":[{}]}}"#, [p; 8].join(","));
         for junk in ["junk", r#"{"only":null,"streaks":[{"28":1},{}]}"#, &wild] {
             let mut r = Reading::load(Some(junk), 0.99);
-            assert!(r.level < 8 && r.points() < GOAL && r.rows().len() == 8, "{junk}");
+            assert!(r.level() < 8 && r.points() < GOAL && r.rows().len() == 8, "{junk}");
             name(&mut r, 100.0);
         }
     }
@@ -572,13 +455,12 @@ mod tests {
         let mut r = Reading::load(Some(&stored), 0.0);
         let states: Vec<_> = r.rows().into_iter().map(|l| l.state).collect();
         assert_eq!(states[..3], ["★★☆", "Đang học 7/20", "Chưa học"]);
-        assert_eq!(r.summary(), "Đang ở cấp 2/8");
+        assert_eq!(r.place(), "cấp 2/8");
         // The page of a level is new to them, once.
-        assert!(r.see() && !r.see());
+        assert!(r.start(1, 0.0) && !r.start(1, 0.0));
         let mut back = Reading::load(Some(&r.to_stored()), 0.0);
-        assert_eq!((back.levels, back.see()), (r.levels, false));
-        back.start(0, 0.0);
-        assert!(back.see());
+        assert_eq!(back.to_stored(), r.to_stored());
+        assert!(!back.start(1, 0.0) && back.start(0, 0.0));
     }
 
     #[test]
@@ -606,7 +488,7 @@ mod tests {
             let all = questions(level);
             assert_eq!(all.len(), count, "{level}");
             for q in all {
-                r.note = Some(q);
+                r.exercise.ask_for(q, choice(q.name(), q.alter()));
                 for s in r.shapes() {
                     if let Shape::Fill { y, .. } | Shape::Line { y1: y, .. } = s {
                         assert!((6.0..=crate::view::STAFF_HEIGHT - 6.0).contains(&y), "{q:?}");

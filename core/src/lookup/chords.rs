@@ -5,9 +5,9 @@ use serde::{Deserialize, Serialize};
 use super::intervals::{named_piano, whole_piano};
 use super::{Aid, Choice, Lang, Picture, Tone, names, sign_for, signs, staff_of, text};
 use crate::chords::{Chord, INVERSION_NAMES, Kind, spread};
-use crate::intervals::Note;
-use crate::keys::{Sound, pitch};
+use crate::keys::Sound;
 use crate::notation::{bottom_line, step_offset};
+use crate::theory::{Note, pitch};
 use crate::view::{STAFF_Y, chord, empty_staff_at};
 
 const KINDS: [Kind; 5] = [Kind::Major, Kind::Minor, Kind::Diminished, Kind::Augmented, Kind::Seventh];
@@ -230,7 +230,7 @@ mod tests {
     use super::super::symbol;
     use super::super::tests::{check, check_english, choose, marked_keys, names_of, symbols_of, words};
     use super::*;
-    use crate::keys::note_name;
+    use crate::theory::note_name;
 
     fn all() -> Vec<Chords> {
         let mut out = Vec::new();

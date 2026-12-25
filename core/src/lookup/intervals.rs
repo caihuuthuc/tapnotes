@@ -3,9 +3,10 @@
 use serde::{Deserialize, Serialize};
 
 use super::{Aid, Choice, Lang, PIANO_SYMBOLS, Piano, Picture, Tone, names, sign_for, signs, staff_of, symbol, text};
-use crate::intervals::{INTERVALS, Note};
-use crate::keys::{Sound, pitch};
+use crate::intervals::INTERVALS;
+use crate::keys::Sound;
 use crate::notation::{bottom_line, ledger_lines, step_offset};
+use crate::theory::{Note, pitch};
 use crate::view::{STAFF_Y, empty_staff_at, whole_note};
 
 /// `INTERVALS` in English, for its button and in full.
@@ -216,7 +217,7 @@ pub(super) fn named_piano(notes: &[Note], lang: Lang, tone: impl Fn(Note) -> Ton
 mod tests {
     use super::super::tests::{check, check_english, choose, marked_keys, names_of, symbols_of, words};
     use super::*;
-    use crate::keys::note_name;
+    use crate::theory::note_name;
 
     /// Every state that can be reached.
     fn all() -> Vec<Intervals> {

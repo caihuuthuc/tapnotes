@@ -1,11 +1,11 @@
 //! Learning scales and keys (gam và giọng): whole and half steps, degrees, what key a signature
 //! stands for, and the three kinds of scale. Seven levels, with keys of up to four signs.
 
-use crate::intervals::{Keyboard, Note};
+use crate::intervals::Keyboard;
 use crate::lesson::{Hand, Pitch};
 use crate::level::{self, Exercise, Limits};
 use crate::notation::{bottom_line, step_offset};
-use crate::reading::{key_alter, rare, signed};
+use crate::theory::{Note, key_alter, letter, note_name, pitch, rare, signed};
 use crate::view::{Drawing, pairs, row, step_text, steps_keyboard};
 
 /// Title and what is in it.
@@ -77,16 +77,6 @@ impl Key {
     }
 }
 
-/// "E♭"; `name` counts from C = 0.
-pub(crate) fn letter(name: usize, sign: i8) -> String {
-    let sign = match sign {
-        1 => "♯",
-        -1 => "♭",
-        _ => "",
-    };
-    format!("{}{sign}", ["C", "D", "E", "F", "G", "A", "B"][name])
-}
-
 #[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord)]
 pub(crate) enum Kind {
     Major,
@@ -141,14 +131,6 @@ impl Scale {
     fn draw(self, hand: Hand, labels: &[&str]) -> Drawing {
         row(hand, self.signature, &self.notes(hand).map(|((d, _), sign)| (step_offset(hand, d), sign)), labels)
     }
-}
-
-pub(crate) fn pitch((d, alter): Note) -> Pitch {
-    Pitch::from_diatonic(d, alter)
-}
-
-pub(crate) fn note_name((d, alter): Note) -> String {
-    signed(d.rem_euclid(7) as usize, alter)
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord)]

@@ -5,6 +5,7 @@ use std::fmt;
 use serde::{Deserialize, Serialize};
 
 use crate::clock::{MAX_BPM, MIN_BPM, TICKS_PER_QUARTER, Transport};
+use crate::theory::signed;
 
 pub const MAX_BARS: u8 = 32;
 
@@ -20,7 +21,8 @@ pub enum Step {
 }
 
 const STEPS: [Step; 7] = [Step::C, Step::D, Step::E, Step::F, Step::G, Step::A, Step::B];
-const SEMITONES: [i32; 7] = [0, 2, 4, 5, 7, 9, 11];
+/// Of each step above C.
+pub(crate) const SEMITONES: [i32; 7] = [0, 2, 4, 5, 7, 9, 11];
 pub const NAMES_VI: [&str; 7] = ["Đô", "Rê", "Mi", "Fa", "Sol", "La", "Si"];
 
 impl Step {
@@ -54,12 +56,7 @@ impl Pitch {
     }
 
     pub fn name_vi(&self) -> String {
-        let sign = match self.alter {
-            1 => "♯",
-            -1 => "♭",
-            _ => "",
-        };
-        format!("{}{sign}{}", NAMES_VI[self.step.index()], self.octave)
+        format!("{}{}", signed(self.step.index(), self.alter), self.octave)
     }
 
     pub fn from_diatonic(d: i32, alter: i8) -> Pitch {

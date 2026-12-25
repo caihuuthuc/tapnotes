@@ -4,9 +4,9 @@ use serde::{Deserialize, Serialize};
 
 use super::intervals::whole_piano;
 use super::{Aid, Choice, Lang, Piano, Picture, Tone, names, sign_for, signs, staff_of, symbol, text};
-use crate::intervals::Note;
-use crate::keys::{KIND_NAMES, Kind, SCALE_DEGREES, SIGNATURES, Scale, Sound, pitch};
+use crate::keys::{KIND_NAMES, Kind, SCALE_DEGREES, SIGNATURES, Scale, Sound};
 use crate::notation::{ledger_lines, step_offset};
+use crate::theory::{Note, pitch};
 use crate::view::{STAFF_Y, empty_staff_at, signature, step_text, whole_note};
 
 /// `KIND_NAMES` in English.
@@ -176,7 +176,7 @@ impl Scales {
 mod tests {
     use super::super::tests::{check, check_english, choose, marked_keys, symbols_of, words};
     use super::*;
-    use crate::reading::key_alter;
+    use crate::theory::key_alter;
 
     fn all() -> Vec<Scales> {
         let mut out = Vec::new();

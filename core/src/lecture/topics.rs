@@ -5,12 +5,12 @@ use std::collections::HashMap;
 use super::{Lecture, Passage, Section, Sound, Strike, TEMPO, strikes};
 use crate::chords::{self, Chord, Kind};
 use crate::clock::TICKS_PER_QUARTER;
-use crate::intervals::{self, Note};
+use crate::intervals;
 use crate::lesson::{Hand, Lesson, Meter, Pitch};
 use crate::notation::step_offset;
-use crate::reading::key_alter;
 use crate::sheet::one_line;
 use crate::text::{self, parse_pitch};
+use crate::theory::{Note, key_alter};
 use crate::view::{self, Drawing, Shape, Under, lecture_keyboard, row};
 
 mod chord_kinds;

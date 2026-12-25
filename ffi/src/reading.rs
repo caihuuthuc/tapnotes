@@ -129,9 +129,7 @@ impl Reader {
     /// `true` the first time: the page of the level comes before the note.
     pub fn start(&self, level: u32, random: f64) -> bool {
         self.stop();
-        let mut r = self.reading.lock().unwrap();
-        r.start(level as usize, random);
-        r.see()
+        self.reading.lock().unwrap().start(level as usize, random)
     }
 
     /// The page of the level that is open.

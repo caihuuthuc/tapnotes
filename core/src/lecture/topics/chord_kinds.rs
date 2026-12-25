@@ -2,7 +2,7 @@
 
 use super::super::Lecture;
 use super::{Shown, CHORDS, left, pairs, piano, progression, right, section, spelled, spread, stacked, then};
-use crate::intervals::Note;
+use crate::theory::Note;
 use crate::view::Under;
 
 /// Two notes spelled as `C4 F4`.

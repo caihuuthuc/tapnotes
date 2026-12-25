@@ -1,12 +1,12 @@
 //! Learning chords (hợp âm): triads and their inversions, the dominant seventh, and what the chords
 //! on degrees I, IV and V are in a key. Seven levels.
 
-use crate::intervals::{Keyboard, Note};
-use crate::keys::{Guide, Key, SIGNATURES, Sound, letter, pitch};
+use crate::intervals::Keyboard;
+use crate::keys::{Guide, Key, SIGNATURES, Sound};
 use crate::lesson::{Hand, Pitch};
 use crate::level::{self, Exercise, Limits};
 use crate::notation::{bottom_line, step_offset};
-use crate::reading::{key_alter, rare, signed};
+use crate::theory::{Note, key_alter, letter, pitch, rare, signed};
 use crate::view::{Drawing, chords, keyboard};
 
 /// Title and what is in it.
