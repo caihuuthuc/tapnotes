@@ -61,10 +61,12 @@ pub fn qualities() -> Lecture {
                  Quãng 2, quãng 7, 4 tăng và 5 giảm nghe chỏi, gọi là quãng nghịch. \
                  Nghịch không có nghĩa là sai: nó tạo độ căng để chỗ thuận theo sau nghe dễ chịu. \
                  Ở đây 4 tăng Fa–Si mở ra thành 6 thứ Mi–Đô.",
-                (
-                    vec![stacked(0, &[("F4+B4", "nghịch"), ("E4+C5", "thuận")])],
-                    heard_chords(["F4+B4", "E4+C5"]),
-                ),
+                {
+                    let pairs = [("F4+B4", "Quãng nghịch"), ("E4+C5", "Quãng thuận")];
+                    let mut drawings = keyboards(&pairs);
+                    drawings.insert(0, stacked(0, &[("F4+B4", "nghịch"), ("E4+C5", "thuận")]));
+                    (drawings, heard_chords(pairs.map(|p| p.0)))
+                },
             ),
         ],
         guide: vec![

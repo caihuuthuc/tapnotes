@@ -106,14 +106,14 @@ pub(crate) enum Under {
     Nothing,
 }
 
-/// Three octaves from the C below middle C, which always stands in the same place with its name under
+/// Three octaves from the C below middle C, or from the one below that for a lower note, with the name of middle C under
 /// it, unless `under` is `Nothing`. The keys of `notes`, from low to high, are tinted, with the finger that plays them if it is given.
 pub(crate) fn lecture_keyboard(notes: &[(Pitch, Option<u8>)], under: Under) -> Drawing {
-    const FIRST: i32 = 48;
     const OCTAVES: i32 = 3;
     let pitches: Vec<Pitch> = notes.iter().map(|n| n.0).collect();
     let is_black = |p: Pitch| black(p.midi() % 12);
-    let (mut shapes, at) = piano_from(FIRST, OCTAVES, &pitches);
+    let first = if pitches.first().is_some_and(|p| p.midi() < 48) { 36 } else { 48 };
+    let (mut shapes, at) = piano_from(first, OCTAVES, &pitches);
     shapes.retain(|s| !matches!(s, Shape::Mark { .. }));
     for (&x, &(p, finger)) in at.iter().zip(notes) {
         let low = if is_black(p) { 34.0 } else { 57.0 };
@@ -132,7 +132,7 @@ pub(crate) fn lecture_keyboard(notes: &[(Pitch, Option<u8>)], under: Under) -> D
     };
     let mut height = 62.0;
     if under != Under::Nothing {
-        let middle_c = key_middle(60 - FIRST);
+        let middle_c = key_middle(60 - first);
         // Right under its key, or below what is written there.
         let near = |s: &Shape| match s {
             Shape::Text { x, y, .. } if (x - middle_c).abs() < 28.0 => Some(*y),

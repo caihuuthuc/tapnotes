@@ -215,7 +215,13 @@ fn then((mut drawings, sound): Shown, (more, other): Shown) -> Shown {
     (drawings, sound.zip(other).map(|(a, b)| a.then(b)))
 }
 
-fn section(title: &'static str, text: &'static str, (drawings, sound): Shown) -> Section {
+/// Without a keyboard among its drawings it gets one with the keys it is heard on.
+fn section(title: &'static str, text: &'static str, (mut drawings, sound): Shown) -> Section {
+    if let Some(sound) = &sound
+        && !drawings.iter().any(Drawing::is_keyboard)
+    {
+        drawings.push(piano(&sound.pitches(), Under::Names));
+    }
     Section { title, text, drawings, sound }
 }
 

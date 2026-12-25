@@ -99,6 +99,15 @@ impl Sound {
         Transport::new(TEMPO.into(), TICKS_PER_QUARTER, 0.05)
     }
 
+    /// The pitches of the keys it is played on, from low to high.
+    fn pitches(&self) -> Vec<Pitch> {
+        let pitch = |e: &Event| if let EventKind::Note { pitch, .. } = e.kind { Some(pitch) } else { None };
+        let mut pitches: Vec<Pitch> = self.score.events.iter().filter_map(pitch).collect();
+        pitches.sort_by_key(Pitch::midi);
+        pitches.dedup_by_key(|p| p.midi());
+        pitches
+    }
+
     /// What is held down `secs` after the start. A key comes up a little before its note ends, so that the same
     /// note struck again is seen to be struck.
     pub fn held_at(&self, secs: f64) -> Held {
@@ -452,7 +461,9 @@ mod tests {
         assert_eq!(parts.iter().collect::<BTreeSet<_>>().len(), parts.len());
         for l in &all {
             assert!(l.sections.len() >= 2 && l.guide.len() >= 3, "{}", l.id);
-            assert!(l.sections.iter().all(|s| !s.drawings.is_empty()), "{}", l.id);
+            for s in &l.sections {
+                assert!(s.drawings.iter().any(Drawing::is_keyboard) && s.sound.is_some(), "{}: {}", l.id, s.title);
+            }
         }
     }
 
@@ -645,8 +656,7 @@ mod tests {
             d.shapes.iter().filter_map(on).collect()
         };
         let mut chords = 0;
-        // Marks on the staff are what that Lecture is about, not chords.
-        for l in all().into_iter().filter(|l| l.id != "expression") {
+        for l in all() {
             for s in l.sections {
                 let Some(sound) = s.sound else { continue };
                 for tick in 0..sound.score.length_ticks {
@@ -671,7 +681,7 @@ mod tests {
             let there: BTreeSet<i32> = drawings.iter().flat_map(keys).collect();
             let length = sound.score.length_ticks;
             let heard = (0..length).flat_map(|t| sound.held_at(Sound::transport().secs_at(t as f64 + 0.01)).keys);
-            assert!(there.is_empty() || heard.into_iter().all(|k| there.contains(&k)), "{id}");
+            assert!(heard.into_iter().all(|k| there.contains(&k)), "{id}");
         };
         for l in all() {
             for p in &l.guide {

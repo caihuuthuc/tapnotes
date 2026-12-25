@@ -2,8 +2,8 @@
 
 use std::f64::consts::PI;
 
-use super::super::{Lecture, Passage};
-use super::{Shown, SCALES, heard, left, lesson, music, piano, right, section, spelled, written};
+use super::super::{Lecture, Passage, Sound};
+use super::{Shown, SCALES, heard, left, lesson, music, piano, right, section, spelled, then, written};
 use crate::keys::Key;
 use crate::lesson::Hand;
 use crate::view::{Drawing, Shape, Under, row};
@@ -122,14 +122,30 @@ pub fn major_keys() -> Lecture {
                  Dấu thăng: Fa, Đô, Sol, Rê, La, Mi, Si. \
                  Dấu giáng thì đọc ngược lại: Si, Mi, La, Rê, Sol, Đô, Fa. \
                  Hoá biểu có ba dấu thăng thì chắc chắn là Fa♯, Đô♯ và Sol♯.",
-                (vec![row(Hand::Right, 7, &[], &[]), row(Hand::Right, -7, &[], &[])], None),
+                {
+                    // The flats an octave below where they are written: no key is in both rows.
+                    let (sharps, flats) = ("F#5 C#5 G#5 D#5 A#4 E#5 B#4", "Bb3 Eb4 Ab3 Db4 Gb3 Cb4 Fb3");
+                    let signs = |signature, notes| {
+                        let sound = Sound::melody(&spelled(notes));
+                        (vec![row(Hand::Right, signature, &[], &[]), piano(&sound.pitches(), Under::Names)], Some(sound))
+                    };
+                    then(signs(7, sharps), signs(-7, flats))
+                },
             ),
             section(
                 "Nhìn hoá biểu biết giọng trưởng",
                 "Với dấu thăng, lấy dấu cuối cùng rồi lên nửa cung: ba dấu thăng, dấu cuối là Sol♯, vậy là La trưởng. \
                  Với dấu giáng, dấu áp chót chính là nốt chủ: ba dấu giáng là Mi♭ trưởng. \
                  Còn hai trường hợp cần nhớ: không có dấu nào là Đô trưởng, một dấu giáng là Fa trưởng.",
-                (vec![written(3, "A4", &["La trưởng"]), written(-3, "Eb4", &["Mi♭ trưởng"])], None),
+                (
+                    vec![
+                        written(3, "A4", &["La trưởng"]),
+                        piano(&spelled("G#4 A4"), Under::Names),
+                        written(-3, "Eb4", &["Mi♭ trưởng"]),
+                        piano(&spelled("Eb4"), Under::Names),
+                    ],
+                    heard("G#4 A4 Eb4"),
+                ),
             ),
         ],
         guide: vec![
@@ -297,7 +313,7 @@ pub fn fifths() -> Lecture {
                  Sau mười hai bước thì về lại Đô. \
                  Vòng ngoài là giọng trưởng, vòng trong là giọng thứ song song, con số bên cạnh là số dấu. \
                  Ở dưới cùng, Fa♯ trưởng và Sol♭ trưởng là cùng một phím đàn viết hai cách.",
-                (vec![circle()], None),
+                (vec![circle()], heard("C4 G4 D4 A4 E4 B4 F#4 Db4 Ab4 Eb4 Bb4 F4 C4")),
             ),
             section(
                 "Giọng gần nhau",
