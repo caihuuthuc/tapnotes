@@ -4,14 +4,14 @@ use applog::applog;
 use eframe::egui::{self, Button, Color32, Frame, RichText, Stroke, Ui, vec2};
 use tapnotes_core::audio::{AudioError, Playback};
 use tapnotes_core::builtins;
-use tapnotes_core::clock::{TICKS_PER_QUARTER, Transport};
+use tapnotes_core::clock::{MAX_BPM, MIN_BPM, TICKS_PER_QUARTER, Transport};
 use tapnotes_core::file::{file_stem, to_json, unique_name};
 use tapnotes_core::lesson::{Duration, Hand, Lesson, Meter, Pitch};
 use tapnotes_core::practice::tempo_label;
 use tapnotes_core::render::Mix;
 use tapnotes_core::schedule::{Event, EventKind, Score};
 use tapnotes_core::store::{LessonId, Store};
-use tapnotes_core::timeline::fill_rests;
+use tapnotes_core::timeline::{beat_name, can_tie, drop_loose_ties, fill_rests};
 
 use crate::draw::{ACCENT, INK, TINT};
 use crate::edit::{self, Editor, Resize, Tool};
@@ -69,16 +69,6 @@ fn play(score: Score, transport: Transport) -> Result<Playback, AudioError> {
 /// The time of a preview: what is heard and what lights up.
 fn preview_transport(lesson: &Lesson) -> Transport {
     lesson.meter().transport(lesson.tempo as f64, PREVIEW_LEAD_SECS)
-}
-
-/// "Phách 2", and in 6/8 "Phách 2 · Đếm 5", for a tick in a bar.
-fn beat_name(meter: Meter, tick: u32) -> String {
-    let beat = format!("Phách {}", tick / meter.beat_ticks() + 1);
-    if !meter.is_compound() {
-        return beat;
-    }
-    let half = if tick.is_multiple_of(meter.count_ticks()) { "" } else { "&" };
-    format!("{beat} · Đếm {}{half}", tick / meter.count_ticks() + 1)
 }
 
 /// The note BPM counts and an equals sign, before the tempo.
@@ -258,7 +248,7 @@ impl TapNotesApp {
         lesson.name = lesson.name.trim().to_string();
         fill_rests(&mut lesson);
         if self.builtins.iter().any(|b| b.name == lesson.name) {
-            self.name_error = Some("Trùng tên với một bài có sẵn".into());
+            self.name_error = Some("Trùng tên với một bài luyện nhịp".into());
             return false;
         }
         let Ok(store) = &self.store else { return false };
@@ -357,6 +347,16 @@ impl TapNotesApp {
         on
     }
 
+    /// Closes the device once the note just placed was heard.
+    fn end_note(&mut self, ctx: &egui::Context) {
+        let Some(sound) = &self.note_sound else { return };
+        if sound.failed() || sound.heard_secs(std::time::Duration::ZERO) >= sound.duration_secs() {
+            self.note_sound = None;
+        } else {
+            ctx.request_repaint_after(std::time::Duration::from_millis(100));
+        }
+    }
+
     /// Plays one note for 0.4 s.
     fn play_note(&mut self, pitch: Pitch) {
         self.note_sound = None;
@@ -373,8 +373,10 @@ impl TapNotesApp {
         }
     }
 
+    /// After a change that is heard: what plays now is the lesson before it.
     fn edited(&mut self) {
-        edit::drop_loose_ties(&mut self.open.lesson);
+        self.preview = None;
+        drop_loose_ties(&mut self.open.lesson);
         self.open.dirty = true;
     }
 
@@ -418,7 +420,7 @@ impl TapNotesApp {
                     .hint_text("Tên bài")
                     .desired_width(width - 12.0);
                 if ui.add(name).on_hover_text(&self.open.lesson.name).changed() {
-                    self.edited();
+                    self.open.dirty = true;
                 }
             }
             ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
@@ -477,7 +479,7 @@ impl TapNotesApp {
                     self.apply_resize(new_beats, count);
                 }
                 beat_equals(ui, self.open.lesson.meter());
-                let tempo = egui::DragValue::new(&mut self.open.lesson.tempo).range(40..=200).suffix(" BPM");
+                let tempo = egui::DragValue::new(&mut self.open.lesson.tempo).range(MIN_BPM as u16..=MAX_BPM as u16).suffix(" BPM");
                 if ui.add(tempo).on_hover_text("Kéo hoặc bấm để nhập tốc độ").changed() {
                     self.edited();
                 }
@@ -503,7 +505,7 @@ impl TapNotesApp {
                 (Tool::Eighth, Duration::Eighth, "Móc đơn"),
                 (Tool::Sixteenth, Duration::Sixteenth, "Móc kép"),
             ] {
-                let dotted = self.editor.dotted && matches!(tool, Tool::Half | Tool::Quarter | Tool::Eighth);
+                let dotted = self.editor.dotted && tool.can_dot();
                 let fits = Editor { tool, dotted, ..self.editor }.can_add(&self.open.lesson, hand);
                 let selected = self.editor.tool == tool;
                 let b = Button::new("")
@@ -536,7 +538,7 @@ impl TapNotesApp {
             ui.separator();
             if ui
                 .add_enabled(
-                    matches!(self.editor.tool, Tool::Half | Tool::Quarter | Tool::Eighth),
+                    self.editor.tool.can_dot(),
                     Button::selectable(self.editor.dotted, "Chấm dôi"),
                 )
                 .clicked()
@@ -566,7 +568,7 @@ impl TapNotesApp {
                     self.editor.rest_mode = !self.editor.rest_mode;
                 }
             }
-            let tie = self.editor.selected.filter(|&at| edit::can_tie(&self.open.lesson, at));
+            let tie = self.editor.selected.filter(|&(hand, i)| can_tie(self.open.lesson.hand(hand), i));
             let on = tie.is_some_and(|at| edit::is_tied(&self.open.lesson, at));
             if ui
                 .add_enabled(tie.is_some(), Button::selectable(on, "Dấu nối"))
@@ -1063,7 +1065,7 @@ impl eframe::App for TapNotesApp {
             self.save();
         }
         if let Err(e) = &self.store {
-            let msg = format!("Không mở được dữ liệu: {e}. Vẫn xem được bài có sẵn.");
+            let msg = format!("Không mở được dữ liệu: {e}. Vẫn xem được các bài luyện nhịp.");
             egui::Panel::top("db-error").show(ui, |ui| ui.colored_label(egui::Color32::RED, msg));
         }
         if let Some(e) = self.error.clone() {
@@ -1151,6 +1153,7 @@ impl eframe::App for TapNotesApp {
             });
         });
         self.dialogs(&ctx);
+        self.end_note(&ctx);
     }
 }
 
@@ -1158,14 +1161,6 @@ impl eframe::App for TapNotesApp {
 mod tests {
     use super::*;
     use tapnotes_core::lesson::Element;
-
-    #[test]
-    fn the_status_line_names_the_beat_and_in_six_eight_the_count() {
-        assert_eq!(beat_name(Meter(4), 30), "Phách 3");
-        assert_eq!(beat_name(Meter(6), 12), "Phách 1 · Đếm 3");
-        assert_eq!(beat_name(Meter(6), 24), "Phách 2 · Đếm 5");
-        assert_eq!(beat_name(Meter(6), 27), "Phách 2 · Đếm 5&");
-    }
 
     #[test]
     fn a_preview_of_six_eight_keeps_time_with_its_beats() {

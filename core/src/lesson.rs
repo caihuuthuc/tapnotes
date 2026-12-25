@@ -185,6 +185,19 @@ impl Meter {
         self.0 as u32 * self.count_ticks()
     }
 
+    /// Why nothing `ticks` long can start `at` ticks into a bar, if so. A triplet is one thing.
+    pub fn misfit(self, at: u32, ticks: u32, triplet: bool) -> Option<Misfit> {
+        if triplet && self.is_compound() {
+            Some(Misfit::TripletInSixEight)
+        } else if at + ticks > self.bar_ticks() {
+            Some(Misfit::CrossesBar)
+        } else if triplet && !at.is_multiple_of(TICKS_PER_QUARTER) {
+            Some(Misfit::TripletOffBeat)
+        } else {
+            None
+        }
+    }
+
     /// Clicks before the lesson.
     pub fn count_in(self) -> u32 {
         if self.is_compound() { 6 } else { 3 }
@@ -213,6 +226,14 @@ impl fmt::Display for Meter {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         write!(f, "{}/{}", self.0, self.unit())
     }
+}
+
+/// What `Meter::misfit` finds.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Misfit {
+    TripletInSixEight,
+    CrossesBar,
+    TripletOffBeat,
 }
 
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
@@ -247,6 +268,28 @@ impl Lesson {
             Hand::Left => &mut self.left,
             Hand::Right => &mut self.right,
         }
+    }
+
+    /// The element `index` of a hand, which counts every note and rest, three for a triplet.
+    pub fn element_mut(&mut self, hand: Hand, index: usize) -> Option<&mut Element> {
+        let mut i = 0;
+        for item in self.hand_mut(hand) {
+            match item {
+                Item::Single { elem, .. } => {
+                    if i == index {
+                        return Some(elem);
+                    }
+                    i += 1;
+                }
+                Item::Triplet(elems) => {
+                    if index < i + 3 {
+                        return Some(&mut elems[index - i]);
+                    }
+                    i += 3;
+                }
+            }
+        }
+        None
     }
 }
 
@@ -337,15 +380,11 @@ fn validate_hand(lesson: &Lesson, hand: Hand) -> Result<(), LessonError> {
         if tick >= total {
             return Err(LessonError::TooLong { hand });
         }
-        if lesson.meter().is_compound() && matches!(item, Item::Triplet(_)) {
-            return Err(LessonError::TripletInSixEight { hand, index });
-        }
-        let end = tick + item.ticks();
-        if tick / bar != (end - 1) / bar {
-            return Err(LessonError::CrossesBar { hand, index });
-        }
-        if matches!(item, Item::Triplet(_)) && tick % TICKS_PER_QUARTER != 0 {
-            return Err(LessonError::TripletOffBeat { hand, index });
+        match lesson.meter().misfit(tick % bar, item.ticks(), matches!(item, Item::Triplet(_))) {
+            Some(Misfit::TripletInSixEight) => return Err(LessonError::TripletInSixEight { hand, index }),
+            Some(Misfit::CrossesBar) => return Err(LessonError::CrossesBar { hand, index }),
+            Some(Misfit::TripletOffBeat) => return Err(LessonError::TripletOffBeat { hand, index }),
+            None => {}
         }
         for elem in item.elements() {
             if elem == Element::Tie && !sounding {
@@ -361,7 +400,7 @@ fn validate_hand(lesson: &Lesson, hand: Hand) -> Result<(), LessonError> {
                 }
             }
         }
-        tick = end;
+        tick += item.ticks();
     }
     if tick < total {
         return Err(LessonError::BarNotFull { hand, bar: (tick / bar + 1) as u8 });

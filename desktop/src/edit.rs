@@ -6,7 +6,7 @@ use std::ops::Range;
 
 use tapnotes_core::clock::TICKS_PER_QUARTER;
 use tapnotes_core::lesson::{Duration, Element, Hand, Item, Lesson, MAX_BARS, Pitch, Step};
-use tapnotes_core::timeline::rests;
+use tapnotes_core::timeline::{can_tie, rests, silence};
 
 use crate::staff::{clamp_to_range, elements};
 
@@ -18,6 +18,13 @@ pub enum Tool {
     Eighth,
     Sixteenth,
     Triplet,
+}
+
+impl Tool {
+    /// Whether a dot can make its note longer.
+    pub fn can_dot(self) -> bool {
+        matches!(self, Tool::Half | Tool::Quarter | Tool::Eighth)
+    }
 }
 
 #[derive(Clone, Copy, Debug, PartialEq)]
@@ -124,7 +131,7 @@ pub fn bar_lesson(l: &Lesson, bar: u8) -> (Lesson, [usize; 2]) {
         *one.hand_mut(hand) = l.hand(hand)[range].to_vec();
         // The note a tie holds on is in the bar before: strike it here.
         if let Some(p) = elements(l.hand(hand)).get(first[slot(hand)]).filter(|el| el.tied).and_then(|el| el.pitch)
-            && let Some(e) = element_mut(&mut one, (hand, 0))
+            && let Some(e) = one.element_mut(hand, 0)
         {
             *e = Element::Note(p);
         }
@@ -204,10 +211,7 @@ impl Editor {
     pub fn can_add(&self, l: &Lesson, hand: Hand) -> bool {
         let at = self.cursor[slot(hand)];
         let Some(len) = self.ticks() else { return false };
-        if self.bar(hand) >= l.bars || at + len > l.bar_ticks() {
-            return false;
-        }
-        if self.tool == Tool::Triplet && (l.meter().is_compound() || !at.is_multiple_of(TICKS_PER_QUARTER)) {
+        if self.bar(hand) >= l.bars || l.meter().misfit(at, len, self.tool == Tool::Triplet).is_some() {
             return false;
         }
         let (_, notes) = bar_span(l, hand, self.bar(hand));
@@ -240,37 +244,22 @@ impl Editor {
         (!self.rest_mode).then_some(pitch)
     }
 
-    /// Removes the last note of `hand` in the bar being written, a whole triplet at once.
+    /// Removes what `hand` has last in the bar being written: a note, a whole triplet, or a rest just added.
     pub fn delete_last(&mut self, l: &mut Lesson, hand: Hand) {
         let (_, mut notes) = bar_span(l, hand, self.bar(hand));
-        if let Some((tick, _)) = notes.pop() {
-            write_bar(l, hand, self.bar(hand), notes, tick);
-            self.cursor[slot(hand)] = tick;
-            self.selected = None;
-        }
+        let sounded = notes.last().map_or(0, |(tick, item)| tick + item.ticks());
+        let cursor = self.cursor[slot(hand)];
+        let tick = match rests(l.meter(), sounded, cursor).last() {
+            Some(rest) => cursor - rest.ticks(),
+            None => match notes.pop() {
+                Some((tick, _)) => tick,
+                None => return,
+            },
+        };
+        write_bar(l, hand, self.bar(hand), notes, tick);
+        self.cursor[slot(hand)] = tick;
+        self.selected = None;
     }
-}
-
-/// The element at `at`, for reading or changing.
-fn element_mut(l: &mut Lesson, (hand, index): (Hand, usize)) -> Option<&mut Element> {
-    let mut i = 0;
-    for item in l.hand_mut(hand) {
-        match item {
-            Item::Single { elem, .. } => {
-                if i == index {
-                    return Some(elem);
-                }
-                i += 1;
-            }
-            Item::Triplet(elems) => {
-                if index < i + 3 {
-                    return Some(&mut elems[index - i]);
-                }
-                i += 3;
-            }
-        }
-    }
-    None
 }
 
 pub fn pitch_at(l: &Lesson, at: (Hand, usize)) -> Option<Pitch> {
@@ -288,42 +277,17 @@ pub fn is_tied(l: &Lesson, at: (Hand, usize)) -> bool {
     elements(l.hand(at.0)).get(at.1).is_some_and(|el| el.tied)
 }
 
-/// Whether the note at `at` has a note right before it to be tied to.
-pub fn can_tie(l: &Lesson, at: (Hand, usize)) -> bool {
-    pitch_at(l, at).is_some() && at.1 > 0 && pitch_at(l, (at.0, at.1 - 1)).is_some()
-}
-
 /// Ties the note to the one before it, taking its pitch; a tied note is struck again.
 pub fn toggle_tie(l: &mut Lesson, at: (Hand, usize)) {
-    if !can_tie(l, at) {
+    if !can_tie(l.hand(at.0), at.1) {
         return;
     }
     let new = match pitch_at(l, at) {
         Some(p) if is_tied(l, at) => Element::Note(p),
         _ => Element::Tie,
     };
-    if let Some(e) = element_mut(l, at) {
+    if let Some(e) = l.element_mut(at.0, at.1) {
         *e = new;
-    }
-}
-
-/// Turns the ties whose note is gone into rests, in 6/8 none across the middle of a bar.
-pub fn drop_loose_ties(l: &mut Lesson) {
-    let (meter, bar) = (l.meter(), l.bar_ticks());
-    for hand in [Hand::Left, Hand::Right] {
-        // From the end: one tie may become two rests.
-        for (i, el) in elements(l.hand(hand)).iter().enumerate().rev() {
-            if el.pitch.is_none()
-                && let Some(e @ Element::Tie) = element_mut(l, (hand, i))
-            {
-                *e = Element::Rest;
-                if meter.is_compound() {
-                    // No triplets in 6/8, so element `i` is item `i`.
-                    let from = el.tick % bar;
-                    l.hand_mut(hand).splice(i..=i, rests(meter, from, from + el.ticks));
-                }
-            }
-        }
     }
 }
 
@@ -332,7 +296,7 @@ pub fn drop_loose_ties(l: &mut Lesson) {
 pub fn set_pitch(l: &mut Lesson, at: (Hand, usize), diatonic: i32) {
     let at = struck(l, at);
     let diatonic = clamp_to_range(at.0, diatonic);
-    if let Some(e) = element_mut(l, at) {
+    if let Some(e) = l.element_mut(at.0, at.1) {
         let alter = match e {
             Element::Note(p) => p.alter,
             Element::Rest | Element::Tie => 0,
@@ -343,17 +307,16 @@ pub fn set_pitch(l: &mut Lesson, at: (Hand, usize), diatonic: i32) {
 
 pub fn set_alter(l: &mut Lesson, at: (Hand, usize), alter: i8) {
     let at = struck(l, at);
-    if let Some(Element::Note(p)) = element_mut(l, at) {
+    if let Some(Element::Note(p)) = l.element_mut(at.0, at.1) {
         p.alter = alter;
     }
 }
 
 pub fn toggle_rest(l: &mut Lesson, at: (Hand, usize)) {
-    if let Some(e) = element_mut(l, at) {
-        *e = match e {
-            Element::Note(_) | Element::Tie => Element::Rest,
-            Element::Rest => Element::Note(default_pitch(at.0)),
-        };
+    match l.element_mut(at.0, at.1) {
+        Some(e @ Element::Rest) => *e = Element::Note(default_pitch(at.0)),
+        Some(_) => silence(l, at.0, at.1),
+        None => {}
     }
 }
 
@@ -407,6 +370,7 @@ pub fn resize(l: &Lesson, beats: u8, bars: u8) -> Resize {
 mod tests {
     use super::*;
     use tapnotes_core::lesson::{Duration, Element, Item, Lesson, Pitch, Step};
+    use tapnotes_core::timeline::drop_loose_ties;
 
     fn d(step: Step, octave: i8) -> i32 {
         Pitch { step, octave, alter: 0 }.diatonic()
@@ -617,7 +581,7 @@ mod tests {
         }
         e.activate(&l, 1);
         e.add(&mut l, Hand::Right, d(Step::G, 4));
-        assert!(!can_tie(&l, (Hand::Right, 0)));
+        assert!(!can_tie(l.hand(Hand::Right), 0));
         toggle_tie(&mut l, (Hand::Right, 3));
         toggle_tie(&mut l, (Hand::Right, 4)); // over the barline
         assert_eq!(l.right[2..], [q(note(Step::E, 4)), q(Element::Tie), q(Element::Tie)]);
@@ -635,6 +599,30 @@ mod tests {
         toggle_rest(&mut l, (Hand::Right, 2));
         drop_loose_ties(&mut l);
         assert_eq!(l.right[2..4], [rest(Duration::Quarter), rest(Duration::Quarter)]);
+    }
+
+    #[test]
+    fn delete_last_takes_a_rest_before_the_note() {
+        let mut l = empty(4, 2);
+        let mut e = Editor::default();
+        e.add(&mut l, Hand::Right, d(Step::C, 4));
+        e.rest_mode = true;
+        e.add(&mut l, Hand::Right, d(Step::C, 4));
+        e.delete_last(&mut l, Hand::Right);
+        assert_eq!(l.right, [q(note(Step::C, 4))]);
+        assert_eq!(e.next_tick(&l, Hand::Right), 12);
+        e.delete_last(&mut l, Hand::Right);
+        assert!(l.right.is_empty());
+        e.delete_last(&mut l, Hand::Right);
+    }
+
+    #[test]
+    fn a_note_made_a_rest_in_six_eight_stays_inside_its_beats() {
+        let mut l = empty(6, 1);
+        let mut e = Editor { tool: Tool::Half, dotted: true, ..Editor::default() };
+        e.add(&mut l, Hand::Right, d(Step::C, 4));
+        toggle_rest(&mut l, (Hand::Right, 0));
+        assert_eq!(l.right, [rest(Duration::DottedQuarter), rest(Duration::DottedQuarter)]);
     }
 
     #[test]

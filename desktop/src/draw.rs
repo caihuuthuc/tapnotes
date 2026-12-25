@@ -45,8 +45,7 @@ pub struct Marks {
     pub selected: Option<(Hand, usize)>,
     pub playing: Vec<(Hand, usize)>,
     pub ghost: Option<Ghost>,
-    /// The bar being written, shaded behind the staff.
-    /// The bar each hand (left, right) is writing.
+    /// The bar each hand (left, right) is writing, shaded behind the staff.
     pub active_bars: Option<[u8; 2]>,
 }
 
