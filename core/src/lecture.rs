@@ -12,7 +12,7 @@ use crate::sheet::fingered_line;
 use crate::text::parse_pitch;
 use crate::timeline::onsets;
 use crate::view::{
-    Drawing, Glyph, STEM, STEM_DX, STEM_WIDTH, Shape, Under, empty_staff, fill, head, lecture_keyboard, line, offset_y,
+    Drawing, Glyph, STEM, STEM_DX, STEM_WIDTH, Shape, Under, aside, empty_staff, fill, head, lecture_keyboard, line, offset_y,
     rest_shape, sign_glyph,
 };
 
@@ -119,6 +119,8 @@ pub struct Passage {
 /// The first strike of the staff of a passage, and from one to the next.
 const FIRST_X: f64 = 66.0;
 const GAP: f64 = 36.0;
+/// More room for the fingers of a chord of four notes.
+const FOUR_ROOM: f64 = 14.0;
 /// More room before a barline, and after it.
 const BAR_ROOM: f64 = 8.0;
 const BAR_TICKS: u32 = 4 * TICKS_PER_QUARTER;
@@ -165,10 +167,12 @@ impl Passage {
         // The stem of the first eighth note of a beat, and where it stands: the second one shares its beam.
         let mut beam = None;
         for (i, strike) in self.strikes.iter().enumerate() {
+            let room = if strike.notes.len() > 3 { FOUR_ROOM } else { 0.0 };
             if i > 0 && tick % BAR_TICKS == 0 {
                 notes.push(line(x - GAP / 2.0 + BAR_ROOM, offset_y(8), x - GAP / 2.0 + BAR_ROOM, offset_y(0), 1.0));
                 x += 2.0 * BAR_ROOM;
             }
+            x += room / 2.0;
             if strike.notes.is_empty() {
                 let rest = Glyph { start: tick, ticks: strike.ticks, rest: true, tied: false, bar: 0, x };
                 notes.extend(rest_shape(rest, x, offset_y(4)));
@@ -192,7 +196,7 @@ impl Passage {
                 notes.push(Shape::Text { x, y: FINGERS_Y, size: 12.0, text: fingers.join(" ") });
             }
             tick += strike.ticks;
-            x += GAP;
+            x += GAP + room / 2.0;
         }
         let width = x - GAP / 2.0 + 4.0;
         let mut shapes = empty_staff(self.hand, width);
@@ -220,11 +224,14 @@ impl Passage {
         let ledgers: BTreeSet<i32> = offsets.iter().flat_map(|&o| ledger_lines(o)).collect();
         let mut out: Vec<Shape> =
             ledgers.into_iter().map(|o| line(x - 12.0, offset_y(o), x + 12.0, offset_y(o), 0.8)).collect();
-        for (&(pitch, _), &offset) in strike.notes.iter().zip(&offsets) {
+        // Neighbours stand on either side of the stem.
+        let aside = if stem.up { aside(&offsets) } else { vec![false; offsets.len()] };
+        debug_assert!(stem.up || offsets.windows(2).all(|o| o[1] - o[0] > 1), "neighbours on a stem that points down");
+        for ((&(pitch, _), &offset), aside) in strike.notes.iter().zip(&offsets).zip(aside) {
             if pitch.alter != 0 {
                 out.push(fill(sign_glyph(pitch.alter), x - 16.0, offset_y(offset)));
             }
-            out.push(fill(head(strike.ticks), x, offset_y(offset)));
+            out.push(fill(head(strike.ticks), if aside { x + 2.0 * STEM_DX } else { x }, offset_y(offset)));
         }
         if strike.ticks < BAR_TICKS {
             let (dir, from) = if stem.up { (1.0, offsets[0]) } else { (-1.0, offsets[offsets.len() - 1]) };
@@ -337,7 +344,7 @@ mod tests {
     #[test]
     fn every_lecture_has_its_own_id_and_ends_with_a_guide() {
         let all = all();
-        assert_eq!(all.len(), 15);
+        assert_eq!(all.len(), 18);
         assert_eq!(all.iter().map(|l| l.id).collect::<BTreeSet<_>>().len(), all.len());
         // A part is one run of Lectures.
         let parts: Vec<&str> = all.chunk_by(|a, b| a.part == b.part).map(|c| c[0].part).collect();
@@ -417,6 +424,21 @@ mod tests {
         let change = of("C4+E4+G4=135 C4+Eb4+G4=135");
         assert_eq!(change.iter().map(keys_on).collect::<Vec<_>>(), [[60, 64, 67], [60, 63, 67]]);
         assert_eq!(of("C4=1 E4=3 G4=5 C4+E4+G4=135").len(), 1);
+    }
+
+    #[test]
+    fn neighbours_in_a_chord_do_not_cover_each_other() {
+        let heads = |notes| {
+            let staff = Passage::new("", Hand::Right, strikes(notes)).staff();
+            let at = |s: &Shape| match s {
+                Shape::Fill { d, x, .. } if *d == head(24) => Some(*x),
+                _ => None,
+            };
+            staff.shapes.iter().filter_map(at).collect::<Vec<_>>()
+        };
+        assert_eq!(heads("C4+E4+G4=135/2"), [66.0; 3]);
+        assert_eq!(heads("C4+F4+G4=145/2"), [66.0, 66.0, 66.0 + 2.0 * STEM_DX]);
+        assert_eq!(aside(&[0, 1, 2, 4]), [false, true, false, false]);
     }
 
     #[test]

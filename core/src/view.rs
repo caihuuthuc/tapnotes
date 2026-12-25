@@ -446,6 +446,16 @@ fn sign_steps(above: i8, below: i8) -> i32 {
 /// Steps above the bottom line, and the sign before the note as `row` takes it.
 pub type StaffNote = (i32, Option<i8>);
 
+/// Which notes of a chord stand to the right of the others, for each the steps above the bottom line, from low
+/// to high: the upper one of two neighbours, whose heads would cover each other.
+pub(crate) fn aside(offsets: &[i32]) -> Vec<bool> {
+    let mut out: Vec<bool> = Vec::new();
+    for (i, &offset) in offsets.iter().enumerate() {
+        out.push(i > 0 && offset - offsets[i - 1] == 1 && !out[i - 1]);
+    }
+    out
+}
+
 /// The notes of a chord, from low to high, over each other at `x`: their ledger lines, and then each
 /// note with its sign, from high to low.
 pub(crate) fn chord(x: f64, notes: &[StaffNote]) -> (Vec<Shape>, Vec<Vec<Shape>>) {
@@ -453,7 +463,8 @@ pub(crate) fn chord(x: f64, notes: &[StaffNote]) -> (Vec<Shape>, Vec<Vec<Shape>>
     let ledgers = ledgers.iter().map(|&o| line(x - 13.0, offset_y(o), x + 13.0, offset_y(o), 0.8)).collect();
     // The lowest sign of each column so far, from the top down.
     let mut lowest: [Option<(i32, i8)>; 2] = [None; 2];
-    let mut note = |&(offset, sign): &StaffNote| {
+    let aside = aside(&notes.iter().map(|n| n.0).collect::<Vec<_>>());
+    let mut note = |(&(offset, sign), aside): (&StaffNote, bool)| {
         let mut out = Vec::new();
         if let Some(sign) = sign {
             let free = |l: &Option<(i32, i8)>| l.is_none_or(|(o, above)| o - offset >= sign_steps(above, sign));
@@ -461,14 +472,14 @@ pub(crate) fn chord(x: f64, notes: &[StaffNote]) -> (Vec<Shape>, Vec<Vec<Shape>>
             lowest[column] = Some((offset, sign));
             out.push(fill(sign_glyph(sign), x - CHORD_SIGN_X[column], offset_y(offset)));
         }
-        out.push(fill(CHORD_WHOLE.to_string(), x, offset_y(offset)));
+        out.push(fill(CHORD_WHOLE.to_string(), if aside { x + 16.0 } else { x }, offset_y(offset)));
         out
     };
-    (ledgers, notes.iter().rev().map(&mut note).collect())
+    (ledgers, notes.iter().zip(aside).rev().map(&mut note).collect())
 }
 
 /// Chords of whole notes one after the other under a key signature. The notes of each go from low to
-/// high, a third or more apart; a label goes under each chord.
+/// high; a label goes under each chord.
 pub fn chords(hand: Hand, key: i8, chords: &[(Vec<StaffNote>, &str)]) -> Drawing {
     let width = STAFF_WIDTH + chords.len().saturating_sub(1) as f64 * CHORD_GAP;
     let mut shapes = empty_staff(hand, width);

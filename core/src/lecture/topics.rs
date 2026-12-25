@@ -2,16 +2,18 @@
 
 use std::collections::HashMap;
 
-use super::{Lecture, Passage, Section, Sound, TEMPO, strikes};
+use super::{Lecture, Passage, Section, Sound, Strike, TEMPO, strikes};
 use crate::chords::{self, Chord, Kind};
+use crate::clock::TICKS_PER_QUARTER;
 use crate::intervals::{self, Note};
 use crate::lesson::{Hand, Lesson, Meter, Pitch};
 use crate::notation::step_offset;
 use crate::reading::key_alter;
 use crate::sheet::one_line;
 use crate::text::{self, parse_pitch};
-use crate::view::{Drawing, Shape, Under, lecture_keyboard, row};
+use crate::view::{self, Drawing, Shape, Under, lecture_keyboard, row};
 
+mod chord_kinds;
 mod rhythm;
 mod scales;
 
@@ -70,6 +72,58 @@ fn heard(notes: &str) -> Option<Sound> {
     Some(Sound::melody(&spelled(notes)))
 }
 
+/// Two notes at a time side by side on the treble staff, each pair with its label, and how they sound.
+fn pairs(list: &[([Note; 2], &str)]) -> (Vec<Drawing>, Option<Sound>) {
+    let mut heard = Vec::new();
+    for (i, &(notes, _)) in (0..).zip(list) {
+        heard.extend((3 * i..).zip(pitches(&notes)));
+    }
+    (vec![intervals::draw(Hand::Right, list)], Some(Sound::placed(&heard)))
+}
+
+/// Chords spelled as `C4+E4+G4`, from low to high, on the treble staff under a key signature, each with its
+/// label. A sign stands before a note where the signature does not give it.
+fn stacked(signature: i8, list: &[(&str, &str)]) -> Drawing {
+    let place = |p: Pitch| {
+        let d = p.diatonic();
+        let given = key_alter(signature, d.rem_euclid(7) as usize);
+        (step_offset(Hand::Right, d), (given != p.alter).then_some(p.alter))
+    };
+    let list: Vec<_> = list.iter().map(|&(notes, label)| (chord(notes).into_iter().map(place).collect(), label)).collect();
+    let mut drawing = view::chords(Hand::Right, signature, &list);
+    // The label of a chord on the B below middle C would touch it.
+    const DOWN: f64 = 8.0;
+    drawing.shapes.iter_mut().for_each(|s| if let Shape::Text { y, .. } = s { *y += DOWN });
+    drawing.height += DOWN;
+    drawing
+}
+
+fn chord(notes: &str) -> Vec<Pitch> {
+    spelled(&notes.replace('+', " "))
+}
+
+/// `stacked` chords; the notes of each sound one by one and then together.
+fn spread(list: &[(&str, &str)]) -> (Vec<Drawing>, Option<Sound>) {
+    let mut heard = Vec::new();
+    let mut place = 0;
+    for notes in list.iter().map(|c| chord(c.0)) {
+        let together = place + notes.len() as u32;
+        heard.extend((place..).zip(notes.iter().copied()));
+        heard.extend(notes.into_iter().map(|p| (together, p)));
+        place = together + 2;
+    }
+    (vec![stacked(0, list)], Some(Sound::placed(&heard)))
+}
+
+/// `stacked` chords, two beats each.
+fn progression(signature: i8, list: &[(&str, &str)]) -> (Vec<Drawing>, Option<Sound>) {
+    let strike = |&(notes, _): &(&str, &str)| Strike {
+        notes: chord(notes).into_iter().map(|p| (p, 0)).collect(),
+        ticks: 2 * TICKS_PER_QUARTER,
+    };
+    (vec![stacked(signature, list)], Some(Sound::of(&list.iter().map(strike).collect::<Vec<_>>())))
+}
+
 /// Music in 4/4 as in `docs/score-text-format.md`, on one line, and how it sounds with its beats.
 fn music(score: &str) -> (Vec<Drawing>, Option<Sound>) {
     music_in(4, score)
@@ -122,7 +176,10 @@ pub fn all() -> Vec<Lecture> {
         scales::fifths(),
         scales::degrees(),
         the_intervals(),
+        chord_kinds::qualities(),
         triads(),
+        chord_kinds::more_triads(),
+        chord_kinds::sevenths(),
     ]
 }
 
@@ -370,13 +427,6 @@ fn scale() -> Lecture {
 
 fn the_intervals() -> Lecture {
     let pair = |low: i32, high: i32| [(low, 0), (high, 0)];
-    let shown = |list: &[([Note; 2], &str)]| {
-        let mut heard = Vec::new();
-        for (i, &(notes, _)) in (0..).zip(list) {
-            heard.extend((3 * i..).zip(pitches(&notes)));
-        }
-        (vec![intervals::draw(Hand::Right, list)], Some(Sound::placed(&heard)))
-    };
     Lecture {
         id: "intervals",
         part: CHORDS,
@@ -387,20 +437,20 @@ fn the_intervals() -> Lecture {
                 "Đếm tên nốt",
                 "Quãng cho biết hai nốt cách nhau bao xa. Đếm tên nốt từ thấp lên cao, tính cả hai đầu: \
                  Đô, Rê, Mi là quãng 3; Đô, Rê, Mi, Fa, Sol là quãng 5.",
-                shown(&[(pair(C, E), "3"), (pair(C, G), "5")]),
+                pairs(&[(pair(C, E), "3"), (pair(C, G), "5")]),
             ),
             section(
                 "Quãng 3 trưởng và quãng 3 thứ",
                 "Cùng là quãng 3 nhưng rộng hẹp khác nhau. \
                  Đô–Mi có 4 nửa cung, là 3 trưởng, nghe sáng. \
                  Rê–Fa có 3 nửa cung, là 3 thứ, nghe tối hơn.",
-                shown(&[(pair(C, E), "3 trưởng"), (pair(D, F), "3 thứ")]),
+                pairs(&[(pair(C, E), "3 trưởng"), (pair(D, F), "3 thứ")]),
             ),
             section(
                 "Quãng 5 đúng và quãng 8 đúng",
                 "Quãng 5 đúng có 7 nửa cung, nghe rộng và vững. \
                  Quãng 8 đúng có 12 nửa cung: hai nốt cùng tên, nghe gần như một.",
-                shown(&[(pair(C, G), "5 đúng"), (pair(C, C + 7), "8 đúng")]),
+                pairs(&[(pair(C, G), "5 đúng"), (pair(C, C + 7), "8 đúng")]),
             ),
         ],
         guide: vec![

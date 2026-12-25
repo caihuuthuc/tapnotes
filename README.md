@@ -181,7 +181,7 @@ Everything is in `%APPDATA%\TapNotes`:
 
 ## Web
 
-A static web app (Leptos, runs in the browser) with fifteen Lectures in three parts, from the names of the keys and rhythm to every scale and key and the first chords; more are to come. Each explains one topic with music to see and hear, and ends with a Piano guide: which keys, which fingers, in what order. It has no exercises; those are in the Android app ([why](docs/adr/0002-web-teaches-android-trains.md)). The browser remembers which Lectures are finished. Their texts and music are in `core/src/lecture/topics.rs` and its folder.
+A static web app (Leptos, runs in the browser) with eighteen Lectures in three parts, from the names of the keys and rhythm to every scale, key, interval and the usual chords; more are to come. Each explains one topic with music to see and hear, and ends with a Piano guide: which keys, which fingers, in what order. It has no exercises; those are in the Android app ([why](docs/adr/0002-web-teaches-android-trains.md)). The browser remembers which Lectures are finished. Their texts and music are in `core/src/lecture/topics.rs` and its folder.
 
 Install once:
 
