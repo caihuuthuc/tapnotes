@@ -5,7 +5,7 @@ use std::f64::consts::TAU;
 /// Seconds a note takes to fade out after its length ends.
 pub const RELEASE_SECS: f64 = 0.030;
 
-/// A 30 ms decaying sine: 1500 Hz when `accent`, else 1000 Hz. Peak at most 0.8.
+/// A 30 ms decaying sine: 1500 Hz when `accent`, else 1000 Hz. Peak at most 0.6.
 pub fn click(accent: bool, sample_rate: u32) -> Vec<f32> {
     let sr = sample_rate as f32;
     let freq = if accent { 1500.0 } else { 1000.0 };
@@ -13,13 +13,14 @@ pub fn click(accent: bool, sample_rate: u32) -> Vec<f32> {
     (0..len)
         .map(|i| {
             let t = i as f32 / sr;
-            0.8 * (-t / 0.005).exp() * (std::f32::consts::TAU * freq * t).sin()
+            0.6 * (-t / 0.005).exp() * (std::f32::consts::TAU * freq * t).sin()
         })
         .collect()
 }
 
 /// A piano-like tone `t` seconds into a note `dur` seconds long: three harmonics, 5 ms attack,
-/// exponential decay, then a 30 ms release. Peak at most 0.3, so both hands and a click stay below 1.
+/// exponential decay, then a 30 ms release. Peak at most 0.3, so that a lesson with both hands and
+/// its clicks does not clip.
 pub fn note_sample(freq: f64, t: f64, dur: f64) -> f32 {
     if t <= 0.0 || t >= dur + RELEASE_SECS {
         return 0.0;
@@ -39,7 +40,7 @@ mod tests {
     fn click_shape() {
         let c = click(true, 48_000);
         assert_eq!(c.len(), 1_440);
-        assert!(c.iter().all(|s| s.abs() <= 0.8));
+        assert!(c.iter().all(|s| s.abs() <= 0.6));
         assert!(c[c.len() - 1].abs() < 0.01);
     }
 

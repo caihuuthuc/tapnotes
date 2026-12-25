@@ -42,7 +42,7 @@ impl From<rusqlite::Error> for StoreError {
     fn from(e: rusqlite::Error) -> Self {
         match e.sqlite_error_code() {
             Some(ErrorCode::ConstraintViolation) => StoreError::DuplicateName,
-            Some(ErrorCode::NotADatabase) => StoreError::Corrupt(e.to_string()),
+            Some(ErrorCode::NotADatabase | ErrorCode::DatabaseCorrupt) => StoreError::Corrupt(e.to_string()),
             _ => StoreError::Db(e.to_string()),
         }
     }
@@ -192,6 +192,19 @@ mod tests {
         std::fs::write(&p, &junk).unwrap();
         assert!(Store::open(&p).is_err());
         assert_eq!(std::fs::read(&p).unwrap(), junk);
+    }
+
+    #[test]
+    fn a_damaged_page_is_a_corrupt_file() {
+        let (dir, s) = open();
+        s.save(None, &builtins::all()[0]).unwrap();
+        drop(s);
+        let p = dir.path().join("t.db");
+        let mut bytes = std::fs::read(&p).unwrap();
+        // The list of tables, right after the header.
+        bytes[100..200].fill(0xff);
+        std::fs::write(&p, bytes).unwrap();
+        assert!(matches!(Store::open(&p), Err(StoreError::Corrupt(_))));
     }
 
     #[test]

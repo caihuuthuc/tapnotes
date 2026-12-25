@@ -129,6 +129,8 @@ fn errors_name_line_and_bar() {
     assert_eq!(err("1 2 &", 4), (1, 1, BadDuration));
     assert_eq!(err("R: 1\nL: 1 | 1", 4).2, BarCountMismatch);
     assert_eq!(err("R: 1\nR: 1", 4), (2, 0, DuplicateHand));
+    assert_eq!(err("R: 1 | 1\nL: 1 | 1/r 2/t", 2), (2, 2, LooseTie));
+    assert_eq!(err("1/t", 4), (1, 1, LooseTie));
 }
 
 #[test]

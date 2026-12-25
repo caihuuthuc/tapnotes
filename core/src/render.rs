@@ -244,7 +244,6 @@ mod tests {
         let beat = SR as usize;
         assert_eq!(with[..3 * beat], without[..3 * beat]);
         assert_ne!(with[3 * beat..4 * beat], without[3 * beat..4 * beat]);
-        assert!(with.iter().all(|s| s.abs() <= 1.4));
     }
 
     #[test]
@@ -332,5 +331,13 @@ mod tests {
         let at = |i: usize| &out[i * gap..i * gap + 100];
         assert_eq!(at(0), &click(true, sr)[..100]);
         assert_eq!(at(CALIBRATION_WARMUP), &click(false, sr)[..100]);
+    }
+
+    #[test]
+    fn a_lesson_with_its_clicks_does_not_clip() {
+        for lesson in builtins::all().iter().chain(&songs::all()) {
+            let peak = render(lesson, MAX_BPM, SR / 2, false).iter().fold(0f32, |m, s| m.max(s.abs()));
+            assert!(peak < 1.0, "{}: {peak}", lesson.name);
+        }
     }
 }

@@ -218,7 +218,7 @@ impl Passage {
             x += room / 2.0;
             if strike.notes.is_empty() {
                 let rest = Glyph { start: tick, ticks: strike.ticks, rest: true, tied: false, bar: 0, x };
-                notes.extend(rest_shape(rest, x, offset_y(4)));
+                notes.extend(rest_shape(rest, x, offset_y(4), BAR_TICKS));
             } else {
                 let stem = if strike.ticks != EIGHTH {
                     self.stem(&self.strikes[i..=i])

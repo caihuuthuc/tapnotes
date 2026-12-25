@@ -32,6 +32,8 @@ pub enum ErrorKind {
     DuplicateHand,
     /// The token of a note outside its staff.
     PitchOutOfRange(String),
+    /// A tie with no note right before it.
+    LooseTie,
     Invalid(LessonError),
 }
 
@@ -63,6 +65,7 @@ impl fmt::Display for TextError {
             BarCountMismatch => write!(f, "hai tay khác số ô nhịp"),
             DuplicateHand => write!(f, "mỗi tay chỉ viết một dòng"),
             PitchOutOfRange(t) => write!(f, "nốt \"{t}\" nằm ngoài khuông (phải A3–C6, trái C2–E4)"),
+            LooseTie => write!(f, "dấu nối `t` không có nốt liền trước"),
             Invalid(e) => write!(f, "{e}"),
         }
     }
@@ -115,9 +118,18 @@ pub(crate) fn read(text: &str, name: &str, meter: Meter, tempo: u16) -> Result<L
     };
     for (hand, written) in [Hand::Left, Hand::Right].into_iter().zip(&hands) {
         let Some((line, written)) = written else { continue };
+        let mut sounding = false;
         for (i, bar) in written.iter().enumerate() {
-            parse_bar(bar, hand, meter, lesson.hand_mut(hand))
-                .map_err(|kind| TextError { line: *line, bar: i + 1, kind })?;
+            let at = |kind| TextError { line: *line, bar: i + 1, kind };
+            let items = lesson.hand_mut(hand);
+            let first = items.len();
+            parse_bar(bar, hand, meter, items).map_err(at)?;
+            for elem in items[first..].iter().flat_map(Item::elements) {
+                if elem == Element::Tie && !sounding {
+                    return Err(at(ErrorKind::LooseTie));
+                }
+                sounding = elem != Element::Rest;
+            }
         }
     }
     // Only a hand with no line of its own has room left.

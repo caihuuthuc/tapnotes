@@ -197,7 +197,7 @@ impl Part {
         let here = |bar: u32| bars.contains(&bar);
         for (i, g) in self.glyphs.iter().enumerate().filter(|(_, g)| here(g.bar)) {
             if g.rest {
-                out.extend(rest_shape(*g, g.x, bottom + MIDDLE));
+                out.extend(rest_shape(*g, g.x, bottom + MIDDLE, lesson.bar_ticks()));
             } else {
                 self.draw_note(i, bottom, out);
             }

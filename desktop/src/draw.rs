@@ -288,7 +288,8 @@ fn draw_hand(p: &Painter, lesson: &Lesson, lay: &Layout, hand: Hand, marks: &Mar
         let c = color(i);
         let d = el.written();
         let Some(_) = el.pitch else {
-            draw_rest(p, lay, row, hand, x, d, c);
+            // A rest for the whole bar is a whole rest in every meter.
+            draw_rest(p, lay, row, hand, x, if el.ticks == bar_ticks { Duration::Whole } else { d }, c);
             continue;
         };
         let y = lay.y_of(row, hand, offset);

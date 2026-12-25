@@ -249,9 +249,11 @@ pub(crate) fn stroke(d: &str, x: f64, y: f64, width: f64) -> Shape {
     Shape::Stroke { d: d.to_string(), x, y, width }
 }
 
-pub(crate) fn rest_shape(g: Glyph, x: f64, cy: f64) -> Vec<Shape> {
+/// A rest as long as its bar is a whole rest in every meter.
+pub(crate) fn rest_shape(g: Glyph, x: f64, cy: f64, bar_ticks: u32) -> Vec<Shape> {
+    let ticks = if g.ticks == bar_ticks { 48 } else { g.ticks };
     let mut out = Vec::new();
-    match g.ticks {
+    match ticks {
         // A whole rest hangs, a half rest sits.
         48.. => out.push(block(x - 6.0, cy - 10.0)),
         24..48 => out.push(block(x - 6.0, cy - 5.0)),
@@ -263,13 +265,13 @@ pub(crate) fn rest_shape(g: Glyph, x: f64, cy: f64) -> Vec<Shape> {
             // One hook for an eighth, two for a sixteenth.
             out.push(dot(x - 3.0, cy - 5.0, 2.6));
             out.push(stroke("M-3,-3Q1,-1 5,-7L-1,13", x, cy, 1.6));
-            if g.ticks == 3 {
+            if ticks == 3 {
                 out.push(dot(x - 5.0, cy + 3.0, 2.6));
                 out.push(stroke("M-5,5Q-1,7 2.6,1", x, cy, 1.6));
             }
         }
     }
-    if dotted(g.ticks) {
+    if dotted(ticks) {
         out.push(dot(x + 13.0, cy - 5.0, 1.8));
     }
     out
@@ -713,7 +715,7 @@ pub fn bars(lesson: &Lesson, hand: Hand) -> Vec<Bar> {
     let beams = beams(lesson, hand, &glyphs);
     let mut out = vec![Bar::default(); lesson.bars as usize];
     for (i, g) in glyphs.iter().enumerate() {
-        out[g.bar as usize].notes.push(ungraded(&glyphs, &beams, i));
+        out[g.bar as usize].notes.push(ungraded(&glyphs, &beams, i, lesson.bar_ticks()));
     }
     for (bar, _, shape) in joins(&glyphs, &beams) {
         out[bar as usize].beams.push(shape);
@@ -721,15 +723,16 @@ pub fn bars(lesson: &Lesson, hand: Hand) -> Vec<Bar> {
     out
 }
 
-fn ungraded(glyphs: &[Glyph], beams: &[Beam], i: usize) -> Note {
+fn ungraded(glyphs: &[Glyph], beams: &[Beam], i: usize, bar_ticks: u32) -> Note {
     let g = glyphs[i];
     let shapes = if g.rest {
-        rest_shape(g, g.x, HEAD_Y - 15.0)
+        rest_shape(g, g.x, HEAD_Y - 15.0, bar_ticks)
     } else {
         let beamed = beams.iter().any(|b| b.notes.len() >= 2 && b.notes.contains(&i));
         note_shape(g, g.x, HEAD_Y, !beamed)
     };
-    Note { start: g.start, end: g.start + g.ticks, rest: g.rest, downbeat: g.x == 14.0, grade: None, shapes }
+    let downbeat = g.start.is_multiple_of(bar_ticks);
+    Note { start: g.start, end: g.start + g.ticks, rest: g.rest, downbeat, grade: None, shapes }
 }
 
 /// Where `excerpt` puts what starts at `tick`.
@@ -746,7 +749,7 @@ pub fn excerpt(lesson: &Lesson, hand: Hand, ticks: Range<u32>) -> Bar {
         glyphs[i].x = excerpt_x(&ticks, glyphs[i].start);
     }
     let beams = beams(lesson, hand, &glyphs);
-    let notes = shown.iter().map(|&i| ungraded(&glyphs, &beams, i)).collect();
+    let notes = shown.iter().map(|&i| ungraded(&glyphs, &beams, i, lesson.bar_ticks())).collect();
     let joined = joins(&glyphs, &beams).into_iter().filter(|(_, notes, _)| notes.iter().all(|i| shown.contains(i)));
     let barlines = ticks.clone().skip(1).filter(|t| t % lesson.bar_ticks() == 0).map(|t| {
         let x = excerpt_x(&ticks, t) - 15.0;
@@ -811,6 +814,15 @@ mod tests {
         assert!(first.downbeat && !first.rest && !first.shapes.is_empty());
         let count: usize = out.iter().map(|b| b.notes.len()).sum();
         assert_eq!(count, elements(&lesson.right).len());
+    }
+
+    #[test]
+    fn a_rest_for_the_whole_bar_is_a_whole_rest_in_every_meter() {
+        let rest = |ticks, bar| rest_shape(Glyph { start: 0, ticks, rest: true, tied: false, bar: 0, x: 0.0 }, 0.0, 0.0, bar);
+        for meter in Meter::ALL {
+            assert_eq!(rest(meter.bar_ticks(), meter.bar_ticks()), rest(48, 48), "{meter}");
+        }
+        assert_ne!(rest(24, 48), rest(48, 48));
     }
 
     #[test]

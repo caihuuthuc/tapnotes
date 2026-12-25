@@ -2,7 +2,7 @@
 //! each, then longer ones that mix them. Each hand stays in one position: C to G,
 //! in C3 on the left and C4 on the right.
 
-use crate::lesson::{Duration, Element, Item, Lesson, Pitch, Step};
+use crate::lesson::{Duration, Element, Item, Lesson, Meter, Pitch, Step};
 use crate::text;
 
 fn note(octave: i8) -> Element {
@@ -51,7 +51,7 @@ fn tune(mut items: Vec<Item>, tune: &str) -> Vec<Item> {
 }
 
 fn lesson(name: &str, beats: u8, tempo: u16, left: Vec<Item>, right: Vec<Item>) -> Lesson {
-    let bar = beats as u32 * 12;
+    let bar = Meter(beats).bar_ticks();
     let bars = (left.iter().map(Item::ticks).sum::<u32>() / bar) as u8;
     Lesson { name: name.into(), beats, bars, tempo, left, right }
 }
@@ -284,7 +284,7 @@ fn short() -> Vec<Lesson> {
             "Nhịp 3/4: trái phách 1, phải phách 2 và 3",
             3,
             80,
-            tune(times(seq(&[(Quarter, l), (Half, 0)]), 2), "CG"),
+            tune(times(seq(&[(Quarter, l), (Quarter, 0), (Quarter, 0)]), 2), "CG"),
             tune(times(seq(&[(Quarter, 0), (Quarter, r), (Quarter, r)]), 2), "EG DG"),
         ),
         lesson(
