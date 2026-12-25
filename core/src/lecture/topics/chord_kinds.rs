@@ -1,9 +1,8 @@
 //! The Lectures on every interval and on the chords beyond major and minor.
 
 use super::super::Lecture;
-use super::{Shown, CHORDS, left, pairs, piano, progression, right, section, spelled, spread, stacked, then};
+use super::{Shown, CHORDS, keyboards, left, pairs, progression, right, section, spelled, spread, stacked, then};
 use crate::theory::Note;
-use crate::view::Under;
 
 /// Two notes spelled as `C4 F4`.
 fn pair(notes: &str) -> [Note; 2] {
@@ -126,13 +125,12 @@ pub fn more_triads() -> Lecture {
                  Khi đệm, tay phải đánh hợp âm C, tay trái đánh nốt sau gạch chéo. \
                  Nốt trầm cũng có thể nằm ngoài hợp âm, ví dụ C/B. \
                  Khuông nhạc ghi thể đảo cho một tay, còn phím đàn và tiếng mẫu là cách chia hai tay.",
-                (
-                    vec![
-                        stacked(0, &[("E4+G4+C5", "C/E"), ("G4+C5+E5", "C/G")]),
-                        piano(&spelled("E3 C4 E4 G4"), Under::Names),
-                    ],
-                    progression(0, &[("E3+C4+E4+G4", ""), ("G3+C4+E4+G4", "")]).1,
-                ),
+                {
+                    let hands = [("E3+C4+E4+G4", "C/E"), ("G3+C4+E4+G4", "C/G")];
+                    let mut drawings = keyboards(&hands);
+                    drawings.insert(0, stacked(0, &[("E4+G4+C5", "C/E"), ("G4+C5+E5", "C/G")]));
+                    (drawings, progression(0, &hands).1)
+                },
             ),
         ],
         guide: vec![

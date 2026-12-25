@@ -640,6 +640,30 @@ mod tests {
     }
 
     #[test]
+    fn a_chord_of_a_section_is_marked_on_the_keyboard_it_is_played_on() {
+        let marked = |d: &Drawing| -> BTreeSet<i32> {
+            let on = |s: &Shape| if let Shape::PianoKey { midi, on: true, .. } = *s { Some(midi) } else { None };
+            d.shapes.iter().filter_map(on).collect()
+        };
+        let mut chords = 0;
+        // Marks on the staff are what that Lecture is about, not chords.
+        for l in all().into_iter().filter(|l| l.id != "expression") {
+            for s in l.sections {
+                let Some(sound) = s.sound else { continue };
+                for tick in 0..sound.score.length_ticks {
+                    let held = sound.held_at(Sound::transport().secs_at(tick as f64 + 0.01));
+                    if held.keys.len() > 2 {
+                        let at = keyboard_of(&s.drawings, &held).unwrap_or_else(|| panic!("{}: no keyboard", s.title));
+                        assert_eq!(marked(&s.drawings[at]), held.chord, "{}", s.title);
+                        chords += 1;
+                    }
+                }
+            }
+        }
+        assert!(chords > 0);
+    }
+
+    #[test]
     fn a_keyboard_has_every_key_that_is_heard() {
         let keys = |d: &Drawing| -> BTreeSet<i32> {
             d.shapes.iter().filter_map(|s| if let Shape::PianoKey { midi, .. } = *s { Some(midi) } else { None }).collect()

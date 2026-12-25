@@ -36,7 +36,7 @@ p { margin: 0; max-width: 68ch; }
 .state.done { color: var(--good); }
 
 section { margin-top: 36px; }
-.pictures { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 32px; margin: 12px 0; }
+.pictures { display: flex; flex-wrap: wrap; align-items: start; gap: 8px 32px; margin: 12px 0; }
 .pictures svg { display: block; max-width: 100%; height: auto; }
 .staff-line { stroke: var(--staff); }
 .key { fill: var(--bg); stroke: var(--text); stroke-width: 0.8; }

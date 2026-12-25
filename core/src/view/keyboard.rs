@@ -107,7 +107,7 @@ pub(crate) enum Under {
 }
 
 /// Three octaves from the C below middle C, which always stands in the same place with its name under
-/// it, unless `under` is `Nothing`. The keys of `notes`, from low to high, are marked with the finger that plays them, or a dot.
+/// it, unless `under` is `Nothing`. The keys of `notes`, from low to high, are tinted, with the finger that plays them if it is given.
 pub(crate) fn lecture_keyboard(notes: &[(Pitch, Option<u8>)], under: Under) -> Drawing {
     const FIRST: i32 = 48;
     const OCTAVES: i32 = 3;
@@ -117,10 +117,7 @@ pub(crate) fn lecture_keyboard(notes: &[(Pitch, Option<u8>)], under: Under) -> D
     shapes.retain(|s| !matches!(s, Shape::Mark { .. }));
     for (&x, &(p, finger)) in at.iter().zip(notes) {
         let low = if is_black(p) { 34.0 } else { 57.0 };
-        shapes.push(match finger {
-            Some(finger) => Shape::Text { x, y: low, size: 10.0, text: finger.to_string() },
-            None => Shape::Mark { cx: x, cy: low - 3.0, r: 2.8 },
-        });
+        shapes.extend(finger.map(|finger| Shape::Text { x, y: low, size: 10.0, text: finger.to_string() }));
     }
     // Small names stand right under their keys, where larger ones would crowd or stand under another key.
     let neighbours = pitches.windows(2).any(|p| p[1].midi() - p[0].midi() <= 2);

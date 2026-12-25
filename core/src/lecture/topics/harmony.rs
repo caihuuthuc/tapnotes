@@ -1,7 +1,7 @@
 //! The Lectures on how chords follow each other.
 
 use super::super::Lecture;
-use super::{HARMONY, heard, left, progression, right, section, then, written};
+use super::{HARMONY, heard, keyboards, left, progression, right, section, stacked, then, written};
 
 pub fn on_degrees() -> Lecture {
     Lecture {
@@ -186,12 +186,15 @@ pub fn progressions() -> Lecture {
                 "Nối hợp âm",
                 "Nếu hợp âm nào cũng ở thể gốc thì tay phải nhảy xa và tiếng nghe giật. \
                  Hãy giữ yên nốt chung, đưa các nốt còn lại đến phím gần nhất. \
-                 Cùng là C, F, G, C: hàng trên nhảy, hàng dưới nối bằng thể đảo. \
-                 Nghe hàng trên trước rồi đến hàng dưới.",
+                 Cùng là C, F, G, C: khuông trên nhảy, khuông dưới nối bằng thể đảo. \
+                 Nghe khuông trên trước rồi đến khuông dưới.",
                 {
                     let jumping = [("C4+E4+G4", "C"), ("F4+A4+C5", "F"), ("G4+B4+D5", "G"), ("C4+E4+G4", "C")];
                     let joined = [("C4+E4+G4", "C"), ("C4+F4+A4", "F/C"), ("B3+D4+G4", "G/B"), ("C4+E4+G4", "C")];
-                    then(progression(0, &jumping), progression(0, &joined))
+                    let (_, sound) = then(progression(0, &jumping), progression(0, &joined));
+                    let mut drawings = vec![stacked(0, &jumping), stacked(0, &joined)];
+                    drawings.extend(keyboards(&[jumping, joined].concat()));
+                    (drawings, sound)
                 },
             ),
         ],

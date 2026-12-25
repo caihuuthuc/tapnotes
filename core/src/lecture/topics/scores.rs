@@ -1,7 +1,7 @@
 //! The Lectures on what a real score says besides its notes, and on how it is built.
 
 use super::super::{FINGERS_Y, Lecture, Passage, Sound};
-use super::{Shown, Hand, SCORES, heard, left, music, piano, progression, right, section, spelled, strikes, then, written};
+use super::{Shown, Hand, SCORES, heard, keyboards, left, music, piano, progression, right, section, spelled, strikes, then, written};
 use crate::clock::TICKS_PER_QUARTER;
 use crate::lesson::Pitch;
 use crate::notation::step_offset;
@@ -312,9 +312,11 @@ pub fn form() -> Lecture {
                  Tiếng mẫu đánh mỗi ô một hợp âm ngắn. \
                  Hết mười hai ô thì quay lại từ đầu.",
                 {
-                    let (c, f, g) = (("C4+E4+Bb4", ""), ("C4+Eb4+F4+A4", ""), ("B3+F4+G4", ""));
+                    let (c, f, g) = (("C4+E4+Bb4", "C7"), ("C4+Eb4+F4+A4", "F7"), ("B3+F4+G4", "G7"));
                     let bars = [c, c, c, c, f, f, c, c, g, f, c, c];
-                    (vec![twelve_bars()], progression(0, &bars).1)
+                    let mut drawings = keyboards(&bars);
+                    drawings.insert(0, twelve_bars());
+                    (drawings, progression(0, &bars).1)
                 },
             ),
             section(

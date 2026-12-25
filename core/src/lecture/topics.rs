@@ -109,6 +109,35 @@ fn chord(notes: &str) -> Vec<Pitch> {
     spelled(&notes.replace('+', " "))
 }
 
+/// Each chord of `list`, spelled as in `stacked`, on a keyboard of its own with its label; one heard again is shown
+/// once.
+fn keyboards(list: &[(&str, &str)]) -> Vec<Drawing> {
+    let mut shown: Vec<&str> = Vec::new();
+    let mut out = Vec::new();
+    for &(notes, label) in list {
+        if !shown.contains(&notes) {
+            shown.push(notes);
+            out.push(chord_keyboard(&chord(notes), label));
+        }
+    }
+    out
+}
+
+fn chord_keyboard(notes: &[Pitch], label: &str) -> Drawing {
+    let mut drawing = piano(notes, Under::Names);
+    // At the left end, or at the right one when a name stands there. "C" alone would look like the name of a key.
+    const END: f64 = 42.0;
+    let x = if notes[0].diatonic() < A - 7 { drawing.width - END } else { END };
+    let text = if label.contains(' ') { label.to_string() } else { format!("Hợp âm {label}") };
+    drawing.shapes.push(Shape::Text { x, y: 73.0, size: 10.0, text });
+    drawing
+}
+
+/// `stacked` chords and their keyboards.
+fn staff_and_keyboards(signature: i8, list: &[(&str, &str)]) -> Vec<Drawing> {
+    std::iter::once(stacked(signature, list)).chain(keyboards(list)).collect()
+}
+
 /// `stacked` chords; the notes of each sound one by one and then together.
 fn spread(list: &[(&str, &str)]) -> Shown {
     let mut heard = Vec::new();
@@ -119,7 +148,7 @@ fn spread(list: &[(&str, &str)]) -> Shown {
         heard.extend(notes.into_iter().map(|p| (together, p)));
         place = together + 2;
     }
-    (vec![stacked(0, list)], Some(Sound::placed(&heard)))
+    (staff_and_keyboards(0, list), Some(Sound::placed(&heard)))
 }
 
 /// `stacked` chords, two beats each.
@@ -128,7 +157,7 @@ fn progression(signature: i8, list: &[(&str, &str)]) -> Shown {
         notes: chord(notes).into_iter().map(|p| (p, 0)).collect(),
         ticks: 2 * TICKS_PER_QUARTER,
     };
-    (vec![stacked(signature, list)], Some(Sound::of(&list.iter().map(strike).collect::<Vec<_>>())))
+    (staff_and_keyboards(signature, list), Some(Sound::of(&list.iter().map(strike).collect::<Vec<_>>())))
 }
 
 /// Music in 4/4 as in `docs/score-text-format.md`, on one line, and how it sounds with its beats.
@@ -546,12 +575,7 @@ fn triads() -> Lecture {
     let shown = |list: &[Chord]| {
         let names: Vec<String> = list.iter().map(|c| c.symbol()).collect();
         let labelled: Vec<(Chord, &str)> = list.iter().copied().zip(names.iter().map(String::as_str)).collect();
-        let keyboard = |&(chord, symbol): &(Chord, &str)| {
-            let mut drawing = piano(&chord.pitches(), Under::Names);
-            // Left of the names, whose lowest is under middle C.
-            drawing.shapes.push(Shape::Text { x: 42.0, y: 73.0, size: 10.0, text: format!("Hợp âm {symbol}") });
-            drawing
-        };
+        let keyboard = |&(chord, symbol): &(Chord, &str)| chord_keyboard(&chord.pitches(), symbol);
         let staff = chords::draw(Hand::Right, 0, &labelled);
         let drawings = std::iter::once(staff).chain(labelled.iter().map(keyboard)).collect();
         (drawings, Some(Sound::placed(&chords::spread(list.iter().copied()).notes)))
