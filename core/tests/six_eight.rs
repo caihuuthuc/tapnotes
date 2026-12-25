@@ -97,7 +97,7 @@ fn filled_in_rests_stay_inside_their_beat() {
         assert_eq!(validate(&l), Ok(()));
         l.right[keep..].iter().map(Item::ticks).collect::<Vec<_>>()
     };
-    assert_eq!(filled("1", 0), [18, 18]);
+    assert_eq!(filled("1", 0), [36]);
     assert_eq!(filled("1 2 4", 1), [6, 6, 18]);
     assert_eq!(filled("1 3", 1), [6, 18]);
     assert_eq!(filled("1 & 2 4", 1), [3, 6, 6, 18]);

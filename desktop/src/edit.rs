@@ -27,7 +27,7 @@ impl Tool {
     }
 }
 
-#[derive(Clone, Copy, Debug, PartialEq)]
+#[derive(Clone, Debug, PartialEq)]
 pub struct Editor {
     pub tool: Tool,
     pub dotted: bool,
@@ -37,11 +37,22 @@ pub struct Editor {
     pub bars: [u8; 2],
     /// Where the next note goes in that bar, in ticks, per hand (left, right).
     pub cursor: [u32; 2],
+    /// The rests added since that bar was opened, from first to last, as the ticks they fill, per hand (left,
+    /// right). The lesson may hold one of them as several.
+    pub added_rests: [Vec<(u32, u32)>; 2],
 }
 
 impl Default for Editor {
     fn default() -> Self {
-        Editor { tool: Tool::Quarter, dotted: false, rest_mode: false, selected: None, bars: [0, 0], cursor: [0, 0] }
+        Editor {
+            tool: Tool::Quarter,
+            dotted: false,
+            rest_mode: false,
+            selected: None,
+            bars: [0, 0],
+            cursor: [0, 0],
+            added_rests: Default::default(),
+        }
     }
 }
 
@@ -183,6 +194,7 @@ impl Editor {
         }
         self.bars[slot(hand)] = bar;
         self.cursor[slot(hand)] = notes.last().map_or(0, |(tick, item)| tick + item.ticks());
+        self.added_rests[slot(hand)].clear();
         self.selected = None;
     }
 
@@ -229,7 +241,9 @@ impl Editor {
         let pitch = Pitch::from_diatonic(clamp_to_range(hand, diatonic), 0);
         let (_, mut notes) = bar_span(l, hand, self.bar(hand));
         let len = self.ticks().unwrap_or(0);
-        if !self.rest_mode {
+        if self.rest_mode {
+            self.added_rests[slot(hand)].push((at, at + len));
+        } else {
             let elem = Element::Note(pitch);
             let item = match self.duration() {
                 Some(dur) => Item::Single { dur, elem },
@@ -249,8 +263,11 @@ impl Editor {
         let (_, mut notes) = bar_span(l, hand, self.bar(hand));
         let sounded = notes.last().map_or(0, |(tick, item)| tick + item.ticks());
         let cursor = self.cursor[slot(hand)];
+        let added = &mut self.added_rests[slot(hand)];
+        while added.pop_if(|rest| rest.1 > cursor).is_some() {}
+        let added = added.pop_if(|rest| rest.1 == cursor && rest.0 >= sounded);
         let tick = match rests(l.meter, sounded, cursor).last() {
-            Some(rest) => cursor - rest.ticks(),
+            Some(rest) => added.map_or(cursor - rest.ticks(), |rest| rest.0),
             None => match notes.pop() {
                 Some((tick, _)) => tick,
                 None => return,
@@ -622,7 +639,33 @@ mod tests {
         let mut e = Editor { tool: Tool::Half, dotted: true, ..Editor::default() };
         e.add(&mut l, Hand::Right, d(Step::C, 4));
         toggle_rest(&mut l, (Hand::Right, 0));
-        assert_eq!(l.right, [rest(Duration::DottedQuarter), rest(Duration::DottedQuarter)]);
+        assert_eq!(l.right, [rest(Duration::DottedHalf)]);
+        e.tool = Tool::Half;
+        e.dotted = false;
+        let mut l = empty(6, 1);
+        e.activate(&l, 0);
+        e.add(&mut l, Hand::Right, d(Step::C, 4));
+        toggle_rest(&mut l, (Hand::Right, 0));
+        assert_eq!(l.right, [rest(Duration::DottedQuarter), rest(Duration::Eighth)]);
+    }
+
+    #[test]
+    fn delete_last_takes_the_whole_of_a_rest_written_as_two() {
+        let mut l = empty(4, 2);
+        let mut e = Editor::default();
+        e.add(&mut l, Hand::Right, d(Step::C, 4));
+        e.rest_mode = true;
+        e.tool = Tool::Half;
+        e.add(&mut l, Hand::Right, 0);
+        assert_eq!(l.right[1..], [rest(Duration::Quarter), rest(Duration::Quarter)]);
+        e.tool = Tool::Quarter;
+        e.add(&mut l, Hand::Right, 0);
+        e.delete_last(&mut l, Hand::Right);
+        assert_eq!(e.next_tick(&l, Hand::Right), 36);
+        e.delete_last(&mut l, Hand::Right);
+        assert_eq!((l.right.len(), e.next_tick(&l, Hand::Right)), (1, 12));
+        e.delete_last(&mut l, Hand::Right);
+        assert!(l.right.is_empty());
     }
 
     #[test]

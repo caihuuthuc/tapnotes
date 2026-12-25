@@ -37,10 +37,22 @@ pub fn remaining_in_bar(lesson: &Lesson, hand: Hand) -> Option<u32> {
     (used < bar * lesson.bars as u32).then(|| bar - used % bar)
 }
 
-/// Rests filling `from..to` of one bar, each starting on a multiple of its own length. In 6/8 they
-/// stay inside a beat, and a whole beat is one dotted rest.
+/// One rest as long as a bar, if there is a note value for it: a silent bar is written as one.
+fn bar_rest(meter: Meter) -> Option<Item> {
+    use Duration::*;
+    let dur = [Whole, DottedHalf, Half].into_iter().find(|d| d.ticks() == meter.bar_ticks())?;
+    Some(Item::Single { dur, elem: Element::Rest })
+}
+
+/// Rests filling `from..to` of one bar: one for a whole bar, else each starting on a multiple of its own length.
+/// In 6/8 these stay inside a beat, and a whole beat is one dotted rest.
 pub fn rests(meter: Meter, mut from: u32, to: u32) -> Vec<Item> {
     use Duration::*;
+    if (from, to) == (0, meter.bar_ticks())
+        && let Some(rest) = bar_rest(meter)
+    {
+        return vec![rest];
+    }
     let (sizes, span): (&[Duration], u32) = if meter.is_compound() {
         (&[DottedQuarter, Quarter, Eighth, Sixteenth], meter.beat_ticks())
     } else {
@@ -58,7 +70,7 @@ pub fn rests(meter: Meter, mut from: u32, to: u32) -> Vec<Item> {
     out
 }
 
-/// Fills the empty end of both hands with rests: in 6/8 as `rests`, else largest rest first (the order
+/// Fills the empty end of both hands with rests: a silent bar and 6/8 as `rests`, else largest rest first (the order
 /// x/4 lessons have always been saved with).
 pub fn fill_rests(lesson: &mut Lesson) {
     const SIZES: [Duration; 5] =
@@ -66,7 +78,7 @@ pub fn fill_rests(lesson: &mut Lesson) {
     let (meter, bar) = (lesson.meter, lesson.bar_ticks());
     for hand in [Hand::Left, Hand::Right] {
         while let Some(gap) = remaining_in_bar(lesson, hand) {
-            if meter.is_compound() {
+            if meter.is_compound() || gap == bar {
                 let filler = rests(meter, bar - gap, bar);
                 if filler.is_empty() {
                     break;
@@ -179,6 +191,17 @@ mod tests {
         // quarter + half rest + quarter rest, then a whole rest
         assert_eq!(onsets(&l.right).len(), 4);
         assert_eq!(onsets(&l.left).len(), 2);
+    }
+
+    #[test]
+    fn a_silent_bar_is_one_rest() {
+        for meter in Meter::ALL {
+            let mut l = lesson(meter.0, 2, vec![q(n(Step::C, 4))]);
+            fill_rests(&mut l);
+            assert_eq!(validate(&l), Ok(()));
+            assert_eq!(onsets(&l.left), [(0, None, meter.bar_ticks()), (meter.bar_ticks(), None, meter.bar_ticks())]);
+            assert_eq!(onsets(&l.right).last(), Some(&(meter.bar_ticks(), None, meter.bar_ticks())));
+        }
     }
 
     #[test]

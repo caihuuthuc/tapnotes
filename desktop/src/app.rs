@@ -505,7 +505,7 @@ impl TapNotesApp {
                 (Tool::Sixteenth, Duration::Sixteenth, "Móc kép"),
             ] {
                 let dotted = self.editor.dotted && tool.can_dot();
-                let fits = Editor { tool, dotted, ..self.editor }.can_add(&self.open.lesson, hand);
+                let fits = Editor { tool, dotted, ..self.editor.clone() }.can_add(&self.open.lesson, hand);
                 let selected = self.editor.tool == tool;
                 let b = Button::new("")
                     .fill(if selected { TINT } else { Color32::TRANSPARENT })
@@ -544,7 +544,7 @@ impl TapNotesApp {
             {
                 self.editor.dotted = !self.editor.dotted;
             }
-            let fits = Editor { tool: Tool::Triplet, ..self.editor }.can_add(&self.open.lesson, hand);
+            let fits = Editor { tool: Tool::Triplet, ..self.editor.clone() }.can_add(&self.open.lesson, hand);
             let on = self.editor.tool == Tool::Triplet;
             // Stays clickable while chosen, so it can always be turned off.
             if ui
