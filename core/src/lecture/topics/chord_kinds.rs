@@ -1,7 +1,7 @@
 //! The Lectures on every interval and on the chords beyond major and minor.
 
 use super::super::Lecture;
-use super::{Shown, CHORDS, heard_chords, keyboards, left, pairs, progression, right, section, spelled, spread, stacked, then};
+use super::{Shown, CHORDS, heard_chords, keyboards, left, pairs, progression, right, section, spelled, spread, stacked, two_hands};
 use crate::theory::Note;
 
 /// Two notes spelled as `C4 F4`.
@@ -29,15 +29,18 @@ pub fn qualities() -> Lecture {
                 shown(&[("C4 C4", "1 đúng"), ("C4 F4", "4 đúng"), ("C4 G4", "5 đúng"), ("C4 C5", "8 đúng")]),
             ),
             section(
-                "Quãng trưởng và quãng thứ",
-                "Quãng 2, 3, 6 và 7 có hai cỡ, cỡ thứ hẹp hơn cỡ trưởng nửa cung. \
-                 Quãng 2 có 1 hoặc 2 nửa cung, quãng 3 có 3 hoặc 4. \
-                 Quãng 6 có 8 hoặc 9, quãng 7 có 10 hoặc 11. \
+                "Quãng 2 và quãng 3",
+                "Quãng 2, 3, 6 và 7 có hai cỡ, trưởng và thứ, cỡ thứ hẹp hơn nửa cung. \
+                 Quãng 2 thứ có 1 nửa cung, 2 trưởng có 2. \
+                 Quãng 3 thứ có 3 nửa cung, 3 trưởng có 4.",
+                shown(&[("E4 F4", "2 thứ"), ("C4 D4", "2 trưởng"), ("D4 F4", "3 thứ"), ("C4 E4", "3 trưởng")]),
+            ),
+            section(
+                "Quãng 6 và quãng 7",
+                "Quãng 6 thứ có 8 nửa cung, 6 trưởng có 9. \
+                 Quãng 7 thứ có 10 nửa cung, 7 trưởng có 11. \
                  Từ nốt chủ của gam trưởng đi lên, quãng nào cũng là đúng hoặc trưởng.",
-                then(
-                    shown(&[("E4 F4", "2 thứ"), ("C4 D4", "2 trưởng"), ("D4 F4", "3 thứ"), ("C4 E4", "3 trưởng")]),
-                    shown(&[("E4 C5", "6 thứ"), ("C4 A4", "6 trưởng"), ("D4 C5", "7 thứ"), ("C4 B4", "7 trưởng")]),
-                ),
+                shown(&[("E4 C5", "6 thứ"), ("C4 A4", "6 trưởng"), ("D4 C5", "7 thứ"), ("C4 B4", "7 trưởng")]),
             ),
             section(
                 "Quãng tăng và quãng giảm",
@@ -51,7 +54,7 @@ pub fn qualities() -> Lecture {
                 "Đảo quãng",
                 "Đưa nốt thấp lên một quãng 8 là đảo quãng. Số của quãng cũ và quãng mới cộng lại luôn bằng 9: \
                  3 thành 6, 4 thành 5, 2 thành 7. \
-                 Trưởng đổi thành thứ, tăng đổi thành giảm, còn đúng vẫn là đúng. \
+                 Trưởng đổi thành thứ, tăng đổi thành giảm và ngược lại, còn đúng vẫn là đúng. \
                  Nhờ vậy khỏi phải đếm quãng rộng: Mi–Đô là đảo của Đô–Mi, 3 trưởng, nên nó là 6 thứ.",
                 shown(&[("C4 E4", "3 trưởng"), ("E4 C5", "6 thứ"), ("C4 F4", "4 đúng"), ("F4 C5", "5 đúng")]),
             ),
@@ -84,8 +87,13 @@ pub fn qualities() -> Lecture {
                 "F4+B4=24/2 E4+C5=15/2",
             ),
             left(
-                "Đảo quãng bằng tay trái: Đô–Mi, rồi giữ Mi và đưa Đô lên quãng 8 thành Mi–Đô.",
-                "C3+E3=53/2 E3+C4=31/2",
+                "Đảo quãng bằng tay trái: trước hết là Đô–Mi, quãng 3 trưởng, bằng ngón 5 và 3.",
+                "C3=5 E3=3 C3+E3=53/2",
+            ),
+            left(
+                "Dời tay lên: ngón 5 đánh Mi, ngón 1 đánh Đô giữa. \
+                 Đô đã nhảy lên một quãng 8, nên quãng 3 trưởng thành quãng 6 thứ.",
+                "E3=5 C4=1 E3+C4=51/2",
             ),
         ],
     }
@@ -107,32 +115,26 @@ pub fn more_triads() -> Lecture {
             ),
             section(
                 "Hợp âm sus",
-                "Thay nốt giữa của hợp âm bằng nốt bên cạnh thì được hợp âm sus. \
-                 Csus4 có Fa thay cho Mi, Csus2 có Rê thay cho Mi. \
+                "Thay nốt giữa của hợp âm bằng nốt bên cạnh thì được hợp âm sus, viết tắt của suspended, nghĩa là treo. \
+                 Số 4 và 2 là quãng tính từ nốt gốc: Csus4 có Fa thay cho Mi, Csus2 có Rê thay cho Mi. \
                  Không có quãng 3 nên nó không trưởng cũng không thứ, nghe lơ lửng. \
                  Nó thường trở về hợp âm trưởng ngay sau đó.",
                 progression(0, &[("C4+F4+G4", "Csus4"), ("C4+E4+G4", "C"), ("C4+D4+G4", "Csus2"), ("C4+E4+G4", "C")]),
             ),
             section(
                 "Thể đảo",
-                "Hợp âm có nốt gốc ở dưới cùng là thể gốc. \
+                "Lấy hợp âm Đô trưởng: Đô, Mi, Sol. Nốt gốc ở dưới cùng là thể gốc. \
                  Đưa nốt gốc lên trên là đảo 1, nốt thấp nhất giờ là Mi. \
                  Đưa thêm Mi lên trên là đảo 2, nốt thấp nhất là Sol. \
-                 Vẫn là Đô trưởng, chỉ khác màu sắc và chỗ đặt tay.",
+                 Vẫn là hợp âm ấy, chỉ khác màu sắc và chỗ đặt tay.",
                 spread(&[("C4+E4+G4", "thể gốc"), ("E4+G4+C5", "đảo 1"), ("G4+C5+E5", "đảo 2")]),
             ),
             section(
                 "Ký hiệu có gạch chéo",
                 "Chữ sau gạch chéo là nốt trầm nhất: C/E là Đô trưởng với Mi ở dưới cùng, C/G là với Sol. \
                  Khi đệm, tay phải đánh hợp âm C, tay trái đánh nốt sau gạch chéo. \
-                 Nốt trầm cũng có thể nằm ngoài hợp âm, ví dụ C/B. \
-                 Khuông nhạc ghi thể đảo cho một tay, còn phím đàn và tiếng mẫu là cách chia hai tay.",
-                {
-                    let hands = [("E3+C4+E4+G4", "C/E"), ("G3+C4+E4+G4", "C/G")];
-                    let mut drawings = keyboards(&hands);
-                    drawings.insert(0, stacked(0, &[("E4+G4+C5", "C/E"), ("G4+C5+E5", "C/G")]));
-                    (drawings, heard_chords(hands.map(|c| c.0)))
-                },
+                 Ở đây khuông trên là tay phải, khuông dưới là tay trái.",
+                two_hands(&[("E3+C4+E4+G4", "C/E"), ("G3+C4+E4+G4", "C/G")]),
             ),
         ],
         guide: vec![
@@ -180,15 +182,16 @@ pub fn sevenths() -> Lecture {
             ),
             section(
                 "Ba loại hay gặp",
-                "Cmaj7 là hợp âm trưởng với quãng 7 trưởng, nghe êm và mơ màng. \
+                "Cmaj7 là hợp âm trưởng với quãng 7 trưởng, nghe êm và mơ màng; maj viết tắt của major, là trưởng. \
                  C7 là hợp âm trưởng với quãng 7 thứ, nghe căng, gọi là bảy át. \
-                 Cm7 là hợp âm thứ với quãng 7 thứ, nghe mềm và trầm.",
+                 Cm7 là hợp âm thứ với quãng 7 thứ, nghe mềm và tối.",
                 spread(&[("C4+E4+G4+B4", "Cmaj7"), ("C4+E4+G4+Bb4", "C7"), ("C4+Eb4+G4+Bb4", "Cm7")]),
             ),
             section(
                 "Hai loại căng nhất",
-                "Trên hợp âm giảm có thể chồng quãng 7 thứ, thành Bm7♭5, còn gọi là nửa giảm. \
-                 Chồng quãng 7 giảm thì thành B°7, bốn nốt cách đều nhau 3 nửa cung. \
+                "Thêm vào hợp âm giảm một nốt cách nốt gốc quãng 7 thứ, Si–La, thì được Bm7♭5, còn gọi là nửa giảm. \
+                 Ký hiệu ♭5 nghĩa là nốt 5 hạ nửa cung. \
+                 Nốt thêm cách nốt gốc quãng 7 giảm, Si–La♭, thì được B°7, bốn nốt cách đều nhau 3 nửa cung. \
                  Cả hai rất muốn đi tiếp sang hợp âm khác.",
                 spread(&[("B3+D4+F4+A4", "Bm7♭5"), ("B3+D4+F4+Ab4", "B°7")]),
             ),

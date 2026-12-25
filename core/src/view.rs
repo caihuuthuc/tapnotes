@@ -183,6 +183,22 @@ pub enum Shape {
     Text { x: f64, y: f64, size: f64, text: String },
 }
 
+impl Shape {
+    /// The same `dy` further down.
+    pub(crate) fn lowered(mut self, dy: f64) -> Shape {
+        match &mut self {
+            Shape::Fill { y, .. } | Shape::Stroke { y, .. } | Shape::StaffLine { y, .. } | Shape::Rect { y, .. }
+            | Shape::PianoKey { y, .. } | Shape::Text { y, .. } => *y += dy,
+            Shape::Dot { cy, .. } | Shape::Mark { cy, .. } => *cy += dy,
+            Shape::Line { y1, y2, .. } => {
+                *y1 += dy;
+                *y2 += dy;
+            }
+        }
+        self
+    }
+}
+
 /// Shapes with the space they are drawn in.
 #[derive(Clone, Debug, PartialEq)]
 pub struct Drawing {

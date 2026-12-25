@@ -11,7 +11,7 @@ use crate::notation::{ledger_lines, step_offset};
 use crate::sheet::one_line;
 use crate::text::{self, parse_pitch};
 use crate::theory::{Note, key_alter};
-use crate::view::{self, Drawing, STAFF_WIDTH, Shape, Under, empty_staff_at, key_name, lecture_keyboard, line, offset_y, row, whole_note};
+use crate::view::{self, Drawing, STAFF_WIDTH, Shape, StaffNote, Under, empty_staff_at, key_name, lecture_keyboard, line, offset_y, row, whole_note};
 
 mod chord_kinds;
 mod harmony;
@@ -71,54 +71,93 @@ fn written(signature: i8, notes: &str, labels: &[&str]) -> Drawing {
     row(Hand::Right, signature, &spelled(notes).into_iter().map(place).collect::<Vec<_>>(), labels)
 }
 
-/// How `spelled` notes sound one after the other.
+/// How notes spelled as `C4 D4/2`, with their beats if not one, sound one after the other.
 fn heard(notes: &str) -> Option<Sound> {
-    Some(Sound::melody(&spelled(notes)))
+    let timed = |n: &str| {
+        let (pitch, beats) = n.split_once('/').unwrap_or((n, "1"));
+        let ticks = beats.parse::<u32>().expect("whole beats") * TICKS_PER_QUARTER;
+        (spelled(pitch)[0], ticks, ticks)
+    };
+    Some(Sound::timed(&notes.split_whitespace().map(timed).collect::<Vec<_>>()))
 }
 
 /// What a section shows, and what it plays.
 type Shown = (Vec<Drawing>, Option<Sound>);
 
-/// Two notes at a time side by side on the treble staff, each pair with its label and on a keyboard of its own, and
-/// how they sound.
+/// Two notes at a time side by side on the treble staff, each pair with its label and on a keyboard of its own. They
+/// sound one by one and then together.
 fn pairs(list: &[([Note; 2], &str)]) -> Shown {
     let mut heard = Vec::new();
     let mut groups = Vec::new();
     let mut drawings = vec![intervals::draw(Hand::Right, list)];
     for (i, &(notes, label)) in (0..).zip(list) {
         let mut pair = pitches(&notes);
-        heard.extend((3 * i..).zip(pair.iter().copied()));
-        groups.push(3 * i * TICKS_PER_QUARTER);
+        // A beat of rest before the next pair.
+        heard.extend((4 * i..).zip(pair.iter().copied()));
+        groups.push(4 * i * TICKS_PER_QUARTER);
         pair.dedup();
+        heard.extend(pair.iter().map(|&p| (4 * i + 2, p)));
         drawings.push(chord_keyboard(&pair, &format!("Quãng {label}")));
     }
     (drawings, Some(Sound::placed(&heard).grouped(groups)))
 }
 
-/// Melodies to compare, heard one after the other: each its notes, its staff, and the label of its own keyboard.
+/// Melodies to compare, heard one after the other: each its notes as in `heard`, its staff, and the label of its own
+/// keyboard.
 fn compared<const N: usize>(list: [(&str, Drawing, &str); N]) -> Shown {
     let shown = |(notes, staff, label): (&str, Drawing, &str)| {
-        let sound = Sound::melody(&spelled(notes)).grouped(vec![0]);
-        (vec![staff, chord_keyboard(&sound.pitches(), label)], Some(sound))
+        let mut shown = on_its_own(notes, label);
+        shown.0.insert(0, staff);
+        shown
     };
     list.into_iter().map(shown).reduce(then).expect("something to compare")
+}
+
+/// Notes as in `heard` on a keyboard of their own with its label.
+fn on_its_own(notes: &str, label: &str) -> Shown {
+    let sound = heard(notes).expect("notes sound").grouped(vec![0]);
+    (vec![chord_keyboard(&sound.pitches(), label)], Some(sound))
 }
 
 /// Chords spelled as `C4+E4+G4`, from low to high, on the treble staff under a key signature, each with its
 /// label. A sign stands before a note where the signature does not give it.
 fn stacked(signature: i8, list: &[(&str, &str)]) -> Drawing {
-    let place = |p: Pitch| {
-        let d = p.diatonic();
-        let given = key_alter(signature, d.rem_euclid(7) as usize);
-        (step_offset(Hand::Right, d), (given != p.alter).then_some(p.alter))
-    };
-    let list: Vec<_> = list.iter().map(|&(notes, label)| (chord(notes).into_iter().map(place).collect(), label)).collect();
+    let list: Vec<_> = list.iter().map(|&(notes, label)| (on_staff(Hand::Right, signature, &chord(notes)), label)).collect();
     let mut drawing = view::chords(Hand::Right, signature, &list);
     // The label of a chord on the B below middle C would touch it.
     const DOWN: f64 = 8.0;
     drawing.shapes.iter_mut().for_each(|s| if let Shape::Text { y, .. } = s { *y += DOWN });
     drawing.height += DOWN + 3.0;
     drawing
+}
+
+fn on_staff(hand: Hand, signature: i8, notes: &[Pitch]) -> Vec<StaffNote> {
+    let place = |p: &Pitch| {
+        let d = p.diatonic();
+        let given = key_alter(signature, d.rem_euclid(7) as usize);
+        (step_offset(hand, d), (given != p.alter).then_some(p.alter))
+    };
+    notes.iter().map(place).collect()
+}
+
+/// Chords in C spelled as in `stacked`, the lowest note of each for the left hand on a staff of its own, two beats
+/// each.
+fn two_hands(list: &[(&str, &str)]) -> Shown {
+    // From the treble staff down to the bass staff, clear of the ledger lines between them.
+    const DOWN: f64 = 78.0;
+    let hand = |hand, notes: fn(&[Pitch]) -> &[Pitch], labelled: bool| {
+        let chords: Vec<_> = list.iter().map(|&(spelling, label)| {
+            (on_staff(hand, 0, notes(&chord(spelling))), if labelled { label } else { "" })
+        }).collect();
+        view::chords(hand, 0, &chords)
+    };
+    let mut drawing = hand(Hand::Right, |notes| &notes[1..], false);
+    let bass = hand(Hand::Left, |notes| &notes[..1], true);
+    drawing.shapes.extend(bass.shapes.into_iter().map(|s| s.lowered(DOWN)));
+    drawing.shapes.push(line(4.0, offset_y(8), 4.0, offset_y(0) + DOWN, 1.0));
+    drawing.height = bass.height + DOWN;
+    let drawings = std::iter::once(drawing).chain(keyboards(list)).collect();
+    (drawings, heard_chords(list.iter().map(|c| c.0)))
 }
 
 fn chord(notes: &str) -> Vec<Pitch> {
@@ -360,7 +399,8 @@ fn staves() -> Lecture {
             ),
             section(
                 "Khoá Sol",
-                "Khoá Sol dành cho các nốt cao, thường do tay phải đánh. \
+                "Khoá là ký hiệu đứng đầu khuông, cho biết dòng nào mang tên nốt nào. \
+                 Khoá Sol dành cho các nốt cao, thường do tay phải đánh. \
                  Vòng xoắn của khoá ôm lấy dòng 2: nốt nằm trên dòng đó là Sol. \
                  Từ Sol đếm lên hoặc đếm xuống là ra các nốt khác.",
                 (
@@ -400,7 +440,7 @@ fn staves() -> Lecture {
             section(
                 "Đô giữa nối hai khuông",
                 "Nhạc cho piano viết trên hai khuông: khoá Sol ở trên, khoá Fa ở dưới. \
-                 Đô giữa nằm trên một dòng kẻ phụ, ngay giữa hai khuông. \
+                 Đô giữa nằm ngay giữa hai khuông, trên một vạch ngắn vẽ thêm gọi là dòng kẻ phụ. \
                  Trong bản nhạc, hai khuông cách xa nhau hơn: tay phải đánh thì nốt này viết sát khuông trên, \
                  tay trái đánh thì viết sát khuông dưới. \
                  Viết ở đâu cũng là cùng một phím đàn.",
@@ -441,27 +481,30 @@ fn lengths() -> Lecture {
             section(
                 "Phách và ô nhịp",
                 "Phách là nhịp đều như bước chân. \
-                 Các vạch đứng chia bản nhạc thành ô nhịp; ở nhịp 4/4, mỗi ô có bốn phách. \
+                 Các vạch đứng, gọi là vạch nhịp, chia bản nhạc thành ô nhịp. \
+                 Ở đây mỗi ô có bốn phách; hai con số 4 đầu khuông sẽ giải thích ở bài giảng sau. \
                  Đếm đều 1, 2, 3, 4 rồi quay lại 1, phách 1 mạnh nhất.",
                 music("R: 1 2 3 4 | 1 2 3 4"),
             ),
             section(
                 "Nốt tròn, nốt trắng, nốt đen",
                 "Hình của nốt cho biết nó dài bao lâu. Nốt tròn không có đuôi, dài bốn phách. \
-                 Nốt trắng rỗng ruột, có đuôi, dài hai phách. Nốt đen dài một phách.",
+                 Nốt trắng rỗng ruột, có đuôi, dài hai phách. Nốt đen tô đặc, có đuôi, dài một phách.",
                 music("R: 1 | 1 3 | 1 2 3 4"),
             ),
             section(
                 "Móc đơn",
-                "Móc đơn dài nửa phách: hai móc đơn vừa một phách và thường nối nhau bằng một gạch ngang. \
+                "Móc đơn giống nốt đen nhưng đuôi có thêm một cái móc, dài nửa phách. \
+                 Hai móc đơn vừa một phách, thường nối nhau bằng một gạch ngang thay cho móc. \
                  Đếm “1 và 2 và”: móc đơn đầu rơi vào số, móc đơn sau rơi vào chữ “và”.",
                 music("R: 1 & 2 & 3 4 | 1 & 2 & 3"),
             ),
             section(
                 "Dấu lặng",
                 "Dấu lặng là chỗ im tiếng. Dấu lặng đen dài một phách, bằng nốt đen. \
+                 Dấu lặng trắng, hình khối nhỏ nằm trên một dòng kẻ, dài hai phách. \
                  Tay nghỉ nhưng vẫn đếm đều.",
-                music("R: 1 2/r 3 4/r | 1 2 3 4/r"),
+                music("R: 1 2/r 3 4/r | 1 3/r"),
             ),
         ],
         guide: vec![
@@ -480,10 +523,13 @@ fn lengths() -> Lecture {
             ),
             right(
                 "Móc đơn và dấu lặng: đếm “1 và 2 và 3 và 4 và”, mỗi tiếng đếm ở hai phách đầu là một nốt. \
-                 Đến phách 4 thì nhấc tay lên, vẫn đếm.",
+                 Phách 3 là một nốt đen Sol. Đến phách 4 thì nhấc tay lên, vẫn đếm.",
                 "C4=1/.5 D4=2/.5 E4=3/.5 F4=4/.5 G4=5 r",
             ),
-            left("Tay trái đánh cùng cách đếm ấy, bắt đầu từ ngón 5.", "C3=5 D3=4 E3=3 F3=2 G3=1/2 E3=3/2 C3=5/4"),
+            left(
+                "Tay trái đánh lại bốn nốt đen, hai nốt trắng và một nốt tròn, bắt đầu từ ngón 5 ở Đô thấp.",
+                "C3=5 D3=4 E3=3 F3=2 G3=1/2 E3=3/2 C3=5/4",
+            ),
         ],
     }
 }
@@ -499,8 +545,9 @@ fn scale() -> Lecture {
                 "Nửa cung và một cung",
                 "Nửa cung là bước nhỏ nhất, từ một phím đàn sang phím ngay cạnh, tính cả phím đen. \
                  Một cung bằng hai nửa cung. \
-                 Giữa các phím trắng, chỉ Mi–Fa và Si–Đô là nửa cung, vì ở đó không có phím đen xen giữa.",
-                (vec![piano(&pitches(&[(E, 0), (F, 0)]), Under::Names)], Some(Sound::melody(&pitches(&[(E, 0), (F, 0)])))),
+                 Giữa các phím trắng, chỉ Mi–Fa và Si–Đô là nửa cung, vì ở đó không có phím đen xen giữa. \
+                 Nghe nửa cung Mi–Fa trước, rồi một cung Đô–Rê.",
+                then(on_its_own("E4 F4/2", "Nửa cung"), on_its_own("C4 D4/2", "Một cung")),
             ),
             section(
                 "Dấu thăng và dấu giáng",
@@ -567,7 +614,8 @@ fn the_intervals() -> Lecture {
             ),
             section(
                 "Quãng 3 trưởng và quãng 3 thứ",
-                "Cùng là quãng 3 nhưng rộng hẹp khác nhau. \
+                "Cùng là quãng 3 nhưng rộng hẹp khác nhau, đo bằng nửa cung. \
+                 Đếm nửa cung là đếm số bước, không tính phím xuất phát: từ Đô qua Đô♯, Rê, Rê♯ đến Mi là 4 bước. \
                  Đô–Mi có 4 nửa cung, là 3 trưởng, nghe sáng. \
                  Rê–Fa có 3 nửa cung, là 3 thứ, nghe tối hơn.",
                 pairs(&[(pair(C, E), "3 trưởng"), (pair(D, F), "3 thứ")]),
@@ -587,7 +635,7 @@ fn the_intervals() -> Lecture {
             ),
             right(
                 "Giữ nguyên bàn tay và đi lên bằng quãng 3: ngón 1 và 3, ngón 2 và 4, ngón 3 và 5. \
-                 Nghe xem quãng nào sáng, quãng nào tối.",
+                 Đô–Mi là 3 trưởng, nghe sáng; Rê–Fa và Mi–Sol là 3 thứ, nghe tối hơn.",
                 "C4+E4=13 D4+F4=24 E4+G4=35/2",
             ),
             right("Quãng 5: hai ngón ngoài cùng, ngón 1 ở Đô và ngón 5 ở Sol.", "C4=1 G4=5 C4+G4=15/2"),
@@ -621,6 +669,14 @@ fn triads() -> Lecture {
         about: "Ba nốt vang lên cùng lúc",
         sections: vec![
             section(
+                "Tên nốt bằng chữ cái",
+                "Nhiều nước gọi bảy nốt bằng chữ cái: C là Đô, D là Rê, E là Mi, F là Fa, G là Sol, A là La, B là Si. \
+                 Dấu thăng và dấu giáng viết ngay sau chữ: F♯ là Fa♯, B♭ là Si♭. \
+                 Tên hợp âm dùng các chữ này, nên từ đây trở đi bạn sẽ gặp chúng luôn. \
+                 Khuông nhạc ghi chữ cái, phím đàn ghi tên quen thuộc.",
+                (vec![written(0, "C4 D4 E4 F4 G4 A4 B4", &["C", "D", "E", "F", "G", "A", "B"])], heard("C4 D4 E4 F4 G4 A4 B4")),
+            ),
+            section(
                 "Chồng hai quãng 3",
                 "Hợp âm là từ ba nốt trở lên vang cùng lúc. \
                  Lấy một nốt làm nốt gốc, chồng thêm hai quãng 3 lên trên là có hợp âm ba. \
@@ -631,7 +687,8 @@ fn triads() -> Lecture {
                 "Trưởng và thứ",
                 "Hợp âm trưởng có quãng 3 trưởng ở dưới, quãng 3 thứ ở trên: 4 + 3 nửa cung, nghe sáng. \
                  Hợp âm thứ thì ngược lại: 3 + 4 nửa cung, nghe tối hơn. \
-                 Hai hợp âm cùng nốt gốc chỉ khác nhau nốt giữa: Đô thứ (Cm) có Mi♭ thay cho Mi.",
+                 Hai hợp âm cùng nốt gốc chỉ khác nhau nốt giữa: Đô thứ có Mi♭ thay cho Mi. \
+                 Chữ cái đứng một mình là hợp âm trưởng, thêm m là hợp âm thứ: C và Cm.",
                 shown(&[chord(C, Kind::Major), chord(C, Kind::Minor)]),
             ),
             section(

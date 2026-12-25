@@ -94,6 +94,14 @@ impl Sound {
         Sound { groups, ..self }
     }
 
+    /// The same while `chord` is held under it, all on one keyboard.
+    fn over(mut self, chord: &[Pitch]) -> Sound {
+        let ticks = self.score.length_ticks;
+        let held = chord.iter().map(|&p| Event { tick: 0, kind: EventKind::Note { pitch: p, ticks } });
+        self.score.events.splice(0..0, held);
+        self.grouped(vec![0])
+    }
+
     /// This one and then `other`, both at full loudness.
     fn then(mut self, other: Sound) -> Sound {
         debug_assert!(self.loudness.is_empty() && other.loudness.is_empty());
@@ -485,7 +493,8 @@ mod tests {
     fn every_text_is_a_few_sentences() {
         for l in all() {
             for text in l.sections.iter().map(|s| s.text).chain(l.guide.iter().map(|p| p.text)) {
-                let sentences = text.split(['.', '\n']).filter(|s| !s.trim().is_empty()).count();
+                let sentences = text.replace("D.C.", "DC").replace("D.S.", "DS");
+                let sentences = sentences.split(['.', '\n']).filter(|s| !s.trim().is_empty()).count();
                 assert!((1..=5).contains(&sentences) && text.ends_with('.') && !text.contains("  "), "{text}");
             }
         }
@@ -651,9 +660,8 @@ mod tests {
     #[test]
     fn notes_that_lead_to_a_chord_are_played_on_its_keyboard() {
         let all = all();
-        let triads = all.iter().find(|l| l.id == "triads").unwrap();
         // C and Cm share two keys. Each is heard as three notes and the chord, with a rest before the next.
-        let section = &triads.sections[1];
+        let section = all.iter().flat_map(|l| &l.sections).find(|s| s.title == "Trưởng và thứ").unwrap();
         let sound = section.sound.as_ref().unwrap();
         let shown: Vec<Option<usize>> = (0..9).map(|beat| {
             let held = sound.held_at(Sound::transport().secs_at((beat * TICKS_PER_QUARTER + 3) as f64));
@@ -661,6 +669,35 @@ mod tests {
         }).collect();
         let (c, cm) = (Some(1), Some(2));
         assert_eq!(shown, [c, c, c, c, None, cm, cm, cm, cm]);
+    }
+
+    /// The MIDI numbers of the notes that a section starts, beat by beat.
+    fn struck(title: &str) -> Vec<Vec<i32>> {
+        let sections = all().into_iter().flat_map(|l| l.sections);
+        let score = sections.into_iter().find(|s| s.title == title).unwrap().sound.unwrap().score;
+        let at = |tick| score.events.iter().filter(|e| e.tick == tick).filter_map(|e| match e.kind {
+            EventKind::Note { pitch, .. } => Some(pitch.midi()),
+            EventKind::Click { .. } => None,
+        }).collect();
+        (0..score.length_ticks).step_by(TICKS_PER_QUARTER as usize).map(at).collect()
+    }
+
+    #[test]
+    fn a_cadence_has_the_roots_in_the_bass() {
+        let bass = |title| struck(title).iter().filter_map(|notes| notes.first().copied()).collect::<Vec<_>>();
+        let (c, f, g, a) = (48, 53, 55, 57);
+        assert_eq!(bass("Kết trọn"), [g, c]);
+        assert_eq!(bass("Kết nửa"), [c, g]);
+        assert_eq!(bass("Kết biến cách"), [f, c]);
+        assert_eq!(bass("Kết tránh"), [g, a]);
+        assert_eq!(bass("Vòng I, vi, IV, V"), [c, a, f, g]);
+    }
+
+    #[test]
+    fn an_interval_sounds_note_by_note_then_together_and_rests() {
+        assert_eq!(struck("Quãng 5 đúng và quãng 8 đúng"), [
+            vec![60], vec![67], vec![60, 67], vec![], vec![60], vec![72], vec![60, 72],
+        ]);
     }
 
     #[test]

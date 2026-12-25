@@ -17,6 +17,23 @@ fn signed(text: &'static str, score: &str, fingers: &[u8]) -> Passage {
     Passage::of_rhythm(text, Hand::Right, lesson(4, score), fingers)
 }
 
+/// Two black keys, each with the two names it has.
+fn both_names() -> Drawing {
+    let mut keys = piano(&spelled("C#4 F#4"), Under::Names);
+    for s in &mut keys.shapes {
+        if let Shape::Text { size, text, .. } = s {
+            let other = match text.as_str() {
+                "Đô♯" => "Rê♭",
+                "Fa♯" => "Sol♭",
+                _ => continue,
+            };
+            *size = 8.5;
+            *text = format!("{text}/{other}");
+        }
+    }
+    keys
+}
+
 /// The notes of a scale on the staff, and on the piano with the steps between them.
 fn scale(notes: &str, names: &[&str]) -> Shown {
     (vec![written(0, notes, names), piano(&spelled(notes), Under::Steps)], heard(notes))
@@ -46,13 +63,13 @@ pub fn accidentals() -> Lecture {
             section(
                 "Nốt trùng âm",
                 "Hai nốt khác tên mà cùng một phím đàn là hai nốt trùng âm: Đô♯ và Rê♭, Fa♯ và Sol♭. \
-                 Viết tên nào là tuỳ gam, để mỗi tên nốt trong gam chỉ dùng một lần. \
+                 Viết tên nào là tuỳ gam, để mỗi tên nốt trong gam chỉ dùng một lần, như bạn sẽ thấy ở bài giảng sau. \
                  Phím trắng cũng có tên thứ hai: Mi♯ là phím Fa, Đô♭ là phím Si. \
                  Đôi khi có dấu thăng kép, hình chữ x, nâng một cung, và dấu giáng kép ♭♭, hạ một cung.",
                 (
                     vec![
                         written(0, "C#4 Db4 F#4 Gb4", &["Đô♯", "Rê♭", "Fa♯", "Sol♭"]),
-                        piano(&spelled("C#4 F#4"), Under::Names),
+                        both_names(),
                     ],
                     heard("C#4 Db4 F#4 Gb4"),
                 ),
@@ -135,7 +152,7 @@ pub fn major_keys() -> Lecture {
             section(
                 "Nhìn hoá biểu biết giọng trưởng",
                 "Với dấu thăng, lấy dấu cuối cùng rồi lên nửa cung: ba dấu thăng, dấu cuối là Sol♯, vậy là La trưởng. \
-                 Với dấu giáng, dấu áp chót chính là nốt chủ: ba dấu giáng là Mi♭ trưởng. \
+                 Với dấu giáng, dấu đứng ngay trước dấu cuối chính là nốt chủ: ba dấu giáng là Mi♭ trưởng. \
                  Còn hai trường hợp cần nhớ: không có dấu nào là Đô trưởng, một dấu giáng là Fa trưởng.",
                 (
                     vec![
@@ -179,20 +196,20 @@ pub fn minor_scales() -> Lecture {
         id: "minor-scales",
         part: SCALES,
         title: "Ba gam thứ và giọng song song",
-        about: "Gam nghe trầm hơn, và ba dạng của nó",
+        about: "Gam nghe tối hơn, và ba dạng của nó",
         sections: vec![
             section(
                 "Gam thứ tự nhiên",
                 "Đi từ La đến La trên các phím trắng là gam La thứ tự nhiên. \
                  Các bước là 1, ½, 1, 1, ½, 1, 1 cung. \
-                 Nốt thứ ba chỉ cách nốt chủ một cung rưỡi thay vì hai cung, nên gam nghe trầm và buồn hơn gam trưởng.",
+                 Nốt thứ ba chỉ cách nốt chủ một cung rưỡi thay vì hai cung, nên gam nghe tối và buồn hơn gam trưởng.",
                 scale(NATURAL, &["La", "Si", "Đô", "Rê", "Mi", "Fa", "Sol", "La"]),
             ),
             section(
                 "Gam thứ hoà thanh",
                 "Nâng nốt thứ bảy lên nửa cung, Sol thành Sol♯, để nó kéo mạnh về La hơn. \
                  Giữa Fa và Sol♯ giờ rộng một cung rưỡi, nghe hơi lạ tai. \
-                 Dạng này hay gặp nhất khi nhiều nốt của gam thứ vang cùng lúc, sẽ học ở Phần 3 và Phần 4.",
+                 Dạng này hay gặp nhất trong hợp âm, sẽ học ở Phần 3 và Phần 4.",
                 scale(HARMONIC, &["La", "Si", "Đô", "Rê", "Mi", "Fa", "Sol♯", "La"]),
             ),
             section(
@@ -218,7 +235,7 @@ pub fn minor_scales() -> Lecture {
             section(
                 "Giọng cùng tên",
                 "Đô trưởng và Đô thứ có cùng nốt chủ nhưng khác hoá biểu, gọi là hai giọng cùng tên. \
-                 So với Đô trưởng, Đô thứ tự nhiên hạ ba nốt: Mi♭, La♭ và Si♭. \
+                 So với Đô trưởng, Đô thứ tự nhiên hạ ba nốt Mi, La, Si thành Mi♭, La♭, Si♭. \
                  Nghe liền hai gam để thấy màu sắc đổi thế nào.",
                 compared([
                     (C_MAJOR, written(0, C_MAJOR, &["Đô", "Rê", "Mi", "Fa", "Sol", "La", "Si", "Đô"]), "Đô trưởng"),
@@ -268,11 +285,13 @@ fn circle() -> Drawing {
         };
         let signature = if hour > 6 { hour - 12 } else { hour };
         let name = |signature, minor| Key { signature, minor }.tonic_name();
-        word(61.0, 10.0, 0.0, name(signature, true));
         if hour == 6 {
+            word(61.0, 9.0, -5.0, name(6, true));
+            word(61.0, 9.0, 5.0, name(-6, true));
             word(93.0, 11.0, -6.0, name(6, false));
             word(93.0, 11.0, 6.0, name(-6, false));
         } else {
+            word(61.0, 10.0, 0.0, name(signature, true));
             word(93.0, 13.0, 0.0, name(signature, false));
         }
         let sign = if signature < 0 { "♭" } else { "♯" };
@@ -297,7 +316,8 @@ pub fn fifths() -> Lecture {
                 "Mỗi bước thêm một dấu thăng",
                 "Từ Đô đếm lên năm tên nốt: Đô, Rê, Mi, Fa, Sol. Từ Đô đến Sol là một quãng 5. \
                  Đi lên một quãng 5 thì giọng mới có thêm đúng một dấu thăng: \
-                 Sol trưởng một dấu, Rê trưởng hai dấu, La trưởng ba dấu.",
+                 Sol trưởng một dấu, Rê trưởng hai dấu, La trưởng ba dấu. \
+                 Tiếng mẫu đánh Rê thấp xuống một quãng 8 cho gần, tên nốt vẫn đúng.",
                 (
                     vec![written(1, "G4", &["Sol"]), written(2, "D4", &["Rê"]), written(3, "A4", &["La"])],
                     heard("C4 G4 D4 A4"),
@@ -306,10 +326,12 @@ pub fn fifths() -> Lecture {
             section(
                 "Đi hết một vòng",
                 "Xếp các giọng cách nhau quãng 5 lên một mặt đồng hồ, bắt đầu từ Đô ở trên cùng. \
-                 Theo chiều kim đồng hồ mỗi bước thêm một dấu thăng, ngược chiều mỗi bước thêm một dấu giáng. \
-                 Sau mười hai bước thì về lại Đô. \
+                 Nửa bên phải, mỗi bước theo chiều kim đồng hồ thêm một dấu thăng; \
+                 nửa bên trái, mỗi bước ngược chiều thêm một dấu giáng. \
+                 Hai nửa gặp nhau ở dưới cùng: \
+                 Fa♯ trưởng và Sol♭ trưởng là cùng những phím đàn ấy, viết bằng hai cách. \
                  Vòng ngoài là giọng trưởng, vòng trong là giọng thứ song song, con số bên cạnh là số dấu. \
-                 Ở dưới cùng, Fa♯ trưởng và Sol♭ trưởng là cùng một phím đàn viết hai cách.",
+                 Tiếng mẫu đi theo chiều kim đồng hồ đủ mười hai bước về lại Đô, có lúc hạ một quãng 8 cho gần.",
                 (vec![circle()], heard("C4 G4 D4 A4 E4 B4 F#4 Db4 Ab4 Eb4 Bb4 F4 C4")),
             ),
             section(
@@ -326,11 +348,14 @@ pub fn fifths() -> Lecture {
         guide: vec![
             left(
                 "Đi theo chiều kim đồng hồ bằng tay trái: Đô, Sol, Rê, La, Mi, Si. \
-                 Từ Đô lên Sol, rồi từ Sol xuống Rê thấp hơn: vẫn đến đúng nốt tiếp theo của vòng, mà tay không phải chạy xa.",
-                "C3=5 G3=1 D3=4 A3=1 E3=3 B3=1/2",
+                 Từ Đô lên Sol, rồi từ Sol xuống Rê thấp hơn: vẫn đến đúng nốt tiếp theo của vòng. \
+                 Mỗi cặp dùng ngón 5 và ngón 1, xong một cặp thì dời cả tay lên một phím trắng.",
+                "C3=5 G3=1 D3=5 A3=1 E3=5 B3=1/2",
             ),
             right(
-                "Đi ngược chiều kim đồng hồ bằng tay phải: Đô, Fa, Si♭, Mi♭, La♭. Vừa đánh vừa đọc tên giọng.",
+                "Đi ngược chiều kim đồng hồ bằng tay phải: Đô, Fa, Si♭, Mi♭, La♭. \
+                 Đô xuống Fa bằng ngón 5 và 1, rồi dời tay: Si♭ xuống Mi♭ bằng ngón 5 và 2, La♭ lại là ngón 5. \
+                 Vừa đánh vừa đọc tên giọng.",
                 "C5=5 F4=1 Bb4=5 Eb4=2 Ab4=5/2",
             ),
             right(
@@ -362,7 +387,7 @@ pub fn degrees() -> Lecture {
             ),
             section(
                 "Ba bậc trụ",
-                "Bậc I là âm chủ, nơi giai điệu nghỉ lại. \
+                "Bậc I là nốt chủ, còn gọi là âm chủ, nơi giai điệu nghỉ lại. \
                  Bậc V là âm át, nghe căng và muốn quay về bậc I. \
                  Bậc IV là âm hạ át, đưa giai điệu rời khỏi chỗ nghỉ. \
                  Phần lớn bản nhạc đi quanh ba bậc này.",
@@ -371,25 +396,25 @@ pub fn degrees() -> Lecture {
             section(
                 "Âm dẫn",
                 "Bậc VII của gam trưởng chỉ cách bậc I nửa cung, nên nghe như bị kéo lên. Nó được gọi là âm dẫn. \
-                 Dừng ở Si, bạn sẽ thấy tai chờ nghe Đô. \
+                 Tiếng mẫu dừng lâu ở Si, bạn sẽ thấy tai chờ nghe Đô. \
                  Gam thứ hoà thanh nâng bậc VII chính là để có âm dẫn này.",
                 (
                     vec![written(0, "G4 A4 B4 C5", &["V", "VI", "VII", "I"]), piano(&spelled("B4 C5"), Under::Names)],
-                    heard("G4 A4 B4 C5"),
+                    heard("G4 A4 B4/3 C5/2"),
                 ),
             ),
             section(
                 "Dịch giọng",
                 "Giữ nguyên các bậc mà đổi nốt chủ thì giai điệu vẫn là nó, chỉ cao hơn hoặc thấp hơn. \
                  Đây là câu mở đầu của “Twinkle, Twinkle, Little Star”: I I V V VI VI V. \
-                 Dòng trên ở Đô trưởng, dòng dưới ở Sol trưởng. \
+                 Hình đầu ở Đô trưởng, hình sau ở Sol trưởng. \
                  Ca sĩ cần bài cao hơn thì người đệm dịch giọng theo cách này.",
                 {
                     const DEGREES: [&str; 7] = ["I", "I", "V", "V", "VI", "VI", "V"];
                     let (in_c, in_g) = ("C4 C4 G4 G4 A4 A4 G4", "G4 G4 D5 D5 E5 E5 D5");
                     compared([
-                        (in_c, written(0, in_c, &DEGREES), "Đô trưởng"),
-                        (in_g, written(1, in_g, &DEGREES), "Sol trưởng"),
+                        (&format!("{in_c}/2"), written(0, in_c, &DEGREES), "Đô trưởng"),
+                        (&format!("{in_g}/2"), written(1, in_g, &DEGREES), "Sol trưởng"),
                     ])
                 },
             ),
@@ -401,7 +426,9 @@ pub fn degrees() -> Lecture {
                 "C5=5 B4=4/2 C5=5",
             ),
             right(
-                "Câu mở đầu của “Twinkle” ở Đô trưởng. Vừa đánh vừa đọc số bậc: một, một, năm, năm, sáu, sáu, năm.",
+                "Câu mở đầu của “Twinkle” ở Đô trưởng. \
+                 Bàn tay mở rộng hơn mọi khi: ngón 1 ở Đô, ngón 4 ở Sol, ngón 5 ở La. \
+                 Vừa đánh vừa đọc số bậc: một, một, năm, năm, sáu, sáu, năm.",
                 "C4=1 C4=1 G4=4 G4=4 A4=5 A4=5 G4=4/2",
             ),
             right(

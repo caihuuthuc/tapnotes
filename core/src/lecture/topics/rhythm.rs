@@ -23,7 +23,7 @@ pub fn meters() -> Lecture {
             section(
                 "Hai con số đầu bản nhạc",
                 "Hai con số chồng lên nhau ở đầu khuông là số chỉ nhịp. \
-                 Số trên cho biết mỗi ô nhịp có mấy phách. \
+                 Ở các nhịp trong bài giảng này, số trên cho biết mỗi ô nhịp có mấy phách. \
                  Số dưới là 4 thì mỗi phách dài bằng một nốt đen. \
                  Bản nhạc này ở nhịp 3/4: mỗi ô ba phách, mỗi phách một nốt đen.",
                 music_in(3, "1 2 3 | 1 2 3"),
@@ -72,7 +72,8 @@ pub fn meters() -> Lecture {
             ),
             right(
                 4,
-                "Nhịp 4/4: phách 1 mạnh nhất, phách 3 mạnh vừa. Đếm to 1, 2, 3, 4 cho đến hết.",
+                "Nhịp 4/4: phách 1 mạnh nhất, phách 3 mạnh vừa. Đếm to 1, 2, 3, 4 cho đến hết. \
+                 Tiếng gõ chỉ nhấn phách 1, nên phách 3 bạn tự nhấn nhẹ.",
                 "1/C4 2/D4 3/E4 4/D4 | 1/E4 2/F4 3/G4 4/F4 | 1/E4 2/D4 3/C4",
                 &[1, 2, 3, 2, 3, 4, 5, 4, 3, 2, 1],
             ),
@@ -152,7 +153,7 @@ pub fn dots() -> Lecture {
             ),
             left(
                 4,
-                "Tay trái với nốt đen chấm: ngón 5 giữ nốt trầm một phách rưỡi, ngón cái chen vào ở chữ “và”.",
+                "Tay trái với nốt đen chấm: ngón 5, lần sau là ngón 3, giữ nốt trầm một phách rưỡi, ngón cái chen vào ở chữ “và”.",
                 "1/C3 2&/G3 3/E3 4&/G3 | 1/C3",
                 &[5, 1, 3, 1, 5],
             ),
@@ -248,8 +249,9 @@ pub fn compound() -> Lecture {
             ),
             section(
                 "Đếm nhịp 6/8",
-                "Số dưới là 8 thì đếm theo móc đơn, và số trên cho biết mỗi ô có sáu móc đơn. \
+                "Số dưới là 8 thì đếm theo móc đơn, và số trên cho biết mỗi ô có sáu móc đơn, chứ không phải sáu phách. \
                  Đếm từ 1 đến 6, nhấn ở 1 và 4 vì đó là đầu hai phách. \
+                 Tiếng gõ ở nhịp này đi theo từng móc đơn, gõ nhấn ở đầu mỗi phách. \
                  Một nốt đen đi với một móc đơn cho cảm giác đung đưa, hay gặp trong các bài hát ru.",
                 music_in(6, "1 3 4 6 | 1 3 4"),
             ),

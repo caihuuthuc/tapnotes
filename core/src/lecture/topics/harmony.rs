@@ -1,7 +1,7 @@
 //! The Lectures on how chords follow each other.
 
 use super::super::Lecture;
-use super::{HARMONY, heard, heard_chords, keyboards, left, progression, right, section, stacked, written};
+use super::{HARMONY, chord, heard, heard_chords, keyboards, left, progression, right, section, stacked, two_hands, written};
 
 pub fn on_degrees() -> Lecture {
     Lecture {
@@ -15,7 +15,8 @@ pub fn on_degrees() -> Lecture {
                 "Dựng trên mỗi bậc của gam một hợp âm ba, chỉ dùng nốt của gam, là có bảy hợp âm: \
                  C, Dm, Em, F, G, Am và B°. \
                  Số La Mã cho biết hợp âm nằm ở bậc nào. \
-                 Chữ hoa là hợp âm trưởng, chữ thường là hợp âm thứ, thêm ° là hợp âm giảm.",
+                 Trong bài giảng về bậc, số chỉ từng nốt nên viết hoa hết; từ đây số chỉ hợp âm: \
+                 chữ hoa là hợp âm trưởng, chữ thường là hợp âm thứ, thêm ° là hợp âm giảm.",
                 progression(
                     0,
                     &[
@@ -58,7 +59,7 @@ pub fn on_degrees() -> Lecture {
                 "Hợp âm bảy trên từng bậc",
                 "Chồng thêm một nốt của gam lên mỗi hợp âm là có bảy hợp âm bảy. \
                  Chỉ bậc V cho ra bảy át, G7. \
-                 Cho nên nghe thấy một hợp âm bảy át là đoán được nó đang muốn về đâu.",
+                 Cho nên nghe thấy một hợp âm bảy át là đoán được nó muốn về hợp âm có nốt gốc thấp hơn một quãng 5: G7 về C.",
                 progression(
                     0,
                     &[
@@ -80,11 +81,11 @@ pub fn on_degrees() -> Lecture {
             ),
             right("Bậc iii rồi bậc IV, vẫn hình tay ấy: Mi thứ sang Fa trưởng.", "E4+G4+B4=135/2 F4+A4+C5=135/2"),
             right(
-                "Bậc V rồi bậc vi: Sol trưởng sang La thứ. Bậc cuối, vii°, bạn đã gặp ở mục “Giảm và tăng”.",
+                "Bậc V rồi bậc vi: Sol trưởng sang La thứ. Bậc cuối, vii°, bạn đã gặp ở mục “Giảm và tăng” của bài giảng 17.",
                 "G4+B4+D5=135/2 A4+C5+E5=135/2",
             ),
             right(
-                "Giọng La thứ: hợp âm i rồi V. Ngón 5 giữ yên ở Mi, hai ngón kia lùi xuống, ngón 1 vào phím đen Sol♯.",
+                "Giọng La thứ: hợp âm i rồi V. Ngón 5 giữ yên ở Mi, ngón 1 lùi xuống phím đen Sol♯, còn Si thì đánh bằng ngón 2.",
                 "A3+C4+E4=135/2 G#3+B3+E4=125/2",
             ),
         ],
@@ -100,37 +101,37 @@ pub fn functions() -> Lecture {
         sections: vec![
             section(
                 "Ba vai trò",
-                "Chủ là chỗ nghỉ: I, và nhẹ hơn là vi, iii. \
+                "Hợp âm có ba vai trò. Chủ là chỗ nghỉ: I, và nhẹ hơn là vi, iii. \
                  Hạ át là lúc rời đi: IV và ii. \
                  Át là lúc căng nhất, muốn về chủ: V và vii°. \
-                 Nhiều câu nhạc chỉ là một vòng chủ, hạ át, át, rồi chủ.",
-                progression(0, &[("C4+E4+G4", "I"), ("C4+F4+A4", "IV"), ("B3+D4+G4", "V"), ("C4+E4+G4", "I")]),
+                 Ở đây tay trái đánh nốt gốc, tay phải dùng thể đảo để ít phải dời, thành một vòng chủ, hạ át, át, chủ.",
+                two_hands(&[("C3+C4+E4+G4", "I"), ("F3+C4+F4+A4", "IV"), ("G3+B3+D4+G4", "V"), ("C3+C4+E4+G4", "I")]),
             ),
             section(
                 "Kết trọn",
                 "Chỗ câu nhạc dừng lại gọi là kết. \
-                 V về I là kết trọn, nghe như dấu chấm hết câu. \
+                 V về I là kết trọn, còn gọi là kết chính cách, nghe như dấu chấm hết câu. \
                  Dùng V7 thay cho V thì sức kéo còn mạnh hơn.",
-                progression(0, &[("D4+G4+B4", "V"), ("E4+G4+C5", "I")]),
+                two_hands(&[("G3+D4+G4+B4", "V"), ("C3+E4+G4+C5", "I")]),
             ),
             section(
                 "Kết nửa",
                 "Dừng lại ở V là kết nửa, nghe như dấu phẩy hoặc một câu hỏi. \
                  Người nghe biết là còn nữa.",
-                progression(0, &[("E4+G4+C5", "I"), ("D4+G4+B4", "V")]),
+                two_hands(&[("C3+E4+G4+C5", "I"), ("G3+D4+G4+B4", "V")]),
             ),
             section(
                 "Kết biến cách",
                 "IV về I là kết biến cách, êm và nhẹ hơn kết trọn. \
                  Đó là chữ “A-men” ở cuối các bài thánh ca.",
-                progression(0, &[("F4+A4+C5", "IV"), ("E4+G4+C5", "I")]),
+                two_hands(&[("F3+F4+A4+C5", "IV"), ("C3+E4+G4+C5", "I")]),
             ),
             section(
                 "Kết tránh",
                 "Tai chờ V về I, nhưng bản nhạc lại đi sang vi: đó là kết tránh. \
                  Am có hai nốt chung với C, nên nghe bất ngờ mà không lạc. \
                  Người viết dùng nó để kéo dài câu nhạc thêm một đoạn.",
-                progression(0, &[("B3+D4+G4", "V"), ("C4+E4+A4", "vi")]),
+                two_hands(&[("G3+B3+D4+G4", "V"), ("A3+C4+E4+A4", "vi")]),
             ),
         ],
         guide: vec![
@@ -148,7 +149,7 @@ pub fn functions() -> Lecture {
             ),
             right(
                 "Kết tránh: cả ba ngón cùng nhích lên một phím trắng, từ Sol trưởng sang La thứ. \
-                 Đánh thử V về I trước đó để nghe chỗ bị đánh lừa.",
+                 Đánh thử V về I trước đó, Si–Rê–Sol rồi Đô–Mi–Sol, để nghe chỗ bị đánh lừa.",
                 "B3+D4+G4=125/2 C4+E4+A4=125/2",
             ),
         ],
@@ -166,28 +167,28 @@ pub fn progressions() -> Lecture {
                 "Vòng I, V, vi, IV",
                 "Vòng hợp âm là một chuỗi hợp âm lặp đi lặp lại dưới giai điệu. \
                  I, V, vi, IV là vòng quen thuộc nhất của nhạc pop. \
-                 Ở Đô trưởng đó là C, G, Am, F.",
-                progression(0, &[("C4+E4+G4", "I"), ("B3+D4+G4", "V"), ("C4+E4+A4", "vi"), ("C4+F4+A4", "IV")]),
+                 Ở Đô trưởng đó là C, G, Am, F, tay trái đánh nốt gốc.",
+                two_hands(&[("C3+C4+E4+G4", "I"), ("G3+B3+D4+G4", "V"), ("A3+C4+E4+A4", "vi"), ("F3+C4+F4+A4", "IV")]),
             ),
             section(
                 "Vòng I, vi, IV, V",
-                "Bắt đầu từ chủ, nốt gốc xuống dần Đô, La, Fa rồi dừng ở át, nên cứ hết vòng là muốn quay lại từ đầu. \
+                "Bắt đầu từ chủ, nốt gốc đi Đô, La, Fa rồi dừng ở át là Sol, nên cứ hết vòng là muốn quay lại từ đầu. \
                  Rất nhiều bản tình ca xưa dùng vòng này.",
-                progression(0, &[("C4+E4+G4", "I"), ("C4+E4+A4", "vi"), ("C4+F4+A4", "IV"), ("B3+D4+G4", "V")]),
+                two_hands(&[("C3+C4+E4+G4", "I"), ("A3+C4+E4+A4", "vi"), ("F3+C4+F4+A4", "IV"), ("G3+B3+D4+G4", "V")]),
             ),
             section(
                 "Vòng ii, V, I",
-                "Đi từ hạ át sang át rồi về chủ, mỗi bước nốt gốc xuống một quãng 5. \
+                "Đi từ hạ át sang át rồi về chủ, mỗi bước nốt gốc xuống một quãng 5, hoặc lên một quãng 4 cũng đến đúng nốt ấy. \
                  Đây là xương sống của nhạc jazz, thường chơi bằng hợp âm bảy: Dm7, G7, Cmaj7. \
                  Thêm vi ở đầu thì thành vi, ii, V, I, vẫn đi theo vòng quãng 5.",
-                progression(0, &[("D4+F4+A4+C5", "Dm7"), ("D4+F4+G4+B4", "G7/D"), ("C4+E4+G4+B4", "Cmaj7")]),
+                two_hands(&[("D3+D4+F4+A4+C5", "Dm7"), ("G3+D4+F4+G4+B4", "G7"), ("C3+C4+E4+G4+B4", "Cmaj7")]),
             ),
             section(
                 "Nối hợp âm",
                 "Nếu hợp âm nào cũng ở thể gốc thì tay phải nhảy xa và tiếng nghe giật. \
                  Hãy giữ yên nốt chung, đưa các nốt còn lại đến phím gần nhất. \
-                 Cùng là C, F, G, C: khuông trên nhảy, khuông dưới nối bằng thể đảo. \
-                 Nghe khuông trên trước rồi đến khuông dưới.",
+                 Cùng là C, F, G, C: ở hình đầu mọi hợp âm ở thể gốc nên tay nhảy, ở hình sau nối bằng thể đảo. \
+                 Bấm Nghe để nghe hình đầu rồi đến hình sau.",
                 {
                     let jumping = [("C4+E4+G4", "C"), ("F4+A4+C5", "F"), ("G4+B4+D5", "G"), ("C4+E4+G4", "C")];
                     let joined = [("C4+E4+G4", "C"), ("C4+F4+A4", "F/C"), ("B3+D4+G4", "G/B"), ("C4+E4+G4", "C")];
@@ -208,7 +209,8 @@ pub fn progressions() -> Lecture {
             ),
             left(
                 "Nốt gốc của vòng ấy bằng tay trái: Đô, Sol, La, Fa, mỗi nốt hai phách. \
-                 Khi đã quen, ghép với tay phải ở đoạn trước.",
+                 Khi đã quen, ghép với tay phải ở đoạn trước: hai tay cùng xuống ở phách 1 và phách 3. \
+                 Tập từng cặp hợp âm thật chậm rồi mới chơi cả vòng.",
                 "C3=5/2 G3=2/2 A3=1/2 F3=3/2",
             ),
             left(
@@ -232,15 +234,16 @@ pub fn beyond() -> Lecture {
                 "Giai điệu không chỉ dùng nốt của hợp âm. \
                  Nốt lướt đi ngang qua giữa hai nốt hợp âm, như Rê giữa Đô và Mi. \
                  Nốt thêu rời một nốt sang phím bên cạnh rồi trở lại, như Mi, Fa, Mi. \
-                 Chúng thường rơi vào phách nhẹ nên không làm mờ hợp âm.",
-                (vec![written(0, "C4 D4 E4 F4 E4", &["Đô", "lướt", "Mi", "thêu", "Mi"])], heard("C4 D4 E4 F4 E4")),
+                 Chúng thường rơi vào phách nhẹ nên không làm mờ hợp âm. \
+                 Tiếng mẫu có thêm hợp âm C do tay trái giữ, để nghe ra nốt nào nằm ngoài.",
+                (vec![written(0, "C4 D4 E4 F4 E4", &["Đô", "lướt", "Mi", "thêu", "Mi"])], heard("C4 D4 E4 F4 E4").map(|s| s.over(&chord("C3+E3+G3")))),
             ),
             section(
                 "Nốt treo",
                 "Nốt treo là nốt của hợp âm trước được giữ lại khi hợp âm đã đổi. \
                  Fa của hợp âm F còn ngân trên nền C, nghe chỏi, rồi mới xuống Mi. \
                  Khác với nốt lướt, nó rơi vào phách mạnh, vì vậy nghe rất da diết. \
-                 Tiếng mẫu đánh lại Fa cho dễ nghe.",
+                 Ba nốt Đô, Fa, Sol ấy chính là Csus4; tiếng mẫu đánh lại Fa cho dễ nghe.",
                 progression(0, &[("C4+F4+A4", "F/C"), ("C4+F4+G4", "treo"), ("C4+E4+G4", "C")]),
             ),
             section(
@@ -254,7 +257,7 @@ pub fn beyond() -> Lecture {
                 "Át phụ",
                 "Bảy át kéo về hợp âm nằm dưới nó một quãng 5, dù hợp âm ấy không phải là chủ. \
                  D7 kéo về G, nên trước G ta đặt D7 để làm nổi bật G. \
-                 D7 gọi là át của V, viết V7/V. \
+                 D7 gọi là át của V, viết V7/V: gạch chéo giữa hai số La Mã nghĩa là “của”, không phải nốt trầm như ở C/E. \
                  Dấu hiệu nhận ra là một dấu hoá lạ, ở đây là Fa♯.",
                 progression(
                     0,
@@ -279,7 +282,7 @@ pub fn beyond() -> Lecture {
                 "C4=1 D4=2 E4=3 F4=4 E4=3/4",
             ),
             right(
-                "F, Fm rồi C: ngón 5 lùi từ La xuống La♭, rồi xuống Sol. Nghe ba nốt trên cùng đi xuống từng nửa cung.",
+                "F, Fm rồi C: ngón 5 lùi từ La xuống La♭, rồi xuống Sol. Nghe nốt cao nhất của mỗi hợp âm, mỗi lần xuống nửa cung.",
                 "C4+F4+A4=135/2 C4+F4+Ab4=135/2 C4+E4+G4=135/4",
             ),
             right(

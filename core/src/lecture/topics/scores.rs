@@ -148,6 +148,24 @@ fn repeats() -> Shown {
     (vec![drawing], Some(bar().then(half("E4 D4")).then(bar()).then(half("D4 C4"))))
 }
 
+/// Four bars with the way back to the first, and the two signs to go to.
+fn da_capo() -> Shown {
+    let marked = Marked::new("C4 E4 G4 E4 C4/4 D4 F4 A4 F4 G4/4").words(12.0, 12.0, &[(4, "Fine"), (9, "D.C.")]);
+    // An S with a stroke through it and a dot on either side; a ring with a cross.
+    let signs = [
+        stroke("M7,-9C3,-14 -7,-12 -6,-6C-5,0 6,0 7,6C8,12 -3,14 -7,9", 30.0, 24.0, 2.0),
+        stroke("M8,-13L-8,13", 30.0, 24.0, 1.4),
+        dot(21.0, 27.0, 1.8),
+        dot(39.0, 21.0, 1.8),
+        stroke("M-7,0a7,9 0 1,1 14,0a7,9 0 1,1 -14,0Z", 90.0, 24.0, 2.0),
+        stroke("M0,-14V14M-12,0H12", 90.0, 24.0, 1.4),
+        Shape::Text { x: 30.0, y: 56.0, size: 11.0, text: "Segno".into() },
+        Shape::Text { x: 90.0, y: 56.0, size: 11.0, text: "Coda".into() },
+    ];
+    let signs = Drawing { shapes: signs.into(), width: 120.0, height: 62.0 };
+    (vec![marked.drawing, signs], heard("C4 E4 G4 E4 C4/4 D4 F4 A4 F4 G4/4 C4 E4 G4 E4 C4/4"))
+}
+
 fn pedal() -> Shown {
     let marked = Marked::new("C4 E4 G4 E4 C4/4").words(110.0, 11.0, &[(0, "Ped"), (4, "✱")]);
     let (x, _) = marked.at[4];
@@ -188,7 +206,7 @@ pub fn expression() -> Lecture {
                 "Dấu luyến là đường cong ôm nhiều nốt: đánh liền tiếng, nốt sau xuống rồi nốt trước mới nhấc. \
                  Dấu chấm dưới hoặc trên nốt là nảy (staccato): đánh ngắn, nhấc tay ngay. \
                  Dấu > là nhấn: đánh nốt đó mạnh hơn. \
-                 Bạn sẽ nghe dòng luyến rồi đến dòng nảy.",
+                 Bạn sẽ nghe hình đầu, đánh luyến, rồi hình thứ hai, đánh nảy; dấu nhấn ở hình thứ ba không có trong tiếng mẫu.",
                 articulation(),
             ),
             section(
@@ -202,10 +220,16 @@ pub fn expression() -> Lecture {
             section(
                 "Nhắc lại",
                 "Vạch đậm có hai chấm nghĩa là quay lại chơi lần nữa. \
-                 Lần đầu đi qua ô có số 1, lần sau bỏ ô ấy và nhảy sang ô có số 2. \
-                 Chữ Da Capo là quay về đầu bài, Dal Segno là quay về dấu Segno. \
-                 Gặp chữ Fine ở lần chơi lại thì dừng, còn chữ Coda chỉ đoạn kết để nhảy đến.",
+                 Lần đầu đi qua ô có số 1, lần sau bỏ ô ấy và nhảy sang ô có số 2.",
                 repeats(),
+            ),
+            section(
+                "Quay về đầu bài, quay về dấu",
+                "D.C. (Da Capo) là quay về đầu bài, D.S. (Dal Segno) là quay về dấu Segno. \
+                 Ở lần chơi lại, gặp chữ Fine thì dừng hẳn. \
+                 Có bản ghi To Coda: ở lần chơi lại, đến đó thì nhảy thẳng tới đoạn kết có dấu Coda. \
+                 Ở đây chơi hết bốn ô, gặp D.C. thì quay về đầu, rồi dừng ở Fine sau ô thứ hai.",
+                da_capo(),
             ),
             section(
                 "Pedal và dấu ngân tự do",
@@ -235,7 +259,8 @@ pub fn expression() -> Lecture {
             ),
             left(
                 "Dùng pedal: đánh Đô, đạp pedal ngay sau đó, rồi mới sang Sol. \
-                 Đến Fa thì nhả ra và đạp lại, để hai hợp âm không lẫn vào nhau.",
+                 Đô và Sol ngân chung một lần đạp. \
+                 Đúng lúc đánh Fa thì nhả pedal, rồi đạp lại ngay khi còn giữ Fa, để tiếng cũ không lẫn vào.",
                 "C3=5/2 G3=1/2 F3=2/2 C4=1/2",
             ),
         ],
@@ -279,38 +304,40 @@ pub fn form() -> Lecture {
                 "Câu hỏi và câu đáp",
                 "Nhạc cũng có câu như lời nói, thường dài bốn hoặc tám ô nhịp. \
                  Câu đầu dừng ở nốt căng, ở đây là Rê, nghe như câu hỏi. \
-                 Câu sau mở đầu khác đi rồi về nốt chủ Đô, nghe như câu trả lời.",
+                 Câu sau mở đầu khác đi rồi về nốt chủ Đô, nghe như câu trả lời. \
+                 Ví dụ ở đây rút gọn, mỗi câu hai ô.",
                 in_turn(&["1/C4 2/E4 3/G4 4/E4 | 1/D4", "1/D4 2/F4 3/E4 4/D4 | 1/C4"]),
             ),
             section(
                 "Hình thức",
                 "Người ta gọi mỗi đoạn bằng một chữ cái, đoạn trở lại thì dùng lại chữ cũ. \
-                 A B A là một ý, một ý khác, rồi ý đầu quay về, như ba dòng nhạc ở đây. \
+                 A B A là một ý, một ý khác, rồi ý đầu quay về, như ba hình ở đây. \
                  Bài hát phổ thông thường là phiên khúc rồi điệp khúc, lặp vài lần, thêm một đoạn chuyển trước khi kết. \
                  Rondo là A B A C A, đoạn A cứ quay lại.",
                 in_turn(&["1/C4 2/E4 3/G4", "1/A4 2/F4 3/D4", "1/C4 2/E4 3/G4"]),
             ),
             section(
                 "Ngũ cung",
-                "Gam ngũ cung chỉ có năm nốt: gam trưởng bỏ bậc IV và bậc VII. \
-                 Không còn nửa cung nào nên không có chỗ nào chỏi gắt, rất dễ ứng tác. \
-                 Dân ca nhiều nơi dùng gam năm nốt, trong đó có Việt Nam. \
+                "Gam ngũ cung là gam có năm nốt. \
+                 Dân ca nhiều nơi dùng gam như vậy, trong đó có Việt Nam, với nhiều dạng khác nhau. \
+                 Dạng hay gặp nhất là ngũ cung trưởng: gam trưởng bỏ bậc IV và bậc VII. \
+                 Dạng này không có nửa cung nào nên không có chỗ nào chỏi gắt, rất dễ ứng tác. \
                  Cùng năm nốt ấy mà lấy La làm chủ thì thành ngũ cung thứ.",
                 scale(PENTATONIC, &["Đô", "Rê", "Mi", "Sol", "La", "Đô"]),
             ),
             section(
                 "Gam blues",
-                "Lấy ngũ cung thứ rồi thêm một nốt nằm giữa bậc IV và bậc V là có gam blues. \
-                 Ở Đô đó là Đô, Mi♭, Fa, Fa♯, Sol, Si♭. \
-                 Nốt thêm vào, Fa♯, gọi là nốt blue: lướt qua nó chứ đừng dừng lại lâu.",
+                "Ngũ cung thứ bắt đầu từ Đô là Đô, Mi♭, Fa, Sol, Si♭. \
+                 Thêm một nốt nằm giữa bậc IV và bậc V, ở đây là Fa♯, là có gam blues. \
+                 Nốt thêm ấy, cũng viết là Sol♭, là một nốt blue: lướt qua nó chứ đừng dừng lại lâu.",
                 scale(BLUES, &["Đô", "Mi♭", "Fa", "Fa♯", "Sol", "Si♭", "Đô"]),
             ),
             section(
                 "Blues mười hai ô",
-                "Phần lớn bản blues đi theo một vòng mười hai ô nhịp, chỉ với I, IV và V, thường đều là hợp âm bảy. \
-                 Mỗi ô ở đây là một ô nhịp, đọc từng hàng từ trái sang phải. \
-                 Tiếng mẫu đánh mỗi ô một hợp âm ngắn. \
-                 Hết mười hai ô thì quay lại từ đầu.",
+                "Phần lớn bản blues đi theo một vòng mười hai ô nhịp, chỉ với I, IV và V. \
+                 Khác với giọng trưởng thường, blues dùng hợp âm bảy át cho cả ba bậc: C7, F7 và G7. \
+                 Mỗi ô ở đây là một ô nhịp, đọc từng hàng từ trái sang phải, hết thì quay lại từ đầu. \
+                 Tiếng mẫu đánh mỗi ô một hợp âm ngắn; C7 và G7 bỏ nốt 5, F7 ở thể đảo cho gọn tay.",
                 {
                     let (c, f, g) = (("C4+E4+Bb4", "C7"), ("C4+Eb4+F4+A4", "F7"), ("B3+F4+G4", "G7"));
                     let bars = [c, c, c, c, f, f, c, c, g, f, c, c];
@@ -347,8 +374,8 @@ pub fn form() -> Lecture {
                 "C4=1 Eb4=2 F4=3 F#4=4 G4=1 Bb4=2 C5=3",
             ),
             left(
-                "Tay trái đệm blues: ngón 5 giữ Đô, ngón 2 và ngón 1 thay nhau đánh Sol và La. \
-                 Lặp lại hình này cho cả ô nhịp C7.",
+                "Tay trái đệm blues: ngón 5 ở yên trên Đô và đánh lại mỗi phách, ngón 2 đánh Sol rồi ngón 1 đánh La. \
+                 Hình này vừa một ô, lặp lại cho mỗi ô C7.",
                 "C3+G3=52 C3+G3=52 C3+A3=51 C3+A3=51",
             ),
             right(
