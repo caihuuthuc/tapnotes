@@ -27,6 +27,8 @@ const TEMPO: u16 = 72;
 #[derive(Clone, Debug, PartialEq)]
 pub struct Sound {
     score: Score,
+    /// How loud it is from a tick on, up to 1, changing evenly to the next; full where empty.
+    loudness: Vec<(u32, f32)>,
 }
 
 impl Sound {
@@ -38,7 +40,18 @@ impl Sound {
             events.extend(notes.iter().map(|n| Event { tick, kind: kind(n.0) }));
             tick += ticks;
         }
-        Sound { score: Score { events, length_ticks: tick } }
+        Sound::from(Score { events, length_ticks: tick })
+    }
+
+    /// Notes one after the other, each with the ticks it sounds and the ticks to the next.
+    fn timed(notes: &[(Pitch, u32, u32)]) -> Sound {
+        let mut tick = 0;
+        let mut event = |&(p, ticks, step): &(Pitch, u32, u32)| {
+            tick += step;
+            Event { tick: tick - step, kind: EventKind::Note { freq: p.freq(), ticks } }
+        };
+        let events = notes.iter().map(&mut event).collect();
+        Sound::from(Score { events, length_ticks: tick })
     }
 
     /// One quarter note after the other.
@@ -51,15 +64,20 @@ impl Sound {
         let ticks = TICKS_PER_QUARTER;
         let event = |&(at, p): &(u32, Pitch)| Event { tick: at * ticks, kind: EventKind::Note { freq: p.freq(), ticks } };
         let length_ticks = notes.last().map_or(0, |n| (n.0 + 1) * ticks);
-        Sound { score: Score { events: notes.iter().map(event).collect(), length_ticks } }
+        Sound::from(Score { events: notes.iter().map(event).collect(), length_ticks })
     }
 
     /// The notes of `lesson` with a click on every beat.
     fn with_beats(lesson: &Lesson) -> Sound {
-        Sound { score: Score::from_lesson(lesson, true) }
+        Sound::from(Score::from_lesson(lesson, true))
     }
 
-    /// This one and then `other`.
+    /// The same with `loudness`, at one tick at least.
+    fn with_loudness(self, loudness: &[(u32, f32)]) -> Sound {
+        Sound { loudness: loudness.to_vec(), ..self }
+    }
+
+    /// This one and then `other`, both at full loudness.
     fn then(mut self, other: Sound) -> Sound {
         let start = self.score.length_ticks;
         self.score.events.extend(other.score.events.into_iter().map(|e| Event { tick: start + e.tick, ..e }));
@@ -69,7 +87,31 @@ impl Sound {
 
     /// Mono samples.
     pub fn samples(&self, sample_rate: u32) -> Vec<f32> {
-        Mix::score(&self.score, &Transport::new(TEMPO.into(), TICKS_PER_QUARTER, 0.05), sample_rate).samples()
+        let transport = Transport::new(TEMPO.into(), TICKS_PER_QUARTER, 0.05);
+        let mut samples = Mix::score(&self.score, &transport, sample_rate).samples();
+        if !self.loudness.is_empty() {
+            for (i, sample) in samples.iter_mut().enumerate() {
+                *sample *= self.loudness_at(transport.tick_at(i as f64 / sample_rate as f64) as f32);
+            }
+        }
+        samples
+    }
+}
+
+impl Sound {
+    fn loudness_at(&self, tick: f32) -> f32 {
+        let next = self.loudness.partition_point(|l| l.0 as f32 <= tick);
+        let (from, to) = (self.loudness[next.saturating_sub(1)], self.loudness[next.min(self.loudness.len() - 1)]);
+        if from.0 == to.0 {
+            return from.1;
+        }
+        from.1 + (to.1 - from.1) * (tick - from.0 as f32) / (to.0 - from.0) as f32
+    }
+}
+
+impl From<Score> for Sound {
+    fn from(score: Score) -> Sound {
+        Sound { score, loudness: Vec::new() }
     }
 }
 
@@ -344,7 +386,7 @@ mod tests {
     #[test]
     fn every_lecture_has_its_own_id_and_ends_with_a_guide() {
         let all = all();
-        assert_eq!(all.len(), 22);
+        assert_eq!(all.len(), 24);
         assert_eq!(all.iter().map(|l| l.id).collect::<BTreeSet<_>>().len(), all.len());
         // A part is one run of Lectures.
         let parts: Vec<&str> = all.chunk_by(|a, b| a.part == b.part).map(|c| c[0].part).collect();
@@ -461,6 +503,19 @@ mod tests {
         // 72 quarter notes a minute: six of them take five seconds.
         let secs = p.sound().samples(1000).len() as f64 / 1000.0;
         assert!((5.0..5.5).contains(&secs), "{secs}");
+    }
+
+    #[test]
+    fn a_sound_swells_from_one_loudness_to_the_next() {
+        let sound = Sound::melody(&[crate::text::parse_pitch("C4").unwrap(); 2]).with_loudness(&[(0, 0.2), (12, 1.0)]);
+        let at = [-1.0, 0.0, 6.0, 12.0, 30.0].map(|t| sound.loudness_at(t));
+        for (at, wanted) in at.into_iter().zip([0.2, 0.2, 0.6, 1.0, 1.0]) {
+            assert!((at - wanted).abs() < 1e-6, "{at} {wanted}");
+        }
+        let full = Sound { loudness: Vec::new(), ..sound.clone() }.samples(1000);
+        let samples = sound.samples(1000);
+        assert!(samples.iter().zip(&full).all(|(a, b)| a.abs() <= b.abs()));
+        assert_eq!(samples.last(), full.last());
     }
 
     #[test]

@@ -17,12 +17,14 @@ mod chord_kinds;
 mod harmony;
 mod rhythm;
 mod scales;
+mod scores;
 
 /// The parts of the course.
 const READING: &str = "Phần 1. Đọc nốt và nhịp";
 const SCALES: &str = "Phần 2. Gam và giọng";
 const CHORDS: &str = "Phần 3. Quãng và hợp âm";
 const HARMONY: &str = "Phần 4. Hoà âm";
+const SCORES: &str = "Phần 5. Đọc bản nhạc thật";
 
 /// Notes as `Pitch::diatonic`: C4 to B4. The octave above is 7 more, the one below 7 less.
 const C: i32 = 28;
@@ -186,6 +188,8 @@ pub fn all() -> Vec<Lecture> {
         harmony::functions(),
         harmony::progressions(),
         harmony::beyond(),
+        scores::expression(),
+        scores::form(),
     ]
 }
 
