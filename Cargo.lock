@@ -4532,10 +4532,8 @@ dependencies = [
  "console_error_panic_hook",
  "js-sys",
  "leptos",
- "serde_json",
  "tapnotes-core",
  "wasm-bindgen",
- "wasm-bindgen-futures",
  "web-sys",
 ]
 

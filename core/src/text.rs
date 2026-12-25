@@ -163,7 +163,7 @@ fn token(text: &str, hand: Hand, meter: Meter, last_count: Option<u32>) -> Resul
     Ok((count_tick, offset, element))
 }
 
-fn parse_pitch(text: &str) -> Option<Pitch> {
+pub(crate) fn parse_pitch(text: &str) -> Option<Pitch> {
     let mut chars = text.chars();
     let letter = chars.next()?;
     let step = STEPS.iter().find(|s| s.0 == letter)?.1;

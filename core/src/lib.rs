@@ -7,6 +7,7 @@ pub mod ear;
 pub mod file;
 pub mod intervals;
 pub mod keys;
+pub mod lecture;
 pub mod lesson;
 pub mod lesson_page;
 pub mod level;

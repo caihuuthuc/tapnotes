@@ -5,7 +5,7 @@ An app for learning to read rhythm with both hands: the right hand follows the t
 - **Desktop (Windows)**: write lessons. Enter notes, listen to them, save, and export a `.tapnotes` file to share.
 - **Android**: practise by tapping along with a lesson, train note reading, music theory and the ear, with one path for beginners through all of them, and sight-read familiar songs.
 - **Cheatsheet (Windows)**: a small window above the others to look up music theory while another app has the focus.
-- **Web**: deprecated; use the Android app.
+- **Web**: Lectures on music theory for a beginner at a computer, each with a guide to playing it on a piano.
 
 How each exercise works, its scoring and its levels: [docs/exercises.md](docs/exercises.md).
 
@@ -41,7 +41,7 @@ How each exercise works, its scoring and its levels: [docs/exercises.md](docs/ex
 | `cheatsheet/` | The Cheatsheet (egui); its executable is `tapnotes-cheatsheet` |
 | `cli/` | `tapnotes-cli`: show, preview, check and add lessons from text files |
 | `desktop/` | The lesson editor (egui); its executable is `tapnotes` |
-| `web/` | The web app (Leptos), deprecated |
+| `web/` | The web app (Leptos) |
 | `ffi/` | The Rust bridge for the Android app (UniFFI) |
 | `android/` | The Android app (Kotlin, Compose) |
 | `scripts/` | Build and check scripts |
@@ -136,7 +136,7 @@ Run a single Kotlin test class while working on a screen (leave out `-Only` to r
 powershell -ExecutionPolicy Bypass -File scripts/test-kotlin.ps1 -Only TheoryScreenTest
 ```
 
-Check before pushing (runs the tests, clippy and a test of the release script; add `-Android` to build and test the Android app too):
+Check before pushing (runs the tests, clippy, also on the web app, and a test of the release script; it needs `rustup target add wasm32-unknown-unknown`; add `-Android` to build and test the Android app too):
 
 ```powershell
 powershell -ExecutionPolicy Bypass -File scripts/check.ps1
@@ -144,7 +144,7 @@ powershell -ExecutionPolicy Bypass -File scripts/check.ps1
 
 Where tests go, agreed for every change:
 
-- `core`: the rules of the exercises and the sound, called through the `pub` functions of the module. Tests of an exercise may also use `ask_for` to set the question and `choice` to know the answer. They cannot see the screen.
+- `core`: the rules of the exercises, the Lectures and the sound, called through the `pub` functions of the module. Tests of an exercise may also use `ask_for` to set the question and `choice` to know the answer. They cannot see the screen.
 - `ffi`: what exists only in the bridge, called through the objects Kotlin uses.
 - `android/app/src/test`: Compose screens with a fake trainer. They catch errors in clocks, timers and navigation; let time pass with `rule.pass(ms)`. They cannot hear real sound.
 
@@ -179,11 +179,9 @@ Everything is in `%APPDATA%\TapNotes`:
 - `logs\app.<date>.log`: the log.
 - `applog.conf`: create it yourself for a more detailed log. Write one line, `level=debug`. It takes effect about a second later, without restarting the app.
 
-## Web (deprecated)
+## Web
 
-It gets no new features, and `scripts/check.ps1` no longer checks it.
-
-A static web app (Leptos, runs in the browser): choose a built-in lesson or import a `.tapnotes` file exported from the desktop app, set the BPM, press `Chạy` (Run) and tap along. It has rhythm practice, note reading and intervals, which work as [docs/exercises.md](docs/exercises.md) describes.
+A static web app (Leptos, runs in the browser) with six Lectures, from the names of the keys to major and minor chords. Each explains one topic with music to see and hear, and ends with a Piano guide: which keys, which fingers, in what order. It has no exercises; those are in the Android app ([why](docs/adr/0002-web-teaches-android-trains.md)). The browser remembers which Lectures are finished. Their texts and music are in `core/src/lecture/topics.rs`.
 
 Install once:
 

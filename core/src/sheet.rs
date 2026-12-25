@@ -336,6 +336,13 @@ pub fn sheet(lesson: &Lesson, only: Option<Hand>, names: bool, width: f64) -> Ve
     systems
 }
 
+/// A short piece on one line, no wider than it has to be, without the names of its notes.
+pub(crate) fn one_line(lesson: &Lesson, only: Option<Hand>) -> Drawing {
+    let StaffSystem { mut drawing, bars } = sheet(lesson, only, false, f64::MAX).swap_remove(0);
+    drawing.width = bars.last().map_or(drawing.width, |b| b.x + b.width + EDGE);
+    drawing
+}
+
 /// The first bar of the first Song.
 pub fn picture() -> Drawing {
     let mut song = songs::all().swap_remove(0);

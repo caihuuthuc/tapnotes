@@ -41,7 +41,7 @@ Teaches one topic of music theory from the beginning, without questions or a sco
 _Avoid_: Lesson, which is a piece to tap; using it for a **Lesson page** or an explanation page
 
 **Piano guide** (hướng dẫn tập đàn):
-The part of a **Lecture** that shows how to play what it taught on a piano: which keys, which fingers, in what order. The app listens to nothing and gives no score.
+The part of a **Lecture** that shows how to play what it taught on a piano: which keys, which fingers, in what order. It goes by passages (đoạn), a few notes for one hand each. The app listens to nothing and gives no score.
 _Avoid_: Thực hành, which is **Practice**
 
 **Cheatsheet** (bảng tra):

@@ -1,14 +1,9 @@
 mod app;
 mod audio;
-mod drawer;
 mod home;
-mod levels;
-mod library;
-mod notes;
-mod reading;
-mod results;
-mod theory;
-mod timing;
+mod lecture;
+mod picture;
+mod storage;
 
 fn main() {
     console_error_panic_hook::set_once();

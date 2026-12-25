@@ -338,7 +338,7 @@ pub(crate) fn sign_glyph(sign: i8) -> String {
 }
 
 /// The five lines and the clef.
-fn empty_staff(hand: Hand, width: f64) -> Vec<Shape> {
+pub(crate) fn empty_staff(hand: Hand, width: f64) -> Vec<Shape> {
     empty_staff_at(hand, width, STAFF_Y)
 }
 
@@ -559,6 +559,22 @@ pub fn neighbours_keyboard(notes: &[Pitch]) -> Drawing {
     let name = |(x, &p): (f64, &Pitch)| Shape::Text { x, y: 71.0, size: 7.5, text: key_name(p) };
     shapes.extend(at.into_iter().zip(notes).map(name));
     piano_drawing(shapes)
+}
+
+/// The piano with the keys of `notes`, from low to high, named underneath, and on each the finger
+/// that plays it. As `keyboard`, less than two octaves.
+pub(crate) fn fingered_keyboard(notes: &[(Pitch, u8)]) -> Drawing {
+    let pitches: Vec<Pitch> = notes.iter().map(|n| n.0).collect();
+    let is_black = |p: Pitch| black(p.midi().rem_euclid(12));
+    // Only white keys are far enough apart for small names right under them.
+    let small = pitches.windows(2).any(|p| p[1].midi() - p[0].midi() <= 2) && !pitches.iter().any(|&p| is_black(p));
+    let mut out = if small { neighbours_keyboard(&pitches) } else { keyboard(&pitches) };
+    out.shapes.retain(|s| !matches!(s, Shape::Mark { .. }));
+    let finger = |(x, &(p, finger)): (f64, &(Pitch, u8))| {
+        Shape::Text { x, y: if is_black(p) { 34.0 } else { 57.0 }, size: 10.0, text: finger.to_string() }
+    };
+    out.shapes.extend(piano(&pitches).1.into_iter().zip(notes).map(finger));
+    out
 }
 
 /// How far two neighbours of a scale are apart, in whole steps.
