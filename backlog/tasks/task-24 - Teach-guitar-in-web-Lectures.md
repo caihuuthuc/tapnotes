@@ -4,10 +4,10 @@ title: Teach guitar in web Lectures
 status: In Progress
 assignee: []
 created_date: '2026-12-26T14:22:00Z'
-updated_date: '2026-12-26T16:58:31Z'
+updated_date: '2026-12-26T18:33:49Z'
 field_updated_at:
   status: '2026-12-26T16:14:14.236Z'
-  content: '2026-12-26T16:58:31.517Z'
+  content: '2026-12-26T18:33:49.767Z'
 labels: []
 dependencies: []
 documentation:
@@ -39,7 +39,7 @@ Start after the uncommitted web redesign is committed.
 - [x] #4 Lectures teach higher positions to fret 12, tab and fingerstyle
 - [x] #5 Tests in core over all Lectures pass for guitar, including a left hand that can reach every passage
 - [x] #6 GLOSSARY.md, docs/design-system.md and the drawings in docs/design match what changed
-- [ ] #7 The user has checked the tone and strumming by ear and the fingerings on a real guitar
+- [ ] #7 The user has checked the tone and strumming by ear
 <!-- AC:END -->
 
 ## Implementation Plan
@@ -83,10 +83,12 @@ Through this interface: for every `Example` of every Lecture, what is lit over t
 
 <!-- SECTION:NOTES:BEGIN -->
 Evidence: core tests over all Lectures of both courses; page.mjs check on phone and computer, 43 Lectures, 449 pages, 0 wrong. Instead of a field on Lecture, lecture::all(instrument) returns a course. The guitar course has 19 Lectures in 3 parts. Criterion 7 waits for the user.
+
+2026-12-27: the user has no guitar, so trying the fingerings on a real one was dropped from the criteria. They are checked only by the test that a left hand can reach every passage.
 <!-- SECTION:NOTES:END -->
 
 ## Final Summary
 
 <!-- SECTION:FINAL_SUMMARY:BEGIN -->
-Guitar course of 19 Lectures on the web beside the piano one, with the neck, chord diagrams, strokes, tab and a plucked tone from core. Reviewed on both axes and the findings fixed. Only criterion 7 is open: the user listens and compares with a real guitar.
+Guitar course of 19 Lectures on the web beside the piano one, with the neck, chord diagrams, strokes, tab and a plucked tone from core. Reviewed on both axes and the findings fixed. Only criterion 7 is open: the user listens. The fingerings were not tried on a real guitar.
 <!-- SECTION:FINAL_SUMMARY:END -->
