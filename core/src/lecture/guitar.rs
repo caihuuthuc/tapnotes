@@ -12,8 +12,8 @@ use crate::schedule::{Event, EventKind, Score};
 use crate::text::parse_pitch;
 use crate::theory::key_alter;
 use crate::view::{
-    Drawing, Glyph, STEM_DX, Shape, diagram, dot, dotted, empty_staff, fill, flag, key_name, neck, offset_y,
-    rest_shape, signature, strokes,
+    Drawing, Glyph, STEM_DX, Shape, Under, diagram, dot, dotted, empty_staff, fill, flag, key_name, neck, offset_y,
+    lecture_keyboard, rest_shape, signature, strokes,
 };
 
 const QUARTER: u32 = TICKS_PER_QUARTER;
@@ -190,6 +190,18 @@ impl Written {
         let mut drawings = self.staves(tab);
         if self.chords.is_empty() { drawings.push(self.neck()) } else { drawings.extend(diagrams(&self.chords)) }
         Example::new(drawings, self.sound())
+    }
+
+    /// `example` with a piano under the neck, on which the keys that sound the same are marked and light with it: for
+    /// a section that compares the two.
+    pub fn beside_a_piano(&self) -> Example {
+        let mut example = self.example(false);
+        let keys: BTreeMap<i32, Pitch> = self.notes()
+            .map(|n| if n.at.is_some() { sounding(n.pitch) } else { n.pitch }).map(|p| (p.midi(), p)).collect();
+        let keys: Vec<(Pitch, Option<u8>)> = keys.into_values().map(|p| (p, None)).collect();
+        example.compared = Some(example.drawings.len());
+        example.drawings.push(lecture_keyboard(&keys, Under::Names));
+        example
     }
 
     fn notes(&self) -> impl Iterator<Item = &Note> {
@@ -527,6 +539,24 @@ mod tests {
         Spot(SpotKind::Fret(Fret { string, fret }))
     }
 
+    #[test]
+    fn a_piano_beside_the_neck_lights_what_it_plays_and_what_sounds_the_same() {
+        let example = Written::new("C4/2 C4@5/2").named().beside_a_piano();
+        let [_, neck, piano] = example.drawings() else { panic!("{}", example.drawings().len()) };
+        let marked = |d: &Drawing| d.shapes.iter().filter_map(Shape::marked).collect::<Vec<_>>();
+        assert_eq!(marked(neck), [key(5, 3)]);
+        assert_eq!(marked(piano), [Spot(SpotKind::Piano(48)), Spot(SpotKind::Piano(60))]);
+        let piano = |midi| (2, Spot(SpotKind::Piano(midi)));
+        let (first, second) = (vec![piano(60)], vec![(1, key(5, 3)), piano(48)]);
+        assert_eq!(lit(&example, 4), [first.clone(), first, second.clone(), second]);
+        assert_eq!(example.tap(2, piano(48).1, 1.0).lit(0.1), [piano(48)]);
+        assert_eq!(example.tap(1, key(5, 3), 1.0).lit(0.1), [(1, key(5, 3))]);
+
+        let frets = Written::new("E5@1 F5@1 F#5@1 G5@1").beside_a_piano();
+        let half_steps: Vec<_> = (0..4).map(|fret| vec![(1, key(1, fret)), piano(64 + fret as i32)]).collect();
+        assert_eq!(lit(&frets, 4), half_steps);
+    }
+
     /// What is lit at each of the first `quarters` quarter notes, at 72 a minute from 0.05 seconds on.
     fn lit(example: &Example, quarters: u32) -> Vec<Vec<(usize, Spot)>> {
         (0..quarters).map(|q| example.play(1.0).lit(0.06 + q as f64 * 5.0 / 6.0)).collect()
@@ -610,6 +640,7 @@ mod tests {
         assert_eq!(fills(&example.drawings[0], &crate::view::sign_glyph(1)).len(), 1);
         let tune: Vec<&Option<Fret>> = example.sound.frets.iter().filter(|f| f.is_none()).collect();
         assert_eq!(tune.len(), 3);
+        assert!(lit(&example, 4).iter().flatten().all(|l| matches!(l.1, Spot(SpotKind::Fret(_)))));
         assert!(example.sound.pitches().iter().any(|p| p.midi() == 69));
     }
 

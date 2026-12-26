@@ -108,6 +108,11 @@ impl Sound {
         Sound { loudness: loudness.to_vec(), ..self }
     }
 
+    /// The same with a piano playing all of it.
+    fn on_the_piano(&self) -> Sound {
+        Sound { frets: Vec::new(), ..self.clone() }
+    }
+
     /// The same with groups of notes starting at `groups`.
     fn grouped(self, groups: Vec<u32>) -> Sound {
         Sound { groups, ..self }

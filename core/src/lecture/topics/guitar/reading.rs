@@ -35,8 +35,9 @@ pub fn strings() -> Lecture {
                 "Viết cao, kêu thấp",
                 "Guitar kêu thấp hơn nốt được viết đúng một quãng 8. Viết như vậy để hầu hết các nốt nằm gọn trong một khuông. \
                  Ở đây cùng một nốt Đô: lần đầu là tiếng piano, lần sau là tiếng guitar. \
+                 Piano bấm Đô giữa, còn guitar kêu như phím Đô thấp hơn một quãng 8. \
                  Vì vậy khi so dây với đàn piano, hãy bấm phím thấp hơn nốt được viết một quãng 8.",
-                named("C4/2 C4@5/2").example(false),
+                named("C4/2 C4@5/2").beside_a_piano(),
             ),
         ],
         guide: vec![
@@ -81,7 +82,7 @@ pub fn frets() -> Lecture {
                  Bấm lên một ngăn thì nốt cao lên nửa cung, giống như sang phím ngay cạnh trên piano. \
                  Bắt đầu từ Mi của dây 1: ngăn 1 là Fa, ngăn 2 là Fa♯, ngăn 3 là Sol. \
                  Cung và nửa cung được giải thích trong bài giảng piano “Cung, nửa cung và gam Đô trưởng”.",
-                named("E5@1 F5@1 F#5@1 G5@1").example(false),
+                named("E5@1 F5@1 F#5@1 G5@1").beside_a_piano(),
             ),
             section(
                 "Ngăn 12",

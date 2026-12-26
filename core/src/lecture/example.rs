@@ -13,11 +13,13 @@ pub struct Example {
     pub(super) sound: Sound,
     /// The fret of a guitar a capo is put at, 0 for none: what is tapped sounds so much higher, and frets are counted from there.
     pub(super) capo: u8,
+    /// The index of the drawing of a piano that stands beside a guitar to compare them: all that is heard lights there too.
+    pub(super) compared: Option<usize>,
 }
 
 impl Example {
     pub(super) fn new(drawings: Vec<Drawing>, sound: Sound) -> Example {
-        Example { drawings, sound, capo: 0 }
+        Example { drawings, sound, capo: 0, compared: None }
     }
 
     pub fn drawings(&self) -> &[Drawing] {
@@ -55,7 +57,11 @@ impl Playback {
         let held = self.example.sound.held_at_speed(secs, self.speed);
         // What was tapped is down where it was tapped; what is played, on the instrument that fits it.
         let Some(at) = self.tapped.or_else(|| instrument_of(&self.example.drawings, &held)) else { return Vec::new() };
-        held.keys.into_iter().map(|key| (at, key)).collect()
+        let mut lit: Vec<(usize, Spot)> = held.keys.into_iter().map(|key| (at, key)).collect();
+        if let Some(piano) = self.example.compared.filter(|_| self.tapped.is_none()) {
+            lit.extend(self.example.sound.on_the_piano().held_at_speed(secs, self.speed).keys.into_iter().map(|key| (piano, key)));
+        }
+        lit
     }
 
     pub(super) fn is_tapped(&self) -> bool {
