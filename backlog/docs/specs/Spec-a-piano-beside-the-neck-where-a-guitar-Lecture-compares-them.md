@@ -2,6 +2,10 @@
 id: doc-6
 title: 'Spec: a piano beside the neck where a guitar Lecture compares them'
 created_date: '2026-12-26T18:51:09Z'
+updated_date: '2026-12-26T18:51:27Z'
+labels:
+  - spec
+  - ready-for-agent
 ---
 ## Problem Statement
 
