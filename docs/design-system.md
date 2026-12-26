@@ -172,15 +172,18 @@ Corners: 8 for buttons, 10 for notices, 12 for cards. Segoe UI, Semibold for wha
 
 ## Web
 
-The Lectures in `web/` follow the Lectures page of `docs/design/web.figcraft`, exported to `web-lectures.png`. The earlier pages keep the previous designs for comparison. A page is at most 1236 px wide. The paper is #FBF8F1, the ink #2D2134, the accent #AF391F and the sounding key #FFAF71. Headings use Cambria or Georgia, body text Segoe UI or the system sans serif. Controls pair SVG icons with labels.
+The Lectures in `web/` follow the Lectures page of `docs/design/web.figcraft`, exported to `web-lectures.png`, and for the guitar its Guitar lectures page, `web-guitar-lectures.png`. The earlier pages keep the previous designs for comparison. A page is at most 1236 px wide. The paper is #FBF8F1, the ink #2D2134, the accent #AF391F and the sounding key #FFAF71. Headings use Cambria or Georgia, body text Segoe UI or the system sans serif. Controls pair SVG icons with labels.
 
 | Screen | Drawing and behaviour |
 |---|---|
 | **Header** | The TapNotes octopus and name return to the course. On desktop the header also shows the current part and a count and bar of finished Lectures. |
-| **Lectures** | A dark panel opens the first unfinished Lecture. Select one of five parts to see its numbered Lectures. Under the title of each stands what it is about. At 850 px and below, the Lectures fold out under their part, one part at a time, and pressing the open part folds it in. Each part shows how many are finished. Every Lecture can be opened. |
-| **Lecture** | The left column lists the sections, Piano guide and summary. A ring and bold text mark the current item. The right column shows one item and a link to the next. At 850 px and below, the contents fold under the title. The summary lists three takeaways. Its last button records completion and opens the next Lecture or returns to the course. |
+| **Instrument** | Two pills above the course, Piano and Guitar. The chosen one is rose with a red edge, and the browser remembers it. Each has its own course, count and bar. |
+| **Lectures** | A dark panel opens the first unfinished Lecture. Select a part to see its numbered Lectures. Under the title of each stands what it is about. At 850 px and below, the Lectures fold out under their part, one part at a time, and pressing the open part folds it in. Each part shows how many are finished. Every Lecture can be opened. |
+| **Lecture** | The left column lists the sections, Piano or Guitar guide and summary. A ring and bold text mark the current item. The right column shows one item and a link to the next. At 850 px and below, the contents fold under the title. The summary lists three takeaways. Its last button records completion and opens the next Lecture or returns to the course. |
 | **Examples** | Play or stop one example at a time. Speed and repeat apply to the open Lecture. Changing either restarts the current example. Each piano key can be heard separately. On short ascending runs from middle C, each note stands above its key. The sounding note points to it. Lecture 8 gives the two steps separate players. |
 | **Piano guide** | Shows hand, passage number, instructions, staff, fingers and keyboard. Previous and next stop playback before changing passages. The guide asks for no microphone and keeps no score. |
+| **Guitar guide** | Works as the Piano guide, with a neck in place of the keyboard, or strokes and chord diagrams for strummed chords. "Xem kèm tab" adds tab under the staff until the Lecture is closed; in the Lecture on tab it always shows. |
+| **Neck and chord diagram** | The neck lies with its head on the left and string 1 on top. A chord diagram stands, string 6 on the left. A place to press is a rose circle with its finger or note, an open string a white one, × a string left out, a thick bar a barre. Any of them can be heard, and turns #FFAF71 while it sounds. On a phone two diagrams share a row. |
 | **Notice** | Audio failures appear at the bottom and storage failures at the top. |
 
 ## Cross-platform

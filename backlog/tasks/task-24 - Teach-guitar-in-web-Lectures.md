@@ -1,12 +1,13 @@
 ---
 id: TASK-24
 title: Teach guitar in web Lectures
-status: To Do
+status: In Progress
 assignee: []
 created_date: '2026-12-26T14:22:00Z'
-updated_date: '2026-12-26T14:31:40Z'
+updated_date: '2026-12-26T16:50:05Z'
 field_updated_at:
-  content: '2026-12-26T14:31:40.707Z'
+  status: '2026-12-26T16:14:14.236Z'
+  content: '2026-12-26T16:50:05.180Z'
 labels: []
 dependencies: []
 documentation:
@@ -16,6 +17,11 @@ ordinal: 24000
 workflow_history:
   - at: '2026-12-26T14:22:01Z'
     status: To Do
+  - at: '2026-12-26T16:14:14Z'
+    from: To Do
+    status: In Progress
+  - at: '2026-12-26T16:50:05Z'
+    checked: {ac: [1, 2, 3, 4, 5, 6]}
 ---
 
 ## Description
@@ -27,12 +33,12 @@ Start after the uncommitted web redesign is committed.
 
 ## Acceptance Criteria
 <!-- AC:BEGIN -->
-- [ ] #1 The learner chooses Piano or Guitar, the choice is remembered, and finished Lectures are kept apart
-- [ ] #2 Lectures teach strings, frets and reading in the first position, each with a Guitar guide where a written note, its place on the neck and its sound agree
-- [ ] #3 Lectures teach accompaniment, with chord diagrams and strumming and picking patterns
-- [ ] #4 Lectures teach higher positions to fret 12, tab and fingerstyle
-- [ ] #5 Tests in core over all Lectures pass for guitar, including a left hand that can reach every passage
-- [ ] #6 GLOSSARY.md, docs/design-system.md and the drawings in docs/design match what changed
+- [x] #1 The learner chooses Piano or Guitar, the choice is remembered, and finished Lectures are kept apart
+- [x] #2 Lectures teach strings, frets and reading in the first position, each with a Guitar guide where a written note, its place on the neck and its sound agree
+- [x] #3 Lectures teach accompaniment, with chord diagrams and strumming and picking patterns
+- [x] #4 Lectures teach higher positions to fret 12, tab and fingerstyle
+- [x] #5 Tests in core over all Lectures pass for guitar, including a left hand that can reach every passage
+- [x] #6 GLOSSARY.md, docs/design-system.md and the drawings in docs/design match what changed
 - [ ] #7 The user has checked the tone and strumming by ear and the fingerings on a real guitar
 <!-- AC:END -->
 
@@ -72,3 +78,9 @@ impl Playback {
 
 Through this interface: for every `Example` of every Lecture, what is lit over time matches the notes on the staff and the pitches heard, and a left hand can reach every guitar passage.
 <!-- SECTION:PLAN:END -->
+
+## Implementation Notes
+
+<!-- SECTION:NOTES:BEGIN -->
+Evidence: core tests over all Lectures of both courses; page.mjs check on phone and computer, 43 Lectures, 449 pages, 0 wrong. Instead of a field on Lecture, lecture::all(instrument) returns a course. The guitar course has 19 Lectures in 3 parts. Criterion 7 waits for the user.
+<!-- SECTION:NOTES:END -->

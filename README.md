@@ -5,7 +5,7 @@ An app for learning to read rhythm with both hands: the right hand follows the t
 - **Desktop (Windows)**: write lessons. Enter notes, listen to them, save, and export a `.tapnotes` file to share.
 - **Android**: practise by tapping along with a lesson, train note reading, music theory and the ear, with one path for beginners through all of them, and sight-read familiar songs.
 - **Cheatsheet (Windows)**: a small window above the others to look up music theory while another app has the focus.
-- **Web**: Lectures on music theory for a beginner at a computer, each with a guide to playing it on a piano.
+- **Web**: Lectures on music theory for a beginner at a computer, each with a guide to playing it on a piano, and a course for the guitar.
 
 How each exercise works, its scoring and its levels: [docs/exercises.md](docs/exercises.md).
 
@@ -186,7 +186,7 @@ The Cheatsheet has its own `logs\` and `applog.conf` in `%APPDATA%\TapNotes\chea
 
 ## Web
 
-<https://caihuuthuc.github.io/tapnotes/>, put there by `.github/workflows/pages.yml`: a static web app (Leptos, runs in the browser) with twenty-four Lectures in five parts, from the names of the keys and rhythm to scales, keys, chords, harmony and what a real score says. Each explains one topic with music to see and hear, has a Piano guide (which keys, which fingers, in what order) and ends with a summary. It has no exercises; those are in the Android app ([why](docs/adr/0002-web-teaches-android-trains.md)). The browser remembers which Lectures are finished. Their texts and music are in `core/src/lecture/topics.rs` and its folder.
+<https://caihuuthuc.github.io/tapnotes/>, put there by `.github/workflows/pages.yml`: a static web app (Leptos, runs in the browser) with two courses. The one for the piano has twenty-four Lectures in five parts, from the names of the keys and rhythm to scales, keys, chords, harmony and what a real score says. The one for the guitar has nineteen in three parts: reading in the first position, accompaniment, then tab, higher positions and fingerstyle. Each Lecture explains one topic with music to see and hear, has a Piano guide or a Guitar guide (which keys or frets, which fingers, in what order) and ends with a summary. It has no exercises; those are in the Android app ([why](docs/adr/0002-web-teaches-android-trains.md)). The browser remembers the chosen instrument and which Lectures are finished. Their texts and music are in `core/src/lecture/topics.rs` and its folder.
 
 Install once:
 
