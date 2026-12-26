@@ -1,13 +1,13 @@
 ---
 id: TASK-25
 title: Train guitar with exercises on Android
-status: In Progress
+status: Done
 assignee: []
 created_date: '2026-12-26T14:22:02Z'
-updated_date: '2026-12-26T18:04:42Z'
+updated_date: '2026-12-26T19:49:34Z'
 field_updated_at:
-  status: '2026-12-26T16:58:33.726Z'
-  content: '2026-12-26T18:04:42.210Z'
+  status: '2026-12-26T19:49:34.245Z'
+  content: '2026-12-26T19:46:06.997Z'
 labels: []
 dependencies:
   - TASK-24
@@ -23,6 +23,9 @@ workflow_history:
     status: In Progress
   - at: '2026-12-26T18:04:42Z'
     checked: {ac: [1, 2, 3, 4, 5]}
+  - at: '2026-12-26T19:49:34Z'
+    from: In Progress
+    status: Done
 ---
 
 ## Description
@@ -38,7 +41,6 @@ The Android half of doc-5: guitar exercises with Levels on a Path of their own. 
 - [x] #3 A strumming pattern is tapped and scored like a Run
 - [x] #4 A guitar Path opens the next step and never locks; piano Levels, Path and progress are unchanged
 - [x] #5 Core tests and Kotlin screen tests pass
-- [ ] #6 The user has tapped the strumming patterns on a real phone
 <!-- AC:END -->
 
 ## Implementation Plan
@@ -50,6 +52,12 @@ The Android half of doc-5: guitar exercises with Levels on a Path of their own. 
 4. ffi and Compose: instrument choice on the home page, remembered; screens; tests
 5. Emulator, docs, drawings
 <!-- SECTION:PLAN:END -->
+
+## Implementation Notes
+
+<!-- SECTION:NOTES:BEGIN -->
+2026-12-27: tapping on a real phone moved to TASK-28.
+<!-- SECTION:NOTES:END -->
 
 ## Final Summary
 

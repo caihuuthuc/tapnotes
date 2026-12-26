@@ -9,7 +9,7 @@
 - Chạy thử app desktop: `.claude/skills/run-tapnotes-desktop/SKILL.md`.
 - Chạy thử và kiểm tra app web: `.claude/skills/run-tapnotes-web/SKILL.md`.
 - `web/` chỉ để dạy bằng bài giảng (Lecture), Android giữ mọi bài tập: `docs/adr/0002-web-teaches-android-trains.md`. Task về bài tập thì bỏ qua phần web, kể cả khi tiêu chí của task có nhắc web.
-- Tiêu chí cần người nghe hoặc cần điện thoại thật: nêu ra cho người dùng trước khi viết code, vì chỉ họ kiểm tra được.
+- Tiêu chí cần người nghe hoặc cần điện thoại thật: tách thành task riêng giao cho người dùng (`-a @user`) và nêu ra trước khi viết code, vì chỉ họ kiểm tra được. Task code đóng khi các tiêu chí còn lại đạt.
 - Review theo `CODING_STANDARDS.md`. Commit chưa review: `scripts/unreviewed.ps1`.
 - Định dạng file text của bài: `docs/score-text-format.md`.
 - Tổng quan repo, build và test: `README.md`.
