@@ -82,6 +82,10 @@ async function walk() {
     seen.pages++;
     const over = document.documentElement.scrollWidth - innerWidth;
     if (over > 0) wrong.push(`${where}: ${over} px wider than the screen`);
+    // A Lecture on a wide screen has room beside its pictures, so nobody has to scroll to the buttons under them,
+    // unless there are more pictures than a screen can show in a size to read.
+    const below = document.documentElement.scrollHeight - innerHeight;
+    if (innerWidth >= 1800 && all('article').length && all('.pictures svg').length <= 6 && below > 0) wrong.push(`${where}: ${below} px below the screen`);
     for (const a of all('.aligned')) {
       seen.aligned++;
       const keys = [...a.querySelectorAll('.note:not(.black)')].map(middle);
@@ -111,10 +115,10 @@ async function walk() {
             look(`${title}, section ${s + 1}, passage ${n}`);
             const tab = all('.tab')[0];
             if (tab) {
-              const height = document.querySelector('.pictures').scrollHeight;
+              const shapes = () => document.querySelectorAll('.pictures svg *').length, before = shapes();
               await press(tab);
               look(`${title}, passage ${n} with tab`);
-              if (document.querySelector('.pictures').scrollHeight <= height) wrong.push(`${title}, passage ${n}: no tab`);
+              if (shapes() <= before) wrong.push(`${title}, passage ${n}: no tab`);
               await press(all('.tab')[0]);
             }
             const next = all('.guide .primary')[0];
@@ -210,7 +214,7 @@ async function play() {
 }
 
 async function check() {
-  const sizes = [['phone', 390, 844], ['computer', 1280, 800]];
+  const sizes = [['phone', 390, 844], ['computer', 1280, 800], ['wide', 1898, 908]];
   const found = await Promise.all(sizes.map(async ([name, width, height]) => {
     const page = await open(width, height);
     const { wrong, seen } = await page.run(walk);

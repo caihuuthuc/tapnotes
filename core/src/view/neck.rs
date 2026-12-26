@@ -17,6 +17,11 @@ fn string_y(string: u8) -> f64 {
     TOP + (string - 1) as f64 * STRING_GAP
 }
 
+/// The lower strings are thicker.
+fn string_width(string: u8) -> f64 {
+    0.8 + 0.3 * string as f64
+}
+
 /// Words with their middle at `y`.
 fn middle(x: f64, y: f64, size: f64, text: String) -> Shape {
     Shape::Text { x, y: y + size * 0.36, size, text }
@@ -47,11 +52,13 @@ pub(crate) fn neck_with(
         let y = string_y(string);
         let name = name(Fret { string, fret: 0 }.written());
         shapes.push(middle(12.0, y, 8.5, format!("{string} {name}")));
-        shapes.push(Shape::StaffLine { x1: NUT_X, x2: end, y, width: 0.8 + 0.3 * string as f64 });
+        shapes.push(Shape::StaffLine { x1: NUT_X, x2: end, y, width: string_width(string) });
     }
+    // To the outer edges of the outer strings, so that the corners are square.
+    let (top_edge, bottom_edge) = (TOP - string_width(1) / 2.0, bottom + string_width(STRINGS) / 2.0);
     for i in 0..=to - from + 1 {
         let x = NUT_X + i as f64 * width;
-        shapes.push(line(x, TOP, x, bottom, if i == 0 && from == 1 { 4.0 } else { 0.8 }));
+        shapes.push(line(x, top_edge, x, bottom_edge, if i == 0 && from == 1 { 4.0 } else { 0.8 }));
     }
     let left = |fret: u8| NUT_X + (fret - from) as f64 * width;
     if let Some(fret) = capo {
@@ -89,6 +96,7 @@ pub(crate) fn diagram_under(shape: &ChordShape, title: String) -> Drawing {
     const ROW: f64 = 20.0;
     const ROWS: u8 = 4;
     const NUT: f64 = 38.0;
+    const LINE: f64 = 0.8;
     let x = |string: u8| 20.0 + (STRINGS - string) as f64 * GAP;
     let highest = shape.notes.iter().map(|n| n.0.fret).max().unwrap_or(0);
     let lowest = shape.notes.iter().map(|n| n.0.fret).filter(|&f| f > 0).min().unwrap_or(1);
@@ -96,10 +104,10 @@ pub(crate) fn diagram_under(shape: &ChordShape, title: String) -> Drawing {
     let y = |fret: u8| NUT + ((fret - first) as f64 + 0.5) * ROW;
     let bottom = NUT + ROWS as f64 * ROW;
     let mut shapes = vec![Shape::Text { x: (x(6) + x(1)) / 2.0, y: 14.0, size: 14.0, text: title }];
-    shapes.extend((1..=STRINGS).map(|s| line(x(s), NUT, x(s), bottom, 0.8)));
+    shapes.extend((1..=STRINGS).map(|s| line(x(s), NUT, x(s), bottom, LINE)));
     shapes.extend((0..=ROWS).map(|i| {
         let y = NUT + i as f64 * ROW;
-        line(x(6), y, x(1), y, if i == 0 && first == 1 { 3.0 } else { 0.8 })
+        line(x(6) - LINE / 2.0, y, x(1) + LINE / 2.0, y, if i == 0 && first == 1 { 3.0 } else { LINE })
     }));
     if first > 1 {
         shapes.push(middle(x(1) + 14.0, y(first), 10.0, first.to_string()));
@@ -179,6 +187,21 @@ mod tests {
             assert!(d.shapes.iter().any(|s| matches!(s, Shape::Text { x, y, text, .. }
                 if text == "4" && places.iter().any(|p| p.0 == marked && p.2 == *x && (p.3 - y).abs() < 5.0))));
         }
+    }
+
+    #[test]
+    fn the_nut_and_the_frets_end_at_the_outer_edges_of_the_strings() {
+        let d = neck(1, 4, &[], None);
+        let edges = d.shapes.iter().filter_map(|s| match *s {
+            Shape::StaffLine { y, width, .. } => Some((y - width / 2.0, y + width / 2.0)),
+            _ => None,
+        });
+        let (top, bottom) = edges.fold((f64::MAX, f64::MIN), |a, e| (a.0.min(e.0), a.1.max(e.1)));
+        let across: Vec<_> = d.shapes.iter().filter_map(|s| match *s {
+            Shape::Line { y1, y2, .. } => Some((y1, y2)),
+            _ => None,
+        }).collect();
+        assert_eq!(across, [(top, bottom); 5]);
     }
 
     #[test]

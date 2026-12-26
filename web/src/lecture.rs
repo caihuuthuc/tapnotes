@@ -9,6 +9,10 @@ use crate::picture::picture;
 fn pictures(speaker: Speaker, place: Place, example: Example) -> impl IntoView {
     let many = example.drawings().iter().filter(|d| d.is_instrument()).count() > 1;
     let count = example.drawings().len();
+    // The staves and what plays them, side by side on a wide screen, unless they take turns or there is one staff to
+    // many instruments.
+    let staves = example.drawings().iter().take_while(|d| !d.is_instrument()).count();
+    let apart = (staves > 1 || staves == 1 && count == 2) && staves < count && example.drawings()[staves..].iter().all(|d| d.is_instrument());
     let example = StoredValue::new(example);
     let shown = move |i: usize| {
         let down = Memo::new(move |_| speaker.lit(place).into_iter().filter(|l| l.0 == i).map(|l| l.1).collect());
@@ -23,7 +27,12 @@ fn pictures(speaker: Speaker, place: Place, example: Example) -> impl IntoView {
             picture(drawing, scale, down, tap)
         })
     };
-    view! { <div class="pictures">{(0..count).map(shown).collect_view()}</div> }
+    view! {
+        <div class="pictures" class:apart=apart class:long={staves > 2} style=format!("--rows:{}", if staves > 2 { staves.div_ceil(2) } else { staves })>
+            <div>{(0..staves).map(shown).collect_view()}</div>
+            <div>{(staves..count).map(shown).collect_view()}</div>
+        </div>
+    }
 }
 
 fn passage(speaker: Speaker, place: Place, p: Passage, fingers: bool, tab: bool) -> impl IntoView {

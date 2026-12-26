@@ -13,13 +13,13 @@ Chạy ở gốc repo, PowerShell. Cần Node 22 trở lên và Chrome hoặc Ed
 powershell -ExecutionPolicy Bypass -File scripts/build-web.ps1
 ```
 
-2. Server báo `success` cho lần sửa cuối thì kiểm tra. Lệnh đi qua mọi mục của mọi bài ở cỡ điện thoại và máy tính, khoảng 20 giây:
+2. Server báo `success` cho lần sửa cuối thì kiểm tra. Lệnh đi qua mọi mục của mọi bài ở cỡ điện thoại, máy tính và màn hình rộng (ở đó trang bài giảng không được phải cuộn), khoảng 20 giây:
 
 ```powershell
 node .claude/skills/run-tapnotes-web/page.mjs check
 ```
 
-Đạt khi cả hai dòng `phone` và `computer` ghi `0 wrong`.
+Đạt khi cả ba dòng `phone`, `computer` và `wide` ghi `0 wrong`.
 
 3. Xem trang vừa sửa ở cả hai cỡ, 390 và 1280. Lệnh bấm lần lượt các nút có chữ đã cho rồi chụp cả trang; lưu ngoài repo:
 

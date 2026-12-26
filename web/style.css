@@ -64,9 +64,10 @@ article p { font-size: 20px; }
 .summary li { padding: 18px 0 18px 46px; position: relative; border-bottom: 1px solid var(--rule); }
 .summary .icon { height:32px; padding:5px; position:absolute; left:0; width:32px; text-align:center; border-radius:50%; background:var(--rose); color:var(--red); }
 .row { margin: 24px 0; }
-.example { border-radius: 22px; overflow: hidden; background: var(--white); border: 1px solid var(--rule); margin-top: 30px; }
+.example { border-radius: 22px; overflow: clip; background: var(--white); border: 1px solid var(--rule); margin-top: 30px; }
 .pictures { display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: 18px; padding: 20px 12px; }
-.pictures svg { display: block; max-width: 100%; height: auto; }
+.pictures > div { display: contents; }
+.pictures svg { display: block; width: var(--w); max-width: 100%; height: auto; }
 .pictures text { pointer-events: none; }
 .staff-line { stroke: #968e99; }
 .key { cursor: pointer; fill: white; stroke: #968e99; stroke-width: .8; }
@@ -112,6 +113,38 @@ article p { font-size: 20px; }
 .listen span { display:grid; place-items:center; border-radius:50%; background:var(--sun); color:var(--ink); width:48px; height:48px; }
 .notice { position: fixed; z-index:1; left:50%; bottom:16px; transform:translateX(-50%); width:max-content; max-width:calc(100% - 32px); padding:12px 20px; border:1px solid var(--red); border-radius:12px; background:var(--paper); color:var(--red); }
 .notice.top { top:16px; bottom:auto; }
+/* Room for the staff and the instrument side by side, so that the buttons under them are on the screen. */
+@media(min-width:1500px) {
+  .page { width: min(91%, 1640px); }
+  .page.columns:not(.home *) { grid-template-columns: 300px minmax(0,1fr); gap: 64px; padding: 24px 0 12px; }
+  .topbar { min-height: 64px; }
+  .toc { padding-top: 20px; margin-top: 20px; }
+  .toc .label { margin-bottom: 8px; }
+  .toc button { min-height: 46px; }
+  .catalog { margin-top: 20px; }
+  article h2 { font-size: 42px; margin: 8px 0 12px; }
+  article p { max-width: 100ch; margin: 8px 0 16px; }
+  article .example { margin-top: 16px; }
+  article .pictures { padding: 12px; gap: 12px 18px; }
+  article .pictures:not(.apart) svg:not(.piano, .diagram) { max-height: 180px; }
+  .pictures.apart { flex-wrap: nowrap; }
+  .pictures.apart > div { display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: 12px; }
+  .pictures.apart > div:first-child { flex: 0 1 56%; }
+  .pictures.apart > div:last-child { flex: 0 1 40%; }
+  .pictures.apart.long > div:first-child { display: grid; grid-template-columns: 1fr 1fr; flex-basis: 66%; }
+  .pictures.apart.long > div:last-child { flex-basis: 34%; }
+  /* As high as the screen has room for, but not too small to read. */
+  .pictures.apart > div:first-child svg { max-height: max(var(--h), (100vh - 545px) / var(--rows)); }
+  .pictures.apart > div:last-child svg { max-height: 240px; }
+  .pictures.apart .diagram { width: auto; height: 150px; }
+  article .player { position: sticky; bottom: 0; padding: 12px 26px; }
+  article .row { margin: 14px 0; }
+  article .forward { margin-top: 14px; }
+  .guide { position: relative; }
+  .tab { position: absolute; right: 0; top: -8px; }
+  /* Between the buttons for the passage before and after. */
+  .guide + .forward { display: flex; width: max-content; margin: -64px auto 0; min-height: 50px; }
+}
 @media(max-width:1150px) {
   .pair { grid-template-columns: 100%; }
   .pair .player { justify-content:space-around; }
