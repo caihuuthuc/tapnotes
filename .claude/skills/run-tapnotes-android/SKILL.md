@@ -1,65 +1,65 @@
 ---
 name: run-tapnotes-android
-description: Build, cài và bấm thử app Android TapNotes trên máy ảo; đọc chữ trên màn hình, chụp ảnh. Use when a change must be seen or played in the Android app, "chạy thử app", "chụp màn hình app".
+description: Build, install and try the TapNotes Android app on an emulator; read the words on the screen, take pictures. Use when a change must be seen or played in the Android app, "chạy thử app", "chụp màn hình app".
 ---
 
-# Chạy app Android trên máy ảo
+# Run the Android app on an emulator
 
-Chạy ở gốc repo, PowerShell.
+Run from the repo root, in PowerShell.
 
-1. Mở máy ảo `tapnotes_test` nếu chưa mở, build, cài và mở app. Làm lại sau mỗi lần sửa code. Mất vài phút, nên chạy nền:
+1. Start the emulator `tapnotes_test` if it is not running, then build, install and open the app. Repeat after every code change. It takes a few minutes, so run it in the background:
 
 ```powershell
 python .claude/skills/run-tapnotes-android/phone.py up
 ```
 
-Với APK x86_64 đã build, dùng `phone.py up <file.apk>` để cài lại bản đó. Chụp icon của bản đã cài bằng `phone.py icon <file.png>`. Ảnh chụp từ trang thông tin ứng dụng của Android.
+For an x86_64 APK that is already built, `phone.py up <file.apk>` installs that one again. `phone.py icon <file.png>` takes a picture of the installed icon, from Android's app info page.
 
-2. Bấm theo chữ trên màn hình. Lệnh in ra chữ của màn hình sau khi bấm:
+2. Tap by the words on the screen. The command prints the words of the screen after the taps:
 
 ```powershell
 python .claude/skills/run-tapnotes-android/phone.py tap "Nhạc lý" "Quãng"
 ```
 
-`show` chỉ đọc màn hình. `shot <file.png>` chụp ảnh; lưu ngoài repo. Cần xem nhiều màn hình: `walk <file.png> "Nhạc lý" + "Quãng" +` bấm lần lượt, chụp ở mỗi `+` và ghép thành một ảnh (cần Pillow).
+`show` only reads the screen. `shot <file.png>` takes a picture; save it outside the repo. To see several screens, `walk <file.png> "Nhạc lý" + "Quãng" +` taps in turn, takes a picture at every `+` and joins them into one image (needs Pillow).
 
-Màn hình đang chạy: `+3.5` chụp ở 3,5 giây sau lần bấm cuối, không chờ màn hình đứng yên, và in ra app có đang phát âm thanh không:
+A screen that is running: `+3.5` takes the picture 3.5 seconds after the last tap, without waiting for the screen to be still, and prints whether the app is playing sound:
 
 ```powershell
 python .claude/skills/run-tapnotes-android/phone.py walk <file.png> "Thực hành" "Thị tấu" "Khúc hoan ca" "Chạy" +1 +8
 ```
 
-Màn hình có chữ dài hoặc bố cục mới: xem thêm ở chữ lớn và máy nhỏ. `--font` và `--size` (dp) chỉ có tác dụng trong lệnh đó, app mở lại từ đầu:
+A screen with long text or a new layout: also look at it with large text and on a small phone. `--font` and `--size` (dp) last for that command only; the app opens again from the start:
 
 ```powershell
 python .claude/skills/run-tapnotes-android/phone.py --font 2 --size 740x360 walk <file.png> "Nhạc lý" +
 ```
 
-3. Cần thấy một cấp được qua: `pass` đặt cấp ở 19 điểm rồi đoán tới khi đúng, khoảng nửa phút mỗi lần đoán, nên chạy nền với cấp nhiều đáp án. Nó ghi đè tiến độ của cấp đó trên máy ảo, nên chạy `save <file.xml>` trước và `restore <file.xml>` sau. Bài tập là `ear`, `intervals`, `keys`, `chords` hoặc `reading`:
+3. To see a level being passed: `pass` sets the level to 19 points, then guesses until one is right. A guess takes about half a minute, so run it in the background for a level with many answers. It overwrites the progress of that level on the emulator, so run `save <file.xml>` before it and `restore <file.xml>` after it. The exercise is `ear`, `intervals`, `keys`, `chords` or `reading`:
 
 ```powershell
 python .claude/skills/run-tapnotes-android/phone.py pass ear 3
 ```
 
-Xong khi đã tự đi qua phần vừa sửa và lệnh sau không in lỗi nào của app:
+Done when you have walked through the part you changed and this prints no error of the app:
 
 ```powershell
 & "$env:LOCALAPPDATA\Android\Sdk\platform-tools\adb.exe" -e logcat -d -s AndroidRuntime:E
 ```
 
-4. Đã sửa phần phát âm thanh, `Session.start` hoặc giới hạn độ dài bài: đo thời gian từ lúc bấm ▶ tới lúc đếm vào với bài dài nhất. Quá 500 ms thì lệnh báo lỗi; máy ảo vừa bật có thể chậm riêng lần đầu, nên chạy lại một lần:
+4. After a change to playback, `Session.start` or the longest allowed lesson: measure the time from tapping ▶ to the count-in with the longest lesson. The command fails above 500 ms; an emulator that has just started can be slow the first time only, so run it once more:
 
 ```powershell
 python .claude/skills/run-tapnotes-android/phone.py start
 ```
 
-5. Màn hình trong ảnh của `README.md` đã đổi: chụp lại đúng ảnh đó vào `docs/images`, rồi xem lại. Tên là phần cuối của `android-<tên>.png`; không ghi tên thì chụp cả mười ảnh, khoảng bốn phút:
+5. A screen shown in `README.md` changed: take that picture again into `docs/images`, then look at it. The name is the last part of `android-<name>.png`; without a name all ten are taken, in about four minutes:
 
 ```powershell
 python .claude/skills/run-tapnotes-android/phone.py readme home
 ```
 
-6. Tắt máy ảo nếu chính bạn đã mở:
+6. Stop the emulator if you started it:
 
 ```powershell
 & "$env:LOCALAPPDATA\Android\Sdk\platform-tools\adb.exe" -e emu kill
@@ -67,6 +67,6 @@ python .claude/skills/run-tapnotes-android/phone.py readme home
 
 ## Gotchas
 
-- `phone.py up` ẩn các hộp thoại báo lỗi của Android, kể cả khi TapNotes bị crash. App biến mất khỏi màn hình thì xem `adb -e logcat -d -s AndroidRuntime:E`. Chạy `check.ps1` sau khi thử app xong.
-- Tiến độ nằm trong `shared_prefs/tapnotes.xml` của app. Xem bằng `adb -e shell run-as io.tapnotes.app cat shared_prefs/tapnotes.xml`.
-- Máy ảo không cho biết độ trễ và âm thanh thật. Hai thứ đó cần điện thoại thật.
+- `phone.py up` hides Android's error dialogs, even when TapNotes crashes. When the app is gone from the screen, read `adb -e logcat -d -s AndroidRuntime:E`. Run `check.ps1` after you have finished trying the app.
+- Progress is in the app's `shared_prefs/tapnotes.xml`. Read it with `adb -e shell run-as io.tapnotes.app cat shared_prefs/tapnotes.xml`.
+- The emulator does not show real latency or sound. Those two need a real phone.
