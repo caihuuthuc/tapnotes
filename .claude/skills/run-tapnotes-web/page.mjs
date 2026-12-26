@@ -1,0 +1,231 @@
+// Opens the web app in a Chrome of its own, without a window and with empty data, and tries it.
+// node page.mjs check                              every page on a phone and a computer; exit code 1 when something is wrong
+// node page.mjs shot <file.png> [width] [words...]  presses the buttons with these words in turn, then takes a picture
+// TAPNOTES_URL: where the app is served, http://localhost:8080 when left out.
+import { spawn } from 'node:child_process';
+import { existsSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+
+const URL_ = process.env.TAPNOTES_URL ?? 'http://localhost:8080';
+const wait = ms => new Promise(done => setTimeout(done, ms));
+
+const browsers = [];
+
+// A browser for each page: one page hides another in the same browser, and a hidden page is not drawn.
+async function start() {
+  const profile = mkdtempSync(join(tmpdir(), 'tapnotes-web-'));
+  const browser = spawn(exe, ['--headless=new', '--remote-debugging-port=0', `--user-data-dir=${profile}`, '--mute-audio',
+    '--no-first-run', '--autoplay-policy=no-user-gesture-required', 'about:blank'], { stdio: ['ignore', 'ignore', 'pipe'] });
+  const closed = new Promise(done => browser.once('exit', done));
+  browsers.push(async () => {
+    browser.kill();
+    await closed;
+    try { rmSync(profile, { recursive: true, force: true, maxRetries: 10, retryDelay: 200 }); } catch { /* only temporary data */ }
+  });
+  return new Promise((done, fail) => {
+    let said = '';
+    browser.stderr.on('data', d => {
+      said += d;
+      const port = said.match(/ws:\/\/127\.0\.0\.1:(\d+)/)?.[1];
+      if (port) done(`http://127.0.0.1:${port}`);
+    });
+    closed.then(() => fail(new Error(`the browser ended: ${said}`)));
+  });
+}
+
+async function open(width, height) {
+  const chrome = await start();
+  const { webSocketDebuggerUrl } = await (await fetch(`${chrome}/json/new?about:blank`, { method: 'PUT' })).json();
+  const socket = new WebSocket(webSocketDebuggerUrl);
+  await new Promise((done, fail) => { socket.onopen = done; socket.onerror = fail; });
+  const waiting = new Map(), errors = [];
+  let last = 0;
+  socket.onmessage = ({ data }) => {
+    const m = JSON.parse(data);
+    if (m.id) { waiting.get(m.id)(m); waiting.delete(m.id); }
+    if (m.method === 'Runtime.exceptionThrown') errors.push(m.params.exceptionDetails.exception?.description ?? m.params.exceptionDetails.text);
+    if (m.method === 'Runtime.consoleAPICalled' && m.params.type === 'error') errors.push(m.params.args.map(a => a.value ?? a.description).join(' '));
+  };
+  const send = (method, params = {}) => new Promise((done, fail) => {
+    waiting.set(++last, m => m.error ? fail(new Error(`${method}: ${m.error.message}`)) : done(m.result));
+    socket.send(JSON.stringify({ id: last, method, params }));
+  });
+  const run = async (f, ...args) => {
+    const r = await send('Runtime.evaluate', {
+      expression: `(${f})(...${JSON.stringify(args)})`, awaitPromise: true, returnByValue: true, userGesture: true,
+    });
+    if (r.exceptionDetails) throw new Error(r.exceptionDetails.exception?.description ?? r.exceptionDetails.text);
+    return r.result.value;
+  };
+  await send('Runtime.enable');
+  await send('Page.enable');
+  await send('Emulation.setFocusEmulationEnabled', { enabled: true });
+  await send('Emulation.setDeviceMetricsOverride', { width, height, deviceScaleFactor: 1, mobile: width < 600 });
+  await send('Page.navigate', { url: URL_ });
+  for (let i = 0; !(await run(() => !!document.querySelector('.logo'))); i++) {
+    if (i > 100) throw new Error(`${URL_} did not show the app`);
+    await wait(100);
+  }
+  return { send, run, errors };
+}
+
+// Runs in the page: goes through every section of every Lecture. What it finds wrong, a line each.
+async function walk() {
+  const wrong = [], seen = { lectures: 0, pages: 0, aligned: 0 };
+  // What is seen: the list of a part is in the page twice, one for phones.
+  const all = q => [...document.querySelectorAll(q)].filter(e => e.getClientRects().length);
+  const drawn = () => new Promise(done => requestAnimationFrame(() => requestAnimationFrame(done)));
+  const press = async b => { b.click(); await drawn(); };
+  const middle = e => { const r = e.getBoundingClientRect(); return r.x + r.width / 2; };
+  const look = where => {
+    seen.pages++;
+    const over = document.documentElement.scrollWidth - innerWidth;
+    if (over > 0) wrong.push(`${where}: ${over} px wider than the screen`);
+    for (const a of all('.aligned')) {
+      seen.aligned++;
+      const keys = [...a.querySelectorAll('.note:not(.black)')].map(middle);
+      [...a.querySelectorAll('g')].filter(g => g.querySelector('ellipse')).forEach((g, i) => {
+        for (const part of g.querySelectorAll('ellipse, text')) {
+          const off = Math.abs(middle(part) - keys[i]);
+          if (off > 2) wrong.push(`${where}: ${part.tagName} of note ${i + 1} is ${off.toFixed(1)} px from its key`);
+        }
+      });
+    }
+  };
+  look('home');
+  for (let p = 0; p < all('.part').length; p++) {
+    for (let l = 0; ; l++) {
+      if (all('.part')[p].getAttribute('aria-expanded') !== 'true') await press(all('.part')[p]);
+      if (l === 0) look(`home, part ${p + 1}`);
+      const lesson = all('.lesson')[l];
+      if (!lesson) break;
+      await press(lesson);
+      seen.lectures++;
+      const title = document.querySelector('h1').textContent;
+      for (let s = 0; s < document.querySelectorAll('.toc button').length; s++) {
+        await press(document.querySelectorAll('.toc button')[s]);
+        for (let n = 1; ; n++) {
+          look(`${title}, section ${s + 1}, passage ${n}`);
+          const next = all('.guide .primary')[0];
+          if (!next || next.disabled) break;
+          await press(next);
+        }
+      }
+      await press(document.querySelector('.logo'));
+    }
+  }
+  return { wrong, seen };
+}
+
+// Runs in the page: a tapped key, and speed changed on one example while another sounds.
+async function play() {
+  const wrong = [];
+  // What is seen: the list of a part is in the page twice, one for phones.
+  const all = q => [...document.querySelectorAll(q)].filter(e => e.getClientRects().length);
+  const wait = ms => new Promise(done => setTimeout(done, ms));
+  const until = async (what, f) => {
+    for (let i = 0; i < 60; i++) { if (f()) return true; await wait(50); }
+    wrong.push(what);
+    return false;
+  };
+  const look = e => { const s = getComputedStyle(e); return s.fill + s.backgroundColor; };
+  const click = e => e.dispatchEvent(new MouseEvent('click', { bubbles: true }));
+  const label = i => all('.listen')[i].textContent.trim();
+  // The first page with a drawn black key, and the first with two examples.
+  const find = async good => {
+    for (let p = 0; p < all('.part').length; p++) {
+      for (let l = 0; ; l++) {
+        if (all('.part')[p].getAttribute('aria-expanded') !== 'true') all('.part')[p].click();
+        await wait(20);
+        if (!all('.lesson')[l]) break;
+        all('.lesson')[l].click();
+        await wait(20);
+        for (let s = 0; s < document.querySelectorAll('.toc button').length; s++) {
+          document.querySelectorAll('.toc button')[s].click();
+          await wait(20);
+          if (good()) return true;
+        }
+        document.querySelector('.logo').click();
+        await wait(20);
+      }
+    }
+    return false;
+  };
+
+  if (await find(() => all('.key.black.on').length)) {
+    const key = all('.key.black.on')[0], before = look(key);
+    click(key);
+    if (await until('a tapped black key is not shown down', () => key.classList.contains('down'))) {
+      if (look(key) === before) wrong.push('a tapped marked black key keeps its colour');
+      if (label(0) !== 'Nghe') wrong.push(`the button says ${label(0)} while only a key sounds`);
+    }
+    await until('a tapped key stays down', () => !key.classList.contains('down'));
+  } else wrong.push('no page with a marked black key: this check needs another one');
+  document.querySelector('.logo').click();
+  await wait(50);
+
+  if (await find(() => all('.player').length > 1)) {
+    const at = () => document.querySelector('.player progress').value; // Not shown on phones.
+    all('.listen')[0].click();
+    await until('Nghe does not become Dừng', () => label(0) === 'Dừng');
+    await until('no key goes down while an example plays', () => all('.down').length);
+    await until('the example does not go on', () => at() > 0.3);
+    const before = at(), speed = all('.player select')[1];
+    speed.value = '0.75';
+    speed.dispatchEvent(new Event('change', { bubbles: true }));
+    await wait(100);
+    if (!(label(0) === 'Dừng' && at() < before)) wrong.push('a new speed does not start the example again');
+    all('.listen')[0].click();
+    await until('Dừng does not stop the example', () => label(0) === 'Nghe' && !all('.down').length);
+  } else wrong.push('no page with two examples: this check needs another one');
+  return wrong;
+}
+
+async function check() {
+  const sizes = [['phone', 390, 844], ['computer', 1280, 800]];
+  const found = await Promise.all(sizes.map(async ([name, width, height]) => {
+    const page = await open(width, height);
+    const { wrong, seen } = await page.run(walk);
+    await page.run(() => document.querySelector('.logo').click());
+    wrong.push(...await page.run(play), ...page.errors.map(e => `console: ${e}`));
+    if (!seen.lectures || !seen.aligned) wrong.push('nothing was looked at: the page is built differently now');
+    console.log(`${name}: ${seen.lectures} Lectures, ${seen.pages} pages, ${seen.aligned} aligned runs, ${wrong.length} wrong`);
+    return wrong.map(w => `${name}: ${w}`);
+  }));
+  found.flat().forEach(w => console.log(w));
+  return found.flat().length ? 1 : 0;
+}
+
+async function shot(file, width = '1280', ...words) {
+  if (!file) throw new Error('shot needs a file');
+  const page = await open(+width, 844);
+  for (const word of words) {
+    const there = await page.run(word => {
+      const b = [...document.querySelectorAll('button')].find(b => b.textContent.includes(word));
+      b?.click();
+      return b ? null : [...document.querySelectorAll('button')].map(b => b.textContent.trim());
+    }, word);
+    if (there) throw new Error(`no button with "${word}"; there are: ${there.join(' | ')}`);
+    await wait(200);
+  }
+  const { data } = await page.send('Page.captureScreenshot', { captureBeyondViewport: true, format: 'png' });
+  writeFileSync(file, Buffer.from(data, 'base64'));
+  return 0;
+}
+
+const [command, ...args] = process.argv.slice(2);
+const job = { check, shot }[command];
+if (!job) { console.error('page.mjs check | shot <file.png> [width] [words...]'); process.exit(2); }
+const exe = [process.env.CHROME, 'C:/Program Files/Google/Chrome/Application/chrome.exe',
+  'C:/Program Files (x86)/Microsoft/Edge/Application/msedge.exe', '/usr/bin/google-chrome'].find(p => p && existsSync(p));
+if (!exe) { console.error('No Chrome or Edge: put its path in CHROME'); process.exit(2); }
+const late = new Promise((_, fail) => setTimeout(() => fail(new Error('not done in 90 seconds')), 90000).unref());
+let code = 1;
+try {
+  code = await Promise.race([job(...args), late]);
+} catch (e) {
+  console.error(e.message);
+}
+await Promise.all(browsers.map(close => close()));
+process.exit(code);
