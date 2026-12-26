@@ -260,7 +260,7 @@ mod tests {
                 let half = text.chars().count() as f64 * size * 0.28;
                 [x - half, y - size * 0.75, x + half, y + size * 0.2]
             }
-            Shape::Stroke { .. } => panic!("not used in the Cheatsheet"),
+            Shape::Stroke { .. } | Shape::Fret { .. } => panic!("not used in the Cheatsheet"),
         }
     }
 

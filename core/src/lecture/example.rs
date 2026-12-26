@@ -11,11 +11,13 @@ use crate::view::{Drawing, KeyId, Shape};
 pub struct Example {
     pub(super) drawings: Vec<Drawing>,
     pub(super) sound: Sound,
+    /// The fret of a guitar a capo is put at, 0 for none: what is tapped sounds so much higher.
+    pub(super) capo: u8,
 }
 
 impl Example {
     pub(super) fn new(drawings: Vec<Drawing>, sound: Sound) -> Example {
-        Example { drawings, sound }
+        Example { drawings, sound, capo: 0 }
     }
 
     pub fn drawings(&self) -> &[Drawing] {
@@ -29,7 +31,7 @@ impl Example {
 
     /// `key`, tapped on the drawing with the index `drawing`, on its own.
     pub fn tap(&self, drawing: usize, key: KeyId, speed: f64) -> Playback {
-        let example = Example { sound: Sound::key(key), ..self.clone() };
+        let example = Example { sound: Sound::key(key, self.capo), ..self.clone() };
         Playback { example, speed, tapped: Some(drawing) }
     }
 }

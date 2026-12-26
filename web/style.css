@@ -75,6 +75,17 @@ article p { font-size: 20px; }
 .key.black.on { fill: #ce9985; }
 .key:hover, .key.down, .key.black.down { fill: var(--sun); }
 .key:focus-visible, .key.black:focus-visible { outline: none; stroke: var(--red); stroke-width: 2; }
+.place { cursor: pointer; }
+.place circle { fill: none; }
+.place.on circle { fill: var(--rose); stroke: #968e99; stroke-width: .8; }
+.place.on.open circle { fill: var(--white); }
+.place:hover circle, .place.down circle, .place.open.down circle { fill: var(--sun); }
+.place:focus-visible { outline: none; }
+.place:focus-visible circle { stroke: var(--red); stroke-width: 2; }
+.instruments { display: flex; gap: 8px; padding-top: 28px; }
+.instruments button, .tab { padding: 0 22px; border-radius: 32px; border: 1px solid var(--rule); }
+.instruments button[aria-pressed=true], .tab[aria-pressed=true] { background: var(--rose); color: var(--red); border-color: var(--red); }
+.instruments + main { padding-top: 24px; }
 .pair { display: grid; grid-template-columns: 1fr 1fr; gap: 20px; }
 .pair .example { min-width: 0; background: #f8e3d0; display:flex; flex-direction:column; }
 .pair .example + .example { background: #ebe5f3; }

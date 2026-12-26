@@ -1,8 +1,8 @@
-//! The Lectures, in the order they are learned in.
+//! The Lectures, in the order they are learned in: here those of the piano, in `guitar` those of the guitar.
 
 use std::collections::HashMap;
 
-use super::{Example, Lecture, Passage, PianoPassage, Section, Sound, Strike, TEMPO, strikes};
+use super::{Example, Instrument, Lecture, Passage, PianoPassage, Section, Sound, Strike, TEMPO, strikes};
 use crate::chords::{self, Chord, Kind};
 use crate::clock::TICKS_PER_QUARTER;
 use crate::intervals;
@@ -14,6 +14,7 @@ use crate::theory::{Note, key_alter};
 use crate::view::{self, Drawing, STAFF_WIDTH, Shape, StaffNote, Under, empty_staff_at, key_name, lecture_keyboard, line, offset_y, row, whole_keyboard, whole_note};
 
 mod chord_kinds;
+mod guitar;
 mod harmony;
 mod rhythm;
 mod scales;
@@ -287,7 +288,14 @@ fn left(text: &'static str, notes: &str) -> Passage {
     PianoPassage::new(text, Hand::Left, strikes(notes)).into()
 }
 
-pub fn all() -> Vec<Lecture> {
+pub fn all(instrument: Instrument) -> Vec<Lecture> {
+    match instrument {
+        Instrument::Piano => piano_course(),
+        Instrument::Guitar => guitar::course(),
+    }
+}
+
+fn piano_course() -> Vec<Lecture> {
     vec![
         keys(),
         staves(),

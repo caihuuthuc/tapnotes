@@ -531,7 +531,7 @@ mod tests {
                 let (up, down) = if digits { (0.75 * size, 0.0) } else { (*size, 0.25 * size) };
                 (x - half, y - up, x + half, y + down)
             }
-            Shape::PianoKey { .. } | Shape::Mark { .. } => panic!("no piano on a sheet"),
+            Shape::PianoKey { .. } | Shape::Fret { .. } | Shape::Mark { .. } => panic!("no instrument on a sheet"),
         }
     }
 

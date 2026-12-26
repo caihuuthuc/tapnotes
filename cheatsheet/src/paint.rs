@@ -121,7 +121,7 @@ pub fn picture(p: &Painter, masks: &mut Masks, picture: &Picture, rect: Rect) {
                     let font = if part.tone == Tone::Muted { look::font(size) } else { look::strong(size) };
                     words(p, at(x, y), text, font, ink);
                 }
-                Shape::Stroke { .. } => unreachable!("the Cheatsheet has no strokes"),
+                Shape::Stroke { .. } | Shape::Fret { .. } => unreachable!("the Cheatsheet has no strokes and no guitar"),
             }
         }
     }

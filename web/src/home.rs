@@ -2,13 +2,14 @@
 
 use leptos::prelude::*;
 use crate::icon::{self, icon};
-use tapnotes_core::lecture::{Finished, Lecture};
+use tapnotes_core::lecture::{Finished, Instrument, Lecture};
 
 /// Up to this width the Lectures of a part fold out under it, as in `style.css`.
 const NARROW: f64 = 850.0;
 
 #[component]
 pub fn HomeView(
+    instrument: Instrument,
     lectures: StoredValue<Vec<Lecture>>,
     finished: RwSignal<Finished>,
     on_open: Callback<usize>,
@@ -82,7 +83,7 @@ pub fn HomeView(
         <main class="page home">
             {hero}
             <div class="columns">
-                <aside><h1>"Giáo trình piano"</h1><nav aria-label="Các phần">{parts}</nav></aside>
+                <aside><h1>{format!("Giáo trình {}", instrument.name().to_lowercase())}</h1><nav aria-label="Các phần">{parts}</nav></aside>
                 <div class="course">{course}</div>
             </div>
         </main>

@@ -1,16 +1,19 @@
-//! Drawing primitives, and one hand's rhythm: one row per bar without staff or pitch. Notes on a staff
-//! and a piano for the exercises are in `staff` and `keyboard`.
+//! Drawing primitives, and one hand's rhythm: one row per bar without staff or pitch. Notes on a staff,
+//! a piano and the neck of a guitar are in `staff`, `keyboard` and `neck`.
 
 mod keyboard;
+mod neck;
 mod staff;
 
 pub use keyboard::{keyboard, neighbours_keyboard, steps_keyboard};
 pub(crate) use keyboard::{Under, key_name, lecture_keyboard, step_text, whole_keyboard};
+pub(crate) use neck::{diagram, neck, strokes};
 pub use staff::{STAFF_HEIGHT, STAFF_WIDTH, StaffNote, chords, pairs, row, staff};
 pub(crate) use staff::{STAFF_Y, aside, chord, empty_staff, empty_staff_at, offset_y, sign_glyph, signature, step_y, whole_note};
 
 use std::ops::Range;
 
+use crate::guitar::Fret;
 use crate::lesson::{Hand, Lesson, Meter, Pitch};
 use crate::notation::{beam_groups, elements};
 use crate::practice::{Grade, grade, offset_text};
@@ -177,6 +180,9 @@ pub enum Shape {
     Dot { cx: f64, cy: f64, r: f64 },
     /// A key of the piano, ink outlined; `on` tints it. `midi` is the note it plays.
     PianoKey { x: f64, y: f64, w: f64, h: f64, black: bool, on: bool, midi: i32 },
+    /// A place on the neck of a guitar: nothing to see unless it is `on`, which is a disc with room for a word, or a
+    /// ring for an open string.
+    Fret { x: f64, y: f64, w: f64, h: f64, on: bool, at: Fret },
     /// A blue dot on a key.
     Mark { cx: f64, cy: f64, r: f64 },
     /// `size` units high, centred on `x`, its baseline at `y`.
@@ -191,6 +197,7 @@ pub struct KeyId(pub(crate) Key);
 pub(crate) enum Key {
     /// The MIDI number of the note a piano key plays.
     Piano(i32),
+    Fret(Fret),
 }
 
 impl KeyId {
@@ -199,10 +206,15 @@ impl KeyId {
         KeyId(Key::Piano(pitch.midi()))
     }
 
-    /// "Đô4".
+    /// "Đô4", "Dây 2, ngăn 1: Đô", "Dây 2 buông: Si".
     pub fn name(self) -> String {
-        let Key::Piano(midi) = self.0;
-        Pitch::from_midi(midi).name_vi()
+        match self.0 {
+            Key::Piano(midi) => Pitch::from_midi(midi).name_vi(),
+            Key::Fret(at @ Fret { string, fret }) => {
+                let place = if fret == 0 { " buông".into() } else { format!(", ngăn {fret}") };
+                format!("Dây {string}{place}: {}", key_name(at.written()))
+            }
+        }
     }
 }
 
@@ -211,20 +223,21 @@ impl Shape {
     pub fn key(&self) -> Option<KeyId> {
         match *self {
             Shape::PianoKey { midi, .. } => Some(KeyId(Key::Piano(midi))),
+            Shape::Fret { at, .. } => Some(KeyId(Key::Fret(at))),
             _ => None,
         }
     }
 
     /// Its key if it is marked.
     pub(crate) fn marked(&self) -> Option<KeyId> {
-        if let Shape::PianoKey { on: true, .. } = self { self.key() } else { None }
+        if let Shape::PianoKey { on: true, .. } | Shape::Fret { on: true, .. } = self { self.key() } else { None }
     }
 
     /// The same `dy` further down.
     pub(crate) fn lowered(mut self, dy: f64) -> Shape {
         match &mut self {
             Shape::Fill { y, .. } | Shape::Stroke { y, .. } | Shape::StaffLine { y, .. } | Shape::Rect { y, .. }
-            | Shape::PianoKey { y, .. } | Shape::Text { y, .. } => *y += dy,
+            | Shape::PianoKey { y, .. } | Shape::Fret { y, .. } | Shape::Text { y, .. } => *y += dy,
             Shape::Dot { cy, .. } | Shape::Mark { cy, .. } => *cy += dy,
             Shape::Line { y1, y2, .. } => {
                 *y1 += dy;

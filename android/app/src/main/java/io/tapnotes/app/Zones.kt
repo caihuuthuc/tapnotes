@@ -262,6 +262,12 @@ private fun DrawScope.draw(shape: Shape, color: Color, paths: HashMap<String, Pa
             drawRect(if (shape.on) Ink.left else if (shape.black) Ink.text else Ink.bg, at, area)
             drawRect(Ink.text, at, area, style = Stroke(0.8f))
         }
+        is Shape.Fret -> if (shape.on) {
+            val at = Offset((shape.x + shape.w / 2).toFloat(), (shape.y + shape.h / 2).toFloat())
+            val r = (minOf(shape.w, shape.h) * 0.46).toFloat()
+            drawCircle(if (shape.at.fret == 0.toUByte()) Ink.bg else Ink.left, r, at)
+            drawCircle(Ink.text, r, at, style = Stroke(0.8f))
+        }
         is Shape.Mark -> drawCircle(
             Ink.sounding,
             shape.r.toFloat(),

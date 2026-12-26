@@ -107,7 +107,7 @@ mod tests {
     }
 
     fn example(midi: i32) -> Example {
-        Example::new(Vec::new(), Sound::key(key(midi)))
+        Example::new(Vec::new(), Sound::key(key(midi), 0))
     }
 
     #[test]

@@ -2,12 +2,12 @@
 
 use leptos::prelude::*;
 use crate::icon::{self, icon};
-use tapnotes_core::lecture::{Example, Lecture, Passage, Place, Section};
+use tapnotes_core::lecture::{Example, Instrument, Lecture, Passage, Place, Section};
 use crate::audio::Speaker;
 use crate::picture::picture;
 
 fn pictures(speaker: Speaker, place: Place, example: Example) -> impl IntoView {
-    let many = example.drawings().iter().filter(|d| d.is_keyboard()).count() > 1;
+    let many = example.drawings().iter().filter(|d| d.is_instrument()).count() > 1;
     let count = example.drawings().len();
     let example = StoredValue::new(example);
     let shown = move |i: usize| {
@@ -15,14 +15,19 @@ fn pictures(speaker: Speaker, place: Place, example: Example) -> impl IntoView {
         let tap = Callback::new(move |key| example.with_value(|e| speaker.key(place, e, i, key)));
         example.with_value(|e| {
             let drawing = &e.drawings()[i];
-            picture(drawing, if many && drawing.is_keyboard() { 1.24 } else { 1.9 }, down, tap)
+            let scale = match (many, drawing.is_keyboard()) {
+                (true, true) => 1.24,
+                (true, false) if drawing.is_instrument() => 1.6,
+                _ => 1.9,
+            };
+            picture(drawing, scale, down, tap)
         })
     };
     view! { <div class="pictures">{(0..count).map(shown).collect_view()}</div> }
 }
 
-fn passage(speaker: Speaker, place: Place, p: Passage, fingers: bool) -> impl IntoView {
-    let example = p.example();
+fn passage(speaker: Speaker, place: Place, p: Passage, fingers: bool, tab: bool) -> impl IntoView {
+    let example = p.with_tab().filter(|_| tab).unwrap_or_else(|| p.example());
     let shown = if let Some(run) = p.white_run() {
         crate::picture::aligned(speaker, place, example.clone(), run, fingers).into_any()
     } else {
@@ -35,7 +40,7 @@ fn section(speaker: Speaker, i: usize, section: Section) -> impl IntoView {
     let place = Place::Section(i);
     let example = if let Some(scale) = section.scale {
         view! {
-            {passage(speaker, place, scale, false)}
+            {passage(speaker, place, scale, false, false)}
             <p class="tip"><strong>"Ghi nhớ"</strong>"Mi–Fa và Si–Đô là hai cặp phím trắng không có phím đen xen giữa."</p>
         }.into_any()
     } else if !section.comparison.is_empty() {
@@ -60,7 +65,8 @@ fn section(speaker: Speaker, i: usize, section: Section) -> impl IntoView {
     view! { <p>{section.text}</p>{example} }
 }
 
-fn guide(speaker: Speaker, passages: Vec<Passage>) -> impl IntoView {
+/// `tab` is whether the learner asked for it, as long as the Lecture is open.
+fn guide(speaker: Speaker, passages: Vec<Passage>, tab: RwSignal<bool>) -> impl IntoView {
     let count = passages.len();
     let passages = StoredValue::new(passages);
     let at = RwSignal::new(0);
@@ -74,9 +80,14 @@ fn guide(speaker: Speaker, passages: Vec<Passage>) -> impl IntoView {
                 let i = at.get();
                 let p = passages.with_value(|p| p[i].clone());
                 view! {
-                    <div class="label">{format!("Đoạn {} / {count} · {}", i+1,p.who())}</div>
+                    <div class="label">{format!("Đoạn {} / {count} · {}", i+1,p.how())}</div>
                     <p>{p.text()}</p>
-                    {passage(speaker, Place::Passage(i), p, true)}
+                    {p.with_tab().map(|_| view! {
+                        <button class="tab" aria-pressed=move || tab.get().to_string() on:click=move |_| tab.update(|t| *t = !*t)>
+                            {move || if tab.get() { "Ẩn tab" } else { "Xem kèm tab" }}
+                        </button>
+                    })}
+                    {move || passage(speaker, Place::Passage(i), p.clone(), true, tab.get())}
                 }
             }}
             <div class="row">
@@ -89,6 +100,7 @@ fn guide(speaker: Speaker, passages: Vec<Passage>) -> impl IntoView {
 
 #[component]
 pub fn LectureView(
+    instrument: Instrument,
     lecture: Lecture,
     number: String,
     next: Option<&'static str>,
@@ -98,6 +110,11 @@ pub fn LectureView(
     let speaker = Speaker::new();
     let at = RwSignal::new(0usize);
     let expanded = RwSignal::new(false);
+    let tab = RwSignal::new(false);
+    let guide_title = match instrument {
+        Instrument::Piano => "Hướng dẫn tập đàn",
+        Instrument::Guitar => "Hướng dẫn tập guitar",
+    };
     let go = move |i| {
         speaker.stop();
         expanded.set(false);
@@ -105,7 +122,7 @@ pub fn LectureView(
         window().scroll_to_with_x_and_y(0.0,0.0);
     };
     let labels = StoredValue::new(lecture.sections.iter().map(|s| s.title)
-        .chain(["Hướng dẫn tập đàn","Tóm tắt"]).collect::<Vec<_>>());
+        .chain([guide_title,"Tóm tắt"]).collect::<Vec<_>>());
     let total = labels.with_value(Vec::len);
     let links = labels.with_value(|items| items.iter().copied().enumerate().map(|(i,s)| view! {
         <button aria-current=move || if at.get()==i { "step" } else { "false" } on:click=move |_| go(i)>{s}</button>
@@ -119,7 +136,7 @@ pub fn LectureView(
             if let Some(s) = l.sections.get(i) {
                 section(speaker,i,s.clone()).into_any()
             } else if i == total-2 {
-                guide(speaker,l.guide.clone()).into_any()
+                guide(speaker,l.guide.clone(),tab).into_any()
             } else {
                 view! {
                     <ul class="summary">{l.summary.into_iter().map(|text| view! { <li>{icon(icon::CHECK)}{text}</li> }).collect_view()}</ul>

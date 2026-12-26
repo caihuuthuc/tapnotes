@@ -35,6 +35,16 @@ fn element(shape: &Shape, down: Memo<BTreeSet<KeyId>>, tap: Callback<KeyId>) -> 
                 on:keydown=move |e| if matches!(e.key().as_str(), "Enter" | " ") { e.prevent_default(); tap.run(key); }
             /> }.into_any()
         }
+        &Shape::Fret { x, y, w, h, on, at } => {
+            let key = shape.key().expect("a place on the neck is a key");
+            let is_down = move || down.with(|d| d.contains(&key));
+            view! { <g class="place" class:on=on class:open=at.fret == 0 class:down=is_down role="button" tabindex="0" aria-label=key.name()
+                on:click=move |_| tap.run(key)
+                on:keydown=move |e| if matches!(e.key().as_str(), "Enter" | " ") { e.prevent_default(); tap.run(key); }>
+                <rect x=x y=y width=w height=h fill="transparent"/>
+                <circle cx=x + w / 2.0 cy=y + h / 2.0 r=w.min(h) * 0.46/>
+            </g> }.into_any()
+        }
         &Shape::Mark { cx, cy, r } => view! { <circle class="mark" cx=cx cy=cy r=r /> }.into_any(),
         Shape::Text { x, y, size, text } => view! {
             <text x=*x y=*y font-size=*size text-anchor="middle" fill="currentColor">{text.clone()}</text>

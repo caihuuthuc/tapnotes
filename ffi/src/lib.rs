@@ -6,6 +6,7 @@ use std::fmt;
 use std::sync::{Arc, Mutex};
 
 use tapnotes_core::file::FileError;
+use tapnotes_core::guitar::Fret;
 use tapnotes_core::lesson::{Hand, Lesson, Meter};
 use tapnotes_core::lesson_page::{self, Count, SeenPages};
 use tapnotes_core::library::Library;
@@ -40,8 +41,15 @@ pub enum Shape {
     Rect { x: f64, y: f64, w: f64, h: f64 },
     Dot { cx: f64, cy: f64, r: f64 },
     PianoKey { x: f64, y: f64, w: f64, h: f64, black: bool, on: bool, midi: i32 },
+    Fret { x: f64, y: f64, w: f64, h: f64, on: bool, at: Fret },
     Mark { cx: f64, cy: f64, r: f64 },
     Text { x: f64, y: f64, size: f64, text: String },
+}
+
+#[uniffi::remote(Record)]
+pub struct Fret {
+    pub string: u8,
+    pub fret: u8,
 }
 
 #[uniffi::remote(Record)]

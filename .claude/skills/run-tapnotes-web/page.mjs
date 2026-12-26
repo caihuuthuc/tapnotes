@@ -93,26 +93,37 @@ async function walk() {
       });
     }
   };
-  look('home');
-  for (let p = 0; p < all('.part').length; p++) {
-    for (let l = 0; ; l++) {
-      if (all('.part')[p].getAttribute('aria-expanded') !== 'true') await press(all('.part')[p]);
-      if (l === 0) look(`home, part ${p + 1}`);
-      const lesson = all('.lesson')[l];
-      if (!lesson) break;
-      await press(lesson);
-      seen.lectures++;
-      const title = document.querySelector('h1').textContent;
-      for (let s = 0; s < document.querySelectorAll('.toc button').length; s++) {
-        await press(document.querySelectorAll('.toc button')[s]);
-        for (let n = 1; ; n++) {
-          look(`${title}, section ${s + 1}, passage ${n}`);
-          const next = all('.guide .primary')[0];
-          if (!next || next.disabled) break;
-          await press(next);
+  for (let i = 0; i < all('.instruments button').length; i++) {
+    await press(all('.instruments button')[i]);
+    look(`home ${i + 1}`);
+    for (let p = 0; p < all('.part').length; p++) {
+      for (let l = 0; ; l++) {
+        if (all('.part')[p].getAttribute('aria-expanded') !== 'true') await press(all('.part')[p]);
+        if (l === 0) look(`home ${i + 1}, part ${p + 1}`);
+        const lesson = all('.lesson')[l];
+        if (!lesson) break;
+        await press(lesson);
+        seen.lectures++;
+        const title = document.querySelector('h1').textContent;
+        for (let s = 0; s < document.querySelectorAll('.toc button').length; s++) {
+          await press(document.querySelectorAll('.toc button')[s]);
+          for (let n = 1; ; n++) {
+            look(`${title}, section ${s + 1}, passage ${n}`);
+            const tab = all('.tab')[0];
+            if (tab) {
+              const height = document.querySelector('.pictures').scrollHeight;
+              await press(tab);
+              look(`${title}, passage ${n} with tab`);
+              if (document.querySelector('.pictures').scrollHeight <= height) wrong.push(`${title}, passage ${n}: no tab`);
+              await press(all('.tab')[0]);
+            }
+            const next = all('.guide .primary')[0];
+            if (!next || next.disabled) break;
+            await press(next);
+          }
         }
+        await press(document.querySelector('.logo'));
       }
-      await press(document.querySelector('.logo'));
     }
   }
   return { wrong, seen };
@@ -179,6 +190,22 @@ async function play() {
     all('.listen')[0].click();
     await until('Dừng does not stop the example', () => label(0) === 'Nghe' && !all('.down').length);
   } else wrong.push('no page with two examples: this check needs another one');
+  document.querySelector('.logo').click();
+  await wait(50);
+
+  // The guitar: a tapped place, an example, and the choice after the page is opened again.
+  all('.instruments button')[1].click();
+  await wait(50);
+  if (await find(() => all('.place:not(.on)').length)) {
+    const place = all('.place:not(.on)')[0];
+    click(place);
+    await until('a tapped place on the neck is not shown down', () => place.classList.contains('down'));
+    await until('a tapped place stays down', () => !place.classList.contains('down'));
+    all('.listen')[0].click();
+    await until('no place on the neck lights while an example plays', () => all('.place.on.down').length);
+    all('.listen')[0].click();
+  } else wrong.push('no page with a neck: this check needs another one');
+  if (localStorage.getItem('tapnotes.instrument') !== 'Guitar') wrong.push('the chosen instrument is not remembered');
   return wrong;
 }
 
@@ -187,7 +214,7 @@ async function check() {
   const found = await Promise.all(sizes.map(async ([name, width, height]) => {
     const page = await open(width, height);
     const { wrong, seen } = await page.run(walk);
-    await page.run(() => document.querySelector('.logo').click());
+    await page.run(() => document.querySelector('.instruments button').click());
     wrong.push(...await page.run(play), ...page.errors.map(e => `console: ${e}`));
     if (!seen.lectures || !seen.aligned) wrong.push('nothing was looked at: the page is built differently now');
     console.log(`${name}: ${seen.lectures} Lectures, ${seen.pages} pages, ${seen.aligned} aligned runs, ${wrong.length} wrong`);
