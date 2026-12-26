@@ -99,6 +99,8 @@ taskkill /IM tapnotes.exe /F
 
 ## Build and run the Cheatsheet
 
+To use it without building it, download `tapnotes-cheatsheet.exe` from [Releases](https://github.com/caihuuthuc/tapnotes/releases) and open it. It is not signed, so Windows may warn the first time: `More info`, then `Run anyway`.
+
 ```powershell
 cargo run -p tapnotes-cheatsheet --release
 ```
@@ -149,7 +151,13 @@ Where tests go, agreed for every change:
 - `ffi`: what exists only in the bridge, called through the objects Kotlin uses.
 - `android/app/src/test`: Compose screens with a fake trainer. They catch errors in clocks, timers and navigation; let time pass with `rule.pass(ms)`. They cannot hear real sound.
 
-GitHub runs the check with `-Android` for every PR into `develop`, and once more after the merge.
+Try every page of a release build of the web app in a browser, as GitHub does (needs Trunk, Python, Node 22 and Chrome or Edge):
+
+```powershell
+powershell -ExecutionPolicy Bypass -File scripts/test-web.ps1
+```
+
+GitHub runs the check with `-Android` and the web test for every PR into `develop`, and once more after the merge.
 
 To have git run the check on every push, and with `-Android` on every merge into `learning-path`, where GitHub does not run it, turn it on once per clone. The second line is needed because git runs no hook for a fast-forward:
 
@@ -208,7 +216,7 @@ To only build the release, add `-NoServe`. The result is in `web/dist/` (ignored
 
 ## Android
 
-A native app that runs in landscape: rhythm practice, note reading, sight-reading, theory (intervals, scales and keys, chords) and ear training. How each one works and is scored: [docs/exercises.md](docs/exercises.md).
+A native app that runs in landscape: rhythm practice, note reading, sight-reading, theory (intervals, scales and keys, chords) and ear training, and for the guitar notes on the neck, chord shapes and strumming. How each one works and is scored: [docs/exercises.md](docs/exercises.md).
 
 You need Android Studio (SDK, NDK). Install once:
 
