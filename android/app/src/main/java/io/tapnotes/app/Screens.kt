@@ -315,9 +315,9 @@ fun CalibrationScreen(
     }
 }
 
-/** Comes once, before the first lesson. Both buttons lead on to it. */
+/** Comes once, before the first lesson. Both buttons lead on to it. `later` is where else to calibrate. */
 @Composable
-fun ReminderScreen(onCalibrate: () -> Unit, onSkip: () -> Unit) {
+fun ReminderScreen(onCalibrate: () -> Unit, onSkip: () -> Unit, later: String = "Menu › Hiệu chỉnh tay") {
     Overlay(Alignment.CenterVertically) {
         Text(
             "Đo độ trễ của máy trước nhé?",
@@ -338,7 +338,7 @@ fun ReminderScreen(onCalibrate: () -> Unit, onSkip: () -> Unit) {
             Primary("Hiệu chỉnh", onClick = onCalibrate)
             OutlinedButton(onSkip, Modifier.heightIn(min = 48.dp)) { Text("Bỏ qua") }
         }
-        Text("Bỏ qua thì vẫn đo được sau: Menu › Hiệu chỉnh tay", color = Ink.muted, textAlign = TextAlign.Center)
+        Text("Bỏ qua thì vẫn đo được sau: $later", color = Ink.muted, textAlign = TextAlign.Center)
     }
 }
 

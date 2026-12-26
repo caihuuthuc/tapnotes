@@ -102,19 +102,7 @@ fun Zones(
                     .weight(1f)
                     .fillMaxHeight()
                     .background(if (hand == 0) Ink.left else Ink.right)
-                    // Every finger that lands is a tap, so both hands count when they land together.
-                    .pointerInput(hand) {
-                        awaitPointerEventScope {
-                            while (true) {
-                                for (change in awaitPointerEvent().changes) {
-                                    if (change.changedToDown()) {
-                                        tap(hand, change.uptimeMillis)
-                                        change.consume()
-                                    }
-                                }
-                            }
-                        }
-                    }
+                    .taps(hand, tap)
                     .windowInsetsPadding(
                         WindowInsets.safeDrawing.only(side + WindowInsetsSides.Vertical)
                     )
@@ -129,9 +117,23 @@ fun Zones(
     }
 }
 
+/** Every finger that lands is a tap, so both hands count when they land together. */
+fun Modifier.taps(hand: Int, onTap: (hand: Int, eventMs: Long) -> Unit) = pointerInput(hand) {
+    awaitPointerEventScope {
+        while (true) {
+            for (change in awaitPointerEvent().changes) {
+                if (change.changedToDown()) {
+                    onTap(hand, change.uptimeMillis)
+                    change.consume()
+                }
+            }
+        }
+    }
+}
+
 /** One bar, gliding to its place around the current one. */
 @Composable
-private fun BarRow(bar: Bar, place: Int, tick: Double?) {
+fun BarRow(bar: Bar, place: Int, tick: Double?) {
     val geometry = remember { geometry() }
     val look = look(place.toLong())
     // Both follow the system's animator scale, so "remove animations" turns the glide off.

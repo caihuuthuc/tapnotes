@@ -202,18 +202,24 @@ private fun Choices(state: AppState, meter: UByte, bpm: Int, onBpm: (Int) -> Uni
     ) {
         HandChips(state.pieceHand, state::showHand)
         FilterChip(state.noteNames, { state.nameNotes(!state.noteNames) }, { Text("Tên nốt") })
-        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            StepButton(up = false) { onBpm(stepBpm(bpm.toUInt(), false).toInt()) }
-            val spoken = "${tempoLabel(meter)}: $bpm"
-            Row(
-                Modifier.clearAndSetSemantics { contentDescription = spoken },
-                verticalAlignment = Alignment.CenterVertically,
-            ) {
-                BeatNote(meter)
-                Text(" = $bpm")
-            }
-            StepButton(up = true) { onBpm(stepBpm(bpm.toUInt(), true).toInt()) }
+        Tempo(meter, bpm, onBpm)
+    }
+}
+
+/** The BPM between the buttons that change it. */
+@Composable
+fun Tempo(meter: UByte, bpm: Int, onBpm: (Int) -> Unit) {
+    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        StepButton(up = false) { onBpm(stepBpm(bpm.toUInt(), false).toInt()) }
+        val spoken = "${tempoLabel(meter)}: $bpm"
+        Row(
+            Modifier.clearAndSetSemantics { contentDescription = spoken },
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            BeatNote(meter)
+            Text(" = $bpm")
         }
+        StepButton(up = true) { onBpm(stepBpm(bpm.toUInt(), true).toInt()) }
     }
 }
 

@@ -317,7 +317,7 @@ impl Places {
         let q = self.question();
         let (name, at) = (q.name(), q.at.place());
         let place = at.replacen('D', "d", 1);
-        match (q.kind, self.answered(), self.was_missed() || self.wrong().is_some()) {
+        match (q.kind, self.answered(), self.wrong().is_some()) {
             (Kind::Name, false, _) => "Nốt này tên gì?".into(),
             (Kind::Find, false, _) if q.high => format!("Bấm nốt này trên dây {}", q.at.string),
             (Kind::Find, false, _) => "Bấm chỗ của nốt này trên cần đàn".into(),
@@ -392,6 +392,7 @@ mod tests {
         assert_eq!(x.message(), "Chưa đúng, Đô ở dây 2, ngăn 1. Bấm chỗ đó để tiếp");
         assert!(x.answer(x.choice_at(at(2, 1)), 100.0));
         assert_eq!(marked(&x.neck().unwrap()), [at(2, 1)]);
+        assert_eq!(x.message(), "Đúng, Đô ở dây 2, ngăn 1");
     }
 
     #[test]

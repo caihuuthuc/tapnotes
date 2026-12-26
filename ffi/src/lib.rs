@@ -18,6 +18,7 @@ use tapnotes_core::view::{self, Bar, Drawing, Look, Note, Shape};
 #[cfg(target_os = "android")]
 mod android;
 mod ear;
+mod guitar;
 mod path;
 mod reading;
 mod session;
@@ -25,6 +26,10 @@ mod speaker;
 mod theory;
 
 pub use ear::{AnswerStaff, EarCard, EarTrainer};
+pub use guitar::{
+    GuitarCard, GuitarGuide, GuitarStored, GuitarTopic, GuitarTrainer, Strum, Strumming, guitar_picture, instrument_name,
+    load_instrument, next_guitar_step, place_name, strumming_picture,
+};
 pub use path::{Screen, Step, Stored, next_step};
 pub use reading::{Card, Level, Pass, Reader};
 pub use session::{Column, Frame, Report, Session};

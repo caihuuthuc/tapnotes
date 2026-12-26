@@ -160,7 +160,7 @@ pub fn latency_text(latency: Latency) -> String {
     let ms = latency.ms.round();
     match latency.source {
         Source::Manual => format!("Độ trễ đã hiệu chỉnh: {ms} ms"),
-        Source::Unknown => "Chưa hiệu chỉnh, màu nốt có thể sai. Hãy bấm Hiệu chỉnh tay trong menu".to_string(),
+        Source::Unknown => "Chưa hiệu chỉnh, màu nốt có thể sai. Hãy bấm Hiệu chỉnh tay".to_string(),
     }
 }
 

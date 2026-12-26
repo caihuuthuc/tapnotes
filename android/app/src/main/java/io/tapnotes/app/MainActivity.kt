@@ -14,12 +14,14 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Modifier
+import uniffi.tapnotes_ffi.GuitarTopic
 import uniffi.tapnotes_ffi.Screen
 import uniffi.tapnotes_ffi.Step
 
@@ -64,7 +66,12 @@ class MainActivity : ComponentActivity() {
     }
 }
 
-private enum class Page { Home, Practice, Rhythm, Reading, Sight, Theory, Ear }
+private enum class Page { Home, Practice, Rhythm, Reading, Sight, Theory, Ear, Places, ChordShapes, Strumming }
+
+private fun pageOf(topic: GuitarTopic) = when (topic) {
+    GuitarTopic.PLACES -> Page.Places
+    GuitarTopic.CHORD_SHAPES -> Page.ChordShapes
+}
 
 @Composable
 internal fun App(state: AppState, run: Runner) {
@@ -93,6 +100,8 @@ internal fun App(state: AppState, run: Runner) {
             is Screen.Reading -> Page.Reading
             is Screen.Theory -> Page.Theory
             is Screen.Ear -> Page.Ear
+            is Screen.Guitar -> pageOf(screen.topic)
+            is Screen.Strumming -> Page.Strumming
         }
         open(to, step)
     }
@@ -101,7 +110,7 @@ internal fun App(state: AppState, run: Runner) {
     fun leave() {
         page = when (page) {
             Page.Rhythm, Page.Reading, Page.Sight, Page.Ear -> Page.Practice
-            Page.Practice, Page.Theory, Page.Home -> Page.Home
+            Page.Practice, Page.Theory, Page.Home, Page.Places, Page.ChordShapes, Page.Strumming -> Page.Home
         }
     }
 
@@ -125,6 +134,8 @@ internal fun App(state: AppState, run: Runner) {
                 onStep = ::follow,
                 onPractice = { open(Page.Practice) },
                 onTheory = { open(Page.Theory) },
+                onGuitar = { open(pageOf(it)) },
+                onStrumming = { open(Page.Strumming) },
             )
             Page.Practice -> PracticeScreen(
                 state,
@@ -138,6 +149,11 @@ internal fun App(state: AppState, run: Runner) {
             Page.Sight -> SightScreen(state, run, onBack = ::leave)
             Page.Theory -> TheoryScreen(state, opening = opening, onStep = ::follow, onHome = ::leave)
             Page.Ear -> EarScreen(state, opening = opening, onStep = ::follow, onBack = ::leave)
+            Page.Places, Page.ChordShapes -> {
+                val topic = if (page == Page.Places) GuitarTopic.PLACES else GuitarTopic.CHORD_SHAPES
+                key(topic) { GuitarScreen(state, topic, opening = opening, onStep = ::follow, onBack = ::leave) }
+            }
+            Page.Strumming -> StrumScreen(state, run, opening, ::follow, ::leave)
             Page.Rhythm -> RhythmScreen(state, run, menu, { menu = it }, ::follow, ::leave)
         }
         run.error?.let { ErrorDialog(it) { run.error = null } }

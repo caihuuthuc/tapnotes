@@ -188,7 +188,7 @@ impl ChordShapes {
     pub fn message(&self) -> String {
         let q = self.question();
         let name = q.shape().symbol();
-        match (q.picked_at, self.solution().is_some(), self.was_missed()) {
+        match (q.picked_at, self.solution().is_some(), self.wrong().is_some()) {
             (None, false, _) => "Đây là hợp âm gì?".into(),
             (Some(_), false, _) => format!("Đâu là thế bấm của {name}?"),
             (_, true, false) => format!("Đúng, {name}"),
@@ -250,6 +250,7 @@ mod tests {
         assert_eq!(x.message(), "Chưa đúng, đây là Am. Bấm Am để tiếp");
         assert!(says(&x.diagram().unwrap(), "Am"));
         assert!(x.answer(2, 100.0));
+        assert_eq!(x.message(), "Đúng, Am");
     }
 
     #[test]

@@ -85,6 +85,7 @@ private class HeldSession(private val sounds: Boolean = true) : SessionInterface
 
     override fun start(shelf: Shelf, name: String, bpm: UInt, only: UInt?, clicksOnly: Boolean) = error("not a piece")
     override fun listen(shelf: Shelf, name: String) = error("not a piece")
+    override fun strum(pattern: String, bpm: UInt, clicksOnly: Boolean) = error("not a piece")
     override fun calibrate() = error("not a piece")
     override fun tap(hand: UInt, ageMs: Long) = error("nothing to tap")
 }

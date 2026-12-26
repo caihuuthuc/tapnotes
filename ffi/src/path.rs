@@ -1,8 +1,10 @@
 //! The Path across the exercises, as Kotlin sees it.
 
 use tapnotes_core::builtins;
+use tapnotes_core::guitar::strumming::PATTERNS;
 use tapnotes_core::path::{self, Exercise, Path};
 
+use crate::guitar::GuitarTopic;
 use crate::reading::Level;
 use crate::theory::TheoryTopic;
 
@@ -28,23 +30,28 @@ impl Stored {
                 Exercise::Keys => &self.keys,
                 Exercise::Chords => &self.chords,
                 Exercise::Ear => &self.ear,
+                Exercise::Places | Exercise::ChordShapes | Exercise::Strumming => return None,
             };
             stored.as_deref()
         })
     }
 
     /// `levels` of `exercise` with the advice for those that are early.
-    pub(crate) fn advise(&self, exercise: Exercise, mut levels: Vec<Level>) -> Vec<Level> {
-        let path = self.path();
-        for (index, row) in levels.iter_mut().enumerate() {
-            row.advice = path.advice(path::Step { exercise, index });
-        }
-        levels
+    pub(crate) fn advise(&self, exercise: Exercise, levels: Vec<Level>) -> Vec<Level> {
+        advise(&self.path(), exercise, levels)
     }
 
     pub(crate) fn after(&self, exercise: Exercise, level: usize) -> Option<Step> {
         self.path().after(path::Step { exercise, index: level }).map(Step::from)
     }
+}
+
+/// `levels` of `exercise` with what `path` advises for those that are early.
+pub(crate) fn advise(path: &Path, exercise: Exercise, mut levels: Vec<Level>) -> Vec<Level> {
+    for (index, row) in levels.iter_mut().enumerate() {
+        row.advice = path.advice(path::Step { exercise, index });
+    }
+    levels
 }
 
 /// The built-in lesson at `index` as a step of the Path.
@@ -59,6 +66,8 @@ pub enum Screen {
     Reading,
     Theory { topic: TheoryTopic },
     Ear,
+    Guitar { topic: GuitarTopic },
+    Strumming { pattern: String },
 }
 
 /// A level or lesson to go on with.
@@ -81,6 +90,9 @@ impl From<path::Next> for Step {
             Exercise::Keys => Screen::Theory { topic: TheoryTopic::Keys },
             Exercise::Chords => Screen::Theory { topic: TheoryTopic::Chords },
             Exercise::Ear => Screen::Ear,
+            Exercise::Places => Screen::Guitar { topic: GuitarTopic::Places },
+            Exercise::ChordShapes => Screen::Guitar { topic: GuitarTopic::ChordShapes },
+            Exercise::Strumming => Screen::Strumming { pattern: PATTERNS[index].name.into() },
         };
         Step { screen, level: index as u32, text: n.text }
     }

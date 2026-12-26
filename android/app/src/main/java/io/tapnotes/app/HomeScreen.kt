@@ -22,6 +22,7 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Button
+import androidx.compose.material3.FilterChip
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -29,6 +30,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.role
 import androidx.compose.ui.semantics.semantics
@@ -38,23 +40,32 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import uniffi.tapnotes_ffi.GuitarTopic
+import uniffi.tapnotes_ffi.Instrument
 import uniffi.tapnotes_ffi.Reader
 import uniffi.tapnotes_ffi.Step
 import uniffi.tapnotes_ffi.TheoryTopic
 import uniffi.tapnotes_ffi.earPicture
+import uniffi.tapnotes_ffi.guitarPicture
+import uniffi.tapnotes_ffi.instrumentName
+import uniffi.tapnotes_ffi.nextGuitarStep
 import uniffi.tapnotes_ffi.nextStep
 import uniffi.tapnotes_ffi.sheetPicture
+import uniffi.tapnotes_ffi.strummingPicture
 import uniffi.tapnotes_ffi.topicPicture
 
-/** The first page: the next step on the Path, and the two groups of what else to do. */
+/** The first page: the next step on the Path, and what else to do: two groups for the piano, the exercises for the guitar. */
 @Composable
 fun HomeScreen(
     state: AppState,
     onStep: (Step) -> Unit,
     onPractice: () -> Unit,
     onTheory: () -> Unit,
+    onGuitar: (GuitarTopic) -> Unit,
+    onStrumming: () -> Unit,
 ) {
-    val next = remember { nextStep(state.stored()) }
+    val guitar = state.instrument == Instrument.GUITAR
+    val next = remember(guitar) { if (guitar) nextGuitarStep(state.guitarStored()) else nextStep(state.stored()) }
     Column(
         Modifier.fillMaxSize().background(Ink.bg).safeDrawingPadding().padding(16.dp),
         horizontalAlignment = Alignment.CenterHorizontally,
@@ -65,13 +76,19 @@ fun HomeScreen(
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(16.dp),
         ) {
-            Text(
-                "TapNotes",
-                Modifier.semantics { heading() },
-                fontSize = 28.sp,
-                fontWeight = FontWeight.Bold,
-                color = Ink.text,
-            )
+            // Large text needs its room for the next step.
+            if (LocalDensity.current.fontScale < 1.5f) {
+                Text(
+                    "TapNotes",
+                    Modifier.semantics { heading() },
+                    fontSize = 28.sp,
+                    fontWeight = FontWeight.Bold,
+                    color = Ink.text,
+                )
+            }
+            for (each in Instrument.entries) {
+                FilterChip(state.instrument == each, { state.choose(each) }, { Text(instrumentName(each)) })
+            }
             if (next != null) {
                 Button({ onStep(next) }, Modifier.weight(1f).heightIn(min = 48.dp)) {
                     Text("Học tiếp", fontSize = 19.sp, fontWeight = FontWeight.Bold)
@@ -95,7 +112,16 @@ fun HomeScreen(
                 )
             }
         }
-        Cards(960.dp, Modifier.weight(1f)) { size ->
+        if (guitar) Cards(960.dp, Modifier.weight(1f)) { size ->
+            for (each in GuitarTopic.entries) {
+                Card(each.title, each.about, null, { onGuitar(each) }, size) {
+                    Picture(remember { guitarPicture(each) }, Modifier.fillMaxSize())
+                }
+            }
+            Card("Quạt dây", "Gõ kiểu quạt lên xuống", null, onStrumming, size) {
+                Picture(remember { strummingPicture() }, Modifier.fillMaxSize())
+            }
+        } else Cards(960.dp, Modifier.weight(1f)) { size ->
             Card("Thực hành", "Nhịp, đọc nốt, thị tấu, luyện tai", null, onPractice, size) { LessonPicture(state) }
             Card("Nhạc lý", "Quãng, gam, hợp âm", null, onTheory, size) {
                 TopicPicture(TheoryTopic.INTERVALS)

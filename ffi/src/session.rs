@@ -5,6 +5,7 @@ use std::time::Duration;
 
 use tapnotes_core::audio::Playback;
 use tapnotes_core::clock::{MAX_BPM, MIN_BPM};
+use tapnotes_core::guitar::strumming::Pattern;
 use tapnotes_core::lesson::{Hand, Lesson};
 use tapnotes_core::practice::{self, Latency, Source};
 use tapnotes_core::render::{Mix, Sound, calibration_clicks};
@@ -167,6 +168,16 @@ impl Session {
         self.run(
             |sample_rate| Mix::lesson(&lesson, bpm, sample_rate, clicks_only),
             |sound_secs| Active::Run(Run::new(lesson.clone(), only, bpm, sound_secs)),
+        )
+    }
+
+    /// As `start`, a strumming pattern: it is tapped with hand 1.
+    pub fn strum(&self, pattern: String, bpm: u32, clicks_only: bool) -> bool {
+        let Some(pattern) = Pattern::named(&pattern) else { return false };
+        let bpm = bpm.clamp(MIN_BPM as u32, MAX_BPM as u32) as f64;
+        self.run(
+            |sample_rate| pattern.mix(bpm, sample_rate, clicks_only),
+            |sound_secs| Active::Run(Run::new(pattern.lesson(), Some(Hand::Right), bpm, sound_secs)),
         )
     }
 
