@@ -280,7 +280,7 @@ pub fn compound() -> Lecture {
                 "Ô nào cũng có sáu móc đơn. \
                  Nhịp 3/4 gộp thành ba nhóm hai nốt, nhịp 6/8 gộp thành hai nhóm ba nốt. \
                  Nhìn các gạch ngang là nhận ra. \
-                 Bấm Nghe để nghe ô 3/4 trước, rồi đến ô 6/8.",
+                 Bấm Nghe thử để nghe ô 3/4 trước, rồi đến ô 6/8.",
                 then(music_in(3, "1 & 2 & 3 &"), music_in(6, "1 2 3 4 5 6")),
             ),
             section(

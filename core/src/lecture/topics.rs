@@ -2,7 +2,7 @@
 
 use std::collections::HashMap;
 
-use super::{Example, Instrument, Lecture, Passage, PianoPassage, Section, Sound, Strike, TEMPO, strikes};
+use super::{Example, Instrument, Lecture, Part, Passage, PianoPassage, Section, Sound, Strike, TEMPO, strikes};
 use crate::chords::{self, Chord, Kind};
 use crate::clock::TICKS_PER_QUARTER;
 use crate::intervals;
@@ -21,11 +21,11 @@ mod scales;
 mod scores;
 
 /// The parts of the course.
-const READING: &str = "Phần 1. Đọc nốt và nhịp";
-const SCALES: &str = "Phần 2. Gam và giọng";
-const CHORDS: &str = "Phần 3. Quãng và hợp âm";
-const HARMONY: &str = "Phần 4. Hoà âm";
-const SCORES: &str = "Phần 5. Đọc bản nhạc thật";
+const READING: Part = Part { number: 1, name: "Đọc nốt và nhịp" };
+const SCALES: Part = Part { number: 2, name: "Gam và giọng" };
+const CHORDS: Part = Part { number: 3, name: "Quãng và hợp âm" };
+const HARMONY: Part = Part { number: 4, name: "Hoà âm" };
+const SCORES: Part = Part { number: 5, name: "Đọc bản nhạc thật" };
 
 /// Notes as `Pitch::diatonic`: C4 to B4. The octave above is 7 more, the one below 7 less.
 const C: i32 = 28;
@@ -339,7 +339,7 @@ fn keys() -> Lecture {
             section(
                 "Bên trái thấp, bên phải cao",
                 "Phím càng về bên phải kêu càng cao, càng về bên trái kêu càng thấp. \
-                 Bấm Nghe để nghe các phím trắng lần lượt từ trái sang phải. \
+                 Bấm Nghe thử để nghe các phím trắng lần lượt từ trái sang phải. \
                  Phím nào đang kêu thì phím đó có màu cam.",
                 (vec![piano(&[], Under::Nothing)], Some(Sound::melody(&whites(C - 7, 15)))),
             ),
@@ -594,7 +594,7 @@ fn scale() -> Lecture {
                 "Nửa cung là bước nhỏ nhất, từ một phím đàn sang phím ngay cạnh, tính cả phím đen. \
                  Một cung bằng hai nửa cung. \
                  Giữa các phím trắng, chỉ Mi–Fa và Si–Đô là nửa cung, vì ở đó không có phím đen xen giữa. \
-                 Bấm Nghe ở từng hình để so sánh hai khoảng cách.",
+                 Bấm Nghe thử ở từng hình để so sánh hai khoảng cách.",
                 then(half, whole),
             ) },
             section(

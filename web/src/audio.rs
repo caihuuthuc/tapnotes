@@ -5,7 +5,8 @@ use std::time::Duration;
 
 use leptos::prelude::*;
 use crate::icon::{self, icon};
-use tapnotes_core::lecture::{Example, Place, Playback, Player};
+use crate::storage;
+use tapnotes_core::lecture::{Example, LISTEN, Place, Playback, Player, SPEEDS, STOP};
 use tapnotes_core::view::Spot;
 use wasm_bindgen::JsValue;
 use web_sys::{AudioBufferSourceNode, AudioContext, GainNode};
@@ -84,10 +85,11 @@ pub struct Speaker {
 }
 
 impl Speaker {
-    pub fn new() -> Speaker {
+    /// `volume` is that of the whole app.
+    pub fn new(volume: RwSignal<f32>) -> Speaker {
         let speaker = Speaker {
             player: RwSignal::default(),
-            volume: RwSignal::new(1.0),
+            volume,
             elapsed: RwSignal::default(),
             lit: RwSignal::default(),
             failed: RwSignal::new(false),
@@ -165,7 +167,7 @@ impl Speaker {
                     <span><svg width="24" height="24" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
                         <path d=move || if sounding() { "M5 5h14v14H5Z" } else { "M6 3L21 12 6 21Z" }/>
                     </svg></span>
-                    {move || if sounding() { "Dừng" } else { "Nghe thử" }}
+                    {move || if sounding() { STOP } else { LISTEN }}
                 </button>
                 <progress aria-label="Tiến độ phát" max="1" value=move || {
                     if !sounding() { return 0.0; }
@@ -177,9 +179,9 @@ impl Speaker {
                         let speed = event_target_value(&ev).parse().unwrap_or(1.0);
                         self.change(|p| p.set_speed(speed));
                     }>
-                    <option value="0.75">"0,75×"</option>
-                    <option value="1" selected>"1×"</option>
-                    <option value="1.25">"1,25×"</option>
+                    {SPEEDS.map(|(speed, label)| view! {
+                        <option value=speed.to_string() selected=self.player.with_untracked(Player::speed) == speed>{label}</option>
+                    }).collect_view()}
                 </select>
                 <button aria-pressed=move || self.player.with(Player::repeat).to_string() on:click=move |_| {
                     self.change(Player::toggle_repeat);
@@ -191,6 +193,7 @@ impl Speaker {
                         on:input=move |ev| {
                             let volume = event_target_value(&ev).parse().unwrap_or(1.0);
                             self.volume.set(volume);
+                            storage::set_volume(volume);
                             self.playing.with_value(|p| {
                                 if let Some(p) = p { p.gain.gain().set_value(volume); }
                             });
@@ -203,7 +206,7 @@ impl Speaker {
     pub fn notice(self) -> impl IntoView {
         move || {
             self.failed.get().then(|| view! {
-                <p class="notice" role="alert">"Máy không phát được tiếng. Kiểm tra loa hoặc tai nghe rồi bấm Nghe lại."</p>
+                <p class="notice" role="alert">{format!("Máy không phát được tiếng. Kiểm tra loa hoặc tai nghe rồi bấm {LISTEN} một lần nữa.")}</p>
             })
         }
     }

@@ -22,8 +22,8 @@ mod guitar;
 mod player;
 mod topics;
 
-pub use example::{Example, Playback};
-pub use player::{Place, Player};
+pub use example::{Example, Playback, StringPlace};
+pub use player::{LISTEN, Place, Player, SPEEDS, STOP};
 use guitar::GuitarPassage;
 
 pub use topics::all;
@@ -41,7 +41,7 @@ struct Held {
     chord: BTreeSet<Spot>,
 }
 
-/// What `Nghe` plays.
+/// What an example plays.
 #[derive(Clone, Debug, PartialEq)]
 pub(crate) struct Sound {
     score: Score,
@@ -540,12 +540,25 @@ impl Instrument {
     }
 }
 
+/// A part of a course, a run of Lectures.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord)]
+pub struct Part {
+    pub number: u8,
+    pub name: &'static str,
+}
+
+/// "Phần 2. Đệm hát".
+impl std::fmt::Display for Part {
+    fn fmt(&self, f: &mut std::fmt::Formatter) -> std::fmt::Result {
+        write!(f, "Phần {}. {}", self.number, self.name)
+    }
+}
+
 #[derive(Clone, Debug, PartialEq)]
 pub struct Lecture {
     /// Under this name it is remembered as finished; never changed.
     pub id: &'static str,
-    /// The part of the course it is in, a run of Lectures.
-    pub part: &'static str,
+    pub part: Part,
     pub title: &'static str,
     pub about: &'static str,
     pub summary: [&'static str; 3],
@@ -674,9 +687,6 @@ mod tests {
         let all = all();
         assert_eq!(all.len(), 24);
         assert_eq!(all.iter().map(|l| l.id).collect::<BTreeSet<_>>().len(), all.len());
-        // A part is one run of Lectures.
-        let parts: Vec<&str> = all.chunk_by(|a, b| a.part == b.part).map(|c| c[0].part).collect();
-        assert_eq!(parts.iter().collect::<BTreeSet<_>>().len(), parts.len());
         for l in &all {
             assert!(l.sections.len() >= 2 && l.guide.len() >= 3, "{}", l.id);
             for s in &l.sections {
@@ -1076,10 +1086,46 @@ mod tests {
     }
 
     #[test]
+    fn the_parts_of_a_course_follow_each_other_from_one() {
+        for i in Instrument::ALL {
+            let numbers: Vec<u8> = super::all(i).chunk_by(|a, b| a.part == b.part).map(|c| c[0].part.number).collect();
+            assert_eq!(numbers, (1..=numbers.len() as u8).collect::<Vec<_>>());
+        }
+        assert_eq!(all()[0].part.to_string(), "Phần 1. Đọc nốt và nhịp");
+    }
+
+    /// A text that names a button or a speed is of use only when the page has it.
+    #[test]
+    fn texts_name_the_button_and_the_speeds_as_they_are_shown() {
+        for l in both() {
+            let sections = l.sections.iter().flat_map(|s| [s.title, s.text].into_iter().chain(s.comparison.iter().flat_map(|c| [c.0, c.1])));
+            let guide = l.guide.iter().map(Passage::text);
+            for text in sections.chain(guide).chain(l.summary).chain([l.title, l.about]) {
+                for before in ["ấm ", "nút "] {
+                    for (at, _) in text.match_indices(&format!("{before}Nghe")) {
+                        assert!(text[at + before.len()..].starts_with(LISTEN), "{}: {text}", l.id);
+                    }
+                }
+                for speed in text.split("tốc độ ").skip(1).filter(|t| t.starts_with(|c: char| c.is_ascii_digit())) {
+                    assert!(SPEEDS.iter().any(|s| speed.starts_with(s.1)), "{}: {text}", l.id);
+                }
+            }
+        }
+    }
+
+    #[test]
+    fn only_the_section_on_the_six_strings_shows_just_them() {
+        let shown: Vec<_> = both().flat_map(|l| l.sections.into_iter().filter(|s| s.example.open_strings().is_some()).map(move |s| (l.id, s.title))).collect();
+        assert_eq!(shown, [("guitar-strings", "Dây dày thấp, dây mảnh cao")]);
+        let places = super::all(Instrument::Guitar)[0].sections[0].example.open_strings().unwrap();
+        assert_eq!(places.len(), 6 * 5);
+        assert_eq!(places.iter().filter(|p| p.fret == 0).map(|p| (p.string, p.spot.note())).collect::<Vec<_>>(),
+            [(1, "Mi"), (2, "Si"), (3, "Sol"), (4, "Rê"), (5, "La"), (6, "Mi")].map(|(s, n)| (s, n.to_string())));
+    }
+
+    #[test]
     fn every_guitar_lecture_can_be_seen_heard_and_played() {
         let lectures = super::all(Instrument::Guitar);
-        let parts: Vec<&str> = lectures.chunk_by(|a, b| a.part == b.part).map(|c| c[0].part).collect();
-        assert_eq!(parts.iter().collect::<BTreeSet<_>>().len(), parts.len());
         for l in &lectures {
             assert!(l.sections.len() >= 2 && l.guide.len() >= 3, "{}", l.id);
             for e in l.sections.iter().map(|s| s.example.clone()).chain(l.guide.iter().map(Passage::example)) {

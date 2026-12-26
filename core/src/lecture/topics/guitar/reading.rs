@@ -19,7 +19,7 @@ pub fn strings() -> Lecture {
                 "Dây dày thấp, dây mảnh cao",
                 "Guitar có sáu dây. Dây 1 mảnh nhất và kêu cao nhất, dây 6 dày nhất và kêu thấp nhất. \
                  Hình vẽ cần đàn như khi bạn ôm đàn và ngả mặt đàn lên để nhìn: đầu đàn ở bên trái, dây 1 ở trên, dây 6 ở gần bạn. \
-                 Bấm Nghe để nghe từ dây 6 đến dây 1, dây nào đang kêu thì chỗ đó có màu cam.",
+                 Bấm Nghe thử để nghe từ dây 6 đến dây 1, dây nào đang kêu thì có màu cam.",
                 named("E3@6 A3@5 D4@4 G4@3 B4@2 E5@1").on_the_neck(),
             ),
             section(

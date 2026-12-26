@@ -1,16 +1,16 @@
 //! The Lectures of the guitar course, in the order they are learned in.
 
 use super::super::guitar::{GuitarPassage, Music, Strummed, Written};
-use super::super::{Example, Lecture, Line, Passage, Section};
+use super::super::{Example, Lecture, Line, Part, Passage, Section};
 
 mod accompaniment;
 mod reading;
 mod solo;
 
 /// The parts of the course.
-const READING: &str = "Phần 1. Đọc nốt ở thế một";
-const ACCOMPANIMENT: &str = "Phần 2. Đệm hát";
-const SOLO: &str = "Phần 3. Lên cao và độc tấu";
+const READING: Part = Part { number: 1, name: "Đọc nốt ở thế một" };
+const ACCOMPANIMENT: Part = Part { number: 2, name: "Đệm hát" };
+const SOLO: Part = Part { number: 3, name: "Lên cao và độc tấu" };
 
 pub fn course() -> Vec<Lecture> {
     vec![

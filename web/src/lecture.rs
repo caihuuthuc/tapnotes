@@ -9,18 +9,21 @@ use crate::picture::picture;
 fn pictures(speaker: Speaker, place: Place, example: Example) -> impl IntoView {
     let many = example.drawings().iter().filter(|d| d.is_instrument()).count() > 1;
     let count = example.drawings().len();
-    // The staves and what plays them, side by side on a wide screen, unless they take turns or there is one staff to
-    // many instruments.
     let staves = example.drawings().iter().take_while(|d| !d.is_instrument()).count();
-    let apart = (staves > 1 || staves == 1 && count == 2) && staves < count && example.drawings()[staves..].iter().all(|d| d.is_instrument());
+    let instruments = &example.drawings()[staves..];
+    let take_turns = instruments.iter().any(|d| !d.is_instrument());
+    let one_staff_to_many = staves == 1 && instruments.len() > 1;
+    // The staves and what plays them, on a wide screen.
+    let side_by_side = staves > 0 && !instruments.is_empty() && !take_turns && !one_staff_to_many;
+    let six_strings = StoredValue::new(example.open_strings());
     let example = StoredValue::new(example);
     let shown = move |i: usize| {
         let down = Memo::new(move |_| speaker.lit(place).into_iter().filter(|l| l.0 == i).map(|l| l.1).collect());
         let tap = Callback::new(move |key| example.with_value(|e| speaker.key(place, e, i, key)));
         example.with_value(|e| {
             let drawing = &e.drawings()[i];
-            if count == 1 && let Some(guitar) = crate::picture::six_strings(drawing, down, tap) {
-                return guitar;
+            if let Some(places) = six_strings.get_value() {
+                return crate::picture::six_strings(places, down, tap).into_any();
             }
             let scale = match (many, drawing.is_keyboard()) {
                 (true, true) => 1.24,
@@ -31,7 +34,7 @@ fn pictures(speaker: Speaker, place: Place, example: Example) -> impl IntoView {
         })
     };
     view! {
-        <div class="pictures" class:apart=apart class:long={staves > 2} style=format!("--rows:{}", if staves > 2 { staves.div_ceil(2) } else { staves })>
+        <div class="pictures" class:apart=side_by_side class:long={staves > 2} style=format!("--rows:{}", if staves > 2 { staves.div_ceil(2) } else { staves })>
             <div>{(0..staves).map(shown).collect_view()}</div>
             <div>{(staves..count).map(shown).collect_view()}</div>
         </div>
@@ -116,10 +119,11 @@ pub fn LectureView(
     lecture: Lecture,
     number: String,
     next: Option<&'static str>,
+    volume: RwSignal<f32>,
     on_home: Callback<()>,
     on_finish: Callback<()>,
 ) -> impl IntoView {
-    let speaker = Speaker::new();
+    let speaker = Speaker::new(volume);
     let at = RwSignal::new(0usize);
     let expanded = RwSignal::new(false);
     let tab = RwSignal::new(false);
@@ -185,7 +189,7 @@ pub fn LectureView(
         <main class="page columns">
             <aside>
                 <button class="catalog" on:click=move |_| on_home.run(())>{icon(icon::BACK)}"Mục lục"</button>
-                <h2>{part}</h2>
+                <h2>{part.to_string()}</h2>
                 <button class="toggle" aria-expanded=move || expanded.get().to_string() on:click=move |_| expanded.update(|v| *v = !*v)>
                     <span>{icon(icon::LIST)}"Mục lục bài học"</span>
                     <span>{move || format!("{} / {total}", at.get()+1)}

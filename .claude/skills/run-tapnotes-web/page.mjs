@@ -1,15 +1,45 @@
 // Opens the web app in a Chrome of its own, without a window and with empty data, and tries it.
-// node page.mjs check                              every page on a phone and a computer; exit code 1 when something is wrong
+// node page.mjs check                              every page on a phone, a computer and a wide screen; exit code 1 when something is wrong
 // node page.mjs shot <file.png> [width] [words...]  presses the buttons with these words in turn, then takes a picture
 // node page.mjs screens <folder>                   takes a picture of each screen drawn on the page Current of docs/design/web.figcraft
 // TAPNOTES_URL: where the app is served, http://localhost:8080 when left out.
+// On this computer it first waits until web/dist is built from the code as it is now.
 import { spawn } from 'node:child_process';
-import { existsSync, mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, mkdtempSync, readdirSync, rmSync, statSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
+import { fileURLToPath } from 'node:url';
 
 const URL_ = process.env.TAPNOTES_URL ?? 'http://localhost:8080';
 const wait = ms => new Promise(done => setTimeout(done, ms));
+
+const root = fileURLToPath(new URL('../../../', import.meta.url));
+
+// The file under `paths` that was changed last, and when.
+function newest(...paths) {
+  let last = { file: '', time: 0 };
+  for (const path of paths) {
+    const at = statSync(join(root, path));
+    const found = at.isDirectory() ? newest(...readdirSync(join(root, path)).map(f => `${path}/${f}`)) : { file: path, time: at.mtimeMs };
+    if (found.time > last.time) last = found;
+  }
+  return last;
+}
+
+// An older build would pass for the code it does not have, and one under way reloads the page in the middle.
+async function built() {
+  if (!['localhost', '127.0.0.1'].includes(new URL(URL_).hostname)) return;
+  const dist = join(root, 'web/dist');
+  for (let i = 0; ; i++) {
+    const source = newest('core/src', 'core/Cargo.toml', 'web/src', 'web/icons', 'web/index.html', 'web/manifest.webmanifest', 'web/sw.js', 'web/style.css', 'web/Trunk.toml', 'web/Cargo.toml', 'Cargo.lock');
+    const time = existsSync(join(dist, 'index.html')) ? statSync(join(dist, 'index.html')).mtimeMs : 0;
+    const settled = !existsSync(join(dist, '.stage')) && Date.now() - time > 3000;
+    if (time > source.time && settled) return;
+    if (i === 0) console.log(`waiting for a build with ${source.file}`);
+    if (i > 180) throw new Error(`web/dist is older than ${source.file}: is the server running, and did its last build succeed?`);
+    await wait(1000);
+  }
+}
 
 const browsers = [];
 
@@ -159,8 +189,8 @@ async function play() {
   // What is seen: the list of a part is in the page twice, one for phones.
   const all = q => [...document.querySelectorAll(q)].filter(e => e.getClientRects().length);
   const wait = ms => new Promise(done => setTimeout(done, ms));
-  const until = async (what, f) => {
-    for (let i = 0; i < 60; i++) { if (f()) return true; await wait(50); }
+  const until = async (what, f, times = 60) => {
+    for (let i = 0; i < times; i++) { if (f()) return true; await wait(50); }
     wrong.push(what);
     return false;
   };
@@ -238,6 +268,18 @@ async function play() {
       await until(name + ' does not sound or light up', () =>
         string.classList.contains('down') && document.querySelector('.string-label').textContent.startsWith(name));
     }
+    await until('a string stays orange when nothing sounds', () => !all('.wire.lit').length);
+    all('.listen')[0].click();
+    const heard = [];
+    await until('the six strings do not sound in turn', () => {
+      const now = all('.wire.lit').length && +document.querySelector('.string-label').textContent.match(/\d/)[0];
+      if (now && heard.at(-1) !== now) heard.push(now);
+      if (heard.length && !now && +document.querySelector('.string-label').textContent.match(/\d/)[0] !== heard.at(-1)) heard.push('jump');
+      return heard.length === 6;
+    }, 200);
+    if (heard.join() !== '6,5,4,3,2,1') wrong.push(`the strings light as ${heard.join()}`);
+    all('.listen')[0].click();
+    if (all('.volume input')[0].value !== '0.4') wrong.push('the volume is not kept for the next Lecture');
     const place = all('.place:not(.on)')[0];
     click(place);
     await until('a tapped place on the neck is not shown down', () => place.classList.contains('down'));
@@ -312,9 +354,10 @@ if (!job) { console.error('page.mjs check | shot <file.png> [width] [words...] |
 const exe = [process.env.CHROME, 'C:/Program Files/Google/Chrome/Application/chrome.exe',
   'C:/Program Files (x86)/Microsoft/Edge/Application/msedge.exe', '/usr/bin/google-chrome'].find(p => p && existsSync(p));
 if (!exe) { console.error('No Chrome or Edge: put its path in CHROME'); process.exit(2); }
-const late = new Promise((_, fail) => setTimeout(() => fail(new Error('not done in 90 seconds')), 90000).unref());
 let code = 1;
 try {
+  await built();
+  const late = new Promise((_, fail) => setTimeout(() => fail(new Error('not done in 90 seconds')), 90000).unref());
   code = await Promise.race([job(...args), late]);
 } catch (e) {
   console.error(e.message);

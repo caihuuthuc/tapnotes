@@ -16,6 +16,7 @@ pub fn App() -> impl IntoView {
     let finished = RwSignal::new(storage::load());
     let open = RwSignal::new(None::<usize>);
     let unsaved = RwSignal::new(false);
+    let volume = RwSignal::new(storage::volume());
     Effect::new(move |_| {
         open.track();
         window().scroll_to_with_x_and_y(0.0, 0.0);
@@ -63,7 +64,7 @@ pub fn App() -> impl IntoView {
                 let (lecture, next, count) =
                     course().with_value(|all| (all[i].clone(), all.get(i + 1).map(|l| l.title), all.len()));
                 view! {
-                    <LectureView instrument=instrument.get_untracked() lecture=lecture number=format!("Bài {:02} / {count}", i + 1) next=next
+                    <LectureView instrument=instrument.get_untracked() lecture=lecture number=format!("Bài {:02} / {count}", i + 1) next=next volume=volume
                         on_home=Callback::new(move |()| open.set(None)) on_finish=Callback::new(move |()| finish(i)) />
                 }.into_any()
             }

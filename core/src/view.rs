@@ -209,8 +209,16 @@ impl Spot {
     /// "Đô4", "Dây 2, ngăn 1: Đô", "Dây 2 buông: Si".
     pub fn name(self) -> String {
         match self.0 {
+            SpotKind::Piano(_) => self.note(),
+            SpotKind::Fret(at) => format!("{}: {}", at.place(), self.note()),
+        }
+    }
+
+    /// The note alone: "Đô4" for a key of a piano, "Đô" for a place on the neck.
+    pub fn note(self) -> String {
+        match self.0 {
             SpotKind::Piano(midi) => Pitch::from_midi(midi).name_vi(),
-            SpotKind::Fret(at) => format!("{}: {}", at.place(), key_name(at.written())),
+            SpotKind::Fret(at) => key_name(at.written()),
         }
     }
 }

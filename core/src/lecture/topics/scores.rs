@@ -251,7 +251,7 @@ pub fn expression() -> Lecture {
         guide: vec![
             right(
                 "Đánh luyến năm nốt: chỉ nhấc ngón cũ khi ngón mới đã xuống, đừng để hở tiếng. \
-                 Trong phần tập này nút Nghe phát các nốt đều nhau, phần sắc thái là của bạn.",
+                 Trong phần tập này nút Nghe thử phát các nốt đều nhau, phần sắc thái là của bạn.",
                 "C4=1 D4=2 E4=3 F4=4 G4=5/4",
             ),
             right(

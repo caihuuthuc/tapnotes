@@ -203,7 +203,7 @@ pub fn progressions() -> Lecture {
                 "Nếu hợp âm nào cũng ở thể gốc thì tay phải nhảy xa và tiếng nghe giật. \
                  Hãy giữ yên nốt chung, đưa các nốt còn lại đến phím gần nhất. \
                  Cùng là C, F, G, C: ở hình đầu mọi hợp âm ở thể gốc nên tay nhảy, ở hình sau nối bằng thể đảo. \
-                 Bấm Nghe để nghe hình đầu rồi đến hình sau.",
+                 Bấm Nghe thử để nghe hình đầu rồi đến hình sau.",
                 {
                     let jumping = [("C4+E4+G4", "C"), ("F4+A4+C5", "F"), ("G4+B4+D5", "G"), ("C4+E4+G4", "C")];
                     let joined = [("C4+E4+G4", "C"), ("C4+F4+A4", "F/C"), ("B3+D4+G4", "G/B"), ("C4+E4+G4", "C")];

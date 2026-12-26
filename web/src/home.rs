@@ -2,7 +2,7 @@
 
 use leptos::prelude::*;
 use crate::icon::{self, icon};
-use tapnotes_core::lecture::{Finished, Instrument, Lecture};
+use tapnotes_core::lecture::{Finished, Instrument, Lecture, Part};
 
 /// Up to this width the Lectures of a part fold out under it, as in `style.css`.
 const NARROW: f64 = 850.0;
@@ -71,7 +71,7 @@ pub fn HomeView(
         }
     });
     let done = StoredValue::new(done);
-    let rows = move |part: &'static str| lectures.with_value(|all| {
+    let rows = move |part: Part| lectures.with_value(|all| {
         let rows = all.iter().enumerate().filter(|(_,l)| l.part==part).map(|(i,l)| view! {
             <li><button class="lesson" class:next=next==Some(i) on:click=move |_| on_open.run(i)>
                 <small>{format!("{:02}", i+1)}</small>
@@ -86,9 +86,8 @@ pub fn HomeView(
     // The selected part is folded in. Only where parts fold.
     let folded = RwSignal::new(false);
     let parts = lectures.with_value(|all| {
-        all.chunk_by(|a,b| a.part == b.part).enumerate().map(|(index,group)| {
+        all.chunk_by(|a,b| a.part == b.part).map(|group| {
             let part = group[0].part;
-            let name = part.split_once(". ").map_or(part, |(_, name)| name);
             let count = group.iter().filter(|l| done.with_value(|d| d.has(l))).count();
             let open = move || selected.get()==part && !folded.get();
             let button = NodeRef::<leptos::html::Button>::new();
@@ -104,7 +103,7 @@ pub fn HomeView(
             view! {
                 <button class="part" node_ref=button aria-pressed=move || (selected.get()==part).to_string()
                     aria-expanded=move || open().to_string() on:click=press>
-                    <span>{format!("{:02}",index+1)}</span>{name}
+                    <span>{format!("{:02}",part.number)}</span>{part.name}
                     <small>{if count == group.len() {
                         view! { <span class="done" role="img" aria-label="Đã học">{icon(icon::CHECK)}</span> }.into_any()
                     } else { format!("{count}/{}",group.len()).into_any() }}</small>
@@ -114,12 +113,12 @@ pub fn HomeView(
             }
         }).collect_view()
     });
-    let course = move || view! { <h2>{selected.get()}</h2>{rows(selected.get())} };
+    let course = move || view! { <h2>{selected.get().to_string()}</h2>{rows(selected.get())} };
     view! {
         <main class="page home">
             {hero}
             <div class="columns">
-                <aside><h1>"Lộ trình học"</h1><nav aria-label="Các phần">{parts}</nav></aside>
+                <aside><h1>"Giáo trình"</h1><nav aria-label="Các phần">{parts}</nav></aside>
                 <div class="course">{course}</div>
             </div>
         </main>

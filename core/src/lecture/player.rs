@@ -3,7 +3,14 @@
 use super::{Example, Playback};
 use crate::view::Spot;
 
-/// Which `Nghe` of a page a sound belongs to.
+/// What the button of an example says. The texts of the Lectures call it by this name.
+pub const LISTEN: &str = "Nghe thử";
+/// What it says while the example sounds.
+pub const STOP: &str = "Dừng";
+/// The speeds to choose from, each as it is shown. The texts recommend some of them.
+pub const SPEEDS: [(f64, &str); 4] = [(0.5, "0,5×"), (0.75, "0,75×"), (1.0, "1×"), (1.25, "1,25×")];
+
+/// Which button of a page a sound belongs to.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Place {
     Section(usize),
@@ -56,7 +63,7 @@ impl Player {
         self.now.as_ref().is_some_and(|n| n.place == place && !n.playback.is_tapped())
     }
 
-    /// `Nghe`, or `Dừng` while the example sounds.
+    /// The button of the example was pressed: it plays it, or stops it while it sounds.
     pub fn press(&mut self, place: Place, example: &Example) -> bool {
         self.now = (!self.plays(place)).then(|| Playing { place, playback: example.play(self.speed) });
         true

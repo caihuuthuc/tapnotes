@@ -5,6 +5,14 @@ use std::collections::BTreeSet;
 use super::{Held, Sound};
 use crate::view::{Drawing, Spot, Shape};
 
+/// Where a string is pressed; fret 0 is the open string.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct StringPlace {
+    pub string: u8,
+    pub fret: u8,
+    pub spot: Spot,
+}
+
 /// Music on a staff and on the instrument that plays it. An app draws the drawings, plays the samples and shows what
 /// is lit; which instrument it is, only `core` knows.
 #[derive(Clone, Debug, PartialEq)]
@@ -24,6 +32,25 @@ impl Example {
 
     pub fn drawings(&self) -> &[Drawing] {
         &self.drawings
+    }
+
+    /// The places of the neck when the example is about nothing but the six open strings, which can then be shown
+    /// close up with the head of the guitar.
+    pub fn open_strings(&self) -> Option<Vec<StringPlace>> {
+        let [drawing] = &self.drawings[..] else { return None };
+        if drawing.is_diagram() {
+            return None;
+        }
+        let mut places = Vec::new();
+        for shape in &drawing.shapes {
+            if let Shape::Fret { at, on, .. } = *shape {
+                if on != (at.fret == 0) {
+                    return None;
+                }
+                places.push(StringPlace { string: at.string, fret: at.fret, spot: shape.spot()? });
+            }
+        }
+        (!places.is_empty()).then_some(places)
     }
 
     /// `speed` is 1 for the tempo it is written for.
