@@ -20,6 +20,10 @@ try {
     if (!$ready) { throw 'Web test server did not start' }
     node .claude/skills/run-tapnotes-web/page.mjs check
     if ($LASTEXITCODE -ne 0) { throw 'Browser checks failed' }
+    if ($env:TAPNOTES_SCREENSHOTS) {
+        node .claude/skills/run-tapnotes-web/page.mjs screens $env:TAPNOTES_SCREENSHOTS
+        if ($LASTEXITCODE -ne 0) { throw 'Screenshots failed' }
+    }
 } finally {
     if (!$server.HasExited) { Stop-Process -InputObject $server }
 }

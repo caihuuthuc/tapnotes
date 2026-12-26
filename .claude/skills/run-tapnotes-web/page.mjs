@@ -1,6 +1,7 @@
 // Opens the web app in a Chrome of its own, without a window and with empty data, and tries it.
 // node page.mjs check                              every page on a phone and a computer; exit code 1 when something is wrong
 // node page.mjs shot <file.png> [width] [words...]  presses the buttons with these words in turn, then takes a picture
+// node page.mjs screens <folder>                   takes a picture of each screen drawn on the page Current of docs/design/web.figcraft
 // TAPNOTES_URL: where the app is served, http://localhost:8080 when left out.
 import { spawn } from 'node:child_process';
 import { existsSync, mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
@@ -292,9 +293,22 @@ async function shot(file, width = '1280', ...words) {
   return 0;
 }
 
+// The app's screen for each frame of the page Current, at the width of the frames.
+async function screens(folder) {
+  if (!folder) throw new Error('screens needs a folder');
+  mkdirSync(folder, { recursive: true });
+  const drawn = [
+    ['01-course', 'Piano'],
+    ['02-piano', 'Piano', 'Khuông nhạc và hai khoá', 'Đô giữa'],
+    ['03-guitar', 'Guitar', 'Sáu dây đàn'],
+  ];
+  await Promise.all(drawn.map(([name, ...words]) => shot(join(folder, `${name}.png`), '1440', ...words)));
+  return 0;
+}
+
 const [command, ...args] = process.argv.slice(2);
-const job = { check, shot }[command];
-if (!job) { console.error('page.mjs check | shot <file.png> [width] [words...]'); process.exit(2); }
+const job = { check, shot, screens }[command];
+if (!job) { console.error('page.mjs check | shot <file.png> [width] [words...] | screens <folder>'); process.exit(2); }
 const exe = [process.env.CHROME, 'C:/Program Files/Google/Chrome/Application/chrome.exe',
   'C:/Program Files (x86)/Microsoft/Edge/Application/msedge.exe', '/usr/bin/google-chrome'].find(p => p && existsSync(p));
 if (!exe) { console.error('No Chrome or Edge: put its path in CHROME'); process.exit(2); }

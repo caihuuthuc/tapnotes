@@ -5,7 +5,7 @@ description: Sửa hoặc thêm bản vẽ màn hình TapNotes trong docs/design
 
 # Vẽ màn hình TapNotes
 
-Khi đổi hướng thẩm mỹ, trình bày các hướng trên một màn hình đại diện để người dùng duyệt trước khi nhân rộng hoặc sửa app. Với icon, xem ở kích thước header và favicon trên nền sáng và tối. Đặt phương án đang duyệt trong `docs/design/drafts/`. Sau khi triển khai, so ảnh chụp app với phương án đã chọn.
+Khi đổi hướng thẩm mỹ, trình bày các hướng trên một màn hình đại diện để người dùng duyệt trước khi nhân rộng hoặc sửa app. Với icon, xem ở kích thước header và favicon trên nền sáng và tối. Đặt phương án đang duyệt trong `docs/design/drafts/`. Phương án được chọn thì chép vào file chuẩn trong `docs/design/` trước khi sửa app; với web là trang `Current` của `web.figcraft`. Sau khi triển khai, so ảnh chụp app với trang đó.
 
 1. Mở `docs/design/mobile.figcraft` (hoặc `desktop.figcraft`, `web.figcraft`) bằng `open_file`. Kết quả liệt kê id của các trang.
 2. Đọc từ ngoài vào trong, mỗi bước chỉ lấy phần cần:

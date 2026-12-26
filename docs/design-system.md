@@ -180,7 +180,7 @@ Corners: 8 for buttons, 10 for notices, 12 for cards. Segoe UI, Semibold for wha
 
 ## Web
 
-The Lectures in `web/` follow the Lectures page of `docs/design/web.figcraft`, exported to `web-lectures.png`, and for the guitar its Guitar lectures page, `web-guitar-lectures.png`. The earlier pages keep the previous designs for comparison. A page is at most 1236 px wide, or 1640 px on a screen from 1500 px on: there the staves stand left of the instrument, so that nothing has to be scrolled to but where there are more than six pictures, and Nghe stays at the bottom of the screen. The paper is #FBF8F1, the ink #2D2134, the accent #AF391F and the sounding key #FFAF71. Headings use Cambria or Georgia, body text Segoe UI or the system sans serif. Controls pair SVG icons with labels.
+The web app follows the page Current of `docs/design/web.figcraft`, exported to `web-current.png`: the course, a piano Lecture and a guitar Lecture on a computer. Its other pages keep the previous designs for comparison. A page is at most 1236 px wide, or 1640 px on a screen from 1500 px on: there the staves stand left of the instrument, so that nothing has to be scrolled to but where there are more than six pictures, and Nghe stays at the bottom of the screen. The paper is #FBF8F1, the ink #2D2134, the accent #AF391F and the sounding key #FFAF71. Headings use Cambria or Georgia, body text Segoe UI or the system sans serif. Controls pair SVG icons with labels.
 
 | Screen | Drawing and behaviour |
 |---|---|

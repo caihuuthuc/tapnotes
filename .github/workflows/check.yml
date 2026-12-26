@@ -43,7 +43,8 @@ jobs:
         env:
           TAPNOTES_SCREENSHOTS: target/web-check
       - uses: actions/upload-artifact@v4
-        if: failure()
+        # Also after a pass: the reviewer compares them with docs/design/web-current.png
+        if: success() || failure()
         with:
           name: web-check-screenshots
           path: target/web-check/
