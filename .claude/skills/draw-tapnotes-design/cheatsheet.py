@@ -51,7 +51,7 @@ class W:
     def window(s,tab,pin=True):
         s.r(0.5,0.5,479,s.h-1,'#FFFFFF',BORDER,8,1,'Cửa sổ')
         s.g('Tab')
-        for i,(n,w,x) in enumerate(zip(['Nốt','Quãng','Gam','Giọng','Hợp âm'],[36,55,42,50,62],[20,66,132,186,247])):
+        for i,(n,w,x) in enumerate(zip(['Nốt','Quãng','Gam','Giọng','Hợp âm','Guitar'],[31,49,37,45,57,47],[20,60,118,165,219,286])):
             sel=i==tab
             s.t(x+w/2,38,n,14,INK if sel else MUTED,600 if sel else 400,'middle')
             if sel: s.r(x,51,w,2,INK)
@@ -186,9 +186,46 @@ w.t(248,327,'La thứ (Am)',20,INK,600); w.t(248,351,'Đảo 1, Đô thấp nh�
 w.keys(16,461,448,28,14,{(28,0):'Đô',(30,0):'Mi',(33,0):'La'},115,71,True,14,{},'La')
 w.t(16,634,'Tím là nốt gốc.',12,MUTED); w.tips(648); w.save()
 
+def fret(w,x,y,r,txt,on,open_=False):
+    w.o.append(f"<circle cx='{x}' cy='{round(y+w.dy,2)}' r='{r}' fill='{TINT if on and not open_ else '#FFFFFF'}' stroke='{ACC if on else INK}' stroke-width='1.3'/>")
+    if txt: w.t(x,round(y+3.5,2),txt,10,INK,600,'middle')
+def guitar(name,kind,on,sign=1):
+    w=W(name); w.window(5); w.root('Nốt, hoặc nốt gốc',on,sign)
+    w.lbl(169,'Tra gì'); w.seg(16,175,448,38,['Một nốt','Trưởng','Thứ','Giảm','Tăng','Bảy'],kind,(),15,'Tra gì')
+    return w
+w=guitar('9-guitar-not',0,2)
+w.lbl(234,'Quãng tám'); w.seg(16,240,448,38,['E3','E4','E5','E6'],2,(),15,'Quãng tám')
+w.t(16,307,'Mi (E5)',20,INK,600); w.play(344,286)
+w.g('Nốt trên khuông'); w.r(16.5,334.5,447,180,'#FFFFFF',BORDER,12); w.staff(29,198,453,False,1.35); w.note(153,453,7,1.35,ACC,None)
+for i,t in enumerate(['Dây 1 buông','Dây 2, ngăn 5','Dây 3, ngăn 9']): w.t(248,356+i*27,t,14,INK)
+w.e()
+w.g('Cần đàn')
+for i,n in enumerate(['Mi','Si','Sol','Rê','La','Mi']):
+    y=541+i*26; w.t(31,y+4,f'{i+1} {n}',11,INK,600,'middle'); w.l(82,y,457,y,LIGHT,round(1+.35*i,2))
+for i in range(13): w.l(round(82+i*31.25,2),541,round(82+i*31.25,2),671,INK,5 if i==0 else 1)
+for i in range(12): w.t(round(97.6+i*31.25,2),700,i+1,11,INK,600,'middle')
+for s_,f in((1,0),(2,5),(3,9)): fret(w,64 if f==0 else round(66.4+f*31.25,2),541+(s_-1)*26,12.5,'Mi',True,f==0)
+w.e(); w.t(16,729,'Guitar nghe thấp hơn nốt viết một quãng tám.',12,MUTED); w.tips(742); w.save()
+
+w=guitar('10-guitar-hop-am',1,3)
+w.t(16,242,'Fa trưởng (F)',20,INK,600); w.play(344,221); w.t(16,283,'Fa, La, Đô',14,INK)
+for i,(t,first,frets,fingers,bar) in enumerate((('Ngăn 1',1,'xx3211','003211',0),('Chặn ngăn 1',1,'133211','134211',(0,5)),('Ngăn 3',3,'xx3565','001243',0),('Chặn ngăn 8',8,'x8ttt8','012341',(1,5)))):
+    X,Y=35+i*112,331; w.g('Thế bấm: '+t); w.t(X+36,308,t,13,INK,600,'middle')
+    for k in range(6): w.l(round(X+k*14.4,2),Y,round(X+k*14.4,2),Y+76,INK,.8)
+    for k in range(5): w.l(X,Y+k*19,X+72,Y+k*19,INK,3 if k==0 and first==1 else .8)
+    if first>1: w.t(X+85,Y+13,first,10,INK,600,'middle')
+    if bar: w.l(round(X+bar[0]*14.4,2),Y+9.5,round(X+bar[1]*14.4,2),Y+9.5,INK,5.5)
+    for k,(f,g) in enumerate(zip(frets,fingers)):
+        x=round(X+k*14.4,2)
+        if f=='x': w.t(x,Y-5,'×',10,INK,600,'middle'); continue
+        f=10 if f=='t' else int(f); root=([4,9,2,7,11,4][k]+f)%12==5
+        fret(w,x,Y+(f-first+.5)*19,7,g,root)
+    w.e()
+w.t(16,434,'Tím là nốt gốc. Số là ngón tay, × là dây không gảy.',12,MUTED); w.tips(448); w.save()
+
 w=W('8-tro-giup'); w.window(-1); w.dy=0
 w.g('Trợ giúp'); w.t(16,85,'Trợ giúp',20,INK,600); y=117
-for part,lines in (('Phím tắt',[('Ctrl+Alt+N',['hiện hoặc ẩn bảng tra, bấm được từ mọi chương trình.']),('1 đến 5',['mở từng tab, từ trái sang phải.']),('Esc',['đóng trang này, hoặc ẩn bảng tra.'])]),
+for part,lines in (('Phím tắt',[('Ctrl+Alt+N',['hiện hoặc ẩn bảng tra, bấm được từ mọi chương trình.']),('1 đến 6',['mở từng tab, từ trái sang phải.']),('Esc',['đóng trang này, hoặc ẩn bảng tra.'])]),
  ('Cửa sổ',[('Dời',['kéo chỗ trống bất kỳ.']),('Đổi cỡ',['kéo mép hoặc góc cửa sổ.']),('Ghim',['bật thì bảng tra luôn nằm trên cửa sổ khác.']),('Dấu ✕',['chỉ ẩn đi. Muốn tắt hẳn: bấm chuột phải vào biểu tượng ở','khay hệ thống, chọn Thoát.'])]),
  ('Tra cứu',[('Nốt',['rê chuột lên nốt để xem nhanh, bấm để giữ lại.']),('C4',['chữ là tên nốt, số là quãng tám. C4 là Đô giữa.']),('Nút mờ',['không ghép được với các lựa chọn khác, vì sẽ cần dấu hoá kép','hoặc quá bốn dấu ở hoá biểu.']),('Giọng',['bấm một hợp âm để mở nó ở tab Hợp âm.']),('Nghe',['phát những nốt đang hiện. Chọn thứ khác thì tiếng dừng.'])])):
     w.t(16,y,part,14,INK,600); y+=26
@@ -226,6 +263,8 @@ FRAMES = [
     ('6-hop-am', '6 · Hợp âm', 1120, 952),
     ('7-thong-bao', '7 · Thông báo, menu, ghim', 1680, 62),
     ('8-tro-giup', '8 · Trợ giúp', 1680, 952),
+    ('9-guitar-not', '9 · Guitar, một nốt', 2240, 62),
+    ('10-guitar-hop-am', '10 · Guitar, hợp âm', 2240, 952),
 ]
 commands = [{'command': 'edit.delete', 'params': {'ids': [int(i) for i in sys.argv[2:]]}}] if sys.argv[2:] else []
 for file, name, x, y in FRAMES:

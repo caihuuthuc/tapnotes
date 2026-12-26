@@ -17,7 +17,7 @@ fn focus_ring(ui: &Ui, response: &Response, corner: f32) {
 pub fn tab(ui: &mut Ui, name: &str, open: bool) -> Response {
     let (font, ink) = if open { (strong(14.0), INK) } else { (font(14.0), MUTED) };
     let text = ui.painter().layout_no_wrap(name.to_string(), font, ink);
-    let (rect, response) = ui.allocate_exact_size(vec2(text.size().x + 20.0, 44.0), Sense::click());
+    let (rect, response) = ui.allocate_exact_size(vec2(text.size().x + 16.0, 44.0), Sense::click());
     let ink = if response.hovered() { INK } else { ink };
     ui.painter().galley_with_override_text_color(rect.center() - text.size() / 2.0, text, ink);
     if open {

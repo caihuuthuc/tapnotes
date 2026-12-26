@@ -20,7 +20,7 @@ const HELP: [Part; 3] = [
         "Phím tắt",
         &[
             ("Ctrl+Alt+N", "hiện hoặc ẩn bảng tra, bấm được từ mọi chương trình."),
-            ("1 đến 5", "mở từng tab, từ trái sang phải."),
+            ("1 đến 6", "mở từng tab, từ trái sang phải."),
             ("Esc", "đóng trang này, hoặc ẩn bảng tra."),
         ],
     ),
@@ -50,7 +50,7 @@ const HELP_EN: [Part; 3] = [
         "Shortcuts",
         &[
             ("Ctrl+Alt+N", "shows or hides the Cheatsheet, from any program."),
-            ("1 to 5", "open the tabs, from left to right."),
+            ("1 to 6", "open the tabs, from left to right."),
             ("Esc", "closes this page, or hides the Cheatsheet."),
         ],
     ),

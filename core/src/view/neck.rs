@@ -3,6 +3,7 @@
 use super::{Drawing, Shape, line, stroke};
 use crate::clock::TICKS_PER_QUARTER;
 use crate::guitar::{ChordShape, FRETS, Fret, STRINGS};
+use crate::lesson::Pitch;
 use crate::view::key_name;
 
 /// The first string, and from one string to the next.
@@ -25,6 +26,17 @@ fn middle(x: f64, y: f64, size: f64, text: String) -> Shape {
 /// open strings and the frets `from..=to`. `marks` are lit places with what is written on them; `capo` is the fret one
 /// is put at: the places are then those behind it, counted from it, while the numbers underneath stay those of the head.
 pub(crate) fn neck(from: u8, to: u8, marks: &[(Fret, String)], capo: Option<u8>) -> Drawing {
+    neck_with(from, to, marks, capo, key_name)
+}
+
+/// `neck` with the strings called as `name` says.
+pub(crate) fn neck_with(
+    from: u8,
+    to: u8,
+    marks: &[(Fret, String)],
+    capo: Option<u8>,
+    name: impl Fn(Pitch) -> String,
+) -> Drawing {
     debug_assert!(1 <= from && from <= to && to <= FRETS);
     let count = (to - from + 1) as f64;
     let width = (240.0 / count).clamp(24.0, 44.0);
@@ -33,7 +45,7 @@ pub(crate) fn neck(from: u8, to: u8, marks: &[(Fret, String)], capo: Option<u8>)
     let mut shapes = Vec::new();
     for string in 1..=STRINGS {
         let y = string_y(string);
-        let name = key_name(Fret { string, fret: 0 }.written());
+        let name = name(Fret { string, fret: 0 }.written());
         shapes.push(middle(12.0, y, 8.5, format!("{string} {name}")));
         shapes.push(Shape::StaffLine { x1: NUT_X, x2: end, y, width: 0.8 + 0.3 * string as f64 });
     }
@@ -68,6 +80,11 @@ pub(crate) fn neck(from: u8, to: u8, marks: &[(Fret, String)], capo: Option<u8>)
 /// How `shape` is held: the strings upright, the lowest on the left, the nut on top. A string with × is not struck, one
 /// with a ring is open; a number is the finger. Beside a shape higher up stands the number of its first fret.
 pub(crate) fn diagram(shape: &ChordShape) -> Drawing {
+    diagram_under(shape, shape.name.replace('b', "♭"))
+}
+
+/// `diagram` with something else over it than the name.
+pub(crate) fn diagram_under(shape: &ChordShape, title: String) -> Drawing {
     const GAP: f64 = 15.0;
     const ROW: f64 = 20.0;
     const ROWS: u8 = 4;
@@ -78,7 +95,7 @@ pub(crate) fn diagram(shape: &ChordShape) -> Drawing {
     let first = if highest <= ROWS { 1 } else { lowest };
     let y = |fret: u8| NUT + ((fret - first) as f64 + 0.5) * ROW;
     let bottom = NUT + ROWS as f64 * ROW;
-    let mut shapes = vec![Shape::Text { x: (x(6) + x(1)) / 2.0, y: 14.0, size: 14.0, text: shape.name.replace('b', "♭") }];
+    let mut shapes = vec![Shape::Text { x: (x(6) + x(1)) / 2.0, y: 14.0, size: 14.0, text: title }];
     shapes.extend((1..=STRINGS).map(|s| line(x(s), NUT, x(s), bottom, 0.8)));
     shapes.extend((0..=ROWS).map(|i| {
         let y = NUT + i as f64 * ROW;

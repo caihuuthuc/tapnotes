@@ -121,7 +121,14 @@ pub fn picture(p: &Painter, masks: &mut Masks, picture: &Picture, rect: Rect) {
                     let font = if part.tone == Tone::Muted { look::font(size) } else { look::strong(size) };
                     words(p, at(x, y), text, font, ink);
                 }
-                Shape::Stroke { .. } | Shape::Fret { .. } => unreachable!("the Cheatsheet has no strokes and no guitar"),
+                // Nothing to see but where the picture is on: a disc, or a ring for an open string.
+                Shape::Fret { on: false, .. } => {}
+                Shape::Fret { x, y, w, h, at: place, .. } => {
+                    let fill = if place.fret > 0 && part.tone == Tone::Chosen { TINT } else { Color32::WHITE };
+                    let r = w.min(h) as f32 * 0.46 * k;
+                    p.circle(area(x, y, w, h).center(), r, fill, (thick(1.2), ink));
+                }
+                Shape::Stroke { .. } => unreachable!("the Cheatsheet has no strokes"),
             }
         }
     }

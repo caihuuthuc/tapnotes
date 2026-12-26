@@ -6,7 +6,8 @@ use applog::applog;
 use eframe::egui;
 use tapnotes_core::audio::{AudioError, Playback};
 use tapnotes_core::keys::Sound;
-use tapnotes_core::render::render_notes;
+use tapnotes_core::lecture::Instrument;
+use tapnotes_core::render::{pluck_notes, render_notes};
 
 /// Dropping it stops the sound.
 pub trait Playing {
@@ -24,11 +25,15 @@ impl Playing for Playback {
     }
 }
 
-type Play = fn(&Sound) -> Result<Box<dyn Playing>, AudioError>;
+type Play = fn(Instrument, &Sound) -> Result<Box<dyn Playing>, AudioError>;
 
 /// Plays through the speakers.
-pub fn device(sound: &Sound) -> Result<Box<dyn Playing>, AudioError> {
-    let playback = Playback::start(|sample_rate| render_notes(&sound.notes, sound.secs, sample_rate))?;
+pub fn device(instrument: Instrument, sound: &Sound) -> Result<Box<dyn Playing>, AudioError> {
+    let render = match instrument {
+        Instrument::Piano => render_notes,
+        Instrument::Guitar => pluck_notes,
+    };
+    let playback = Playback::start(|sample_rate| render(&sound.notes, sound.secs, sample_rate))?;
     Ok(Box::new(playback))
 }
 
@@ -48,9 +53,9 @@ impl Player {
     }
 
     /// Plays `sound` from its beginning, also when it is sounding already.
-    pub fn start(&mut self, sound: Sound) {
+    pub fn start(&mut self, instrument: Instrument, sound: Sound) {
         self.now = None;
-        let state = match (self.play)(&sound) {
+        let state = match (self.play)(instrument, &sound) {
             Ok(playing) => State::Playing(playing),
             Err(e) => {
                 applog!(warn, APP, 5, "cannot play", P2("error", e.to_string()));

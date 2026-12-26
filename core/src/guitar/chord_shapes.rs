@@ -5,7 +5,7 @@ use super::places::Guide;
 use super::{ChordShape, SHAPES, sounding};
 use crate::keys::Sound;
 use crate::level::{self, Exercise, Limits};
-use crate::view::{Drawing, diagram};
+use crate::view::{Drawing, diagram, diagram_under};
 
 /// Title and what is in it.
 const LEVELS: [(&str, &str); 7] = [
@@ -97,14 +97,14 @@ impl level::Question for Question {
 }
 
 /// Struck together, to be plucked.
-fn strummed(shapes: &[ChordShape]) -> Sound {
+pub(crate) fn strummed(shapes: &[ChordShape]) -> Sound {
     let notes = (0..).zip(shapes).flat_map(|(i, s)| s.notes.iter().map(move |n| (i, sounding(n.0.written()))));
     Sound { notes: notes.collect(), secs: 1.2 }
 }
 
 /// The diagram without the name it is asked for.
 fn nameless(shape: &ChordShape) -> Drawing {
-    diagram(&ChordShape { name: "", ..shape.clone() })
+    diagram_under(shape, String::new())
 }
 
 fn guide(level: usize) -> Guide {

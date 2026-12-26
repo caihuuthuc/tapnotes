@@ -3,7 +3,7 @@
 An app for learning to read rhythm with both hands: the right hand follows the treble staff, the left hand follows the bass staff. The app itself is in Vietnamese.
 
 - **Desktop (Windows)**: write lessons. Enter notes, listen to them, save, and export a `.tapnotes` file to share.
-- **Android**: practise by tapping along with a lesson, train note reading, music theory and the ear, with one path for beginners through all of them, and sight-read familiar songs.
+- **Android**: practise by tapping along with a lesson, train note reading, music theory and the ear, with one path for beginners through all of them, and sight-read familiar songs. For the guitar: notes on the neck, chord shapes and strumming, with a path of their own.
 - **Cheatsheet (Windows)**: a small window above the others to look up music theory while another app has the focus.
 - **Web**: Lectures on music theory for a beginner at a computer, each with a guide to playing it on a piano, and a course for the guitar.
 
@@ -105,8 +105,8 @@ cargo run -p tapnotes-cheatsheet --release
 
 The executable is `target\release\tapnotes-cheatsheet.exe`, a single file that runs from wherever you copy it. It does not start with Windows by itself.
 
-- The tabs `Nốt`, `Quãng`, `Gam`, `Giọng` and `Hợp âm` open with a click or the keys 1 to 5. What a tab needs is chosen with its buttons; the answer is on a staff, on a piano and in words. The small piano has all 88 keys and shows where the large keys below it are. `Mẹo nhớ` unfolds what helps to work it out without the Cheatsheet.
-- `Nghe` in `Quãng`, `Gam` and `Hợp âm` plays what is shown. Another choice, another tab or hiding the window stops it.
+- The tabs `Nốt`, `Quãng`, `Gam`, `Giọng`, `Hợp âm` and `Guitar` open with a click or the keys 1 to 6. What a tab needs is chosen with its buttons; the answer is on a staff, on a piano and in words. `Guitar` shows every place of a note on the neck, or ways to hold a chord. The small piano has all 88 keys and shows where the large keys below it are. `Mẹo nhớ` unfolds what helps to work it out without the Cheatsheet.
+- `Nghe` in `Quãng`, `Gam`, `Hợp âm` and `Guitar` plays what is shown. Another choice, another tab or hiding the window stops it.
 - `Ctrl+Alt+N` shows it and hides it again, from any app. `Esc` hides it while it has the focus.
 - It has no title bar: drag any empty place to move it, an edge or a corner to resize it.
 - X hides it too. It stays in the system tray: click the icon to show it, right-click for `Hiện`, `Trợ giúp`, `Giới thiệu` and `Thoát`. Only `Thoát` ends it.

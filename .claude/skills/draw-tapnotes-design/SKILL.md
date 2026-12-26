@@ -24,7 +24,7 @@ Xong khi dòng của màn hình đó trong `docs/design-system.md`, bản vẽ v
 
 ## Trang Cheatsheet
 
-Trang này vẽ bằng script: sửa `cheatsheet.py`, rồi thay cả tám khung.
+Trang này vẽ bằng script: sửa `cheatsheet.py`, rồi thay cả mười khung.
 
 1. Lấy id các khung hiện có: `inspect_document` với `depth: 1` ở trang Cheatsheet.
 2. Chạy script với thư mục nằm trong repo (FigCraft chỉ đọc được ở đó) và các id ấy:

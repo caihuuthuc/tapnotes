@@ -75,6 +75,10 @@ _Avoid_: Using it for the staff
 Brushing across the strings of a **Chord shape** in one stroke, down or up. Picking (rải) sounds them one after the other, with the thumb p and the fingers i, m and a.
 _Avoid_: Using one word for both
 
+**Strumming pattern** (kiểu quạt):
+The strokes of one or two bars, repeated. As an exercise it is tapped with one hand and scored as a **Run**; the app cannot tell a stroke down from one up.
+_Avoid_: Calling it a lesson, which is a piece to tap with two hands
+
 **Capo**:
 A clamp across all strings at one **Fret**. **Chord shapes** are counted from it, so the same shape sounds higher.
 
@@ -83,7 +87,7 @@ The pitch a guitar note has on the staff. It sounds an octave lower.
 _Avoid_: Saying pitch alone where the two differ
 
 **Cheatsheet** (bảng tra):
-Where the learner looks up a note on the staff, an **Interval**, a **Scale**, a **Key** or a **Chord**: they choose one and see it. It asks no questions, gives no score and does not teach from the beginning.
+Where the learner looks up a note on the staff, an **Interval**, a **Scale**, a **Key**, a **Chord** or a place on the **Neck**: they choose one and see it. It asks no questions, gives no score and does not teach from the beginning.
 _Avoid_: **Lecture**, which teaches a topic from the beginning
 
 **Calibration**:
@@ -106,14 +110,14 @@ One step of an exercise, passed by collecting points. Levels are numbered 1, 2, 
 _Avoid_: Bậc, which is a **Degree**
 
 **Path** (lộ trình):
-The one order in which the app advises a beginner to learn, across the exercises: their **Levels** and the **Built-in lessons**. It never locks: what is not due yet still opens.
+The one order in which the app advises a beginner to learn, across the exercises: their **Levels**, the **Built-in lessons** and the **Strumming patterns**. The piano and the guitar have one each, and what is passed on one does not count on the other. It never locks: what is not due yet still opens.
 _Avoid_: Mở khoá, khoá cấp
 
 **Stage** (chặng):
-One of the seven parts of the **Path**, taken in order. Exercises that share a stage do not wait for each other.
+One of the parts of a **Path**, seven for the piano and six for the guitar, taken in order. Exercises that share a stage do not wait for each other.
 
 **Step** (bước):
-One item of the **Path**: a **Level** of an exercise or a **Built-in lesson**. `Học tiếp` opens the first one not passed yet.
+One item of the **Path**: a **Level** of an exercise, a **Built-in lesson** or a **Strumming pattern**. `Học tiếp` opens the first one not passed yet.
 _Avoid_: Using it for a **Half step** or **whole step**, always written with its first word, or for the letter of a note, which only the code calls a step
 
 **Early** (chưa tới lượt):

@@ -1,8 +1,9 @@
 //! What each tab shows. Every one of them gives its memory aids.
 
 use eframe::egui::{self, Align2, Frame, Margin, RichText, Role, Sense, Stroke, Ui, WidgetInfo, vec2};
+use tapnotes_core::lecture::Instrument;
 use tapnotes_core::lesson::Hand;
-use tapnotes_core::lookup::{Aid, Choice, Chords, Found, Intervals, KeyCard, Keys, Lang, Notes, Picture, Scales};
+use tapnotes_core::lookup::{Aid, Choice, Chords, Found, Guitar, Intervals, KeyCard, Keys, Lang, Notes, Picture, Scales};
 
 use crate::app::{Cheatsheet, Tab};
 use crate::look::{ACCENT, BORDER, CANVAS, INK, MUTED, TINT, font, strong};
@@ -215,7 +216,7 @@ impl Cheatsheet {
         .for_each(|hand| next.choose_staff(hand));
         self.piano(ui, &now.whole_piano(), &now.piano(lang));
         if listen {
-            self.player.start(now.sound());
+            self.player.start(Instrument::Piano, now.sound());
         }
         self.settings.intervals = next;
         lang.pick(Intervals::AIDS, Intervals::AIDS_EN)
@@ -233,7 +234,7 @@ impl Cheatsheet {
             title(ui, &now.title(lang));
             ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
                 if widgets::listen(ui, lang).clicked() {
-                    self.player.start(now.sound());
+                    self.player.start(Instrument::Piano, now.sound());
                 }
             });
         });
@@ -304,9 +305,57 @@ impl Cheatsheet {
         self.piano(ui, &now.whole_piano(), &now.piano(lang));
         widgets::small(ui, Chords::about_root(lang));
         if listen {
-            self.player.start(now.sound());
+            self.player.start(Instrument::Piano, now.sound());
         }
         self.settings.chords = next;
         lang.pick(Chords::AIDS, Chords::AIDS_EN)
+    }
+
+    pub fn guitar(&mut self, ui: &mut Ui) -> &'static [Aid] {
+        let (lang, now) = (self.settings.lang, self.settings.guitar);
+        let mut next = now;
+        let (name, sign) = names(ui, lang.pick("Nốt, hoặc nốt gốc", "Note, or root"), &now.names(lang), &now.signs());
+        name.into_iter().for_each(|i| next.choose_name(i));
+        sign.into_iter().for_each(|i| next.choose_sign(i));
+        row(ui, lang.pick("Tra gì", "What to look up"), &now.kinds(lang)).into_iter().for_each(|i| next.choose_kind(i));
+        let octaves = now.octaves();
+        if !octaves.is_empty() {
+            row(ui, lang.pick("Quãng tám", "Octave"), &octaves).into_iter().for_each(|i| next.choose_octave(i));
+        }
+
+        ui.horizontal(|ui| {
+            title(ui, &now.title(lang));
+            ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
+                if widgets::listen(ui, lang).clicked() {
+                    self.player.start(Instrument::Guitar, now.sound());
+                }
+            });
+        });
+        let words = |ui: &mut Ui| {
+            for line in now.words(lang) {
+                ui.label(RichText::new(line).font(font(14.0)).color(INK));
+            }
+        };
+        match now.staff() {
+            Some(staff) => {
+                card().show(ui, |ui| {
+                    ui.set_width(ui.available_width());
+                    ui.horizontal(|ui| {
+                        let half = (ui.available_width() - 16.0) / 2.0;
+                        ui.vertical(|ui| {
+                            ui.set_width(half);
+                            self.picture(ui, &staff);
+                        });
+                        ui.add_space(12.0);
+                        ui.vertical(words);
+                    });
+                });
+            }
+            None => words(ui),
+        }
+        self.picture(ui, &now.neck(lang));
+        widgets::small(ui, now.about(lang));
+        self.settings.guitar = next;
+        lang.pick(Guitar::AIDS, Guitar::AIDS_EN)
     }
 }

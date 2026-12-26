@@ -5,8 +5,11 @@ pub mod chord_shapes;
 pub mod places;
 pub mod strumming;
 
+use std::collections::BTreeSet;
+
+use crate::chords::Chord;
 use crate::lesson::Pitch;
-use crate::theory::Note;
+use crate::theory::{Note, pitch};
 
 pub const STRINGS: u8 = 6;
 pub const FRETS: u8 = 12;
@@ -57,7 +60,7 @@ pub fn sounding(written: Pitch) -> Pitch {
 #[derive(Clone, Debug, PartialEq)]
 pub struct ChordShape {
     /// "Em". After a space stands what tells it from another shape of the chord.
-    pub name: &'static str,
+    pub name: String,
     /// Each string that is struck, from the lowest, with the finger that presses it, 0 for none.
     pub notes: Vec<(Fret, u8)>,
 }
@@ -87,13 +90,74 @@ const SHAPES: [(&str, &str, &str); 21] = [
     ("A (chặn)", "577655", "134211"),
 ];
 
+/// Shapes without open strings, as in `SHAPES`, at the lowest fret they can be held at. Moved along the neck each gives
+/// every chord of its kind. The lowest note is the root.
+const MOVABLE: [(&str, &str); 15] = [
+    ("133211", "134211"),
+    ("x13331", "012341"),
+    ("xx1343", "001243"),
+    ("133111", "134111"),
+    ("x13321", "013421"),
+    ("xx1342", "001342"),
+    ("131211", "131211"),
+    ("x13131", "013141"),
+    ("xx1323", "001324"),
+    ("1231xx", "123100"),
+    ("x1232x", "012430"),
+    ("xx1242", "001243"),
+    ("4321xx", "432100"),
+    ("x3211x", "032110"),
+    ("xx3221", "004231"),
+];
+
 impl ChordShape {
-    pub fn named(name: &str) -> ChordShape {
-        let &(name, frets, fingers) = SHAPES.iter().find(|s| s.0 == name).unwrap_or_else(|| panic!("no shape of {name}"));
+    fn read(name: String, frets: &str, fingers: &str) -> ChordShape {
         let digit = |c: char| c.to_digit(10).map(|d| d as u8);
         let strings = (1..=STRINGS).rev().zip(frets.chars().zip(fingers.chars()));
         let note = |(string, (fret, finger))| Some((Fret { string, fret: digit(fret)? }, digit(finger)?));
         ChordShape { name, notes: strings.filter_map(note).collect() }
+    }
+
+    /// The ways to hold `chord` within the frets of the neck, whatever its Inversion: those nearest to the head first.
+    pub fn of(chord: Chord) -> Vec<ChordShape> {
+        let sounds = |notes: &mut dyn Iterator<Item = Pitch>| notes.map(|p| p.midi().rem_euclid(12)).collect::<BTreeSet<_>>();
+        let root = pitch(chord.root).midi().rem_euclid(12);
+        let wanted = sounds(&mut chord.pitches().into_iter());
+        let known = SHAPES.iter().map(|&(_, frets, fingers)| ChordShape::read(chord.symbol(), frets, fingers));
+        let moved = MOVABLE.iter().filter_map(|&(frets, fingers)| {
+            let shape = ChordShape::read(chord.symbol(), frets, fingers);
+            let up = (root - shape.notes[0].0.written().midi()).rem_euclid(12) as u8;
+            shape.moved(up)
+        });
+        let mut out: Vec<ChordShape> = Vec::new();
+        for shape in known.chain(moved) {
+            let is_right = shape.notes[0].0.written().midi().rem_euclid(12) == root
+                && sounds(&mut shape.notes.iter().map(|n| n.0.written())) == wanted;
+            if is_right && out.iter().all(|s| s.strings() != shape.strings()) {
+                out.push(shape);
+            }
+        }
+        out.sort_by_key(|s| s.notes.iter().map(|n| n.0.fret).max());
+        out
+    }
+
+    /// `up` frets higher, less than twelve. One fret lower is the same as eleven higher: what the first finger pressed is
+    /// then open, and the others take over from it.
+    fn moved(mut self, up: u8) -> Option<ChordShape> {
+        for (at, finger) in &mut self.notes {
+            if up == 11 {
+                at.fret -= 1;
+                *finger -= 1;
+            } else {
+                at.fret += up;
+            }
+        }
+        self.notes.iter().all(|n| n.0.fret <= FRETS).then_some(self)
+    }
+
+    pub fn named(name: &str) -> ChordShape {
+        let &(name, frets, fingers) = SHAPES.iter().find(|s| s.0 == name).unwrap_or_else(|| panic!("no shape of {name}"));
+        ChordShape::read(name.into(), frets, fingers)
     }
 
     /// The chord as it is written over music, whichever its shape: `B♭`.
@@ -140,34 +204,33 @@ pub(crate) fn can_be_held(notes: &[(Fret, u8)]) -> bool {
 mod tests {
     use super::*;
     use crate::text::parse_pitch;
-    use std::collections::BTreeSet;
 
     fn at(string: u8, fret: u8) -> Fret {
         Fret { string, fret }
     }
 
-    fn pitch(text: &str) -> Pitch {
+    fn spelled(text: &str) -> Pitch {
         parse_pitch(text).unwrap()
     }
 
     #[test]
     fn the_open_strings_are_tuned_as_every_guitar() {
         let written: Vec<Pitch> = (1..=6).map(|s| at(s, 0).written()).collect();
-        assert_eq!(written, ["E5", "B4", "G4", "D4", "A3", "E3"].map(pitch));
+        assert_eq!(written, ["E5", "B4", "G4", "D4", "A3", "E3"].map(spelled));
         // MIDI numbers of the strings of a guitar.
         assert_eq!(written.iter().map(|&p| sounding(p).midi()).collect::<Vec<_>>(), [64, 59, 55, 50, 45, 40]);
-        assert!((sounding(pitch("A3")).freq() - 110.0).abs() < 1e-9);
+        assert!((sounding(spelled("A3")).freq() - 110.0).abs() < 1e-9);
     }
 
     #[test]
     fn a_note_lies_at_the_same_places_as_on_a_real_neck() {
-        let places = |p| (1..=6).filter_map(|s| Fret::on(s, pitch(p))).collect::<Vec<_>>();
+        let places = |p| (1..=6).filter_map(|s| Fret::on(s, spelled(p))).collect::<Vec<_>>();
         assert_eq!(places("E5"), [at(1, 0), at(2, 5), at(3, 9)]);
         assert_eq!(places("C4"), [at(5, 3), at(6, 8)]);
         assert_eq!(places("Bb4"), [at(3, 3), at(4, 8)]);
         assert_eq!(places("D3"), []);
-        assert_eq!(at(1, 12).written(), pitch("E6"));
-        assert_eq!(at(6, 2).written(), pitch("F#3"));
+        assert_eq!(at(1, 12).written(), spelled("E6"));
+        assert_eq!(at(6, 2).written(), spelled("F#3"));
     }
 
     #[test]
@@ -176,7 +239,7 @@ mod tests {
             let shape = ChordShape::named(name);
             let symbol = name.split(' ').next().unwrap();
             let (root, kind) = symbol.split_at(if symbol[1..].starts_with(['b', '#']) { 2 } else { 1 });
-            let root = pitch(&format!("{root}4")).midi();
+            let root = spelled(&format!("{root}4")).midi();
             let steps: &[i32] = match kind {
                 "" => &[0, 4, 7],
                 "m" => &[0, 3, 7],
@@ -188,6 +251,31 @@ mod tests {
             assert_eq!(notes.iter().copied().collect::<BTreeSet<_>>(), wanted, "{name}");
             assert_eq!(notes[0], root % 12, "{name}");
         }
+    }
+
+    #[test]
+    fn every_chord_can_be_held_in_two_places_or_more() {
+        use crate::chords::Kind;
+        for kind in [Kind::Major, Kind::Minor, Kind::Diminished, Kind::Augmented, Kind::Seventh] {
+            for chord in (28..35).flat_map(|d| [-1, 0, 1].map(|sign| Chord::new((d, sign), kind))).flatten() {
+                let shapes = ChordShape::of(chord);
+                assert!((2..=4).contains(&shapes.len()), "{}: {}", chord.symbol(), shapes.len());
+                for s in shapes {
+                    assert!(can_be_held(&s.notes) && s.notes.iter().all(|n| n.0.fret <= FRETS), "{} {}", chord.symbol(), s.strings());
+                }
+            }
+        }
+    }
+
+    #[test]
+    fn the_shapes_of_a_chord_begin_with_the_one_nearest_to_the_head() {
+        let held = |root, kind| ChordShape::of(Chord::new(root, kind).unwrap()).iter().map(ChordShape::strings).collect::<Vec<_>>();
+        use crate::chords::Kind::*;
+        assert_eq!(held((28, 0), Major), ["× 3 2 0 1 0", "× 3 5 5 5 3", "8 10 10 9 8 8"]);
+        // A double name, and one fret lower than the shape is written.
+        assert_eq!(held((29, -1), Minor), held((28, 1), Minor));
+        assert_eq!(held((33, 0), Diminished)[0], "× 0 1 2 1 ×");
+        assert_eq!(held((30, 0), Augmented)[0], "× × 2 1 1 0");
     }
 
     #[test]
