@@ -4,6 +4,8 @@ use std::ops::RangeInclusive;
 
 use Exercise::*;
 
+use crate::guitar::strumming::PATTERNS;
+use crate::guitar::{chord_shapes, places};
 use crate::level::title;
 use crate::progress::Progress;
 use crate::{builtins, chords, ear, intervals, keys, reading};
@@ -16,10 +18,21 @@ pub enum Exercise {
     Keys,
     Chords,
     Ear,
+    /// On the Path of the guitar, as the two after it.
+    Places,
+    ChordShapes,
+    Strumming,
 }
 
-/// A level of an exercise, or a built-in lesson of rhythm practice. `index` counts from 0, for a
-/// lesson in `builtins::all`.
+impl Exercise {
+    /// Whether its steps are tapped, each under its own name, else they are levels.
+    fn is_tapped(self) -> bool {
+        matches!(self, Rhythm | Strumming)
+    }
+}
+
+/// A level of an exercise, a built-in lesson of rhythm practice or a strumming pattern. `index` counts from 0, for a
+/// lesson in `builtins::all` and for a pattern in `PATTERNS`.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct Step {
     pub exercise: Exercise,
@@ -45,6 +58,16 @@ const STAGES: [&[(Exercise, RangeInclusive<usize>)]; 7] = [
     &[(Rhythm, 29..=32), (Chords, 1..=7), (Ear, 8..=10)],
 ];
 
+/// The same for the guitar.
+const GUITAR_STAGES: [&[(Exercise, RangeInclusive<usize>)]; 6] = [
+    &[(Places, 1..=2), (ChordShapes, 1..=1), (Strumming, 1..=2)],
+    &[(Places, 3..=3), (ChordShapes, 2..=2), (Strumming, 3..=4)],
+    &[(Places, 4..=6), (ChordShapes, 3..=3), (Strumming, 5..=6)],
+    &[(Places, 7..=7), (ChordShapes, 4..=4), (Strumming, 7..=9)],
+    &[(Places, 8..=8), (ChordShapes, 5..=5), (Strumming, 10..=11)],
+    &[(Places, 9..=10), (ChordShapes, 6..=7), (Strumming, 12..=12)],
+];
+
 struct Item {
     stage: usize,
     step: Step,
@@ -55,7 +78,7 @@ struct Item {
 impl Item {
     /// What it is called within its exercise.
     fn name(&self) -> String {
-        if self.step.exercise == Rhythm { self.title.clone() } else { title(self.step.index, &self.title) }
+        if self.step.exercise.is_tapped() { self.title.clone() } else { title(self.step.index, &self.title) }
     }
 }
 
@@ -72,6 +95,9 @@ fn name(exercise: Exercise) -> &'static str {
         Keys => "Gam và giọng",
         Chords => "Hợp âm",
         Ear => "Luyện tai",
+        Places => "Nốt trên cần đàn",
+        ChordShapes => "Thế bấm",
+        Strumming => "Quạt dây",
     }
 }
 
@@ -87,6 +113,12 @@ fn steps(exercise: Exercise, stored: Option<&str>) -> Vec<(String, bool)> {
         Keys => keys::Keys::load(stored, 0.0).rows(),
         Chords => chords::Chords::load(stored, 0.0).rows(),
         Ear => ear::Ear::load(stored, 0.0).rows(),
+        Places => places::Places::load(stored, 0.0).rows(),
+        ChordShapes => chord_shapes::ChordShapes::load(stored, 0.0).rows(),
+        Strumming => {
+            let progress = Progress::load(stored);
+            return PATTERNS.iter().map(|p| (p.name.into(), progress.passed(&p.lesson()))).collect();
+        }
     };
     rows.into_iter().map(|row| (row.title.to_string(), row.passed)).collect()
 }
@@ -94,9 +126,17 @@ fn steps(exercise: Exercise, stored: Option<&str>) -> Vec<(String, bool)> {
 impl Path {
     /// `stored` gives what `to_stored` of an exercise returned earlier, if anything.
     pub fn load<'a>(stored: impl Fn(Exercise) -> Option<&'a str>) -> Path {
-        let exercises = [Rhythm, Reading, Intervals, Keys, Chords, Ear].map(|e| (e, steps(e, stored(e))));
+        Path::of(&STAGES, &[Rhythm, Reading, Intervals, Keys, Chords, Ear].map(|e| (e, steps(e, stored(e)))))
+    }
+
+    /// The one of the guitar, which knows nothing of the piano.
+    pub fn guitar<'a>(stored: impl Fn(Exercise) -> Option<&'a str>) -> Path {
+        Path::of(&GUITAR_STAGES, &[Places, ChordShapes, Strumming].map(|e| (e, steps(e, stored(e)))))
+    }
+
+    fn of(stages: &[&[(Exercise, RangeInclusive<usize>)]], exercises: &[(Exercise, Vec<(String, bool)>)]) -> Path {
         let mut items = Vec::new();
-        for (stage, parts) in STAGES.iter().enumerate() {
+        for (stage, parts) in stages.iter().enumerate() {
             for (exercise, range) in parts.iter() {
                 let (_, steps) = exercises.iter().find(|l| l.0 == *exercise).expect("every exercise is loaded");
                 items.extend(range.clone().map(|n| {
@@ -115,12 +155,12 @@ impl Path {
     }
 
     /// Where to go on once `step` is passed: after a level the one after it, unless that is early,
-    /// and after the run of a lesson the first step not passed yet. That may be the same lesson,
+    /// and after the run of a lesson or a pattern the first step not passed yet. That may be the same lesson,
     /// when it was played with one hand of two.
     pub fn after(&self, step: Step) -> Option<Next> {
-        if step.exercise == Rhythm {
+        if step.exercise.is_tapped() {
             let next = self.items.iter().find(|i| !i.passed)?;
-            if next.step.exercise != Rhythm {
+            if next.step.exercise != step.exercise {
                 return self.next();
             }
             let what = if next.step == step { "Hai tay" } else { "Bài sau" };
@@ -140,8 +180,9 @@ impl Path {
     pub fn advice(&self, step: Step) -> Option<String> {
         let first = self.held_back_by(self.items.iter().find(|i| i.step == step)?)?;
         let what = match (first.step.exercise, step.exercise) {
-            (Rhythm, Rhythm) => first.title.clone(),
+            (Rhythm, Rhythm) | (Strumming, Strumming) => first.title.clone(),
             (Rhythm, _) => format!("bài {}", first.title),
+            (Strumming, _) => format!("kiểu quạt {}", first.title),
             (exercise, _) => format!("{} cấp {}", name(exercise), first.step.index + 1),
         };
         Some(format!("Nên học trước: {what}"))
@@ -393,5 +434,45 @@ mod tests {
         });
         assert_eq!(next(&p), Some(step(Reading, 2)));
         assert_eq!(next(&Path::load(|_| Some("junk"))), Some(step(Rhythm, 1)));
+    }
+
+    #[test]
+    fn the_guitar_has_a_path_of_its_own_with_every_step_on_it_once() {
+        let mut passed: Vec<(Exercise, usize)> = Vec::new();
+        let path = |passed: &[(Exercise, usize)]| {
+            let levels = |e, count: usize| {
+                let level = |i| format!(r#"{{"points":0,"stars":{},"answers":0,"ms":0.0}}"#, passed.contains(&(e, i)) as u32);
+                format!(r#"{{"level":0,"levels":[{}],"seen":[]}}"#, (0..count).map(level).collect::<Vec<_>>().join(","))
+            };
+            let mut strums = Progress::default();
+            for (_, i) in passed.iter().filter(|p| p.0 == Strumming) {
+                strums.pass(PATTERNS[*i].name, Some(crate::lesson::Hand::Right), 60);
+            }
+            let (places, shapes, strums) = (levels(Places, 10), levels(ChordShapes, 7), strums.to_stored());
+            Path::guitar(|e| match e {
+                Places => Some(places.as_str()),
+                ChordShapes => Some(&shapes),
+                Strumming => Some(&strums),
+                _ => panic!("{e:?} is not on it"),
+            })
+        };
+        assert_eq!(path(&[]).next().unwrap().text, "Nốt trên cần đàn · Cấp 1 · Dây 1");
+        while let Some(Next { step, .. }) = path(&passed).next() {
+            assert_eq!(path(&passed).advice(step), None);
+            assert!(!passed.contains(&(step.exercise, step.index)));
+            passed.push((step.exercise, step.index));
+        }
+        assert_eq!(passed.len(), 10 + 7 + PATTERNS.len());
+        for exercise in [Places, ChordShapes, Strumming] {
+            let order: Vec<usize> = passed.iter().filter(|p| p.0 == exercise).map(|p| p.1).collect();
+            assert!(order.is_sorted(), "{exercise:?}");
+        }
+
+        let first = [(Places, 0), (Places, 1), (ChordShapes, 0)];
+        let on = path(&first);
+        assert_eq!(on.advice(Step { exercise: Places, index: 2 }).unwrap(), "Nên học trước: kiểu quạt Mỗi phách một quạt");
+        let on = path(&[&first[..], &[(Strumming, 0)]].concat());
+        let after = on.after(Step { exercise: Strumming, index: 0 }).unwrap();
+        assert_eq!(after.text, "Bài sau · Hai phách một quạt");
     }
 }

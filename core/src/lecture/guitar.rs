@@ -424,13 +424,7 @@ impl Strummed {
             let until = strokes.get(i + 1).map_or(self.length(), |s| s.0);
             let &(.., shape) = spans.iter().find(|s| (s.0..s.1).contains(&tick)).expect("a chord at every stroke");
             let pitch = |at: Fret| sounding(at.raised(self.capo));
-            let mut notes: Vec<Heard> = shape.notes.iter().map(|n| (tick, until - tick, pitch(n.0), Some(n.0))).collect();
-            if !down {
-                // On its way up the hand only brushes the higher strings.
-                notes.reverse();
-                notes.truncate(4);
-            }
-            heard.extend(notes);
+            heard.extend(shape.struck(down).into_iter().map(|at| (tick, until - tick, pitch(at), Some(at))));
         }
         let tune = self.tune.iter().flat_map(|t| Written::timed(&t.voices[0]));
         heard.extend(tune.flat_map(|(tick, p)| p.notes.iter().map(move |n| (tick, p.ticks, n.pitch, None))));

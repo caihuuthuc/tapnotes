@@ -4,10 +4,10 @@ title: Teach guitar in web Lectures
 status: In Progress
 assignee: []
 created_date: '2026-12-26T14:22:00Z'
-updated_date: '2026-12-26T16:50:05Z'
+updated_date: '2026-12-26T16:58:31Z'
 field_updated_at:
   status: '2026-12-26T16:14:14.236Z'
-  content: '2026-12-26T16:50:05.180Z'
+  content: '2026-12-26T16:58:31.517Z'
 labels: []
 dependencies: []
 documentation:
@@ -84,3 +84,9 @@ Through this interface: for every `Example` of every Lecture, what is lit over t
 <!-- SECTION:NOTES:BEGIN -->
 Evidence: core tests over all Lectures of both courses; page.mjs check on phone and computer, 43 Lectures, 449 pages, 0 wrong. Instead of a field on Lecture, lecture::all(instrument) returns a course. The guitar course has 19 Lectures in 3 parts. Criterion 7 waits for the user.
 <!-- SECTION:NOTES:END -->
+
+## Final Summary
+
+<!-- SECTION:FINAL_SUMMARY:BEGIN -->
+Guitar course of 19 Lectures on the web beside the piano one, with the neck, chord diagrams, strokes, tab and a plucked tone from core. Reviewed on both axes and the findings fixed. Only criterion 7 is open: the user listens and compares with a real guitar.
+<!-- SECTION:FINAL_SUMMARY:END -->

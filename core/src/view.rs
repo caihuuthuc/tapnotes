@@ -210,10 +210,7 @@ impl Spot {
     pub fn name(self) -> String {
         match self.0 {
             SpotKind::Piano(midi) => Pitch::from_midi(midi).name_vi(),
-            SpotKind::Fret(at @ Fret { string, fret }) => {
-                let place = if fret == 0 { " buông".into() } else { format!(", ngăn {fret}") };
-                format!("Dây {string}{place}: {}", key_name(at.written()))
-            }
+            SpotKind::Fret(at) => format!("{}: {}", at.place(), key_name(at.written())),
         }
     }
 }

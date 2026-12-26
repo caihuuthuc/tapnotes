@@ -1,6 +1,10 @@
 //! The guitar: where its notes lie on the neck and how its chords are held. Standard tuning, frets 0 to 12.
 //! A `Pitch` here is as written; what sounds is an octave lower, worked out in `sounding` alone.
 
+pub mod chord_shapes;
+pub mod places;
+pub mod strumming;
+
 use crate::lesson::Pitch;
 use crate::theory::Note;
 
@@ -24,6 +28,12 @@ impl Fret {
     pub fn on(string: u8, written: Pitch) -> Option<Fret> {
         let fret = u8::try_from(written.midi() - Fret { string, fret: 0 }.written().midi()).ok()?;
         (fret <= FRETS).then_some(Fret { string, fret })
+    }
+
+    /// "Dây 2, ngăn 1", "Dây 2 buông".
+    pub fn place(self) -> String {
+        let Fret { string, fret } = self;
+        if fret == 0 { format!("Dây {string} buông") } else { format!("Dây {string}, ngăn {fret}") }
     }
 
     /// The note it plays, with a sharp where it needs a sign.
@@ -89,6 +99,19 @@ impl ChordShape {
     /// The chord as it is written over music, whichever its shape: `B♭`.
     pub fn symbol(&self) -> String {
         self.name.split(' ').next().unwrap_or_default().replace('b', "♭")
+    }
+
+    /// What a stroke sounds, in this order. On its way up the hand only brushes the higher strings.
+    pub fn struck(&self, down: bool) -> Vec<Fret> {
+        const BRUSHED: usize = 4;
+        let strings = self.notes.iter().map(|n| n.0);
+        if down { strings.collect() } else { strings.rev().take(BRUSHED).collect() }
+    }
+
+    /// "× 3 2 0 1 0": the fret of each string from the lowest.
+    pub fn strings(&self) -> String {
+        let fret = |string| self.notes.iter().find(|n| n.0.string == string).map_or("×".into(), |n| n.0.fret.to_string());
+        (1..=STRINGS).rev().map(fret).collect::<Vec<_>>().join(" ")
     }
 
     /// The fret one finger presses several strings at, and the lowest and the highest of these.
