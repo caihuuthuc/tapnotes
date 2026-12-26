@@ -35,7 +35,7 @@ pub fn strings() -> Lecture {
                 "Viết cao, kêu thấp",
                 "Guitar kêu thấp hơn nốt được viết đúng một quãng 8. Viết như vậy để hầu hết các nốt nằm gọn trong một khuông. \
                  Ở đây cùng một nốt Đô: lần đầu là tiếng piano, lần sau là tiếng guitar. \
-                 Vì vậy nếu so dây với đàn piano, dây 5 là nốt La thấp hơn nốt La được viết một quãng 8.",
+                 Vì vậy khi so dây với đàn piano, hãy bấm phím thấp hơn nốt được viết một quãng 8.",
                 named("C4/2 C4@5/2").example(false),
             ),
         ],

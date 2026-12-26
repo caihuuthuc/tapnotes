@@ -1,12 +1,14 @@
 //! The Lectures of the guitar course, in the order they are learned in.
 
-use super::super::guitar::{GuitarPassage, Music, Written};
+use super::super::guitar::{GuitarPassage, Music, Strummed, Written};
 use super::super::{Example, Lecture, Line, Passage, Section};
 
+mod accompaniment;
 mod reading;
 
 /// The parts of the course.
 const READING: &str = "Phần 1. Đọc nốt ở thế một";
+const ACCOMPANIMENT: &str = "Phần 2. Đệm hát";
 
 pub fn course() -> Vec<Lecture> {
     vec![
@@ -17,6 +19,13 @@ pub fn course() -> Vec<Lecture> {
         reading::low_strings(),
         reading::first_position(),
         reading::signs(),
+        accompaniment::diagrams(),
+        accompaniment::changes(),
+        accompaniment::strumming(),
+        accompaniment::picking(),
+        accompaniment::capo(),
+        accompaniment::barre(),
+        accompaniment::song(),
     ]
 }
 
@@ -37,4 +46,8 @@ fn read(text: &'static str, notes: Written) -> Passage {
 /// `read` in C major and 4/4.
 fn plain(text: &'static str, notes: &str) -> Passage {
     read(text, Written::new(notes))
+}
+
+fn strum(text: &'static str, music: Strummed) -> Passage {
+    Passage(Line::Guitar(GuitarPassage { text, music: Music::Strummed(music) }))
 }

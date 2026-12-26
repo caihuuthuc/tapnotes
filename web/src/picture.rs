@@ -58,7 +58,8 @@ fn element(shape: &Shape, down: Memo<BTreeSet<KeyId>>, tap: Callback<KeyId>) -> 
 pub fn picture(drawing: &Drawing, scale: f64, down: Memo<BTreeSet<KeyId>>, tap: Callback<KeyId>) -> impl IntoView + use<> {
     view! {
         <svg viewBox=format!("0 0 {} {}", drawing.width, drawing.height)
-            style=format!("width: {}px", drawing.width * scale) class:piano=drawing.is_keyboard()>
+            style=format!("width: {}px", drawing.width * scale) class:piano=drawing.is_keyboard()
+            class:diagram=drawing.is_instrument() && drawing.width < drawing.height>
             {drawing.shapes.iter().map(|s| element(s, down, tap)).collect_view()}
         </svg>
     }

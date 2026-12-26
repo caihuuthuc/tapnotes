@@ -86,6 +86,11 @@ impl ChordShape {
         ChordShape { name, notes: strings.filter_map(note).collect() }
     }
 
+    /// The chord as it is written over music, whichever its shape: `B♭`.
+    pub fn symbol(&self) -> String {
+        self.name.split(' ').next().unwrap_or_default().replace('b', "♭")
+    }
+
     /// The fret one finger presses several strings at, and the lowest and the highest of these.
     pub fn barre(&self) -> Option<(u8, u8, u8)> {
         self.notes.iter().filter(|n| n.1 > 0).find_map(|&(at, finger)| {
@@ -178,5 +183,10 @@ mod tests {
         assert_eq!(ChordShape::named("Bm").barre(), Some((2, 5, 1)));
         assert_eq!(ChordShape::named("F (4 dây)").barre(), Some((1, 2, 1)));
         assert_eq!(ChordShape::named("C").barre(), None);
+    }
+
+    #[test]
+    fn music_names_the_chord_not_its_shape() {
+        assert_eq!(["F (4 dây)", "Bb", "Bm"].map(|n| ChordShape::named(n).symbol()), ["F", "B♭", "Bm"]);
     }
 }

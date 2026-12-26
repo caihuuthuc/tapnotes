@@ -1,7 +1,5 @@
 //! What a guitar plays in a Lecture: written notes, each at a stated place on the neck, and strummed chords.
 
-#![expect(dead_code, reason = "the Lectures on accompaniment come next")]
-
 use std::collections::{BTreeMap, BTreeSet};
 use std::ops::Range;
 
@@ -115,6 +113,8 @@ pub(super) struct Written {
     chords: Chords,
     /// The names of the notes stand under them, not the fingers.
     names: bool,
+    /// The passage is about reading tab, so it always shows.
+    tab: bool,
     /// The tick each staff begins at.
     staves: Vec<u32>,
 }
@@ -123,13 +123,19 @@ impl Written {
     pub fn new(notes: &str) -> Written {
         let ticks = |staff: &str| plucks(staff).iter().map(|p| p.ticks).sum::<u32>();
         let staves = notes.split('|').scan(0, |start, staff| Some(std::mem::replace(start, *start + ticks(staff)))).collect();
-        Written { voices: vec![plucks(notes)], key: 0, beats: 4, chords: Vec::new(), names: false, staves }
+        Written { voices: vec![plucks(notes)], key: 0, beats: 4, chords: Vec::new(), names: false, tab: false, staves }
     }
 
     pub fn named(self) -> Written {
         Written { names: true, ..self }
     }
 
+    #[expect(dead_code, reason = "the Lectures on solo playing come next")]
+    pub fn with_tab(self) -> Written {
+        Written { tab: true, ..self }
+    }
+
+    #[cfg_attr(not(test), expect(dead_code, reason = "the Lectures on solo playing come next"))]
     pub fn over(mut self, bass: &str) -> Written {
         self.voices.push(plucks(bass));
         self
@@ -290,8 +296,7 @@ impl Written {
             }
         }
         for (tick, _, shape) in spans(&self.chords).into_iter().filter(|s| shown.contains(&s.0)) {
-            let text = shape.name.replace('b', "♭");
-            shapes.push(Shape::Text { x: at[&tick], y: top - 4.0, size: 13.0, text });
+            shapes.push(Shape::Text { x: at[&tick], y: top - 4.0, size: 13.0, text: shape.symbol() });
         }
         if !self.chords.is_empty() {
             top -= 16.0;
@@ -355,14 +360,13 @@ impl Written {
         out
     }
 
-    /// What the left hand presses at each pluck.
+    /// What the left hand presses at each pluck, with what it still holds from before.
     #[cfg(test)]
     pub fn grips(&self) -> Vec<Vec<(Fret, u8)>> {
-        let mut grips: BTreeMap<u32, Vec<(Fret, u8)>> = BTreeMap::new();
-        for (tick, pluck) in self.voices.iter().flat_map(|v| Self::timed(v)) {
-            grips.entry(tick).or_default().extend(pluck.notes.iter().filter_map(|n| Some((n.at?, n.finger))));
-        }
-        grips.into_values().collect()
+        let plucks: Vec<(u32, &Pluck)> = self.voices.iter().flat_map(|v| Self::timed(v)).collect();
+        let ticks: BTreeSet<u32> = plucks.iter().map(|p| p.0).collect();
+        let held = |tick: u32| plucks.iter().filter(move |p| (p.0..p.0 + p.1.ticks).contains(&tick)).flat_map(|p| &p.1.notes);
+        ticks.into_iter().map(|t| held(t).filter_map(|n| Some((n.at?, n.finger))).collect()).collect()
     }
 }
 
@@ -447,8 +451,8 @@ impl Strummed {
             for first in (0..bars).step_by(BARS_IN_A_ROW as usize) {
                 let count = BARS_IN_A_ROW.min(bars - first);
                 let ticks = first * bar..(first + count) * bar;
-                let chords: Vec<(u32, &str)> = spans(&self.chords).into_iter().filter(|s| ticks.contains(&s.0))
-                    .map(|s| (s.0 - ticks.start, s.2.name)).collect();
+                let chords: Vec<(u32, String)> = spans(&self.chords).into_iter().filter(|s| ticks.contains(&s.0))
+                    .map(|s| (s.0 - ticks.start, s.2.symbol())).collect();
                 let row: Vec<(u32, bool)> = self.timed().into_iter().filter(|s| ticks.contains(&s.0))
                     .map(|s| (s.0 - ticks.start, s.1)).collect();
                 drawings.push(strokes(self.beats, count, &row, &chords));
@@ -488,7 +492,7 @@ impl GuitarPassage {
 
     pub fn example(&self) -> Example {
         match &self.music {
-            Music::Written(w) => w.example(false),
+            Music::Written(w) => w.example(w.tab),
             Music::Strummed(s) => s.example(),
         }
     }
@@ -512,13 +516,16 @@ impl GuitarPassage {
             return 0;
         }
         // The fret the first finger is over.
-        let over = |grip: &Vec<(Fret, u8)>| grip.iter().find(|n| n.1 > 0).map(|n| n.0.fret as i32 - n.1 as i32 + 1);
+        let over = |grip: &Vec<(Fret, u8)>| grip.iter().filter(|n| n.1 > 0).min_by_key(|n| n.1).map(|n| n.0.fret as i32 - n.1 as i32 + 1);
         let hand: Vec<i32> = w.grips().iter().filter_map(over).collect();
         hand.windows(2).filter(|h| (h[0] - h[1]).abs() > 1).count()
     }
 
     pub fn with_tab(&self) -> Option<Example> {
-        if let Music::Written(w) = &self.music { Some(w.example(true)) } else { None }
+        match &self.music {
+            Music::Written(w) if !w.tab => Some(w.example(true)),
+            _ => None,
+        }
     }
 }
 
@@ -631,6 +638,13 @@ mod tests {
         assert_eq!(stems, [(half.0 + STEM_DX, true), (half.0 + GAP + STEM_DX, true), (half.0 - STEM_DX, false)]);
         assert_eq!(texts(staff), ["Ngón", "3 0", "3", "Gảy", "p a", "m"]);
         assert_eq!(lit(&example, 2), [vec![(1, key(1, 0)), (1, key(5, 3))], vec![(1, key(2, 3)), (1, key(5, 3))]]);
+    }
+
+    #[test]
+    fn a_grip_keeps_the_bass_under_the_melody() {
+        let at = |string, fret| Fret { string, fret };
+        let grips = Written::new("C5@2 E5@1").over("C4@5/2").grips();
+        assert_eq!(grips, [vec![(at(2, 1), 1), (at(5, 3), 3)], vec![(at(1, 0), 0), (at(5, 3), 3)]]);
     }
 
     #[test]

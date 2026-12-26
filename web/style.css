@@ -144,6 +144,7 @@ article p { font-size: 20px; }
 .lesson .done { color: var(--green); font-size: 15px; }
 @media(max-width:850px) {
   .catalog { display:none; }
+  .pictures .diagram { max-width: calc(50% - 9px); }
   .toggle { gap: 6px; flex-wrap: wrap; }
 
   .player { flex-wrap:wrap; }

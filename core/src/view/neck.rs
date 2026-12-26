@@ -105,7 +105,7 @@ pub(crate) fn diagram(shape: &ChordShape) -> Drawing {
 
 /// Strokes of the right hand, each with the tick it falls on and whether it goes down, over the Counts of `bars` bars
 /// of `beats`. A chord stands over the tick it starts at.
-pub(crate) fn strokes(beats: u32, bars: u32, strokes: &[(u32, bool)], chords: &[(u32, &str)]) -> Drawing {
+pub(crate) fn strokes(beats: u32, bars: u32, strokes: &[(u32, bool)], chords: &[(u32, String)]) -> Drawing {
     const EIGHTH: u32 = TICKS_PER_QUARTER / 2;
     const GAP: f64 = 21.0;
     const COUNTS_Y: f64 = 70.0;
@@ -126,7 +126,7 @@ pub(crate) fn strokes(beats: u32, bars: u32, strokes: &[(u32, bool)], chords: &[
         shapes.push(line(x(tick), 22.0, x(tick), 54.0, 1.8));
         shapes.push(stroke(&format!("M-5,{dy}L0,0L5,{dy}"), x(tick), tip, 1.8));
     }
-    let chord = |&(tick, name): &(u32, &str)| Shape::Text { x: x(tick), y: 14.0, size: 13.0, text: name.replace('b', "♭") };
+    let chord = |(tick, name): &(u32, String)| Shape::Text { x: x(*tick), y: 14.0, size: 13.0, text: name.clone() };
     shapes.extend(chords.iter().map(chord));
     Drawing { shapes, width: x(bars * bar) - GAP / 2.0 + 4.0, height: COUNTS_Y + 5.0 }
 }
@@ -179,7 +179,7 @@ mod tests {
 
     #[test]
     fn a_stroke_stands_over_its_count() {
-        let d = strokes(4, 2, &[(0, true), (18, false), (48, true)], &[(0, "Em"), (48, "Am")]);
+        let d = strokes(4, 2, &[(0, true), (18, false), (48, true)], &[(0, "Em".into()), (48, "Am".into())]);
         let at = |wanted: &str| d.shapes.iter().filter_map(|s| match s {
             Shape::Text { x, text, .. } if text == wanted => Some(*x),
             _ => None,
