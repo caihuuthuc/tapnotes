@@ -4,10 +4,10 @@ title: Train guitar with exercises on Android
 status: In Progress
 assignee: []
 created_date: '2026-12-26T14:22:02Z'
-updated_date: '2026-12-26T16:58:33Z'
+updated_date: '2026-12-26T18:04:42Z'
 field_updated_at:
   status: '2026-12-26T16:58:33.726Z'
-  content: '2026-12-26T16:58:33.726Z'
+  content: '2026-12-26T18:04:42.210Z'
 labels: []
 dependencies:
   - TASK-24
@@ -21,6 +21,8 @@ workflow_history:
   - at: '2026-12-26T16:58:33Z'
     from: To Do
     status: In Progress
+  - at: '2026-12-26T18:04:42Z'
+    checked: {ac: [1, 2, 3, 4, 5]}
 ---
 
 ## Description
@@ -31,11 +33,11 @@ The Android half of doc-5: guitar exercises with Levels on a Path of their own. 
 
 ## Acceptance Criteria
 <!-- AC:BEGIN -->
-- [ ] #1 Exercises name written notes, place them on the neck and name a place
-- [ ] #2 Exercises name chord diagrams and pick the diagram of a chord
-- [ ] #3 A strumming pattern is tapped and scored like a Run
-- [ ] #4 A guitar Path opens the next step and never locks; piano Levels, Path and progress are unchanged
-- [ ] #5 Core tests and Kotlin screen tests pass
+- [x] #1 Exercises name written notes, place them on the neck and name a place
+- [x] #2 Exercises name chord diagrams and pick the diagram of a chord
+- [x] #3 A strumming pattern is tapped and scored like a Run
+- [x] #4 A guitar Path opens the next step and never locks; piano Levels, Path and progress are unchanged
+- [x] #5 Core tests and Kotlin screen tests pass
 - [ ] #6 The user has tapped the strumming patterns on a real phone
 <!-- AC:END -->
 
@@ -48,3 +50,9 @@ The Android half of doc-5: guitar exercises with Levels on a Path of their own. 
 4. ffi and Compose: instrument choice on the home page, remembered; screens; tests
 5. Emulator, docs, drawings
 <!-- SECTION:PLAN:END -->
+
+## Final Summary
+
+<!-- SECTION:FINAL_SUMMARY:BEGIN -->
+Guitar exercises in the Android app: Nốt trên cần đàn (11 levels), Thế bấm (7) and Quạt dây (12 patterns), with a Path of their own beside the piano one. Core, ffi and 99 Kotlin tests pass; walked through on the emulator. Reviewed on both axes and the findings fixed. Only criterion 6 is open: the user taps the patterns on a real phone.
+<!-- SECTION:FINAL_SUMMARY:END -->
