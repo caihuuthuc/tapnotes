@@ -2,8 +2,7 @@ name: pages
 # Puts the web app on https://caihuuthuc.github.io/tapnotes/
 on:
   push:
-    # web-lectures until its Lectures are on main. The github-pages environment must allow each branch here
-    branches: [main, web-lectures]
+    branches: [main]
 permissions:
   contents: read
   pages: write
