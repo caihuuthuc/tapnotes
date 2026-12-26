@@ -53,6 +53,90 @@ fn element(shape: &Shape, down: Memo<BTreeSet<Spot>>, tap: Callback<Spot>) -> An
     }
 }
 
+/// Close-up for the six open strings. Other examples need their original labels and fret ranges.
+pub fn six_strings(drawing: &Drawing, down: Memo<BTreeSet<Spot>>, tap: Callback<Spot>) -> Option<AnyView> {
+    let mut places = Vec::new();
+    for shape in &drawing.shapes {
+        if let Shape::Fret { at, on, .. } = shape {
+            if *on != (at.fret == 0) || at.fret > 4 { return None; }
+            places.push((at.string, at.fret, shape.spot()?));
+        }
+    }
+    if places.len() != 6 * 5 { return None; }
+
+    let selected = RwSignal::new(1);
+    let play = move |string, key| {
+        selected.set(string);
+        tap.run(key);
+    };
+    let places = StoredValue::new(places);
+    let active = Memo::new(move |_| down.with(|lit| places.with_value(|places| {
+        places.iter().find(|(_, _, key)| lit.contains(key)).map_or_else(|| selected.get(), |p| p.0)
+    })));
+    let y = |string: u8| 140 + 24 * (string as i32 - 1);
+    let wire = move |string: u8| {
+        let x = 329 - 97 * i32::from((string - 1).min(6 - string));
+        let post = if string <= 3 { 111 } else { 289 };
+        format!("M{x} {post}Q{} {} 454 {}", x + 40, y(string), y(string))
+    };
+    let wires = (1u8..=6).map(|string| {
+        let d = format!("{}H1000", wire(string));
+        let width = 1.7 + f32::from(string) * 0.48;
+        view! {
+            <g class="wire" class:lit=move || active.get()==string fill="none" stroke-linecap="round">
+                <path d=d.clone() stroke="#4d2b19" stroke-width=width+1.4 transform="translate(0 1)"/>
+                <path class="metal" d=d stroke="#fff2d8" stroke-width=width/>
+            </g>
+        }
+    }).collect_view();
+    let targets = places.with_value(|places| places.iter().map(|&(string, fret, key)| {
+        let open = fret == 0;
+        let x = if open { 390 } else { 464 + 134 * i32::from(fret - 1) };
+        let w = if open { 74 } else { 134 };
+        view! {
+            <g class="place" class:open=open class:on=open class:down=move || down.with(|d| d.contains(&key))
+                role="button" tabindex="0" aria-label=key.name()
+                on:click=move |_| play(string, key)
+                on:keydown=move |e| if matches!(e.key().as_str(), "Enter" | " ") {
+                    e.prevent_default();
+                    play(string, key);
+                }>
+                <rect x=x y=y(string)-12 width=w height="24" fill="transparent"/>
+                {open.then(|| view! { <path d=wire(string) fill="none" stroke="transparent" stroke-width="22" stroke-linecap="round"/> })}
+                {(!open).then(|| view! { <circle cx=x+67 cy=y(string) r="11"/> })}
+            </g>
+        }
+    }).collect_view());
+    let buttons = places.with_value(|places| places.iter().filter(|p| p.1 == 0).map(|&(string, _, key)| {
+        let name = key.name();
+        let note = name.rsplit(": ").next().unwrap();
+        let label = format!("{string} · {note}");
+        view! {
+            <button class:lit=move || active.get()==string aria-label=name on:click=move |_| play(string, key)>
+                {label}
+            </button>
+        }
+    }).collect_view());
+    Some(view! {
+        <div class="six-strings">
+            <svg viewBox="0 0 1000 390">
+                <g inner_html=include_str!("headstock.svg")/>
+                {wires}
+                <g class="string-label" pointer-events="none">
+                    <rect x="548" y="28" width="122" height="48" rx="12" stroke="var(--red)" stroke-width="3" fill="var(--white)"/>
+                    <text x="609" y="60" text-anchor="middle" font-size="25" font-weight="700" fill="var(--red)">
+                        {move || format!("Dây {}",active.get())}
+                    </text>
+                    <path d=move || format!("M562 76L504 {}m1-14-1 14 14-4",y(active.get())-3)
+                        stroke="var(--red)" stroke-width="3" fill="none"/>
+                </g>
+                {targets}
+            </svg>
+            <div class="string-buttons">{buttons}</div>
+        </div>
+    }.into_any())
+}
+
 /// Follow the actual string positions so the wood never moves the playable frets.
 fn fretboard(drawing: &Drawing) -> Option<impl IntoView + use<>> {
     if !drawing.is_instrument() || drawing.is_keyboard() || drawing.is_diagram() {

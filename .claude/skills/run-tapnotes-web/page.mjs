@@ -227,6 +227,16 @@ async function play() {
   instrument.dispatchEvent(new Event('change', { bubbles: true }));
   await wait(50);
   if (await find(() => all('.place:not(.on)').length)) {
+    const strings = all('.six-strings .place.open');
+    if (strings.length !== 6) wrong.push('missing six-string guitar illustration');
+    for (const [i, string] of strings.entries()) {
+      const name = 'Dây ' + (i + 1);
+      string.scrollIntoView({ block: 'center' });
+      const hit = string.querySelector('rect').getBoundingClientRect();
+      click(document.elementFromPoint(hit.right - hit.width / 5, hit.y + hit.height / 2));
+      await until(name + ' does not sound or light up', () =>
+        string.classList.contains('down') && document.querySelector('.string-label').textContent.startsWith(name));
+    }
     const place = all('.place:not(.on)')[0];
     click(place);
     await until('a tapped place on the neck is not shown down', () => place.classList.contains('down'));

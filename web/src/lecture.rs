@@ -19,12 +19,15 @@ fn pictures(speaker: Speaker, place: Place, example: Example) -> impl IntoView {
         let tap = Callback::new(move |key| example.with_value(|e| speaker.key(place, e, i, key)));
         example.with_value(|e| {
             let drawing = &e.drawings()[i];
+            if count == 1 && let Some(guitar) = crate::picture::six_strings(drawing, down, tap) {
+                return guitar;
+            }
             let scale = match (many, drawing.is_keyboard()) {
                 (true, true) => 1.24,
                 (true, false) if drawing.is_instrument() => 1.6,
                 _ => 1.9,
             };
-            picture(drawing, scale, down, tap)
+            picture(drawing, scale, down, tap).into_any()
         })
     };
     view! {
