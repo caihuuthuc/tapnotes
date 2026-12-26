@@ -1,6 +1,7 @@
-//! The first page: the Lectures in their order, part by part.
+//! The course, grouped by part.
 
 use leptos::prelude::*;
+use crate::icon::{self, icon};
 use tapnotes_core::lecture::{Finished, Lecture};
 
 #[component]
@@ -9,38 +10,62 @@ pub fn HomeView(
     finished: RwSignal<Finished>,
     on_open: Callback<usize>,
 ) -> impl IntoView {
-    let next = lectures.with_value(|all| finished.with(|f| f.next(all)));
-    let card = |(i, lecture): (usize, &Lecture)| {
-        let done = finished.with(|f| f.has(lecture));
-        let state = if done { "✓ Đã học xong" } else if next == Some(i) { "Bài giảng tiếp theo" } else { "" };
+    let done = finished.get_untracked();
+    let next = lectures.with_value(|all| done.next(all));
+    let selected = RwSignal::new(lectures.with_value(|all| all[next.unwrap_or(0)].part));
+    let hero = next.map(|i| {
+        let title = lectures.with_value(|all| all[i].title);
         view! {
-            <li>
-                <button class="lecture" class:next=next == Some(i) on:click=move |_| on_open.run(i)>
-                    <span class="number">{i + 1}</span>
-                    <span class="what">
-                        <span class="title">{lecture.title}</span>
-                        <span class="about">{lecture.about}</span>
-                    </span>
-                    <span class="state" class:done=done>{state}</span>
-                </button>
-            </li>
+            <div class="hero">
+                <div>
+                    <div class="label">{format!("{}   /   Bài {:02}", if i == 0 { "Bắt đầu" } else { "Tiếp tục học" }, i+1)}</div>
+                    <h2>{title}</h2>
+                    <button class="primary" on:click=move |_| on_open.run(i)>"Vào bài học"{icon(icon::ARROW)}</button>
+                </div>
+                <svg viewBox="0 0 550 290" aria-hidden="true">
+                    <circle cx="308" cy="145" r="125" fill="var(--sun)"/>
+                    {(0..9).map(|i| view! {
+                        <path d="M0 129 C180 191 294 -84 550 21" transform=format!("translate(0 {})",45+13*i)
+                            fill="none" stroke=if i%2==0 {"var(--paper)"} else {"var(--sun)"} stroke-width="2"/>
+                    }).collect_view()}
+                    <path transform="translate(269 31) scale(1.6)" fill="var(--ink)" d="M20.281 103.367C1.281 92.292 18.381 68.296 37.381 79.371C58.281 92.292 44.981 116.287 24.081 114.442C3.181 112.596 -8.219 90.446 6.981 68.296C16.481 53.529 46.881 35.071 37.381 12.921C24.081 22.15 22.181 38.762 25.981 57.221L39.281 121.825C44.981 151.358 6.981 145.821 10.781 127.362C12.681 116.287 27.881 119.979 25.981 129.208C25.031 134.746 20.281 136.591 16.481 134.746C24.081 143.975 40.231 140.283 36.431 121.825L23.131 57.221C18.381 35.071 16.481 12.921 35.481 0C56.381 25.842 37.381 51.683 20.281 66.45C-6.319 88.6 6.981 110.75 24.081 111.673C44.981 112.596 48.781 86.754 29.781 85.831C20.281 84.908 12.681 94.137 21.231 101.89L20.281 103.367Z"/>
+                    <path fill="var(--paper)" d="M112 155v-70h4v72c0 20-36 28-36 10 0-11 21-19 32-12 M482 99v-70h4v72c0 20-36 28-36 10 0-11 21-19 32-12"/>
+                </svg>
+            </div>
         }
-    };
-    let part = |lectures: &[(usize, &Lecture)]| {
-        view! {
-            <h2>{lectures[0].1.part}</h2>
-            <ol class="lectures">{lectures.iter().copied().map(card).collect_view()}</ol>
-        }
-    };
+    });
     let parts = lectures.with_value(|all| {
-        let numbered: Vec<_> = all.iter().enumerate().collect();
-        numbered.chunk_by(|a, b| a.1.part == b.1.part).map(part).collect_view()
+        all.chunk_by(|a,b| a.part == b.part).map(|group| {
+            let part = group[0].part;
+            let count = group.iter().filter(|l| done.has(l)).count();
+            view! {
+                <button class="part" aria-pressed=move || (selected.get()==part).to_string() on:click=move |_| selected.set(part)>
+                    {part}<small>{format!("{count}/{}",group.len())}</small>
+                </button>
+            }
+        }).collect_view()
+    });
+    let course = move || lectures.with_value(|all| {
+        let part = selected.get();
+        let rows = all.iter().enumerate().filter(|(_,l)| l.part==part).map(|(i,l)| view! {
+            <li><button class="lesson" class:next=next==Some(i) on:click=move |_| on_open.run(i)>
+                <small>{format!("{:02}", i+1)}</small>
+                <span>{l.title}</span>
+                {if done.has(l) {
+                    view! { <span class="done">{icon(icon::CHECK)}"Đã học"</span> }.into_any()
+                } else { icon(icon::ARROW).into_any() }}
+            </button></li>
+        }).collect_view();
+        view! { <h2>{part}</h2><ol>{rows}</ol> }
     });
     view! {
         <main class="page home">
-            <h1>"TapNotes"</h1>
-            <p>"Bài giảng nhạc lý cho người mới, mỗi bài giảng có hướng dẫn tập đàn. Phần luyện tập ở trong app Android."</p>
-            {parts}
+            {hero}
+            <div class="columns">
+                <aside><h1>"Giáo trình piano"</h1><nav aria-label="Các phần">{parts}</nav></aside>
+                <div>{course}</div>
+            </div>
+            <p class="muted">"Học nhạc lý và tập đàn theo hướng dẫn tại đây. Các bài tập có chấm điểm nằm trong ứng dụng Android."</p>
         </main>
     }
 }

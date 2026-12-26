@@ -19,6 +19,11 @@ pub fn meters() -> Lecture {
         part: READING,
         title: "Nhịp 2/4, 3/4 và 4/4",
         about: "Số chỉ nhịp, phách mạnh và phách nhẹ",
+        summary: [
+            "Số trên của nhịp 2/4, 3/4 và 4/4 cho biết số phách mỗi ô.",
+            "Số 4 ở dưới lấy nốt đen làm đơn vị phách.",
+            "Đếm đều và nhấn phách đầu mỗi ô.",
+        ],
         sections: vec![
             section(
                 "Hai con số đầu bản nhạc",
@@ -87,6 +92,11 @@ pub fn dots() -> Lecture {
         part: READING,
         title: "Nốt chấm dôi, dấu nối và nốt lấy đà",
         about: "Những nốt dài hơn, và những bài không vào từ phách 1",
+        summary: [
+            "Chấm dôi thêm một nửa giá trị ban đầu.",
+            "Dấu nối gộp độ dài hai nốt cùng cao độ, chỉ đánh một lần.",
+            "Đếm trước khi vào nốt lấy đà.",
+        ],
         sections: vec![
             section(
                 "Dấu chấm dôi",
@@ -167,6 +177,11 @@ pub fn sixteenths() -> Lecture {
         part: READING,
         title: "Móc kép, chùm ba và đảo phách",
         about: "Chia nhỏ một phách, và đánh lệch khỏi phách",
+        summary: [
+            "Trong nhịp 4/4, bốn móc kép vừa một phách.",
+            "Chia đều một phách thành ba để chơi chùm ba móc đơn.",
+            "Khi đảo phách, giữ nhịp đều dù tay vào giữa hai lần gõ.",
+        ],
         sections: vec![
             section(
                 "Móc kép",
@@ -239,6 +254,11 @@ pub fn compound() -> Lecture {
         part: READING,
         title: "Nhịp 6/8, 9/8 và 12/8",
         about: "Khi mỗi phách chia làm ba",
+        summary: [
+            "Một phách lớn gồm ba móc đơn.",
+            "Nhịp 6/8 có hai phách lớn, 9/8 có ba và 12/8 có bốn.",
+            "Trong 6/8, đếm sáu móc đơn và nhấn ở 1 và 4.",
+        ],
         sections: vec![
             section(
                 "Phách chia ba",

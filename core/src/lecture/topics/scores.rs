@@ -96,6 +96,10 @@ fn articulation() -> Shown {
     let accents: Vec<Shape> = strong.at.iter().step_by(2).flat_map(accent).collect();
     let strong = strong.with(accents);
     let sound = even(TUNE, QUARTER, QUARTER).then(even(TUNE, QUARTER, QUARTER / 4));
+    let sound = sound.then(even(TUNE, QUARTER, QUARTER)).with_loudness(&[
+        (0, 0.6), (8 * QUARTER - 1, 0.6), (8 * QUARTER, 1.0), (9 * QUARTER, 0.4),
+        (10 * QUARTER - 1, 0.4), (10 * QUARTER, 1.0), (11 * QUARTER, 0.4),
+    ]);
     (vec![slurred.drawing, short.drawing, strong.drawing], Some(sound))
 }
 
@@ -184,6 +188,11 @@ pub fn expression() -> Lecture {
         part: SCORES,
         title: "Sắc thái, tốc độ và các dấu trình diễn",
         about: "To nhỏ, nhanh chậm, luyến, nảy, nhắc lại",
+        summary: [
+            "Sắc thái chỉ độ to nhỏ, tốc độ chỉ nhịp đi nhanh hay chậm.",
+            "Nghe sự khác biệt giữa luyến, nảy và nhấn.",
+            "Trước khi chơi, tìm dấu nhắc lại và đoạn kết.",
+        ],
         sections: vec![
             section(
                 "To và nhỏ",
@@ -206,7 +215,7 @@ pub fn expression() -> Lecture {
                 "Dấu luyến là đường cong ôm nhiều nốt: đánh liền tiếng, nốt sau xuống rồi nốt trước mới nhấc. \
                  Dấu chấm dưới hoặc trên nốt là nảy (staccato): đánh ngắn, nhấc tay ngay. \
                  Dấu > là nhấn: đánh nốt đó mạnh hơn. \
-                 Bạn sẽ nghe hình đầu, đánh luyến, rồi hình thứ hai, đánh nảy; dấu nhấn ở hình thứ ba không có trong tiếng mẫu.",
+                 Nghe ba lần cùng bốn nốt. Lần đầu đánh luyến, lần hai đánh nảy, lần ba nhấn nốt đầu và nốt thứ ba.",
                 articulation(),
             ),
             section(
@@ -299,6 +308,11 @@ pub fn form() -> Lecture {
         part: SCORES,
         title: "Câu nhạc, hình thức, ngũ cung, blues và điệu thức",
         about: "Bản nhạc được ghép thế nào, và những gam khác",
+        summary: [
+            "Nghe chỗ nghỉ để nhận ra câu nhạc, nghe ý lặp lại để nhận ra hình thức.",
+            "Bỏ IV và VII của gam trưởng để có ngũ cung trưởng.",
+            "Cùng các phím trắng, đổi âm chủ có thể tạo màu sắc điệu thức khác.",
+        ],
         sections: vec![
             section(
                 "Câu hỏi và câu đáp",
@@ -321,7 +335,7 @@ pub fn form() -> Lecture {
                 "Gam ngũ cung là gam có năm nốt. \
                  Dân ca nhiều nơi dùng gam như vậy, trong đó có Việt Nam, với nhiều dạng khác nhau. \
                  Dạng hay gặp nhất là ngũ cung trưởng: gam trưởng bỏ bậc IV và bậc VII. \
-                 Dạng này không có nửa cung nào nên không có chỗ nào chỏi gắt, rất dễ ứng tác. \
+                 Các bước đều rộng ít nhất một cung, thuận tiện để bắt đầu ứng tác. \
                  Cùng năm nốt ấy mà lấy La làm chủ thì thành ngũ cung thứ.",
                 scale(PENTATONIC, &["Đô", "Rê", "Mi", "Sol", "La", "Đô"]),
             ),
@@ -366,7 +380,7 @@ pub fn form() -> Lecture {
             ),
             right(
                 "Ngũ cung trưởng từ Đô: 1, 2, 3 rồi luồn ngón cái sang Sol. \
-                 Thử đổi thứ tự các nốt tuỳ ý, nghe thế nào cũng xuôi tai.",
+                 Thử đổi thứ tự các nốt. Nếu có đệm, hãy nghe xem nốt nào hợp với hợp âm đang vang.",
                 "C4=1 D4=2 E4=3 G4=1 A4=2 C5=4",
             ),
             right(

@@ -44,6 +44,17 @@ pub struct Sound {
 }
 
 impl Sound {
+    /// A key tapped on a piano in a Lecture.
+    pub fn key_pitch(midi: i32) -> Pitch {
+        let step = crate::lesson::SEMITONES.partition_point(|&n| n <= midi.rem_euclid(12)) - 1;
+        let d = (midi.div_euclid(12) - 1) * 7 + step as i32;
+        Pitch::from_diatonic(d, (midi.rem_euclid(12) - crate::lesson::SEMITONES[step]) as i8)
+    }
+
+    pub fn key(midi: i32) -> Sound {
+        Sound::melody(&[Self::key_pitch(midi)])
+    }
+
     fn of(strikes: &[Strike]) -> Sound {
         let mut events = Vec::new();
         let mut tick = 0;
@@ -112,8 +123,13 @@ impl Sound {
         self
     }
 
+    #[cfg(test)]
     fn transport() -> Transport {
-        Transport::new(TEMPO.into(), TICKS_PER_QUARTER, 0.05)
+        Self::at_speed(1.0)
+    }
+
+    fn at_speed(speed: f64) -> Transport {
+        Transport::new(f64::from(TEMPO) * speed, TICKS_PER_QUARTER, 0.05)
     }
 
     /// The pitches of the keys it is played on, from low to high.
@@ -128,7 +144,11 @@ impl Sound {
     /// What is held down `secs` after the start. A key comes up a little before its note ends, so that the same
     /// note struck again is seen to be struck.
     pub fn held_at(&self, secs: f64) -> Held {
-        let now = Sound::transport().tick_at(secs);
+        self.held_at_speed(secs, 1.0)
+    }
+
+    pub fn held_at_speed(&self, secs: f64, speed: f64) -> Held {
+        let now = Self::at_speed(speed).tick_at(secs);
         let note = |e: &Event| match e.kind {
             EventKind::Note { pitch, ticks } => Some((e.tick, ticks, pitch.midi())),
             EventKind::Click { .. } => None,
@@ -152,7 +172,11 @@ impl Sound {
 
     /// Mono samples.
     pub fn samples(&self, sample_rate: u32) -> Vec<f32> {
-        let transport = Sound::transport();
+        self.samples_at_speed(sample_rate, 1.0)
+    }
+
+    pub fn samples_at_speed(&self, sample_rate: u32, speed: f64) -> Vec<f32> {
+        let transport = Self::at_speed(speed);
         let mut samples = Mix::score(&self.score, &transport, sample_rate).samples();
         if !self.loudness.is_empty() {
             for (i, sample) in samples.iter_mut().enumerate() {
@@ -199,6 +223,8 @@ pub struct Section {
     pub text: &'static str,
     pub drawings: Vec<Drawing>,
     pub sound: Option<Sound>,
+    pub comparison: Vec<(&'static str, &'static str, Sound)>,
+    pub scale: Option<Passage>,
 }
 
 /// Notes struck together, from low to high, each with its finger, and how long they last. No notes are a rest.
@@ -262,6 +288,18 @@ impl Passage {
         let strikes = onsets(lesson.hand(hand)).into_iter().map(strike).collect();
         assert_eq!(left.next(), None, "a finger without a note: {text}");
         Passage { text, hand, strikes, rhythm: Some(lesson) }
+    }
+
+    /// Short ascending runs from middle C can place each note directly above its key.
+    pub fn white_run(&self) -> Option<Vec<(Pitch, u8)>> {
+        if self.hand != Hand::Right || self.rhythm.is_some() || !(4..=8).contains(&self.strikes.len()) {
+            return None;
+        }
+        self.strikes.iter().enumerate().map(|(i, strike)| {
+            let &[(pitch, finger)] = strike.notes.as_slice() else { return None };
+            (pitch.diatonic() == 28 + i as i32 && pitch.alter == 0 && strike.ticks == TICKS_PER_QUARTER)
+                .then_some((pitch, finger))
+        }).collect()
     }
 
     /// "Tay phải".
@@ -394,6 +432,7 @@ pub struct Lecture {
     pub part: &'static str,
     pub title: &'static str,
     pub about: &'static str,
+    pub summary: [&'static str; 3],
     pub sections: Vec<Section>,
     pub guide: Vec<Passage>,
 }
@@ -471,6 +510,31 @@ mod tests {
         let mut drawing = drawing.clone();
         drawing.shapes.retain(|s| !matches!(s, Shape::Text { y, .. } if line.is_some_and(|line| *y != line)));
         texts(&drawing).iter().flat_map(|t| t.split(' ')).filter_map(|t| t.parse().ok()).collect()
+    }
+
+    #[test]
+    fn tapped_keys_and_slow_playback_keep_their_pitch() {
+        for midi in 21..=108 {
+            let sound = Sound::key(midi);
+            assert_eq!(sound.held_at(0.1).keys, BTreeSet::from([midi]));
+            assert!(sound.held_at(1.0).keys.is_empty());
+            assert_eq!(sound.held_at_speed(1.0, 0.75).keys, BTreeSet::from([midi]));
+        }
+        let sound = Sound::key(60);
+        assert!(sound.samples_at_speed(8000, 0.75).len() > sound.samples(8000).len());
+    }
+
+    #[test]
+    fn the_scale_and_comparisons_match_their_examples() {
+        let scale = all().into_iter().find(|l| l.id == "scale").unwrap();
+        let pair = &scale.sections[0];
+        assert_eq!(pair.comparison.len(), pair.drawings.len());
+        for ((_, _, sound), drawing) in pair.comparison.iter().zip(&pair.drawings) {
+            assert_eq!(sound.pitches().iter().map(Pitch::midi).collect::<Vec<_>>(), keys_on(drawing));
+        }
+        let passage = scale.sections[2].scale.as_ref().unwrap();
+        assert_eq!(passage.white_run().unwrap().len(), 8);
+        assert_eq!(scale.guide[1].white_run().unwrap().len(), 4);
     }
 
     #[test]

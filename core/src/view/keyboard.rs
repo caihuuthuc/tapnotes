@@ -1,7 +1,7 @@
 //! The piano with notes marked on its keys.
 
 use super::{Drawing, Shape};
-use crate::lesson::{Pitch, SEMITONES};
+use crate::lesson::{Pitch, SEMITONES, Step};
 
 /// Room beside the keyboard for a name under an outer key.
 const KEYS_X: f64 = 12.0;
@@ -147,6 +147,33 @@ pub(crate) fn lecture_keyboard(notes: &[(Pitch, Option<u8>)], under: Under) -> D
     Drawing { shapes, width: 2.0 * KEYS_X + 7.0 * OCTAVES as f64 * PIANO_KEY_WIDTH, height }
 }
 
+/// The 88 keys of a whole piano. Those of every Đô are tinted and have their symbols underneath, and middle C its name.
+pub(crate) fn whole_keyboard() -> Drawing {
+    const LOWEST: i32 = 21;
+    const HIGHEST: i32 = 108;
+    /// The C below the lowest key, and the white keys between them.
+    const FIRST: i32 = 12;
+    const LEFT_OUT: f64 = 5.0;
+    /// Smaller than those of `piano`, so that all of them are in sight.
+    const SCALE: f64 = 8.0 / PIANO_KEY_WIDTH;
+    let notes: Vec<Pitch> = (1..=8).map(|octave| Pitch { step: Step::C, octave, alter: 0 }).collect();
+    let (keys, at) = piano_from(FIRST, 9, &notes);
+    let place = |x: f64| KEYS_X + (x - KEYS_X - LEFT_OUT * PIANO_KEY_WIDTH) * SCALE;
+    let mut shapes: Vec<Shape> = keys.into_iter().filter_map(|s| match s {
+        Shape::PianoKey { x, y, w, h, black, on, midi } if (LOWEST..=HIGHEST).contains(&midi) => {
+            Some(Shape::PianoKey { x: place(x), y, w: w * SCALE, h: h * SCALE, black, on, midi })
+        }
+        _ => None,
+    }).collect();
+    for (x, p) in at.into_iter().zip(&notes) {
+        shapes.push(Shape::Text { x: place(x), y: 48.0, size: 11.0, text: format!("C{}", p.octave) });
+        if p.octave == 4 {
+            shapes.push(Shape::Text { x: place(x), y: 61.0, size: 11.0, text: "Đô giữa".into() });
+        }
+    }
+    Drawing { shapes, width: 2.0 * KEYS_X + 52.0 * PIANO_KEY_WIDTH * SCALE, height: 66.0 }
+}
+
 /// How far two neighbours of a scale are apart, in whole steps.
 pub(crate) fn step_text(low: Pitch, high: Pitch) -> &'static str {
     match high.midi() - low.midi() {
@@ -229,6 +256,26 @@ mod tests {
                 assert!(names[0] >= 8.0 && names[names.len() - 1] <= d.width - 12.0, "{low} {names:?}");
             }
         }
+    }
+
+    #[test]
+    fn a_whole_piano_has_88_keys_and_a_symbol_under_every_c() {
+        let d = whole_keyboard();
+        let mut keys: Vec<(f64, i32, bool)> = d.shapes.iter().filter_map(|s| match *s {
+            Shape::PianoKey { x, w, midi, on, .. } => Some((x + w / 2.0, midi, on)),
+            _ => None,
+        }).collect();
+        keys.sort_by(|a, b| a.0.total_cmp(&b.0));
+        assert_eq!(keys.iter().map(|k| k.1).collect::<Vec<_>>(), (21..=108).collect::<Vec<_>>());
+        assert!(keys[0].0 > KEYS_X && keys[87].0 < d.width - KEYS_X);
+        let symbols: Vec<(f64, &str)> = d.shapes.iter().filter_map(|s| match s {
+            Shape::Text { x, text, .. } if text != "Đô giữa" => Some((*x, text.as_str())),
+            _ => None,
+        }).collect();
+        let on: Vec<_> = keys.iter().filter(|k| k.2).collect();
+        assert_eq!(on.iter().map(|k| k.1).collect::<Vec<_>>(), [24, 36, 48, 60, 72, 84, 96, 108]);
+        assert_eq!(symbols.iter().map(|s| s.1).collect::<Vec<_>>(), ["C1", "C2", "C3", "C4", "C5", "C6", "C7", "C8"]);
+        assert!(symbols.iter().zip(on).all(|(s, k)| s.0 == k.0));
     }
 
     #[test]

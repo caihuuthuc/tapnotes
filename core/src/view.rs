@@ -5,7 +5,7 @@ mod keyboard;
 mod staff;
 
 pub use keyboard::{keyboard, neighbours_keyboard, steps_keyboard};
-pub(crate) use keyboard::{Under, key_name, lecture_keyboard, step_text};
+pub(crate) use keyboard::{Under, key_name, lecture_keyboard, step_text, whole_keyboard};
 pub use staff::{STAFF_HEIGHT, STAFF_WIDTH, StaffNote, chords, pairs, row, staff};
 pub(crate) use staff::{STAFF_Y, aside, chord, empty_staff, empty_staff_at, offset_y, sign_glyph, signature, step_y, whole_note};
 
