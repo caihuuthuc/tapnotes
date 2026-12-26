@@ -130,12 +130,10 @@ impl Written {
         Written { names: true, ..self }
     }
 
-    #[expect(dead_code, reason = "the Lectures on solo playing come next")]
     pub fn with_tab(self) -> Written {
         Written { tab: true, ..self }
     }
 
-    #[cfg_attr(not(test), expect(dead_code, reason = "the Lectures on solo playing come next"))]
     pub fn over(mut self, bass: &str) -> Written {
         self.voices.push(plucks(bass));
         self

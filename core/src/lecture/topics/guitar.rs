@@ -5,10 +5,12 @@ use super::super::{Example, Lecture, Line, Passage, Section};
 
 mod accompaniment;
 mod reading;
+mod solo;
 
 /// The parts of the course.
 const READING: &str = "Phần 1. Đọc nốt ở thế một";
 const ACCOMPANIMENT: &str = "Phần 2. Đệm hát";
+const SOLO: &str = "Phần 3. Lên cao và độc tấu";
 
 pub fn course() -> Vec<Lecture> {
     vec![
@@ -26,6 +28,11 @@ pub fn course() -> Vec<Lecture> {
         accompaniment::capo(),
         accompaniment::barre(),
         accompaniment::song(),
+        solo::tab(),
+        solo::fifth_position(),
+        solo::twelfth_fret(),
+        solo::fingerstyle(),
+        solo::solo(),
     ]
 }
 
