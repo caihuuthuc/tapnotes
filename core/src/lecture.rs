@@ -13,7 +13,7 @@ use crate::sheet::fingered_line;
 use crate::text::parse_pitch;
 use crate::timeline::onsets;
 use crate::view::{
-    Drawing, Glyph, Key, KeyId, STEM, STEM_DX, STEM_WIDTH, Shape, StaffNote, Under, aside, empty_staff, fill, head, lecture_keyboard, line, offset_y,
+    Drawing, Glyph, Spot, SpotKind, STEM, STEM_DX, STEM_WIDTH, Shape, StaffNote, Under, aside, empty_staff, fill, head, lecture_keyboard, line, offset_y,
     rest_shape, sign_glyph,
 };
 
@@ -35,10 +35,10 @@ const TEMPO: u16 = 72;
 #[derive(Clone, Debug, Default, PartialEq)]
 struct Held {
     /// The keys that are down.
-    keys: BTreeSet<KeyId>,
+    keys: BTreeSet<Spot>,
     /// Those of the group they are in, as of a scale or an interval, or of the chord they lead to when it is played
     /// note by note first; else `keys`.
-    chord: BTreeSet<KeyId>,
+    chord: BTreeSet<Spot>,
 }
 
 /// What `Nghe` plays.
@@ -55,11 +55,11 @@ pub(crate) struct Sound {
 }
 
 impl Sound {
-    /// A key tapped on an instrument in a Lecture.
-    fn key(KeyId(key): KeyId, capo: u8) -> Sound {
-        match key {
-            Key::Piano(midi) => Sound::melody(&[Pitch::from_midi(midi)]),
-            Key::Fret(at) => Sound { frets: vec![Some(at)], ..Sound::melody(&[sounding(at.raised(capo))]) },
+    /// What is tapped on an instrument in a Lecture.
+    fn spot(Spot(spot): Spot, capo: u8) -> Sound {
+        match spot {
+            SpotKind::Piano(midi) => Sound::melody(&[Pitch::from_midi(midi)]),
+            SpotKind::Fret(at) => Sound { frets: vec![Some(at)], ..Sound::melody(&[sounding(at.raised(capo))]) },
         }
     }
 
@@ -165,16 +165,16 @@ impl Sound {
             EventKind::Click { .. } => None,
         };
         let key = |(i, (tick, ticks, pitch)): (usize, (u32, u32, Pitch))| match self.frets.get(i) {
-            None => Some((tick, ticks, KeyId::piano(pitch))),
-            Some(at) => at.map(|at| (tick, ticks, KeyId(Key::Fret(at)))),
+            None => Some((tick, ticks, Spot::piano(pitch))),
+            Some(at) => at.map(|at| (tick, ticks, Spot(SpotKind::Fret(at)))),
         };
-        let notes: Vec<(u32, u32, KeyId)> =
+        let notes: Vec<(u32, u32, Spot)> =
             self.score.events.iter().filter_map(note).enumerate().filter_map(key).collect();
-        let is_down = |&&(start, ticks, _): &&(u32, u32, KeyId)| {
+        let is_down = |&&(start, ticks, _): &&(u32, u32, Spot)| {
             let (start, ticks) = (start as f64, ticks as f64);
             (start..start + ticks - (ticks / 4.0).min(1.0)).contains(&now)
         };
-        let keys: BTreeSet<KeyId> = notes.iter().filter(is_down).map(|n| n.2).collect();
+        let keys: BTreeSet<Spot> = notes.iter().filter(is_down).map(|n| n.2).collect();
         if let Some(group) = self.groups.iter().rposition(|&g| g as f64 <= now) {
             let end = self.groups.get(group + 1).copied().unwrap_or(u32::MAX);
             let chord = notes.iter().filter(|n| (self.groups[group]..end).contains(&n.0)).map(|n| n.2).collect();
@@ -387,7 +387,7 @@ impl PianoPassage {
         for (i, strike) in self.strikes.iter().enumerate() {
             let room = if strike.notes.len() > 3 { FOUR_ROOM } else { 0.0 };
             if i > 0 && tick % BAR_TICKS == 0 {
-                notes.push(line(x - GAP / 2.0 + BAR_ROOM, offset_y(8), x - GAP / 2.0 + BAR_ROOM, offset_y(0), 1.0));
+                notes.push(bar_line(x - GAP / 2.0 + BAR_ROOM));
                 x += 2.0 * BAR_ROOM;
             }
             x += room / 2.0;
@@ -398,10 +398,7 @@ impl PianoPassage {
                 let stem = if strike.ticks != EIGHTH {
                     self.stem(&self.strikes[i..=i])
                 } else if let Some((stem, from)) = beam.take() {
-                    let Stem { up, tip } = stem;
-                    let (dx, dy) = if up { (STEM_DX, 2.5) } else { (-STEM_DX, -2.5) };
-                    let edge = STEM_WIDTH / 2.0;
-                    notes.push(line(from + dx - edge, tip + dy, x + dx + edge, tip + dy, 5.0));
+                    notes.push(beam_between(from, x, stem));
                     stem
                 } else {
                     let pair = self.strikes.get(i..i + 2).filter(|p| p[1].ticks == EIGHTH && !p[1].notes.is_empty());
@@ -473,6 +470,17 @@ impl Stem {
     }
 }
 
+/// The beam that joins the notes at `from` and `to`, which end their stems alike.
+fn beam_between(from: f64, to: f64, stem: Stem) -> Shape {
+    let (dx, dy) = if stem.up { (STEM_DX, 2.5) } else { (-STEM_DX, -2.5) };
+    let edge = STEM_WIDTH / 2.0;
+    line(from + dx - edge, stem.tip + dy, to + dx + edge, stem.tip + dy, 5.0)
+}
+
+fn bar_line(x: f64) -> Shape {
+    line(x, offset_y(8), x, offset_y(0), 1.0)
+}
+
 /// Notes over each other on one stem, each with its steps above the bottom line and the sign before it.
 fn struck(notes: &[StaffNote], ticks: u32, x: f64, stem: Stem) -> Vec<Shape> {
     let offsets: Vec<i32> = notes.iter().map(|n| n.0).collect();
@@ -510,6 +518,14 @@ impl Instrument {
         match self {
             Instrument::Piano => "Piano",
             Instrument::Guitar => "Guitar",
+        }
+    }
+
+    /// What the last section of its Lectures is called.
+    pub fn guide_title(self) -> &'static str {
+        match self {
+            Instrument::Piano => "Hướng dẫn tập đàn",
+            Instrument::Guitar => "Hướng dẫn tập guitar",
         }
     }
 
@@ -568,7 +584,7 @@ impl Finished {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use super::example::keyboard_of;
+    use super::example::instrument_of;
     use crate::lesson::NAMES_VI;
 
     /// The piano course.
@@ -585,8 +601,8 @@ mod tests {
     }
 
     /// The piano keys with these MIDI numbers.
-    fn keys(midi: impl IntoIterator<Item = i32>) -> BTreeSet<KeyId> {
-        midi.into_iter().map(|m| KeyId(Key::Piano(m))).collect()
+    fn keys(midi: impl IntoIterator<Item = i32>) -> BTreeSet<Spot> {
+        midi.into_iter().map(|m| Spot(SpotKind::Piano(m))).collect()
     }
 
     /// Those of the Piano guides and of the sections.
@@ -625,12 +641,12 @@ mod tests {
     #[test]
     fn tapped_keys_and_slow_playback_keep_their_pitch() {
         for midi in 21..=108 {
-            let sound = Sound::key(KeyId(Key::Piano(midi)), 0);
+            let sound = Sound::spot(Spot(SpotKind::Piano(midi)), 0);
             assert_eq!(sound.held_at(0.1).keys, keys([midi]));
             assert!(sound.held_at(1.0).keys.is_empty());
             assert_eq!(sound.held_at_speed(1.0, 0.75).keys, keys([midi]));
         }
-        let sound = Sound::key(KeyId(Key::Piano(60)), 0);
+        let sound = Sound::spot(Spot(SpotKind::Piano(60)), 0);
         assert!(sound.samples_at_speed(8000, 0.75).len() > sound.samples(8000).len());
     }
 
@@ -823,13 +839,13 @@ mod tests {
     fn a_chord_is_played_on_its_own_keyboard() {
         let keyboards = PianoPassage::new("", Hand::Right, strikes("C4+E4+G4+B4=1235 C4+E4+G4=135 C4+Eb4+G4=135")).keyboards();
         let held = |keys: &[i32]| Held { keys: BTreeSet::new(), chord: self::keys(keys.iter().copied()) };
-        let of = |keys: &[i32]| keyboard_of(&keyboards, &held(keys));
+        let of = |keys: &[i32]| instrument_of(&keyboards, &held(keys));
         assert_eq!([of(&[60, 64, 67, 71]), of(&[60, 64, 67]), of(&[60, 63, 67])], [Some(0), Some(1), Some(2)]);
         // A staff is no keyboard, and one without marks shows every key.
         let first = &all()[0].sections[0].example.drawings[0];
         let staff = Drawing { shapes: Vec::new(), width: 1.0, height: 1.0 };
-        assert_eq!(keyboard_of(&[staff.clone(), first.clone()], &held(&[60])), Some(1));
-        assert_eq!(keyboard_of(&[staff], &held(&[60])), None);
+        assert_eq!(instrument_of(&[staff.clone(), first.clone()], &held(&[60])), Some(1));
+        assert_eq!(instrument_of(&[staff], &held(&[60])), None);
     }
 
     #[test]
@@ -840,7 +856,7 @@ mod tests {
         let sound = &section.example.sound;
         let shown: Vec<Option<usize>> = (0..9).map(|beat| {
             let held = sound.held_at(Sound::transport().secs_at((beat * TICKS_PER_QUARTER + 3) as f64));
-            (!held.keys.is_empty()).then(|| keyboard_of(&section.example.drawings, &held).unwrap())
+            (!held.keys.is_empty()).then(|| instrument_of(&section.example.drawings, &held).unwrap())
         }).collect();
         let (c, cm) = (Some(1), Some(2));
         assert_eq!(shown, [c, c, c, c, None, cm, cm, cm, cm]);
@@ -877,7 +893,7 @@ mod tests {
 
     #[test]
     fn a_chord_or_group_of_a_section_is_marked_on_the_keyboard_it_is_played_on() {
-        let marked = |d: &Drawing| -> BTreeSet<KeyId> { d.shapes.iter().filter_map(Shape::marked).collect() };
+        let marked = |d: &Drawing| -> BTreeSet<Spot> { d.shapes.iter().filter_map(Shape::marked).collect() };
         let mut chords = 0;
         for l in all() {
             for s in l.sections {
@@ -885,7 +901,7 @@ mod tests {
                 for tick in 0..sound.score.length_ticks {
                     let held = sound.held_at(Sound::transport().secs_at(tick as f64 + 0.01));
                     if held.keys.len() > 2 || held.chord != held.keys {
-                        let at = keyboard_of(&drawings, &held).unwrap_or_else(|| panic!("{}: no keyboard", s.title));
+                        let at = instrument_of(&drawings, &held).unwrap_or_else(|| panic!("{}: no keyboard", s.title));
                         assert_eq!(marked(&drawings[at]), held.chord, "{}", s.title);
                         chords += 1;
                     }
@@ -901,7 +917,7 @@ mod tests {
         let section = all.iter().flat_map(|l| &l.sections).find(|s| s.title == "Giọng cùng tên").unwrap();
         let shown: Vec<Option<usize>> = (0..16).map(|beat| {
             let held = section.example.sound.held_at(Sound::transport().secs_at((beat * TICKS_PER_QUARTER + 3) as f64));
-            keyboard_of(&section.example.drawings, &held)
+            instrument_of(&section.example.drawings, &held)
         }).collect();
         assert_eq!(shown, [[Some(1); 8], [Some(3); 8]].concat());
     }
@@ -909,7 +925,7 @@ mod tests {
     #[test]
     fn a_keyboard_has_every_key_that_is_heard() {
         let check = |id, Example { drawings, sound, .. }: Example| {
-            let there: BTreeSet<KeyId> = drawings.iter().flat_map(|d| d.shapes.iter().filter_map(Shape::key)).collect();
+            let there: BTreeSet<Spot> = drawings.iter().flat_map(|d| d.shapes.iter().filter_map(Shape::spot)).collect();
             let length = sound.score.length_ticks;
             let heard = (0..length).flat_map(|t| sound.held_at(Sound::transport().secs_at(t as f64 + 0.01)).keys);
             assert!(heard.into_iter().all(|k| there.contains(&k)), "{id}");
@@ -1082,9 +1098,9 @@ mod tests {
                     // Written an octave higher than it sounds.
                     assert_eq!(at.raised(e.capo).midi() - 12, pitch.midi(), "{}", l.id);
                     let lit = e.play(1.0).lit(Sound::transport().secs_at(tick as f64 + 0.01));
-                    let (drawing, _) = lit.iter().find(|k| k.1 == KeyId(Key::Fret(at))).expect("it lights");
-                    let marked: Vec<KeyId> = e.drawings[*drawing].shapes.iter().filter_map(Shape::marked).collect();
-                    assert!(marked.is_empty() || marked.contains(&KeyId(Key::Fret(at))), "{}: {at:?} is not marked", l.id);
+                    let (drawing, _) = lit.iter().find(|k| k.1 == Spot(SpotKind::Fret(at))).expect("it lights");
+                    let marked: Vec<Spot> = e.drawings[*drawing].shapes.iter().filter_map(Shape::marked).collect();
+                    assert!(marked.is_empty() || marked.contains(&Spot(SpotKind::Fret(at))), "{}: {at:?} is not marked", l.id);
                 }
                 assert!(notes.next().is_none());
             }

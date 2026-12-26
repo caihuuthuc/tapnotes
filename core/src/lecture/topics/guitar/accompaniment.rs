@@ -280,7 +280,7 @@ pub fn picking() -> Lecture {
             ),
             read(
                 "Rải sáu nốt trong nhịp 3/4, hợp với các bài chậm. \
-                 Nghe thử rồi tập ở tốc độ 0,5×, cho đến khi hai lần đổi hợp âm không bị ngắt.",
+                 Nghe thử rồi tập ở tốc độ 0,5×, cho đến khi ba lần đổi hợp âm không bị ngắt.",
                 picked("p i m a m i", 3, &["Am", "C", "G", "Em"]),
             ),
         ],

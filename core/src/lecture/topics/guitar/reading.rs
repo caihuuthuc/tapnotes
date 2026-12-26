@@ -296,7 +296,7 @@ pub fn first_position() -> Lecture {
                 "Xem trước khi gảy",
                 "Trước khi gảy một câu, tìm nốt cao nhất và nốt thấp nhất để biết sẽ dùng những dây nào. \
                  Rồi tìm chỗ nốt nhảy xa, vì đó là lúc phải đổi dây. \
-                 Câu này đi từ Đô lên La: chỉ có dây 5, dây 4 và dây 3.",
+                 Câu này đi từ Đô lên La: chỉ có dây 5 và dây 3, bỏ qua dây 4.",
                 named("C4@5 C4@5 G4@3 G4@3 A4@3 A4@3 G4@3/2").example(false),
             ),
         ],

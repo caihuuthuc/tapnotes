@@ -85,7 +85,7 @@ impl Mix {
         }
     }
 
-    /// `score` with its notes played on a guitar where `plucked`, which has an entry for each of them. Three or more of
+    /// `score` with its notes played on a guitar where `plucked`, which has an entry for each of them. More than three of
     /// these at once are strummed in the order they stand in.
     pub fn plucked(score: &Score, plucked: &[bool], transport: &Transport, sample_rate: u32) -> Mix {
         let mut mix = Mix::score(score, transport, sample_rate);
@@ -100,7 +100,7 @@ impl Mix {
             let place = if before.0 == tick { before.1 + 1 } else { 0 };
             before = (tick, place);
             let chord = strings(tick) > 2;
-            if chord {
+            if strings(tick) > 3 {
                 *start += (place as f64 * STRUM_SECS * sample_rate as f64) as usize;
             }
             let gain = if chord { STRING_IN_CHORD } else { STRING_ALONE };

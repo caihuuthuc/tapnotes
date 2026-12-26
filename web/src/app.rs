@@ -60,7 +60,8 @@ pub fn App() -> impl IntoView {
                         <button aria-pressed=move || (instrument.get()==i).to_string() on:click=move |_| choose(i)>{i.name()}</button>
                     }).collect_view()}
                 </div>
-                <HomeView instrument=instrument.get() lectures=course() finished=finished on_open=Callback::new(move |i| open.set(Some(i))) />
+                // On its own, so that the button just pressed stays and keeps the focus.
+                {move || view! { <HomeView instrument=instrument.get() lectures=course() finished=finished on_open=Callback::new(move |i| open.set(Some(i))) /> }}
             }.into_any(),
             Some(i) => {
                 let (lecture, next, count) =

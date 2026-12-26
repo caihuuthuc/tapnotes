@@ -189,28 +189,28 @@ pub enum Shape {
     Text { x: f64, y: f64, size: f64, text: String },
 }
 
-/// A key of an instrument. An app gets it from a shape and only hands it back.
+/// Where an instrument is pressed to sound: a key of a piano, a Fret of a guitar. An app gets it from a shape and only hands it back.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord)]
-pub struct KeyId(pub(crate) Key);
+pub struct Spot(pub(crate) SpotKind);
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord)]
-pub(crate) enum Key {
+pub(crate) enum SpotKind {
     /// The MIDI number of the note a piano key plays.
     Piano(i32),
     Fret(Fret),
 }
 
-impl KeyId {
+impl Spot {
     /// The key of a piano that plays `pitch`.
-    pub fn piano(pitch: Pitch) -> KeyId {
-        KeyId(Key::Piano(pitch.midi()))
+    pub fn piano(pitch: Pitch) -> Spot {
+        Spot(SpotKind::Piano(pitch.midi()))
     }
 
     /// "Đô4", "Dây 2, ngăn 1: Đô", "Dây 2 buông: Si".
     pub fn name(self) -> String {
         match self.0 {
-            Key::Piano(midi) => Pitch::from_midi(midi).name_vi(),
-            Key::Fret(at @ Fret { string, fret }) => {
+            SpotKind::Piano(midi) => Pitch::from_midi(midi).name_vi(),
+            SpotKind::Fret(at @ Fret { string, fret }) => {
                 let place = if fret == 0 { " buông".into() } else { format!(", ngăn {fret}") };
                 format!("Dây {string}{place}: {}", key_name(at.written()))
             }
@@ -219,18 +219,18 @@ impl KeyId {
 }
 
 impl Shape {
-    /// The key it is, if it can be pressed.
-    pub fn key(&self) -> Option<KeyId> {
+    /// The spot it is, if it can be pressed.
+    pub fn spot(&self) -> Option<Spot> {
         match *self {
-            Shape::PianoKey { midi, .. } => Some(KeyId(Key::Piano(midi))),
-            Shape::Fret { at, .. } => Some(KeyId(Key::Fret(at))),
+            Shape::PianoKey { midi, .. } => Some(Spot(SpotKind::Piano(midi))),
+            Shape::Fret { at, .. } => Some(Spot(SpotKind::Fret(at))),
             _ => None,
         }
     }
 
-    /// Its key if it is marked.
-    pub(crate) fn marked(&self) -> Option<KeyId> {
-        if let Shape::PianoKey { on: true, .. } | Shape::Fret { on: true, .. } = self { self.key() } else { None }
+    /// Its spot if it is marked.
+    pub(crate) fn marked(&self) -> Option<Spot> {
+        if let Shape::PianoKey { on: true, .. } | Shape::Fret { on: true, .. } = self { self.spot() } else { None }
     }
 
     /// The same `dy` further down.
@@ -262,9 +262,14 @@ impl Drawing {
         self.shapes.iter().any(|s| matches!(s, Shape::PianoKey { .. }))
     }
 
-    /// Whether it shows an instrument whose keys can be pressed.
+    /// Whether it shows an instrument that can be pressed.
     pub fn is_instrument(&self) -> bool {
-        self.shapes.iter().any(|s| s.key().is_some())
+        self.shapes.iter().any(|s| s.spot().is_some())
+    }
+
+    /// Whether it shows how a chord is held on a guitar: the only one of a neck that is upright.
+    pub fn is_diagram(&self) -> bool {
+        self.shapes.iter().any(|s| matches!(s, Shape::Fret { .. })) && self.width < self.height
     }
 }
 

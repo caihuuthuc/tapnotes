@@ -64,6 +64,13 @@ _Avoid_: **Chord shape**, which is what the fingers press
 The strings and **Frets** a chord is played at, with a finger for each. A chord has several. Its picture is a chord diagram (hình thế bấm).
 _Avoid_: Calling it the chord, which is its notes wherever they are played
 
+**Barre** (chặn):
+One finger pressing several strings at the same **Fret**, so that a **Chord shape** can stand anywhere on the **Neck**.
+
+**Tab**:
+Six lines for the strings with the number of the **Fret** on them, string 1 on top. It is shown under the staff when the learner asks for it.
+_Avoid_: Using it for the staff
+
 **Strumming** (quạt dây):
 Brushing across the strings of a **Chord shape** in one stroke, down or up. Picking (rải) sounds them one after the other, with the thumb p and the fingers i, m and a.
 _Avoid_: Using one word for both

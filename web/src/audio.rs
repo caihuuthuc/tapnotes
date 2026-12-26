@@ -6,7 +6,7 @@ use std::time::Duration;
 use leptos::prelude::*;
 use crate::icon::{self, icon};
 use tapnotes_core::lecture::{Example, Place, Playback, Player};
-use tapnotes_core::view::KeyId;
+use tapnotes_core::view::Spot;
 use wasm_bindgen::JsValue;
 use web_sys::{AudioBufferSourceNode, AudioContext};
 
@@ -72,7 +72,7 @@ pub struct Speaker {
     player: RwSignal<Player>,
     elapsed: RwSignal<(f64, f64)>,
     /// The keys that are down in what sounds, each with the drawing it is on.
-    lit: RwSignal<Vec<(usize, KeyId)>>,
+    lit: RwSignal<Vec<(usize, Spot)>>,
     /// The last sound could not be played.
     failed: RwSignal<bool>,
     playing: StoredValue<Option<Playing>, LocalStorage>,
@@ -107,11 +107,11 @@ impl Speaker {
     }
 
     /// The keys that are down in the sound of `place`, each with the drawing it is on.
-    pub fn lit(self, place: Place) -> Vec<(usize, KeyId)> {
+    pub fn lit(self, place: Place) -> Vec<(usize, Spot)> {
         if self.player.with(|p| p.place() == Some(place)) { self.lit.get() } else { Vec::new() }
     }
 
-    pub fn key(self, place: Place, example: &Example, drawing: usize, key: KeyId) {
+    pub fn key(self, place: Place, example: &Example, drawing: usize, key: Spot) {
         self.change(|p| p.tap(place, example, drawing, key));
     }
 

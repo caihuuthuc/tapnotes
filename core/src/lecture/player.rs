@@ -1,7 +1,7 @@
 //! What sounds on a page of a Lecture: one example or one tapped key at a time.
 
 use super::{Example, Playback};
-use crate::view::KeyId;
+use crate::view::Spot;
 
 /// Which `Nghe` of a page a sound belongs to.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -63,7 +63,7 @@ impl Player {
     }
 
     /// `key` was tapped on the drawing of `example` with the index `drawing`.
-    pub fn tap(&mut self, place: Place, example: &Example, drawing: usize, key: KeyId) -> bool {
+    pub fn tap(&mut self, place: Place, example: &Example, drawing: usize, key: Spot) -> bool {
         self.now = Some(Playing { place, playback: example.tap(drawing, key, self.speed) });
         true
     }
@@ -97,17 +97,17 @@ impl Player {
 mod tests {
     use super::*;
     use crate::lecture::Sound;
-    use crate::view::Key;
+    use crate::view::SpotKind;
 
     const A: Place = Place::Example(0);
     const B: Place = Place::Example(1);
 
-    fn key(midi: i32) -> KeyId {
-        KeyId(Key::Piano(midi))
+    fn key(midi: i32) -> Spot {
+        Spot(SpotKind::Piano(midi))
     }
 
     fn example(midi: i32) -> Example {
-        Example::new(Vec::new(), Sound::key(key(midi), 0))
+        Example::new(Vec::new(), Sound::spot(key(midi), 0))
     }
 
     #[test]

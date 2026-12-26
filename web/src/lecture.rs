@@ -111,10 +111,6 @@ pub fn LectureView(
     let at = RwSignal::new(0usize);
     let expanded = RwSignal::new(false);
     let tab = RwSignal::new(false);
-    let guide_title = match instrument {
-        Instrument::Piano => "Hướng dẫn tập đàn",
-        Instrument::Guitar => "Hướng dẫn tập guitar",
-    };
     let go = move |i| {
         speaker.stop();
         expanded.set(false);
@@ -122,7 +118,7 @@ pub fn LectureView(
         window().scroll_to_with_x_and_y(0.0,0.0);
     };
     let labels = StoredValue::new(lecture.sections.iter().map(|s| s.title)
-        .chain([guide_title,"Tóm tắt"]).collect::<Vec<_>>());
+        .chain([instrument.guide_title(),"Tóm tắt"]).collect::<Vec<_>>());
     let total = labels.with_value(Vec::len);
     let links = labels.with_value(|items| items.iter().copied().enumerate().map(|(i,s)| view! {
         <button aria-current=move || if at.get()==i { "step" } else { "false" } on:click=move |_| go(i)>{s}</button>

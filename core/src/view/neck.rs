@@ -23,7 +23,7 @@ fn middle(x: f64, y: f64, size: f64, text: String) -> Shape {
 
 /// The neck as the player sees it when looking down at it: the first string on top, the nut on the left. It shows the
 /// open strings and the frets `from..=to`. `marks` are lit places with what is written on them; `capo` is the fret one
-/// is put at.
+/// is put at: the places are then those behind it, counted from it, while the numbers underneath stay those of the head.
 pub(crate) fn neck(from: u8, to: u8, marks: &[(Fret, String)], capo: Option<u8>) -> Drawing {
     debug_assert!(1 <= from && from <= to && to <= FRETS);
     let count = (to - from + 1) as f64;
@@ -47,8 +47,9 @@ pub(crate) fn neck(from: u8, to: u8, marks: &[(Fret, String)], capo: Option<u8>)
         shapes.push(stroke(&format!("M0,0V{}", bottom - TOP + 8.0), x, TOP - 4.0, 8.0));
     }
     for string in 1..=STRINGS {
-        for fret in std::iter::once(0).chain(from..=to) {
-            let at = Fret { string, fret };
+        let capo = capo.unwrap_or(0);
+        for fret in std::iter::once(0).chain(from.max(capo + 1)..=to) {
+            let at = Fret { string, fret: fret.saturating_sub(capo) };
             let (x, w) = if fret == 0 { (OPEN_X, NUT_X - OPEN_X - 3.0) } else { (left(fret), width) };
             let y = string_y(string);
             let mark = marks.iter().find(|m| m.0 == at);

@@ -71,21 +71,21 @@ pub fn fifth_position() -> Lecture {
                 "Mi của dây 1 buông cũng nằm ở ngăn 5 của dây 2 và ngăn 9 của dây 3. \
                  Cả ba chỗ là cùng một nốt trên khuông, chỉ màu tiếng hơi khác: dây dày hơn nghe tròn hơn. \
                  Người chơi chọn chỗ nào gần các nốt trước và sau nhất.",
-                named("E5@1 E5@2=1 E5@3=1/2").example(true),
+                named("E5@1 E5@2=1 E5@3=1/2").example(false),
             ),
             section(
                 "Dời tay lên ngăn 5",
                 "Thế một chỉ đến Sol trên khuông. \
                  Đặt ngón 1 ở ngăn 5 thì dây 1 có thêm La ở ngăn 5, Si ở ngăn 7 và Đô ở ngăn 8. \
                  La nằm trên dòng kẻ phụ thứ nhất phía trên khuông, Đô nằm trên dòng kẻ phụ thứ hai.",
-                named("A5@1=1 B5@1=3 C6@1=4/2").example(true),
+                named("A5@1=1 B5@1=3 C6@1=4/2").example(false),
             ),
             section(
                 "Gam Đô trưởng ở thế năm",
-                "Bắt đầu từ ngăn 5 của dây 3 bằng ngón 2, cả gam nằm trên ba dây mà bàn tay hầu như đứng yên. \
+                "Bắt đầu từ ngăn 5 của dây 3 bằng ngón 1, cả gam nằm trên ba dây mà bàn tay hầu như đứng yên. \
                  Không có dây buông nào, nên thế này dời đi đâu cũng được. \
                  Chỉ Si ở ngăn 4, trước khi vào gam, cần ngón 1 lùi lại một ngăn.",
-                Written::new("C5@3=2 D5@3=4 E5@2=1 F5@2=2 G5@2=4 A5@1=1 B5@1=3 C6@1=4").example(true),
+                Written::new("C5@3=1 D5@3=3 E5@2=1 F5@2=2 G5@2=4 A5@1=1 B5@1=3 C6@1=4").example(false),
             ),
         ],
         guide: vec![
@@ -96,13 +96,13 @@ pub fn fifth_position() -> Lecture {
             ),
             plain(
                 "Gam đi lên rồi đi xuống, bàn tay không trượt.",
-                "C5@3=2 D5@3=4 E5@2=1 F5@2=2 G5@2=4 A5@1=1 B5@1=3 C6@1=4 \
-                 | C6@1=4 B5@1=3 A5@1=1 G5@2=4 F5@2=2 E5@2=1 D5@3=4 C5@3=2",
+                "C5@3=1 D5@3=3 E5@2=1 F5@2=2 G5@2=4 A5@1=1 B5@1=3 C6@1=4 \
+                 | C6@1=4 B5@1=3 A5@1=1 G5@2=4 F5@2=2 E5@2=1 D5@3=3 C5@3=1",
             ),
             plain(
                 "Khúc hoan ca, vẫn các nốt ở bài “Dây 2 và dây 3” nhưng bấm hết ở thế năm.",
-                "E5@2=1 E5@2=1 F5@2=2 G5@2=4 G5@2=4 F5@2=2 E5@2=1 D5@3=4 \
-                 | C5@3=2 C5@3=2 D5@3=4 E5@2=1 E5@2=1/1.5 D5@3=4/.5 D5@3=4/2",
+                "E5@2=1 E5@2=1 F5@2=2 G5@2=4 G5@2=4 F5@2=2 E5@2=1 D5@3=3 \
+                 | C5@3=1 C5@3=1 D5@3=3 E5@2=1 E5@2=1/1.5 D5@3=3/.5 D5@3=3/2",
             ),
             plain(
                 "Dời tay giữa câu: Mi buông cho bạn đúng một phách để đưa tay từ thế một lên ngăn 5. \
@@ -130,21 +130,21 @@ pub fn twelfth_fret() -> Lecture {
                 "Đi hết dây 1 từ Mi buông đến Mi ở ngăn 12 là đủ tám nốt của một quãng 8. \
                  Mi–Fa và Si–Đô ở sát nhau, các nốt khác cách nhau hai ngăn. \
                  Dấu tròn ở ngăn 3, 5, 7, 9 và 12 của đàn giúp mắt tìm chỗ.",
-                named("E5@1 F5@1=1 G5@1=3 A5@1=1 B5@1=3 C6@1=4 D6@1=2 E6@1=4").example(true),
+                named("E5@1 F5@1=1 G5@1=3 A5@1=1 B5@1=3 C6@1=4 D6@1=2 E6@1=4").example(false),
             ),
             section(
                 "Thế bảy: gam Sol trưởng",
                 "Ngón 1 đứng ở ngăn 7, gam Sol trưởng bắt đầu từ ngăn 10 của dây 5 và đi qua bốn dây. \
                  Cả bốn ngón lo đúng bốn ngăn 7, 8, 9, 10. \
                  Fa♯ nằm ở ngăn 7 của dây 2.",
-                Written::new("G4@5=4 A4@4=1 B4@4=3 C5@4=4 D5@3=1 E5@3=3 F#5@2=1 G5@2=2").in_key(1).example(true),
+                Written::new("G4@5=4 A4@4=1 B4@4=3 C5@4=4 D5@3=1 E5@3=3 F#5@2=1 G5@2=2").in_key(1).example(false),
             ),
             section(
                 "Thế chín: đến Mi cao nhất",
                 "Ngón 1 ở ngăn 9 thì ngón 4 với tới ngăn 12. \
                  Rê ở ngăn 10 là ngón 2, Mi ở ngăn 12 là ngón 4. \
                  Mi này cần ba dòng kẻ phụ phía trên khuông, và nằm đúng trên dòng thứ ba.",
-                named("A5@2=2 B5@2=4 D6@1=2 E6@1=4").example(true),
+                named("A5@2=2 B5@2=4 D6@1=2 E6@1=4").example(false),
             ),
         ],
         guide: vec![
@@ -201,7 +201,7 @@ pub fn fingerstyle() -> Lecture {
                 "Fingerstyle là một mình chơi cả giai điệu và phần đệm. \
                  Hai bè viết chung một khuông: giai điệu có đuôi nốt đi lên, bè trầm có đuôi nốt đi xuống. \
                  Hai nốt thẳng cột thì gảy cùng lúc, ngón cái và một ngón khác khép lại như nhặt vật nhỏ.",
-                Written::new("C5@2 D5@2=4 E5@1/2").over("C4@5/2 C4@5/2").example(true),
+                Written::new("C5@2 D5@2=4 E5@1/2").over("C4@5/2 C4@5/2").example(false),
             ),
             section(
                 "Ngón cái đổi dây",
@@ -210,14 +210,14 @@ pub fn fingerstyle() -> Lecture {
                  Tay trái chỉ giữ hợp âm C, vậy mà nghe như hai người chơi.",
                 Written::new("C4@5:p/.5 G4@3:i/.5 E4@4:p/.5 C5@2:m/.5 C4@5:p/.5 G4@3:i/.5 E4@4:p/.5 C5@2:m/.5")
                     .holding(&[("C", 4)])
-                    .example(true),
+                    .example(false),
             ),
             section(
                 "Giai điệu nổi lên trên",
                 "Người nghe theo nốt cao nhất, nên gảy giai điệu rõ hơn bè trầm một chút. \
                  Bè trầm ngân dài, ngón tay trái phải giữ nó trong khi ngón khác bấm giai điệu. \
                  Vì vậy hãy tìm trước ngón nào phải đứng yên.",
-                Written::new("E5@1 F5@1 G5@1=4/2").over("C4@5/4").example(true),
+                Written::new("E5@1 F5@1 G5@1=4/2").over("C4@5/4").example(false),
             ),
         ],
         guide: vec![
@@ -272,20 +272,20 @@ pub fn solo() -> Lecture {
                 "Đây là câu đầu, chỉ có giai điệu. \
                  Các ngón đã chọn sao cho ngón 3 rảnh để giữ bè trầm: Rê và Sol dùng ngón 4 thay vì ngón 3. \
                  Đừng đổi ngón, dù lúc này chưa thấy cần.",
-                Written::new(ODE[0][0]).example(true),
+                Written::new(ODE[0][0]).example(false),
             ),
             section(
                 "Rồi bè trầm",
                 "Bè trầm chỉ có Đô ở dây 5 và Sol ở dây 6, đều ở ngăn 3. \
                  Ngón 3 đi qua lại giữa hai dây, ngón cái tay phải gảy.",
-                Written::new("C4@5/4 C4@5/2 G3@6/2 | C4@5/2 G3@6/2 C4@5/2 G3@6/2").example(true),
+                Written::new("C4@5/4 C4@5/2 G3@6/2 | C4@5/2 G3@6/2 C4@5/2 G3@6/2").example(false),
             ),
             section(
                 "Ghép hai bè",
                 "Khi ghép, chỉ cần để ý những phách có cả hai nốt. \
                  Ở các phách khác, ngón cái nghỉ và bè trầm vẫn ngân. \
                  Tập từng ô nhịp đến khi tay tự biết, rồi mới nối.",
-                Written::new(ODE[0][0]).over(ODE[0][1]).example(true),
+                Written::new(ODE[0][0]).over(ODE[0][1]).example(false),
             ),
         ],
         guide: vec![

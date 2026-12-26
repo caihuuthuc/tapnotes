@@ -3,7 +3,7 @@
 use std::collections::{BTreeMap, BTreeSet};
 use std::ops::Range;
 
-use super::{BAR_ROOM, Example, FIRST_X, GAP, Sound, Stem, struck};
+use super::{BAR_ROOM, Example, FIRST_X, GAP, Sound, Stem, bar_line, beam_between, struck};
 use crate::clock::TICKS_PER_QUARTER;
 use crate::guitar::{ChordShape, FRETS, Fret, STRINGS, sounding};
 use crate::lesson::{Hand, Pitch};
@@ -12,7 +12,7 @@ use crate::schedule::{Event, EventKind, Score};
 use crate::text::parse_pitch;
 use crate::theory::key_alter;
 use crate::view::{
-    Drawing, Glyph, STEM_DX, STEM_WIDTH, Shape, diagram, dot, dotted, empty_staff, fill, flag, key_name, line, neck, offset_y,
+    Drawing, Glyph, STEM_DX, Shape, diagram, dot, dotted, empty_staff, fill, flag, key_name, neck, offset_y,
     rest_shape, signature, strokes,
 };
 
@@ -240,8 +240,7 @@ impl Written {
             if tick > shown.start {
                 x += GAP;
                 if tick % bar == 0 {
-                    let line_x = x - GAP / 2.0 + BAR_ROOM;
-                    shapes.push(line(line_x, offset_y(8), line_x, offset_y(0), 1.0));
+                    shapes.push(bar_line(x - GAP / 2.0 + BAR_ROOM));
                     x += 2.0 * BAR_ROOM;
                 }
             }
@@ -267,9 +266,7 @@ impl Written {
                 let shares = |next: &&(u32, &Pluck)| pluck.ticks == EIGHTH && tick.is_multiple_of(QUARTER)
                     && next.1.ticks == EIGHTH && !next.1.notes.is_empty();
                 let stem = if let Some((stem, from)) = beam.take() {
-                    let (dx, dy) = if stem.up { (STEM_DX, 2.5) } else { (-STEM_DX, -2.5) };
-                    let edge = STEM_WIDTH / 2.0;
-                    shapes.push(line(from + dx - edge, stem.tip + dy, x + dx + edge, stem.tip + dy, 5.0));
+                    shapes.push(beam_between(from, x, stem));
                     stem
                 } else if let Some((_, next)) = plucks.get(i + 1).filter(shares) {
                     let stem = Stem::of([own.clone(), offsets(next)].concat(), up);
@@ -530,14 +527,14 @@ impl GuitarPassage {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::view::{Key, KeyId, head};
+    use crate::view::{STEM_WIDTH, Spot, SpotKind, head};
 
-    fn key(string: u8, fret: u8) -> KeyId {
-        KeyId(Key::Fret(Fret { string, fret }))
+    fn key(string: u8, fret: u8) -> Spot {
+        Spot(SpotKind::Fret(Fret { string, fret }))
     }
 
     /// What is lit at each of the first `quarters` quarter notes, at 72 a minute from 0.05 seconds on.
-    fn lit(example: &Example, quarters: u32) -> Vec<Vec<(usize, KeyId)>> {
+    fn lit(example: &Example, quarters: u32) -> Vec<Vec<(usize, Spot)>> {
         (0..quarters).map(|q| example.play(1.0).lit(0.06 + q as f64 * 5.0 / 6.0)).collect()
     }
 
@@ -602,7 +599,12 @@ mod tests {
         let example = Strummed::new("D-D-", &[("Em", 2)]).with_capo(2).example();
         assert_eq!(example.sound.pitches()[0].midi(), 42);
         let tapped = example.tap(0, key(6, 0), 1.0);
-        assert_eq!(tapped.samples(8000), Example { capo: 0, ..example }.tap(0, key(6, 2), 1.0).samples(8000));
+        assert_eq!(tapped.samples(8000), Example { capo: 0, ..example.clone() }.tap(0, key(6, 2), 1.0).samples(8000));
+        // On the neck the places start behind the capo: the first is the third fret from the head.
+        let neck = example.drawings.iter().position(|d| d.is_instrument() && !d.is_diagram()).unwrap();
+        let first = example.drawings[neck].shapes.iter().filter_map(Shape::spot).nth(1).unwrap();
+        let raised = Written::new("G5@1").sound();
+        assert_eq!(example.tap(neck, first, 1.0).samples(8000), raised.samples_at_speed(8000, 1.0));
     }
 
     #[test]

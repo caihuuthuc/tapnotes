@@ -5,9 +5,9 @@ use std::collections::BTreeSet;
 use leptos::prelude::*;
 use crate::audio::Speaker;
 use tapnotes_core::lecture::{Example, Place};
-use tapnotes_core::view::{Drawing, KeyId, Shape};
+use tapnotes_core::view::{Drawing, Spot, Shape};
 
-fn element(shape: &Shape, down: Memo<BTreeSet<KeyId>>, tap: Callback<KeyId>) -> AnyView {
+fn element(shape: &Shape, down: Memo<BTreeSet<Spot>>, tap: Callback<Spot>) -> AnyView {
     match shape {
         Shape::Fill { d, x, y } => {
             view! { <path d=d.clone() transform=format!("translate({x} {y})") fill="currentColor" /> }
@@ -27,7 +27,7 @@ fn element(shape: &Shape, down: Memo<BTreeSet<KeyId>>, tap: Callback<KeyId>) -> 
         &Shape::Rect { x, y, w, h } => view! { <rect x=x y=y width=w height=h fill="currentColor" /> }.into_any(),
         &Shape::Dot { cx, cy, r } => view! { <circle cx=cx cy=cy r=r fill="currentColor" /> }.into_any(),
         &Shape::PianoKey { x, y, w, h, black, on, .. } => {
-            let key = shape.key().expect("a piano key is a key");
+            let key = shape.spot().expect("a piano key is a key");
             let is_down = move || down.with(|d| d.contains(&key));
             view! { <rect class="key" class:black=black class:on=on class:down=is_down x=x y=y width=w height=h
                 role="button" tabindex="0" aria-label=key.name()
@@ -36,7 +36,7 @@ fn element(shape: &Shape, down: Memo<BTreeSet<KeyId>>, tap: Callback<KeyId>) -> 
             /> }.into_any()
         }
         &Shape::Fret { x, y, w, h, on, at } => {
-            let key = shape.key().expect("a place on the neck is a key");
+            let key = shape.spot().expect("a place on the neck is a key");
             let is_down = move || down.with(|d| d.contains(&key));
             view! { <g class="place" class:on=on class:open=at.fret == 0 class:down=is_down role="button" tabindex="0" aria-label=key.name()
                 on:click=move |_| tap.run(key)
@@ -55,11 +55,11 @@ fn element(shape: &Shape, down: Memo<BTreeSet<KeyId>>, tap: Callback<KeyId>) -> 
 
 /// `drawing` with every unit `scale` pixels wide, or smaller where there is no room for it. The keys
 /// `down` are shown pressed; one that is pressed goes to `tap`.
-pub fn picture(drawing: &Drawing, scale: f64, down: Memo<BTreeSet<KeyId>>, tap: Callback<KeyId>) -> impl IntoView + use<> {
+pub fn picture(drawing: &Drawing, scale: f64, down: Memo<BTreeSet<Spot>>, tap: Callback<Spot>) -> impl IntoView + use<> {
     view! {
         <svg viewBox=format!("0 0 {} {}", drawing.width, drawing.height)
             style=format!("width: {}px", drawing.width * scale) class:piano=drawing.is_keyboard()
-            class:diagram=drawing.is_instrument() && drawing.width < drawing.height>
+            class:diagram=drawing.is_diagram()>
             {drawing.shapes.iter().map(|s| element(s, down, tap)).collect_view()}
         </svg>
     }
@@ -69,11 +69,11 @@ pub fn picture(drawing: &Drawing, scale: f64, down: Memo<BTreeSet<KeyId>>, tap: 
 pub fn aligned(speaker: Speaker, place: Place, example: Example, run: Vec<(tapnotes_core::lesson::Pitch,u8)>, fingers: bool) -> impl IntoView {
     let n = run.len().max(7);
     let example = StoredValue::new(example);
-    let lit = move |key: KeyId| speaker.lit(place).iter().any(|l| l.1 == key);
+    let lit = move |key: Spot| speaker.lit(place).iter().any(|l| l.1 == key);
     let notes = run.iter().enumerate().map(|(i,(p,finger))| {
         let x = 40 + i*80;
         let y = 120 - i*10;
-        let played = KeyId::piano(*p);
+        let played = Spot::piano(*p);
         let stem = if i<6 { x+12 } else { x-12 };
         let end = if i<6 { y-64 } else { y+64 };
         let label = finger.to_string();
@@ -90,7 +90,7 @@ pub fn aligned(speaker: Speaker, place: Place, example: Example, run: Vec<(tapno
     }).collect_view();
     let key = |index: usize, black: bool| {
         let pitch = tapnotes_core::lesson::Pitch::from_diatonic(28+index as i32, i8::from(black));
-        let id = KeyId::piano(pitch);
+        let id = Spot::piano(pitch);
         let label = if black { String::new() } else if fingers {
             run.get(index).map(|p| p.1.to_string()).unwrap_or_default()
         } else { pitch.name_vi().trim_end_matches(char::is_numeric).to_owned() };
