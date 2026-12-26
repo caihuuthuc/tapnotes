@@ -64,6 +64,9 @@ _Avoid_: **Chord shape**, which is what the fingers press
 The strings and **Frets** a chord is played at, with a finger for each. A chord has several. Its picture is a chord diagram (hình thế bấm).
 _Avoid_: Calling it the chord, which is its notes wherever they are played
 
+**Spot** (chỗ):
+Where an instrument is pressed to sound: a key of a piano, or a string at a **Fret**. On the **Neck** the learner reads and sees a place (chỗ bấm), and a note has several.
+
 **Barre** (chặn):
 One finger pressing several strings at the same **Fret**, so that a **Chord shape** can stand anywhere on the **Neck**.
 
@@ -76,7 +79,7 @@ Brushing across the strings of a **Chord shape** in one stroke, down or up. Pick
 _Avoid_: Using one word for both
 
 **Strumming pattern** (kiểu quạt):
-The strokes of one or two bars, repeated. As an exercise it is tapped with one hand and scored as a **Run**; the app cannot tell a stroke down from one up.
+The strokes of one bar, repeated. As an exercise it is tapped with one hand and scored as a **Run**; the app cannot tell a stroke down from one up.
 _Avoid_: Calling it a lesson, which is a piece to tap with two hands
 
 **Capo**:

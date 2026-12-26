@@ -237,14 +237,13 @@ fun ResultsScreen(report: Report, next: Step?, onNext: (Step) -> Unit, onAgain: 
             Modifier.fillMaxWidth(),
             horizontalArrangement = Arrangement.spacedBy(16.dp, Alignment.CenterHorizontally),
         ) {
-            for ((title, column) in listOf("Tay trái" to report.left, "Tay phải" to report.right)) {
-                if (column == null) continue
+            for (column in report.columns) {
                 Column(
                     Modifier.weight(1f, fill = false).widthIn(max = 600.dp),
                     horizontalAlignment = Alignment.CenterHorizontally,
                     verticalArrangement = Arrangement.spacedBy(4.dp),
                 ) {
-                    Text(title, fontSize = 20.sp, fontWeight = FontWeight.Bold)
+                    Text(column.title, fontSize = 20.sp, fontWeight = FontWeight.Bold)
                     column.lines.forEachIndexed { i, line ->
                         Text(
                             line,
@@ -255,7 +254,7 @@ fun ResultsScreen(report: Report, next: Step?, onNext: (Step) -> Unit, onAgain: 
                     }
                     if (column.offsets.isNotEmpty()) {
                         Column(Modifier.semantics { contentDescription = column.offsets.joinToString() }) {
-                            column.bars.forEach { MarkedBar(it) }
+                            column.bars.forEach { MarkedBar(it, row = column.row) }
                         }
                     }
                 }

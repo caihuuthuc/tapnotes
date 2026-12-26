@@ -109,7 +109,12 @@ class AppState(context: Context) {
 
     /** Whether to remind of calibrating before the lesson opens, which is once on each phone. */
     fun remind(): Boolean {
-        if (!shelf.reminds(lesson, manualMs != null, device.contains("tapnotes.reminded"))) return false
+        return once { shelf.reminds(lesson, manualMs != null, it) }
+    }
+
+    /** `due` is given whether the learner was reminded before. */
+    private fun once(due: (Boolean) -> Boolean): Boolean {
+        if (!due(device.contains("tapnotes.reminded"))) return false
         device.edit().putString("tapnotes.reminded", "1").commit()
         return true
     }
@@ -237,9 +242,7 @@ class AppState(context: Context) {
 
     /** As `remind`, before a strumming pattern. */
     fun remindOfDelay(): Boolean {
-        if (manualMs != null || device.contains("tapnotes.reminded")) return false
-        device.edit().putString("tapnotes.reminded", "1").commit()
-        return true
+        return once { strumming.reminds(manualMs != null, it) }
     }
 
     fun setLatency(ms: Double?): Boolean {

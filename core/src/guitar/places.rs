@@ -12,7 +12,7 @@ use crate::theory::signed;
 use crate::view::{Drawing, Shape, empty_staff, key_name, neck, whole_note};
 
 /// Title and what is in it.
-const LEVELS: [(&str, &str); 10] = [
+const LEVELS: [(&str, &str); 11] = [
     ("Dây 1", "Mi, Fa, Sol"),
     ("Dây 2", "Si, Đô, Rê"),
     ("Dây 3", "Sol, La, cùng dây 1 và 2"),
@@ -22,11 +22,14 @@ const LEVELS: [(&str, &str); 10] = [
     ("Thế một", "Cả sáu dây, ngăn 0 đến 3"),
     ("Thăng và giáng", "♯ và ♭ ở thế một"),
     ("Thế năm", "Ba dây trên, ngăn 5 đến 8"),
+    ("Thế năm, sáu dây", "Thêm dây 4, 5, 6"),
     ("Tới ngăn 12", "Cả sáu dây, ngăn 5 đến 12"),
 ];
 const SIGNS: usize = 7;
 /// From here on a note lies at more than one place, so the question tells the string.
 const HIGH_FROM: usize = 8;
+/// Fifth position on all strings.
+const FIFTH_ON_ALL: usize = HIGH_FROM + 1;
 
 /// The names of a level without signs, and of one with them: there two names share a place, so they share a button.
 const NAMES: usize = 7;
@@ -91,7 +94,7 @@ fn place(at: Fret) -> usize {
 fn shown(level: usize) -> (u8, u8) {
     match level {
         0..HIGH_FROM => (1, 4),
-        HIGH_FROM => (5, 8),
+        HIGH_FROM | FIFTH_ON_ALL => (5, 8),
         _ => (5, super::FRETS),
     }
 }
@@ -113,6 +116,7 @@ fn places(level: usize) -> Vec<Fret> {
         // Without Si on string 3, which is played on the open string 2.
         SIGNS => on(1..=6, 0..=4, true).into_iter().filter(|at| at.fret < 4 || at.written().alter != 0).collect(),
         HIGH_FROM => on(1..=3, 5..=8, false),
+        FIFTH_ON_ALL => on(1..=6, 5..=8, false),
         _ => on(1..=6, 5..=super::FRETS, false),
     }
 }
@@ -232,6 +236,11 @@ fn guide(level: usize) -> Guide {
             "Ở thế năm, ngón 1 đứng ở ngăn 5. Ngăn 5 của dây 3 là Đô, dây 2 là Mi, dây 1 là La. \
              Một nốt giờ có nhiều chỗ bấm, nên câu hỏi nói rõ dây nào.",
         ),
+        FIFTH_ON_ALL => (
+            vec![at(6, 5), at(5, 5), at(4, 5)],
+            "Thêm ba dây trầm, tay vẫn ở thế năm. Ngăn 5 của dây 6 là La, dây 5 là Rê, dây 4 là Sol. \
+             Mỗi chỗ đó nghe như dây buông mảnh hơn kế nó, nên dây buông giúp nhớ tên.",
+        ),
         _ => (
             vec![at(6, 12), at(5, 12), at(4, 12), at(3, 12), at(2, 12), at(1, 12)],
             "Ở ngăn 12 các nốt lặp lại tên của dây buông, cao hơn một quãng tám. \
@@ -334,7 +343,7 @@ impl Places {
     }
 }
 
-/// A picture for the exercise: the notes of string 1.
+/// A picture for the exercise: two notes and their places.
 pub fn picture() -> Drawing {
     let marks = [(Fret { string: 1, fret: 3 }, "Sol".into()), (Fret { string: 2, fret: 1 }, "Đô".into())];
     neck(1, 4, &marks, None)
@@ -402,7 +411,7 @@ mod tests {
         assert!(x.answer(x.choice_at(at(3, 4)), 100.0));
         assert_eq!(x.message(), "Đúng, Si ở dây 2 buông");
         // Mi: fret 5 of string 2, or fret 9 of string 3.
-        let mut x = asked(9, |q| q.kind == Kind::Find && q.at == at(3, 9));
+        let mut x = asked(10, |q| q.kind == Kind::Find && q.at == at(3, 9));
         assert_eq!(x.message(), "Bấm nốt này trên dây 3");
         assert!(!x.answer(x.choice_at(at(2, 5)), 100.0));
     }

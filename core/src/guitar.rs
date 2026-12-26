@@ -66,7 +66,7 @@ pub struct ChordShape {
 }
 
 /// The name, and for each string from the sixth to the first its fret, `x` for one that is not struck, and its finger.
-const SHAPES: [(&str, &str, &str); 21] = [
+const SHAPES: [(&str, &str, &str); 22] = [
     ("Em", "022000", "023000"),
     ("E", "022100", "023100"),
     ("Am", "x02210", "002310"),
@@ -80,6 +80,7 @@ const SHAPES: [(&str, &str, &str); 21] = [
     ("D7", "xx0212", "000213"),
     ("G7", "320001", "320001"),
     ("B7", "x21202", "021304"),
+    ("C7", "x32310", "032410"),
     ("F (4 dây)", "xx3211", "003211"),
     ("F", "133211", "134211"),
     ("Fm", "133111", "134111"),
@@ -241,6 +242,8 @@ mod tests {
             let (root, kind) = symbol.split_at(if symbol[1..].starts_with(['b', '#']) { 2 } else { 1 });
             let root = spelled(&format!("{root}4")).midi();
             let steps: &[i32] = match kind {
+                // Played without its fifth, as everyone does.
+                "7" if name == "C7" => &[0, 4, 10],
                 "" => &[0, 4, 7],
                 "m" => &[0, 3, 7],
                 "7" => &[0, 4, 7, 10],

@@ -65,7 +65,7 @@ const GUITAR_STAGES: [&[(Exercise, RangeInclusive<usize>)]; 6] = [
     &[(Places, 4..=6), (ChordShapes, 3..=3), (Strumming, 5..=6)],
     &[(Places, 7..=7), (ChordShapes, 4..=4), (Strumming, 7..=9)],
     &[(Places, 8..=8), (ChordShapes, 5..=5), (Strumming, 10..=11)],
-    &[(Places, 9..=10), (ChordShapes, 6..=7), (Strumming, 12..=12)],
+    &[(Places, 9..=11), (ChordShapes, 6..=7), (Strumming, 12..=12)],
 ];
 
 struct Item {
@@ -448,7 +448,7 @@ mod tests {
             for (_, i) in passed.iter().filter(|p| p.0 == Strumming) {
                 strums.pass(PATTERNS[*i].name, Some(crate::lesson::Hand::Right), 60);
             }
-            let (places, shapes, strums) = (levels(Places, 10), levels(ChordShapes, 7), strums.to_stored());
+            let (places, shapes, strums) = (levels(Places, 11), levels(ChordShapes, 7), strums.to_stored());
             Path::guitar(|e| match e {
                 Places => Some(places.as_str()),
                 ChordShapes => Some(&shapes),
@@ -462,7 +462,7 @@ mod tests {
             assert!(!passed.contains(&(step.exercise, step.index)));
             passed.push((step.exercise, step.index));
         }
-        assert_eq!(passed.len(), 10 + 7 + PATTERNS.len());
+        assert_eq!(passed.len(), 11 + 7 + PATTERNS.len());
         for exercise in [Places, ChordShapes, Strumming] {
             let order: Vec<usize> = passed.iter().filter(|p| p.0 == exercise).map(|p| p.1).collect();
             assert!(order.is_sorted(), "{exercise:?}");

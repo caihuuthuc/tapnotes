@@ -95,12 +95,20 @@ impl Pattern {
 
     /// Everything to draw, bar by bar: the rhythm with an arrow under each stroke.
     pub fn bars(&self) -> Vec<Bar> {
+        self.with_arrows(view::bars(&self.lesson(), Hand::Right), ARROW_TOP)
+    }
+
+    /// As `bars`, after a run: each note graded, with its offset between it and its arrow. A bar is `MARKED_ROW` high.
+    pub fn marked_bars(&self, offsets_ms: &[Option<f64>]) -> Vec<Bar> {
+        self.with_arrows(view::marked_bars(&self.lesson(), Hand::Right, offsets_ms), view::MARKED_TOP + view::MARKED_ROW + 2.0)
+    }
+
+    fn with_arrows(&self, mut out: Vec<Bar>, top: f64) -> Vec<Bar> {
         let lesson = self.lesson();
-        let mut out = view::bars(&lesson, Hand::Right);
         let glyphs = layout(&lesson, Hand::Right);
         let struck = out.iter_mut().flat_map(|b| &mut b.notes).zip(glyphs).filter(|(_, g)| !g.rest && !g.tied);
         for ((note, glyph), (_, down)) in struck.zip(self.strokes().into_iter().cycle()) {
-            note.shapes.extend(arrow(glyph.x, down));
+            note.shapes.extend(arrow(glyph.x, top, down));
         }
         out
     }
@@ -146,11 +154,15 @@ fn push(items: &mut Vec<Item>, from: u32, to: u32, element: Element) {
 }
 
 /// Under the head of a note, clear of its tie.
-fn arrow(x: f64, down: bool) -> [view::Shape; 2] {
-    const TOP: f64 = 56.0;
-    const END: f64 = 71.0;
-    let (tip, dy) = if down { (END, -4.5) } else { (TOP, 4.5) };
-    [line(x, TOP, x, END, 1.8), stroke(&format!("M-4,{dy}L0,0L4,{dy}"), x, tip, 1.8)]
+const ARROW_TOP: f64 = 56.0;
+const ARROW_HEIGHT: f64 = 15.0;
+/// How high a bar of the results is: that of a lesson with room for the arrows.
+pub const MARKED_ROW: f64 = view::MARKED_ROW + ARROW_HEIGHT + 4.0;
+
+fn arrow(x: f64, top: f64, down: bool) -> [view::Shape; 2] {
+    let end = top + ARROW_HEIGHT;
+    let (tip, dy) = if down { (end, -4.5) } else { (top, 4.5) };
+    [line(x, top, x, end, 1.8), stroke(&format!("M-4,{dy}L0,0L4,{dy}"), x, tip, 1.8)]
 }
 
 /// A picture for the exercise: the most common pattern.
@@ -194,6 +206,23 @@ mod tests {
         assert!(bars.iter().all(|b| arrows(b) == [true, true, false, false, true, false]));
         assert_eq!(p.about(), "4/4 · ↓ ↓↑ –↑ ↓↑");
         assert_eq!(Pattern::named("Nghỉ phách 1").unwrap().about(), "4/4 · – ↓ ↓↑ ↓↑");
+    }
+
+    #[test]
+    fn the_arrows_of_the_results_stand_clear_of_the_offsets() {
+        let p = Pattern::named("Kiểu đệm phổ biến").unwrap();
+        let bars = p.marked_bars(&[Some(90.0); 24]);
+        assert!(bars.iter().flat_map(|b| &b.notes).all(|n| n.rest || n.grade.is_some()));
+        let bottom = view::MARKED_TOP + MARKED_ROW;
+        let shapes = || bars.iter().flat_map(|b| &b.notes).flat_map(|n| &n.shapes);
+        let offsets = shapes().filter_map(|s| match s { Shape::Text { y, .. } => Some(*y), _ => None });
+        let arrows: Vec<(f64, f64)> = shapes().filter_map(|s| match s {
+            Shape::Line { x1, y1, x2, y2, .. } if x1 == x2 && *y1 > 60.0 => Some((*y1, *y2)),
+            _ => None,
+        }).collect();
+        let lowest = offsets.fold(0.0, f64::max);
+        assert_eq!(arrows.len(), 24);
+        assert!(arrows.iter().all(|&(from, to)| from > lowest && to < bottom), "{lowest} {arrows:?} {bottom}");
     }
 
     #[test]

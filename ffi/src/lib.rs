@@ -273,7 +273,7 @@ impl Shelf {
     /// How many built-in lessons are passed.
     pub fn passed_label(&self) -> String {
         let library = self.library.lock().unwrap();
-        self.progress.lock().unwrap().passed_label(&library.builtins)
+        self.progress.lock().unwrap().passed_label(&library.builtins, "bài")
     }
 
     /// Where to go on once the lesson is passed; `None` at the end of the Path and for an imported lesson.

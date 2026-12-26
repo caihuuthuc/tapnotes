@@ -44,6 +44,7 @@ import androidx.compose.ui.unit.sp
 import uniffi.tapnotes_ffi.Drawing
 import uniffi.tapnotes_ffi.Fret
 import uniffi.tapnotes_ffi.GuitarCard
+import uniffi.tapnotes_ffi.GuitarGuide
 import uniffi.tapnotes_ffi.GuitarTopic
 import uniffi.tapnotes_ffi.GuitarTrainer
 import uniffi.tapnotes_ffi.Screen
@@ -124,7 +125,7 @@ fun GuitarScreen(
                 at.shown == Shown.Guide -> {
                     val guide = remember(card.level) { trainer.guide() }
                     Heading("‹ Các cấp", card.title, at::toLevels)
-                    GuidePage(guide.text, { at.sounds.play(trainer::playGuide) }, ::ask) { Pictures(guide.drawings, it) }
+                    GuidePage(guide.text, { at.sounds.play(trainer::playGuide) }, ::ask) { Pictures(guide, it) }
                 }
                 pass != null -> Passed(
                     pass,
@@ -150,12 +151,12 @@ fun GuitarScreen(
     }
 }
 
-/** The drawings of an explanation page: those that stand upright side by side, others one under the other. */
+/** The drawings of an explanation page: chord diagrams side by side, others one under the other. */
 @Composable
-private fun Pictures(drawings: List<Drawing>, modifier: Modifier) {
-    if (drawings.all { it.height > it.width }) {
+private fun Pictures(guide: GuitarGuide, modifier: Modifier) {
+    if (guide.diagrams) {
         Column(modifier, verticalArrangement = Arrangement.spacedBy(8.dp)) {
-            for (row in drawings.chunked(2)) {
+            for (row in guide.drawings.chunked(2)) {
                 Row(Modifier.weight(1f).fillMaxWidth()) {
                     for (each in row) Picture(each, Modifier.weight(1f).fillMaxHeight())
                 }
@@ -163,7 +164,7 @@ private fun Pictures(drawings: List<Drawing>, modifier: Modifier) {
         }
     } else {
         Column(modifier, verticalArrangement = Arrangement.spacedBy(8.dp)) {
-            for (each in drawings) Picture(each, Modifier.weight(1f).fillMaxWidth())
+            for (each in guide.drawings) Picture(each, Modifier.weight(1f).fillMaxWidth())
         }
     }
 }
@@ -171,15 +172,15 @@ private fun Pictures(drawings: List<Drawing>, modifier: Modifier) {
 @Composable
 private fun ColumnScope.Question(card: GuitarCard, onAnswer: (UInt) -> Unit, onPlace: (Fret) -> Unit) {
     val space = Modifier.weight(1f).widthIn(max = 720.dp).fillMaxWidth()
-    val (staff, neck) = card.staff to card.neck
+    val diagram = card.diagram
     when {
         card.diagrams.isNotEmpty() -> Diagrams(card, space, onAnswer)
         // A chord diagram stands alone.
-        neck != null && neck.height > neck.width -> Picture(neck, space)
+        diagram != null -> Picture(diagram, space)
         else -> Row(space, verticalAlignment = Alignment.CenterVertically) {
             // Both have their place kept, so that neither moves when the other comes.
-            Box(Modifier.weight(1f).fillMaxHeight()) { staff?.let { Picture(it, Modifier.fillMaxSize()) } }
-            Box(Modifier.weight(2f).fillMaxHeight()) { neck?.let { Neck(it, onPlace.takeIf { card.finds }) } }
+            Box(Modifier.weight(1f).fillMaxHeight()) { card.staff?.let { Picture(it, Modifier.fillMaxSize()) } }
+            Box(Modifier.weight(2f).fillMaxHeight()) { card.neck?.let { Neck(it, onPlace.takeIf { card.finds }) } }
         }
     }
     Message(card.message, card.wrong != null)

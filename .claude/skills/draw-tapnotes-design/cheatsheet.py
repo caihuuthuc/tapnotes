@@ -227,7 +227,7 @@ w=W('8-tro-giup'); w.window(-1); w.dy=0
 w.g('Trợ giúp'); w.t(16,85,'Trợ giúp',20,INK,600); y=117
 for part,lines in (('Phím tắt',[('Ctrl+Alt+N',['hiện hoặc ẩn bảng tra, bấm được từ mọi chương trình.']),('1 đến 6',['mở từng tab, từ trái sang phải.']),('Esc',['đóng trang này, hoặc ẩn bảng tra.'])]),
  ('Cửa sổ',[('Dời',['kéo chỗ trống bất kỳ.']),('Đổi cỡ',['kéo mép hoặc góc cửa sổ.']),('Ghim',['bật thì bảng tra luôn nằm trên cửa sổ khác.']),('Dấu ✕',['chỉ ẩn đi. Muốn tắt hẳn: bấm chuột phải vào biểu tượng ở','khay hệ thống, chọn Thoát.'])]),
- ('Tra cứu',[('Nốt',['rê chuột lên nốt để xem nhanh, bấm để giữ lại.']),('C4',['chữ là tên nốt, số là quãng tám. C4 là Đô giữa.']),('Nút mờ',['không ghép được với các lựa chọn khác, vì sẽ cần dấu hoá kép','hoặc quá bốn dấu ở hoá biểu.']),('Giọng',['bấm một hợp âm để mở nó ở tab Hợp âm.']),('Nghe',['phát những nốt đang hiện. Chọn thứ khác thì tiếng dừng.'])])):
+ ('Tra cứu',[('Nốt',['rê chuột lên nốt để xem nhanh, bấm để giữ lại.']),('C4',['chữ là tên nốt, số là quãng tám. C4 là Đô giữa.']),('Nút mờ',['không ghép được với các lựa chọn khác, vì sẽ cần dấu hoá kép,','quá bốn dấu ở hoá biểu, hoặc không có trên cần đàn.']),('Giọng',['bấm một hợp âm để mở nó ở tab Hợp âm.']),('Nghe',['phát những nốt đang hiện. Chọn thứ khác thì tiếng dừng.'])])):
     w.t(16,y,part,14,INK,600); y+=26
     for a,b in lines:
         w.t(16,y,a,12.5,INK,600)

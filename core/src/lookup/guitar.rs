@@ -81,7 +81,7 @@ impl Guitar {
     pub const AIDS: &[Aid] = &[
         ("Dây buông", "từ dây 6 đến dây 1: Mi La Rê Sol Si Mi."),
         ("Một ngăn", "là nửa cung. Ngăn 12 cùng tên với dây buông, cao hơn một quãng tám."),
-        ("Lên dây", "ngăn 5 của một dây nghe như dây buông kế dưới nó, riêng dây 3 là ngăn 4."),
+        ("Lên dây", "ngăn 5 của một dây nghe như dây buông mảnh hơn kế nó, riêng dây 3 là ngăn 4."),
         ("Hình thế bấm", "dây 6 bên trái. Số là ngón tay, vòng trống là dây buông, × là dây không gảy."),
         ("Dời thế bấm", "thế không có dây buông dời lên một ngăn thì cả hợp âm lên nửa cung."),
     ];

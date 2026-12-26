@@ -134,11 +134,11 @@ Android only. Choose `Guitar` on the home page. It has three exercises: `Nốt t
 | 3 | Places on the neck 4–6, Chord shapes 3, Strumming 5–6 |
 | 4 | Places on the neck 7, Chord shapes 4, Strumming 7–9 |
 | 5 | Places on the neck 8, Chord shapes 5, Strumming 10–11 |
-| 6 | Places on the neck 9–10, Chord shapes 6–7, Strumming 12 |
+| 6 | Places on the neck 9–11, Chord shapes 6–7, Strumming 12 |
 
 ### Places on the neck (`Nốt trên cần đàn`)
 
-Three kinds of question come equally often: name a written note, press the place of a written note on the neck, and name a place that is marked on the neck. Where a level has the note in two places, either is right, unless the question tells the string. After an answer the note is plucked, and the neck shows its place; after a wrong one the place pressed is marked ✗ and the right one has to be pressed to go on. Each level has a page that explains it, and points work as in note reading. Two stars need a mean under 5 seconds per note at levels 1–7 and under 8 seconds at levels 8–10; three stars need half that time. The ten levels:
+Three kinds of question come equally often: name a written note, press the place of a written note on the neck, and name a place that is marked on the neck. Where a level has the note in two places, either is right, unless the question tells the string. After an answer the note is plucked, and the neck shows its place; after a wrong one the place pressed is marked ✗ and the right one has to be pressed to go on. Each level has a page that explains it, and points work as in note reading. Two stars need a mean under 5 seconds per note at levels 1–7 and under 8 seconds at levels 8–11; three stars need half that time. The eleven levels:
 
 1. string 1, open to fret 3
 2. string 2
@@ -149,7 +149,8 @@ Three kinds of question come equally often: name a written note, press the place
 7. all six strings in first position, frets 0 to 3
 8. sharps and flats in first position; the two names of a place share a button
 9. fifth position: strings 1 to 3, frets 5 to 8
-10. all six strings, frets 5 to 12
+10. fifth position on all six strings
+11. all six strings, frets 5 to 12
 
 ### Chord shapes (`Thế bấm`)
 
@@ -158,11 +159,11 @@ Half of the questions show a chord diagram to name, the others a chord to pick t
 1. Em, E, Am and A
 2. C, G, D and Dm
 3. the eight of levels 1 and 2
-4. E7, A7, D7, G7 and B7
+4. E7, A7, D7, G7, B7 and C7
 5. F, over four strings and with a barre, Fm, B♭ and Bm
 6. the same barre shapes moved along the neck
 7. all of them
 
 ### Strumming (`Quạt dây`)
 
-Twelve patterns, each four bars long with chords that change. Choose one, set the BPM with `−` and `+` and press ▶. Tap anywhere on the screen with one hand, once for each stroke; ↓ is a stroke down, ↑ one up. The app cannot tell which way a real hand goes, so only the time of the strokes is scored. It is a Run like those of Rhythm practice, with the same count-in, colours, result and 80% to pass, and the best BPM stands in the list with a ✓. `Chỉ có click` leaves the chords out. The page of the list has `Hiệu chỉnh tay`, whose result is shared with Rhythm practice, and so is the reminder to calibrate, which comes once.
+Twelve patterns, each four bars long with chords that change. Choose one, set the BPM with `−` and `+` and press ▶. Tap anywhere on the screen with one hand, once for each stroke; ↓ is a stroke down, ↑ one up. The app cannot tell which way a real hand goes, so only the time of the strokes is scored. It is a Run like those of Rhythm practice, with the same count-in, colours, result and 80% to pass, and a pattern passed at its own BPM or faster has a ✓ in the list. The result shows the arrow of each stroke under its offset. `Chỉ có click` leaves the chords out; the switch is the one of Rhythm practice. The page of the list has `Hiệu chỉnh tay`, whose result is shared with Rhythm practice, and so is the reminder to calibrate: it comes once, before the first pattern or the first built-in lesson, and stays away when the device is calibrated or something of that exercise was passed.

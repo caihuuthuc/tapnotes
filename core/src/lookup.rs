@@ -1,5 +1,5 @@
-//! The Cheatsheet (bảng tra): the learner chooses something and sees it on the staff, on a piano and
-//! in words. Each tab has its choices in a struct of its own, which also says what they show.
+//! The Cheatsheet (bảng tra): the learner chooses something and sees it on the staff, on a piano or
+//! the neck of a guitar, and in words. Each tab has its choices in a struct of its own, which also says what they show.
 
 use serde::{Deserialize, Serialize};
 

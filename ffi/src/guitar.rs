@@ -8,6 +8,7 @@ use tapnotes_core::guitar::strumming::{self, PATTERNS, Pattern};
 use tapnotes_core::guitar::{Fret, STRINGS};
 use tapnotes_core::lecture::Instrument;
 use tapnotes_core::lesson::{Hand, Lesson};
+use tapnotes_core::lesson_page;
 use tapnotes_core::level::GOAL;
 use tapnotes_core::path::{self, Path};
 use tapnotes_core::progress::Progress;
@@ -91,6 +92,8 @@ pub fn place_name(at: Fret) -> String {
 #[derive(uniffi::Record)]
 pub struct GuitarGuide {
     pub drawings: Vec<Drawing>,
+    /// They are chord diagrams, which stand side by side.
+    pub diagrams: bool,
     pub text: String,
 }
 
@@ -99,8 +102,9 @@ pub struct GuitarGuide {
 pub struct GuitarCard {
     /// A written note.
     pub staff: Option<Drawing>,
-    /// The neck, or the chord diagram that is to be named.
     pub neck: Option<Drawing>,
+    /// The chord diagram that is to be named.
+    pub diagram: Option<Drawing>,
     /// The answer is a place on `neck`, for `answer_at`.
     pub finds: bool,
     /// The chord diagrams to pick from, one for each of `options`.
@@ -166,14 +170,15 @@ impl GuitarTrainer {
 
     pub fn card(&self) -> GuitarCard {
         let exercise = self.exercise.lock().unwrap();
-        let (staff, neck, finds, diagrams) = match &*exercise {
-            Exercise::Places(x) => (x.staff(), x.neck(), x.finds(), Vec::new()),
-            Exercise::ChordShapes(x) => (None, x.diagram(), false, x.diagrams()),
+        let (staff, neck, finds, diagram, diagrams) = match &*exercise {
+            Exercise::Places(x) => (x.staff(), x.neck(), x.finds(), None, Vec::new()),
+            Exercise::ChordShapes(x) => (None, None, false, x.diagram(), x.diagrams()),
         };
         each!(&*exercise, x => GuitarCard {
             staff,
             neck,
             finds,
+            diagram,
             diagrams,
             message: x.message(),
             level: x.level() as u32,
@@ -191,7 +196,8 @@ impl GuitarTrainer {
     /// The page of the level that is open.
     pub fn guide(&self) -> GuitarGuide {
         let guide = each!(&*self.exercise.lock().unwrap(), x => x.guide());
-        GuitarGuide { drawings: guide.drawings, text: guide.text.into() }
+        let diagrams = guide.drawings.iter().all(Drawing::is_diagram);
+        GuitarGuide { diagrams, drawings: guide.drawings, text: guide.text.into() }
     }
 
     /// Plays the example on that page. How long to wait before `stop`, in ms.
@@ -320,7 +326,12 @@ impl Strumming {
 
     /// How many patterns are passed.
     pub fn passed_label(&self) -> String {
-        self.progress.lock().unwrap().passed_label(&lessons()).replace("bài", "kiểu")
+        self.progress.lock().unwrap().passed_label(&lessons(), "kiểu")
+    }
+
+    /// As `Shelf.reminds`, before a pattern.
+    pub fn reminds(&self, calibrated: bool, reminded: bool) -> bool {
+        lesson_page::reminds_to_calibrate(&self.progress.lock().unwrap(), calibrated, reminded)
     }
 
     /// The pattern was passed at `bpm`.
@@ -373,16 +384,16 @@ mod tests {
     fn a_chord_is_named_or_picked() {
         let x = GuitarTrainer::new(GuitarTopic::ChordShapes, None, 0.0);
         let cards: Vec<GuitarCard> = (0..50).map(|i| { x.start(1, i as f64 / 50.0); x.card() }).collect();
-        assert!(cards.iter().all(|c| c.options.len() == 4 && !c.finds && c.neck.is_some() == c.diagrams.is_empty()));
-        assert!(cards.iter().any(|c| c.diagrams.len() == 4) && cards.iter().any(|c| c.neck.is_some()));
-        assert_eq!(x.guide().drawings.len(), 4);
+        assert!(cards.iter().all(|c| c.options.len() == 4 && !c.finds && c.diagram.is_some() == c.diagrams.is_empty()));
+        assert!(cards.iter().any(|c| c.diagrams.len() == 4) && cards.iter().any(|c| c.diagram.is_some()));
+        assert!(x.guide().drawings.len() == 4 && x.guide().diagrams);
     }
 
     #[test]
     fn a_step_opens_the_exercise_it_is_of() {
         let next = |s| next_guitar_step(s).map(|s| (s.screen, s.level));
         assert_eq!(next(GuitarStored::default()), Some((Screen::Guitar { topic: GuitarTopic::Places }, 0)));
-        let places = || passed(10);
+        let places = || passed(11);
         let stored = GuitarStored { places: places(), ..Default::default() };
         assert_eq!(next(stored), Some((Screen::Guitar { topic: GuitarTopic::ChordShapes }, 0)));
         let stored = || GuitarStored { places: places(), chord_shapes: passed(7), strumming: None };

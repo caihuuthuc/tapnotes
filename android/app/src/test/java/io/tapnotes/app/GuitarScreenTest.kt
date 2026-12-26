@@ -199,7 +199,7 @@ class GuitarScreenTest {
         assertEquals(listOf<Any>(FIRST, 80, false), session.asked.single())
         rule.onNodeWithContentDescription("Chỗ gõ").performTouchInput { down(topLeft); up() }
         assertEquals(listOf(1u), session.taps)
-        session.frame = Frame.Done(Report(null, null, "", "Đạt 95%", true))
+        session.frame = Frame.Done(Report(emptyList(), "", "Đạt 95%", true))
         rule.mainClock.autoAdvance = true
         rule.waitForIdle()
         shows("Đạt 95%")

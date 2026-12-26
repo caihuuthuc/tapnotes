@@ -14,7 +14,6 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
@@ -114,6 +113,9 @@ internal fun App(state: AppState, run: Runner) {
         }
     }
 
+    @Composable
+    fun guitar(topic: GuitarTopic) = GuitarScreen(state, topic, opening = opening, onStep = ::follow, onBack = ::leave)
+
     BackHandler(page != Page.Home, ::leave)
     BackHandler(run.running || run.report != null || run.calibration != null) {
         // The first press ends a run, the next one closes what it left to look at.
@@ -149,10 +151,8 @@ internal fun App(state: AppState, run: Runner) {
             Page.Sight -> SightScreen(state, run, onBack = ::leave)
             Page.Theory -> TheoryScreen(state, opening = opening, onStep = ::follow, onHome = ::leave)
             Page.Ear -> EarScreen(state, opening = opening, onStep = ::follow, onBack = ::leave)
-            Page.Places, Page.ChordShapes -> {
-                val topic = if (page == Page.Places) GuitarTopic.PLACES else GuitarTopic.CHORD_SHAPES
-                key(topic) { GuitarScreen(state, topic, opening = opening, onStep = ::follow, onBack = ::leave) }
-            }
+            Page.Places -> guitar(GuitarTopic.PLACES)
+            Page.ChordShapes -> guitar(GuitarTopic.CHORD_SHAPES)
             Page.Strumming -> StrumScreen(state, run, opening, ::follow, ::leave)
             Page.Rhythm -> RhythmScreen(state, run, menu, { menu = it }, ::follow, ::leave)
         }

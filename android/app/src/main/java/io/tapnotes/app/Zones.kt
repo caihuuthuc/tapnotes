@@ -157,12 +157,12 @@ fun BarRow(bar: Bar, place: Int, tick: Double?) {
     }
 }
 
-/** One bar of the results, each note in the colour of its grade; without `marks` there is no room for them. */
+/** One bar of the results, each note in the colour of its grade; `row` high, or as high as its marks need, if there are `marks`. */
 @Composable
-fun MarkedBar(bar: Bar, marks: Boolean = true) {
+fun MarkedBar(bar: Bar, marks: Boolean = true, row: Double? = null) {
     val g = remember { geometry() }
     val paths = remember(bar) { HashMap<String, Path>() }
-    val height = if (marks) g.markedRow else g.row - g.markedTop
+    val height = row ?: if (marks) g.markedRow else g.row - g.markedTop
     Canvas(Modifier.fillMaxWidth().aspectRatio((g.width / height).toFloat())) {
         scale(size.width / g.width.toFloat(), pivot = Offset.Zero) {
             translate(0f, -g.markedTop.toFloat()) {

@@ -5,13 +5,13 @@ use std::time::Duration;
 
 use tapnotes_core::audio::Playback;
 use tapnotes_core::clock::{MAX_BPM, MIN_BPM};
-use tapnotes_core::guitar::strumming::Pattern;
+use tapnotes_core::guitar::strumming::{self, Pattern};
 use tapnotes_core::lesson::{Hand, Lesson};
 use tapnotes_core::practice::{self, Latency, Source};
 use tapnotes_core::render::{Mix, Sound, calibration_clicks};
 use tapnotes_core::run::{Calibration, CalibrationFrame, ReadThroughFrame, ReadThrough, Run, RunFrame};
 use tapnotes_core::tap::HandResult;
-use tapnotes_core::view::{Bar, marked_bars};
+use tapnotes_core::view::{Bar, MARKED_ROW, marked_bars};
 
 use crate::Shelf;
 
@@ -33,9 +33,8 @@ pub enum Frame {
 
 #[derive(uniffi::Record)]
 pub struct Report {
-    /// `None` for a hand that was not practised.
-    pub left: Option<Column>,
-    pub right: Option<Column>,
+    /// One for each hand that was practised.
+    pub columns: Vec<Column>,
     pub latency: String,
     /// `None` when there was nothing to play.
     pub verdict: Option<String>,
@@ -46,15 +45,27 @@ pub struct Report {
 /// the same as `bars` in words, one entry per note.
 #[derive(uniffi::Record)]
 pub struct Column {
+    /// "Tay trái", or the exercise when it is tapped with either hand.
+    pub title: String,
     pub lines: Vec<String>,
     pub offsets: Vec<String>,
     pub bars: Vec<Bar>,
+    /// How high each of `bars` is.
+    pub row: f64,
 }
 
-fn column(lesson: &Lesson, hand: Hand, result: &HandResult) -> Column {
+/// `pattern` is the strumming pattern that was run, if it was one.
+fn column(lesson: &Lesson, pattern: Option<Pattern>, hand: Hand, result: &HandResult) -> Column {
+    let (title, bars, row) = match (pattern, hand) {
+        (Some(pattern), _) => ("Quạt dây", pattern.marked_bars(&result.offsets_ms), strumming::MARKED_ROW),
+        (None, Hand::Left) => ("Tay trái", marked_bars(lesson, hand, &result.offsets_ms), MARKED_ROW),
+        (None, Hand::Right) => ("Tay phải", marked_bars(lesson, hand, &result.offsets_ms), MARKED_ROW),
+    };
     Column {
+        title: title.into(),
         lines: practice::hand_lines(result),
-        bars: marked_bars(lesson, hand, &result.offsets_ms),
+        bars,
+        row,
         offsets: result.offsets_ms.iter().map(|&o| practice::offset_text(o)).collect(),
     }
 }
@@ -66,7 +77,8 @@ pub(crate) fn hand_at(index: u32) -> Option<Hand> {
 
 /// What is going on over the sound.
 enum Active {
-    Run(Run),
+    /// With the strumming pattern it is of, if it is one.
+    Run(Run, Option<Pattern>),
     ReadThrough(ReadThrough),
     Calibration(Calibration),
 }
@@ -77,7 +89,7 @@ impl Active {
             return;
         };
         match self {
-            Active::Run(run) => run.tap(hand, heard_secs),
+            Active::Run(run, _) => run.tap(hand, heard_secs),
             Active::ReadThrough(_) => {}
             Active::Calibration(calibration) => calibration.tap(heard_secs),
         }
@@ -90,7 +102,7 @@ impl Active {
                 ReadThroughFrame::Playing { count, bar } => Frame::ReadThrough { count, bar },
                 ReadThroughFrame::Over => Frame::Ended,
             },
-            Active::Run(run) => {
+            Active::Run(run, pattern) => {
                 // The player already accounts for the output delay, so only a calibrated one is left.
                 let latency = match manual_ms {
                     Some(ms) => Latency { ms, source: Source::Manual },
@@ -101,13 +113,13 @@ impl Active {
                     RunFrame::Over => {
                         let hands = run.finish(latency.ms);
                         let percent = practice::percent(&hands);
-                        let [left, right] = hands;
-                        let left = left.map(|r| column(run.lesson(), Hand::Left, &r));
-                        let right = right.map(|r| column(run.lesson(), Hand::Right, &r));
+                        let results = [Hand::Left, Hand::Right].into_iter().zip(hands);
+                        let columns = results
+                            .filter_map(|(hand, r)| Some(column(run.lesson(), *pattern, hand, &r?)))
+                            .collect();
                         let latency = practice::latency_text(latency);
                         Frame::Done { report: Report {
-                            left,
-                            right,
+                            columns,
                             latency,
                             verdict: percent.map(practice::verdict),
                             passed: percent.is_some_and(|p| p >= practice::PASS_PERCENT),
@@ -167,7 +179,7 @@ impl Session {
         let bpm = bpm.clamp(MIN_BPM as u32, MAX_BPM as u32) as f64;
         self.run(
             |sample_rate| Mix::lesson(&lesson, bpm, sample_rate, clicks_only),
-            |sound_secs| Active::Run(Run::new(lesson.clone(), only, bpm, sound_secs)),
+            |sound_secs| Active::Run(Run::new(lesson.clone(), only, bpm, sound_secs), None),
         )
     }
 
@@ -177,7 +189,7 @@ impl Session {
         let bpm = bpm.clamp(MIN_BPM as u32, MAX_BPM as u32) as f64;
         self.run(
             |sample_rate| pattern.mix(bpm, sample_rate, clicks_only),
-            |sound_secs| Active::Run(Run::new(pattern.lesson(), Some(Hand::Right), bpm, sound_secs)),
+            |sound_secs| Active::Run(Run::new(pattern.lesson(), Some(Hand::Right), bpm, sound_secs), Some(pattern)),
         )
     }
 
@@ -243,7 +255,7 @@ mod tests {
     use tapnotes_core::practice::CALIBRATION_LEAD_SECS;
 
     fn run() -> Active {
-        Active::Run(Run::new(builtins::all()[4].clone(), None, 60.0, 10.0))
+        Active::Run(Run::new(builtins::all()[4].clone(), None, 60.0, 10.0), None)
     }
 
     #[test]
@@ -261,7 +273,7 @@ mod tests {
         r.tap(1, 3.080);
         r.tap(7, 3.0); // ignored
         let Frame::Done { report } = r.frame(20.0, Some(80.0)) else { panic!("not done") };
-        assert_eq!(report.right.unwrap().offsets[0], "0");
+        assert_eq!(report.columns[1].offsets[0], "0");
     }
 
     #[test]
