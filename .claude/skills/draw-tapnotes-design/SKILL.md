@@ -11,6 +11,7 @@ description: Sửa hoặc thêm bản vẽ màn hình TapNotes trong docs/design
    - `get_node` với `fields` cho đúng khung sẽ sửa.
    - Tìm lệnh: `list_commands` với `brief: true`; tham số của một lệnh: `filter` bằng đúng id của nó, ví dụ `transform.scale`.
 3. Sửa bằng `batch`. Nút, thẻ, thanh trên lấy từ trang Components bằng `instance.create`, đổi chữ bằng `instance.setProperties`. Màn hình mới là trang mới, tên tiếng Anh: trang "Sight reading" thành ảnh `mobile-sight-reading.png`.
+   Màn hình hay phần mới có nhiều hình và chữ: viết thành một file SVG trong `target/`, `<text>` có `font-family`, mỗi phần là một `<g id="tên lớp">`, rồi đưa vào bằng `file.import {path, x, y}`. Chữ vẫn sửa được và tên lớp được giữ, nên cả màn hình chỉ tốn một lệnh. Phần nào có ở trang Components thì vẫn dùng `instance.create`.
 4. Khuông nhạc: ghi hình mà `core` vẽ ra thành SVG, nhập vào rồi `layers.reparent` vào khung, để bản vẽ giống app. `tapnotes-cli preview` cho SVG của cả một bài.
 5. Xem lại bằng `screenshot` với `ids` của khung vừa sửa, và của khung khác trên trang nếu đã dời hay thu phóng. Đúng rồi thì `save_file`.
 6. Xuất ảnh, ghi tên mọi trang đã đổi, rồi xem ảnh:
