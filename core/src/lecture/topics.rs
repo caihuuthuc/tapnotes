@@ -2,7 +2,7 @@
 
 use std::collections::HashMap;
 
-use super::{Lecture, Passage, Section, Sound, Strike, TEMPO, strikes};
+use super::{Example, Lecture, Passage, PianoPassage, Section, Sound, Strike, TEMPO, strikes};
 use crate::chords::{self, Chord, Kind};
 use crate::clock::TICKS_PER_QUARTER;
 use crate::intervals;
@@ -272,20 +272,19 @@ fn then((mut drawings, sound): Shown, (more, other): Shown) -> Shown {
 
 /// Without a keyboard among its drawings it gets one with the keys it is heard on.
 fn section(title: &'static str, text: &'static str, (mut drawings, sound): Shown) -> Section {
-    if let Some(sound) = &sound
-        && !drawings.iter().any(Drawing::is_keyboard)
-    {
+    let sound = sound.expect("a section is heard");
+    if !drawings.iter().any(Drawing::is_keyboard) {
         drawings.push(piano(&sound.pitches(), Under::Names));
     }
-    Section { title, text, drawings, sound, comparison: vec![], scale: None }
+    Section { title, text, example: Example::new(drawings, sound), comparison: vec![], scale: None }
 }
 
 fn right(text: &'static str, notes: &str) -> Passage {
-    Passage::new(text, Hand::Right, strikes(notes))
+    PianoPassage::new(text, Hand::Right, strikes(notes)).into()
 }
 
 fn left(text: &'static str, notes: &str) -> Passage {
-    Passage::new(text, Hand::Left, strikes(notes))
+    PianoPassage::new(text, Hand::Left, strikes(notes)).into()
 }
 
 pub fn all() -> Vec<Lecture> {
@@ -566,9 +565,10 @@ fn scale() -> Lecture {
     );
     let half = on_its_own("E4 F4/2", "Nửa cung");
     let whole = on_its_own("C4 D4/2", "Một cung");
+    let alone = |(drawings, sound): &Shown| Example::new(drawings.clone(), sound.clone().expect("it is heard"));
     let comparison = vec![
-        ("Nửa cung", "Mi và Fa nằm sát nhau.", half.1.clone().unwrap()),
-        ("Một cung", "Giữa Đô và Rê có một phím đen.", whole.1.clone().unwrap()),
+        ("Nửa cung", "Mi và Fa nằm sát nhau.", alone(&half)),
+        ("Một cung", "Giữa Đô và Rê có một phím đen.", alone(&whole)),
     ];
     Lecture {
         id: "scale",
@@ -607,7 +607,7 @@ fn scale() -> Lecture {
                  Nốt mở đầu gọi là nốt chủ, gam mang tên nốt ấy. \
                  Gam trưởng nào cũng đi theo các bước 1, 1, ½, 1, 1, 1, ½ cung. \
                  Lắng nghe hai bước ngắn nhất khi đi lên.",
-                (vec![piano(&whites(C, 8), Under::Steps)], Some(ascending.sound())),
+                (vec![piano(&whites(C, 8), Under::Steps)], Some(ascending.example().sound)),
             ) },
         ],
         guide: vec![

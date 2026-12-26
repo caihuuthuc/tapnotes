@@ -12,13 +12,15 @@ use crate::sheet::fingered_line;
 use crate::text::parse_pitch;
 use crate::timeline::onsets;
 use crate::view::{
-    Drawing, Glyph, STEM, STEM_DX, STEM_WIDTH, Shape, Under, aside, empty_staff, fill, head, lecture_keyboard, line, offset_y,
+    Drawing, Glyph, Key, KeyId, STEM, STEM_DX, STEM_WIDTH, Shape, Under, aside, empty_staff, fill, head, lecture_keyboard, line, offset_y,
     rest_shape, sign_glyph,
 };
 
+mod example;
 mod player;
 mod topics;
 
+pub use example::{Example, Playback};
 pub use player::{Place, Player};
 
 pub use topics::all;
@@ -28,17 +30,17 @@ const TEMPO: u16 = 72;
 
 /// What is played at one moment of a `Sound`.
 #[derive(Clone, Debug, Default, PartialEq)]
-pub struct Held {
-    /// The MIDI numbers of the keys that are down.
-    pub keys: BTreeSet<i32>,
+struct Held {
+    /// The keys that are down.
+    keys: BTreeSet<KeyId>,
     /// Those of the group they are in, as of a scale or an interval, or of the chord they lead to when it is played
     /// note by note first; else `keys`.
-    pub chord: BTreeSet<i32>,
+    chord: BTreeSet<KeyId>,
 }
 
 /// What `Nghe` plays.
 #[derive(Clone, Debug, PartialEq)]
-pub struct Sound {
+pub(crate) struct Sound {
     score: Score,
     /// How loud it is from a tick on, up to 1, changing evenly to the next; full where empty.
     loudness: Vec<(u32, f32)>,
@@ -47,15 +49,10 @@ pub struct Sound {
 }
 
 impl Sound {
-    /// A key tapped on a piano in a Lecture.
-    pub fn key_pitch(midi: i32) -> Pitch {
-        let step = crate::lesson::SEMITONES.partition_point(|&n| n <= midi.rem_euclid(12)) - 1;
-        let d = (midi.div_euclid(12) - 1) * 7 + step as i32;
-        Pitch::from_diatonic(d, (midi.rem_euclid(12) - crate::lesson::SEMITONES[step]) as i8)
-    }
-
-    pub fn key(midi: i32) -> Sound {
-        Sound::melody(&[Self::key_pitch(midi)])
+    /// A key tapped on an instrument in a Lecture.
+    fn key(key: KeyId) -> Sound {
+        let KeyId(Key::Piano(midi)) = key;
+        Sound::melody(&[Pitch::from_midi(midi)])
     }
 
     fn of(strikes: &[Strike]) -> Sound {
@@ -144,24 +141,25 @@ impl Sound {
         pitches
     }
 
-    /// What is held down `secs` after the start. A key comes up a little before its note ends, so that the same
-    /// note struck again is seen to be struck.
-    pub fn held_at(&self, secs: f64) -> Held {
+    #[cfg(test)]
+    fn held_at(&self, secs: f64) -> Held {
         self.held_at_speed(secs, 1.0)
     }
 
-    pub fn held_at_speed(&self, secs: f64, speed: f64) -> Held {
+    /// What is held down `secs` after the start. A key comes up a little before its note ends, so that the same
+    /// note struck again is seen to be struck.
+    fn held_at_speed(&self, secs: f64, speed: f64) -> Held {
         let now = Self::at_speed(speed).tick_at(secs);
         let note = |e: &Event| match e.kind {
-            EventKind::Note { pitch, ticks } => Some((e.tick, ticks, pitch.midi())),
+            EventKind::Note { pitch, ticks } => Some((e.tick, ticks, KeyId::piano(pitch))),
             EventKind::Click { .. } => None,
         };
-        let notes: Vec<(u32, u32, i32)> = self.score.events.iter().filter_map(note).collect();
-        let is_down = |&&(start, ticks, _): &&(u32, u32, i32)| {
+        let notes: Vec<(u32, u32, KeyId)> = self.score.events.iter().filter_map(note).collect();
+        let is_down = |&&(start, ticks, _): &&(u32, u32, KeyId)| {
             let (start, ticks) = (start as f64, ticks as f64);
             (start..start + ticks - (ticks / 4.0).min(1.0)).contains(&now)
         };
-        let keys: BTreeSet<i32> = notes.iter().filter(is_down).map(|n| n.2).collect();
+        let keys: BTreeSet<KeyId> = notes.iter().filter(is_down).map(|n| n.2).collect();
         if let Some(group) = self.groups.iter().rposition(|&g| g as f64 <= now) {
             let end = self.groups.get(group + 1).copied().unwrap_or(u32::MAX);
             let chord = notes.iter().filter(|n| (self.groups[group]..end).contains(&n.0)).map(|n| n.2).collect();
@@ -173,12 +171,13 @@ impl Sound {
         Held { keys, chord }
     }
 
-    /// Mono samples.
-    pub fn samples(&self, sample_rate: u32) -> Vec<f32> {
+    #[cfg(test)]
+    fn samples(&self, sample_rate: u32) -> Vec<f32> {
         self.samples_at_speed(sample_rate, 1.0)
     }
 
-    pub fn samples_at_speed(&self, sample_rate: u32, speed: f64) -> Vec<f32> {
+    /// Mono samples.
+    fn samples_at_speed(&self, sample_rate: u32, speed: f64) -> Vec<f32> {
         let transport = Self::at_speed(speed);
         let mut samples = Mix::score(&self.score, &transport, sample_rate).samples();
         if !self.loudness.is_empty() {
@@ -207,26 +206,14 @@ impl From<Score> for Sound {
     }
 }
 
-/// Which of `drawings` shows `held` being played: the keyboard that marks the most keys of its chord, and the
-/// fewest others.
-pub fn keyboard_of(drawings: &[Drawing], held: &Held) -> Option<usize> {
-    let fit = |d: &Drawing| {
-        let key = |s: &Shape| if let Shape::PianoKey { midi, on: true, .. } = *s { Some(midi) } else { None };
-        let marked: BTreeSet<i32> = d.shapes.iter().filter_map(key).collect();
-        d.is_keyboard().then(|| (held.chord.difference(&marked).count(), marked.len()))
-    };
-    let fits = drawings.iter().enumerate().filter_map(|(i, d)| Some((fit(d)?, i)));
-    fits.min().map(|(_, i)| i)
-}
-
 /// One thought of a Lecture.
 #[derive(Clone, Debug, PartialEq)]
 pub struct Section {
     pub title: &'static str,
     pub text: &'static str,
-    pub drawings: Vec<Drawing>,
-    pub sound: Option<Sound>,
-    pub comparison: Vec<(&'static str, &'static str, Sound)>,
+    pub example: Example,
+    /// The example in parts to compare, each with its title and text. They are shown instead of it.
+    pub comparison: Vec<(&'static str, &'static str, Example)>,
     pub scale: Option<Passage>,
 }
 
@@ -254,11 +241,50 @@ fn strikes(text: &str) -> Vec<Strike> {
     text.split_whitespace().map(|t| strike(t).unwrap_or_else(|| panic!("not a strike: {t}"))).collect()
 }
 
+/// One passage of the guide that ends a Lecture.
+#[derive(Clone, Debug, PartialEq)]
+pub struct Passage(Line);
+
+#[derive(Clone, Debug, PartialEq)]
+enum Line {
+    Piano(PianoPassage),
+}
+
+impl From<PianoPassage> for Passage {
+    fn from(passage: PianoPassage) -> Passage {
+        Passage(Line::Piano(passage))
+    }
+}
+
+impl Passage {
+    pub fn text(&self) -> &'static str {
+        let Line::Piano(p) = &self.0;
+        p.text
+    }
+
+    /// Who plays it: "Tay phải".
+    pub fn who(&self) -> &'static str {
+        let Line::Piano(p) = &self.0;
+        p.hand_name()
+    }
+
+    pub fn example(&self) -> Example {
+        let Line::Piano(p) = &self.0;
+        Example::new(std::iter::once(p.staff()).chain(p.keyboards()).collect(), p.sound())
+    }
+
+    /// Short ascending runs from middle C can place each note directly above its key.
+    pub fn white_run(&self) -> Option<Vec<(Pitch, u8)>> {
+        let Line::Piano(p) = &self.0;
+        p.white_run()
+    }
+}
+
 /// One passage of a Piano guide: a few notes for one hand.
 #[derive(Clone, Debug, PartialEq)]
-pub struct Passage {
-    pub text: &'static str,
-    pub hand: Hand,
+struct PianoPassage {
+    text: &'static str,
+    hand: Hand,
     strikes: Vec<Strike>,
     /// The same notes with their meter, when the passage is about rhythm. Its beats sound along.
     rhythm: Option<Lesson>,
@@ -276,13 +302,13 @@ const EIGHTH: u32 = TICKS_PER_QUARTER / 2;
 /// The baseline of the fingers, clear of the stems.
 const FINGERS_Y: f64 = 116.0;
 
-impl Passage {
-    fn new(text: &'static str, hand: Hand, strikes: Vec<Strike>) -> Passage {
-        Passage { text, hand, strikes, rhythm: None }
+impl PianoPassage {
+    fn new(text: &'static str, hand: Hand, strikes: Vec<Strike>) -> PianoPassage {
+        PianoPassage { text, hand, strikes, rhythm: None }
     }
 
     /// What `hand` plays in `lesson`, with a finger for every note struck.
-    fn of_rhythm(text: &'static str, hand: Hand, lesson: Lesson, fingers: &[u8]) -> Passage {
+    fn of_rhythm(text: &'static str, hand: Hand, lesson: Lesson, fingers: &[u8]) -> PianoPassage {
         let mut left = fingers.iter().copied();
         let strike = |(_, pitch, ticks): (u32, Option<Pitch>, u32)| {
             let notes = pitch.map(|p| (p, left.next().expect("every note has a finger")));
@@ -290,11 +316,11 @@ impl Passage {
         };
         let strikes = onsets(lesson.hand(hand)).into_iter().map(strike).collect();
         assert_eq!(left.next(), None, "a finger without a note: {text}");
-        Passage { text, hand, strikes, rhythm: Some(lesson) }
+        PianoPassage { text, hand, strikes, rhythm: Some(lesson) }
     }
 
-    /// Short ascending runs from middle C can place each note directly above its key.
-    pub fn white_run(&self) -> Option<Vec<(Pitch, u8)>> {
+    /// As `Passage::white_run`.
+    fn white_run(&self) -> Option<Vec<(Pitch, u8)>> {
         if self.hand != Hand::Right || self.rhythm.is_some() || !(4..=8).contains(&self.strikes.len()) {
             return None;
         }
@@ -306,19 +332,19 @@ impl Passage {
     }
 
     /// "Tay phải".
-    pub fn hand_name(&self) -> &'static str {
+    fn hand_name(&self) -> &'static str {
         match self.hand {
             Hand::Left => "Tay trái",
             Hand::Right => "Tay phải",
         }
     }
 
-    pub fn sound(&self) -> Sound {
+    fn sound(&self) -> Sound {
         self.rhythm.as_ref().map_or_else(|| Sound::of(&self.strikes), Sound::with_beats)
     }
 
     /// The notes with their lengths, in bars of 4/4 if it is not about rhythm, their fingers underneath.
-    pub fn staff(&self) -> Drawing {
+    fn staff(&self) -> Drawing {
         if let Some(lesson) = &self.rhythm {
             return fingered_line(lesson, self.hand, self.strikes.iter().flat_map(|s| s.notes.iter().map(|n| n.1)));
         }
@@ -403,7 +429,7 @@ impl Passage {
 
     /// The keys of the passage, each with its name and its finger. When it goes from one chord to
     /// another each has a keyboard of its own.
-    pub fn keyboards(&self) -> Vec<Drawing> {
+    fn keyboards(&self) -> Vec<Drawing> {
         let mut chords: Vec<&[(Pitch, u8)]> =
             self.strikes.iter().map(|s| s.notes.as_slice()).filter(|n| n.len() > 2).collect();
         chords.dedup();
@@ -476,18 +502,24 @@ impl Finished {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use super::example::keyboard_of;
     use crate::lesson::NAMES_VI;
 
-    fn passages() -> impl Iterator<Item = (&'static str, Passage)> {
-        all().into_iter().flat_map(|l| l.guide.into_iter().map(move |p| (l.id, p)))
+    fn passages() -> impl Iterator<Item = (&'static str, PianoPassage)> {
+        all().into_iter().flat_map(|l| l.guide.into_iter().map(move |Passage(Line::Piano(p))| (l.id, p)))
+    }
+
+    /// The piano keys with these MIDI numbers.
+    fn keys(midi: impl IntoIterator<Item = i32>) -> BTreeSet<KeyId> {
+        midi.into_iter().map(|m| KeyId(Key::Piano(m))).collect()
     }
 
     /// Those of the Piano guides and of the sections.
     fn every_keyboard() -> Vec<(&'static str, Drawing)> {
         let mut found = Vec::new();
         for l in all() {
-            let guide = l.guide.iter().flat_map(Passage::keyboards);
-            let shown = l.sections.into_iter().flat_map(|s| s.drawings);
+            let guide = l.guide.iter().flat_map(|p| p.example().drawings);
+            let shown = l.sections.into_iter().flat_map(|s| s.example.drawings);
             found.extend(guide.chain(shown).map(|d| (l.id, d)));
         }
         found.retain(|(_, d)| d.is_keyboard());
@@ -518,12 +550,12 @@ mod tests {
     #[test]
     fn tapped_keys_and_slow_playback_keep_their_pitch() {
         for midi in 21..=108 {
-            let sound = Sound::key(midi);
-            assert_eq!(sound.held_at(0.1).keys, BTreeSet::from([midi]));
+            let sound = Sound::key(KeyId(Key::Piano(midi)));
+            assert_eq!(sound.held_at(0.1).keys, keys([midi]));
             assert!(sound.held_at(1.0).keys.is_empty());
-            assert_eq!(sound.held_at_speed(1.0, 0.75).keys, BTreeSet::from([midi]));
+            assert_eq!(sound.held_at_speed(1.0, 0.75).keys, keys([midi]));
         }
-        let sound = Sound::key(60);
+        let sound = Sound::key(KeyId(Key::Piano(60)));
         assert!(sound.samples_at_speed(8000, 0.75).len() > sound.samples(8000).len());
     }
 
@@ -531,8 +563,9 @@ mod tests {
     fn the_scale_and_comparisons_match_their_examples() {
         let scale = all().into_iter().find(|l| l.id == "scale").unwrap();
         let pair = &scale.sections[0];
-        assert_eq!(pair.comparison.len(), pair.drawings.len());
-        for ((_, _, sound), drawing) in pair.comparison.iter().zip(&pair.drawings) {
+        assert_eq!(pair.comparison.len(), pair.example.drawings.len());
+        for ((_, _, Example { drawings, sound }), drawing) in pair.comparison.iter().zip(&pair.example.drawings) {
+            assert_eq!(drawings, std::slice::from_ref(drawing));
             assert_eq!(sound.pitches().iter().map(Pitch::midi).collect::<Vec<_>>(), keys_on(drawing));
         }
         let passage = scale.sections[2].scale.as_ref().unwrap();
@@ -551,7 +584,7 @@ mod tests {
         for l in &all {
             assert!(l.sections.len() >= 2 && l.guide.len() >= 3, "{}", l.id);
             for s in &l.sections {
-                assert!(s.drawings.iter().any(Drawing::is_keyboard) && s.sound.is_some(), "{}: {}", l.id, s.title);
+                assert!(s.example.drawings.iter().any(Drawing::is_keyboard), "{}: {}", l.id, s.title);
             }
         }
     }
@@ -559,7 +592,7 @@ mod tests {
     #[test]
     fn every_text_is_a_few_sentences() {
         for l in all() {
-            for text in l.sections.iter().map(|s| s.text).chain(l.guide.iter().map(|p| p.text)) {
+            for text in l.sections.iter().map(|s| s.text).chain(l.guide.iter().map(Passage::text)) {
                 let sentences = text.replace("D.C.", "DC").replace("D.S.", "DS");
                 let sentences = sentences.split(['.', '\n']).filter(|s| !s.trim().is_empty()).count();
                 assert!((1..=5).contains(&sentences) && text.ends_with('.') && !text.contains("  "), "{text}");
@@ -612,8 +645,8 @@ mod tests {
             Shape::Text { y, text, .. } if text == "Đô giữa" => Some(*y),
             _ => None,
         });
-        assert_eq!(label(&all()[0].sections[0].drawings[0]), None);
-        let y = |notes| label(&Passage::new("", Hand::Left, strikes(notes)).keyboards()[0]);
+        assert_eq!(label(&all()[0].sections[0].example.drawings[0]), None);
+        let y = |notes| label(&PianoPassage::new("", Hand::Left, strikes(notes)).keyboards()[0]);
         // The keys end at 61. Only a name under them moves it down.
         assert_eq!(y("C3=5 G3=1"), Some(73.0));
         assert_eq!(y("C3=5 B3=1"), Some(85.0));
@@ -655,7 +688,7 @@ mod tests {
 
     #[test]
     fn each_chord_of_a_change_has_its_own_keyboard() {
-        let of = |notes| Passage::new("", Hand::Right, strikes(notes)).keyboards();
+        let of = |notes| PianoPassage::new("", Hand::Right, strikes(notes)).keyboards();
         let change = of("C4+E4+G4=135 C4+Eb4+G4=135");
         assert_eq!(change.iter().map(keys_on).collect::<Vec<_>>(), [[60, 64, 67], [60, 63, 67]]);
         assert_eq!(of("C4=1 E4=3 G4=5 C4+E4+G4=135").len(), 1);
@@ -664,7 +697,7 @@ mod tests {
     #[test]
     fn neighbours_in_a_chord_do_not_cover_each_other() {
         let heads = |notes| {
-            let staff = Passage::new("", Hand::Right, strikes(notes)).staff();
+            let staff = PianoPassage::new("", Hand::Right, strikes(notes)).staff();
             let at = |s: &Shape| match s {
                 Shape::Fill { d, x, .. } if *d == head(24) => Some(*x),
                 _ => None,
@@ -678,7 +711,7 @@ mod tests {
 
     #[test]
     fn eighth_notes_share_a_beam_and_a_rest_has_no_finger() {
-        let p = Passage::new("", Hand::Right, strikes("C4=1/.5 D4=2/.5 r E4=3"));
+        let p = PianoPassage::new("", Hand::Right, strikes("C4=1/.5 D4=2/.5 r E4=3"));
         assert_eq!(p.sound().score.events.iter().map(|e| e.tick).collect::<Vec<_>>(), [0, 6, 24]);
         let staff = p.staff();
         assert_eq!(fingers(&staff), [1, 2, 3]);
@@ -689,7 +722,7 @@ mod tests {
 
     #[test]
     fn notes_sound_one_after_the_other_and_a_chord_together() {
-        let p = Passage::new("", Hand::Right, strikes("C4=1/2 C4+E4+G4=135/4"));
+        let p = PianoPassage::new("", Hand::Right, strikes("C4=1/2 C4+E4+G4=135/4"));
         let score = p.sound().score;
         assert_eq!(score.events.iter().map(|e| e.tick).collect::<Vec<_>>(), [0, 24, 24, 24]);
         assert_eq!(score.length_ticks, 72);
@@ -700,25 +733,25 @@ mod tests {
 
     #[test]
     fn the_keys_that_sound_are_down_and_come_up_before_the_next() {
-        let sound = Passage::new("", Hand::Right, strikes("C4=1 C4=1 C4+Eb4+G4=135")).sound();
+        let sound = PianoPassage::new("", Hand::Right, strikes("C4=1 C4=1 C4+Eb4+G4=135")).sound();
         // A quarter note takes 5/6 of a second, the first one starts at 0.05.
-        let at = |quarters: f64| sound.held_at(0.05 + quarters * 5.0 / 6.0).keys.into_iter().collect::<Vec<_>>();
+        let at = |quarters: f64| sound.held_at(0.05 + quarters * 5.0 / 6.0).keys;
         assert!(at(-0.03).is_empty());
-        assert_eq!(at(0.01), [60]);
+        assert_eq!(at(0.01), keys([60]));
         assert!(at(0.95).is_empty());
-        assert_eq!(at(1.01), [60]);
-        assert_eq!(at(2.5), [60, 63, 67]);
+        assert_eq!(at(1.01), keys([60]));
+        assert_eq!(at(2.5), keys([60, 63, 67]));
         assert!(at(3.0).is_empty());
     }
 
     #[test]
     fn a_chord_is_played_on_its_own_keyboard() {
-        let keyboards = Passage::new("", Hand::Right, strikes("C4+E4+G4+B4=1235 C4+E4+G4=135 C4+Eb4+G4=135")).keyboards();
-        let held = |keys: &[i32]| Held { keys: BTreeSet::new(), chord: keys.iter().copied().collect() };
+        let keyboards = PianoPassage::new("", Hand::Right, strikes("C4+E4+G4+B4=1235 C4+E4+G4=135 C4+Eb4+G4=135")).keyboards();
+        let held = |keys: &[i32]| Held { keys: BTreeSet::new(), chord: self::keys(keys.iter().copied()) };
         let of = |keys: &[i32]| keyboard_of(&keyboards, &held(keys));
         assert_eq!([of(&[60, 64, 67, 71]), of(&[60, 64, 67]), of(&[60, 63, 67])], [Some(0), Some(1), Some(2)]);
         // A staff is no keyboard, and one without marks shows every key.
-        let first = &all()[0].sections[0].drawings[0];
+        let first = &all()[0].sections[0].example.drawings[0];
         let staff = Drawing { shapes: Vec::new(), width: 1.0, height: 1.0 };
         assert_eq!(keyboard_of(&[staff.clone(), first.clone()], &held(&[60])), Some(1));
         assert_eq!(keyboard_of(&[staff], &held(&[60])), None);
@@ -729,10 +762,10 @@ mod tests {
         let all = all();
         // C and Cm share two keys. Each is heard as three notes and the chord, with a rest before the next.
         let section = all.iter().flat_map(|l| &l.sections).find(|s| s.title == "Trưởng và thứ").unwrap();
-        let sound = section.sound.as_ref().unwrap();
+        let sound = &section.example.sound;
         let shown: Vec<Option<usize>> = (0..9).map(|beat| {
             let held = sound.held_at(Sound::transport().secs_at((beat * TICKS_PER_QUARTER + 3) as f64));
-            (!held.keys.is_empty()).then(|| keyboard_of(&section.drawings, &held).unwrap())
+            (!held.keys.is_empty()).then(|| keyboard_of(&section.example.drawings, &held).unwrap())
         }).collect();
         let (c, cm) = (Some(1), Some(2));
         assert_eq!(shown, [c, c, c, c, None, cm, cm, cm, cm]);
@@ -741,7 +774,7 @@ mod tests {
     /// The MIDI numbers of the notes that a section starts, beat by beat.
     fn struck(title: &str) -> Vec<Vec<i32>> {
         let sections = all().into_iter().flat_map(|l| l.sections);
-        let score = sections.into_iter().find(|s| s.title == title).unwrap().sound.unwrap().score;
+        let score = sections.into_iter().find(|s| s.title == title).unwrap().example.sound.score;
         let at = |tick| score.events.iter().filter(|e| e.tick == tick).filter_map(|e| match e.kind {
             EventKind::Note { pitch, .. } => Some(pitch.midi()),
             EventKind::Click { .. } => None,
@@ -769,19 +802,16 @@ mod tests {
 
     #[test]
     fn a_chord_or_group_of_a_section_is_marked_on_the_keyboard_it_is_played_on() {
-        let marked = |d: &Drawing| -> BTreeSet<i32> {
-            let on = |s: &Shape| if let Shape::PianoKey { midi, on: true, .. } = *s { Some(midi) } else { None };
-            d.shapes.iter().filter_map(on).collect()
-        };
+        let marked = |d: &Drawing| -> BTreeSet<KeyId> { d.shapes.iter().filter_map(Shape::marked).collect() };
         let mut chords = 0;
         for l in all() {
             for s in l.sections {
-                let Some(sound) = s.sound else { continue };
+                let Example { drawings, sound } = s.example;
                 for tick in 0..sound.score.length_ticks {
                     let held = sound.held_at(Sound::transport().secs_at(tick as f64 + 0.01));
                     if held.keys.len() > 2 || held.chord != held.keys {
-                        let at = keyboard_of(&s.drawings, &held).unwrap_or_else(|| panic!("{}: no keyboard", s.title));
-                        assert_eq!(marked(&s.drawings[at]), held.chord, "{}", s.title);
+                        let at = keyboard_of(&drawings, &held).unwrap_or_else(|| panic!("{}: no keyboard", s.title));
+                        assert_eq!(marked(&drawings[at]), held.chord, "{}", s.title);
                         chords += 1;
                     }
                 }
@@ -795,31 +825,26 @@ mod tests {
         let all = all();
         let section = all.iter().flat_map(|l| &l.sections).find(|s| s.title == "Giọng cùng tên").unwrap();
         let shown: Vec<Option<usize>> = (0..16).map(|beat| {
-            let held = section.sound.as_ref().unwrap().held_at(Sound::transport().secs_at((beat * TICKS_PER_QUARTER + 3) as f64));
-            keyboard_of(&section.drawings, &held)
+            let held = section.example.sound.held_at(Sound::transport().secs_at((beat * TICKS_PER_QUARTER + 3) as f64));
+            keyboard_of(&section.example.drawings, &held)
         }).collect();
         assert_eq!(shown, [[Some(1); 8], [Some(3); 8]].concat());
     }
 
     #[test]
     fn a_keyboard_has_every_key_that_is_heard() {
-        let keys = |d: &Drawing| -> BTreeSet<i32> {
-            d.shapes.iter().filter_map(|s| if let Shape::PianoKey { midi, .. } = *s { Some(midi) } else { None }).collect()
-        };
-        let check = |id, drawings: Vec<Drawing>, sound: Sound| {
-            let there: BTreeSet<i32> = drawings.iter().flat_map(keys).collect();
+        let check = |id, Example { drawings, sound }: Example| {
+            let there: BTreeSet<KeyId> = drawings.iter().flat_map(|d| d.shapes.iter().filter_map(Shape::key)).collect();
             let length = sound.score.length_ticks;
             let heard = (0..length).flat_map(|t| sound.held_at(Sound::transport().secs_at(t as f64 + 0.01)).keys);
             assert!(heard.into_iter().all(|k| there.contains(&k)), "{id}");
         };
         for l in all() {
             for p in &l.guide {
-                check(l.id, p.keyboards(), p.sound());
+                check(l.id, p.example());
             }
             for s in l.sections {
-                if let Some(sound) = s.sound {
-                    check(l.id, s.drawings, sound);
-                }
+                check(l.id, s.example);
             }
         }
     }
@@ -840,7 +865,7 @@ mod tests {
     #[test]
     fn a_rhythm_keeps_its_meter_and_sounds_with_its_beats() {
         let lesson = crate::text::read("1/C4 4/D4 7/E4 | 1/t 4/r 7/G4", "T", crate::lesson::Meter(9), TEMPO).unwrap();
-        let p = Passage::of_rhythm("", Hand::Right, lesson, &[1, 2, 3, 5]);
+        let p = PianoPassage::of_rhythm("", Hand::Right, lesson, &[1, 2, 3, 5]);
         assert_eq!(fingers(&p.staff()), [1, 2, 3, 5]);
         assert!(texts(&p.staff()).starts_with(&["9", "8"]));
         let events = p.sound().score.events;
@@ -891,8 +916,8 @@ mod tests {
     #[test]
     fn words_in_a_drawing_stand_apart() {
         for l in all() {
-            let passages = l.guide.iter().flat_map(|p| p.keyboards().into_iter().chain([p.staff()]));
-            for d in l.sections.iter().flat_map(|s| s.drawings.clone()).chain(passages) {
+            let passages = l.guide.iter().flat_map(|p| p.example().drawings);
+            for d in l.sections.iter().flat_map(|s| s.example.drawings.clone()).chain(passages) {
                 // Left, right, top and bottom.
                 let words: Vec<[f64; 4]> = d.shapes.iter().filter_map(|s| match s {
                     Shape::Text { x, y, size, text } => {

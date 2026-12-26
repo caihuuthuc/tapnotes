@@ -1,6 +1,7 @@
 //! What sounds on a page of a Lecture: one example or one tapped key at a time.
 
-use super::Sound;
+use super::{Example, Playback};
+use crate::view::KeyId;
 
 /// Which `Nghe` of a page a sound belongs to.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -13,9 +14,7 @@ pub enum Place {
 #[derive(Clone, Debug)]
 struct Playing {
     place: Place,
-    /// The drawing whose key was tapped, when this is the sound of a key.
-    tapped: Option<usize>,
-    sound: Sound,
+    playback: Playback,
 }
 
 /// Decides what sounds; the app makes it heard. A method that changes this tells so:
@@ -42,9 +41,9 @@ impl Player {
         self.repeat
     }
 
-    /// The sound to be heard, its speed, and whether it repeats. A tapped key never does.
-    pub fn playing(&self) -> Option<(&Sound, f64, bool)> {
-        self.now.as_ref().map(|n| (&n.sound, self.speed, self.repeat && n.tapped.is_none()))
+    /// What is to be heard, and whether it repeats. A tapped key never does.
+    pub fn playing(&self) -> Option<(&Playback, bool)> {
+        self.now.as_ref().map(|n| (&n.playback, self.repeat && !n.playback.is_tapped()))
     }
 
     /// The place of the example or key that sounds.
@@ -52,31 +51,31 @@ impl Player {
         self.now.as_ref().map(|n| n.place)
     }
 
-    /// The drawing of `place` whose key sounds because it was tapped.
-    pub fn tapped(&self, place: Place) -> Option<usize> {
-        self.now.as_ref().filter(|n| n.place == place)?.tapped
-    }
-
     /// The example of `place` sounds, not just a key of it.
     pub fn plays(&self, place: Place) -> bool {
-        self.place() == Some(place) && self.tapped(place).is_none()
+        self.now.as_ref().is_some_and(|n| n.place == place && !n.playback.is_tapped())
     }
 
     /// `Nghe`, or `Dừng` while the example sounds.
-    pub fn press(&mut self, place: Place, sound: &Sound) -> bool {
-        self.now = (!self.plays(place)).then(|| Playing { place, tapped: None, sound: sound.clone() });
+    pub fn press(&mut self, place: Place, example: &Example) -> bool {
+        self.now = (!self.plays(place)).then(|| Playing { place, playback: example.play(self.speed) });
         true
     }
 
-    pub fn tap(&mut self, place: Place, drawing: usize, midi: i32) -> bool {
-        self.now = Some(Playing { place, tapped: Some(drawing), sound: Sound::key(midi) });
+    /// `key` was tapped on the drawing of `example` with the index `drawing`.
+    pub fn tap(&mut self, place: Place, example: &Example, drawing: usize, key: KeyId) -> bool {
+        self.now = Some(Playing { place, playback: example.tap(drawing, key, self.speed) });
         true
     }
 
     /// Whichever example sounds starts again; a tapped key rings on.
     pub fn set_speed(&mut self, speed: f64) -> bool {
         self.speed = speed;
-        self.restarts()
+        let restarts = self.restarts();
+        if let Some(now) = self.now.as_mut().filter(|_| restarts) {
+            now.playback.set_speed(speed);
+        }
+        restarts
     }
 
     /// As `set_speed`.
@@ -86,7 +85,7 @@ impl Player {
     }
 
     fn restarts(&self) -> bool {
-        self.now.as_ref().is_some_and(|n| n.tapped.is_none())
+        self.now.as_ref().is_some_and(|n| !n.playback.is_tapped())
     }
 
     pub fn stop(&mut self) -> bool {
@@ -97,18 +96,28 @@ impl Player {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::lecture::Sound;
+    use crate::view::Key;
 
     const A: Place = Place::Example(0);
     const B: Place = Place::Example(1);
 
+    fn key(midi: i32) -> KeyId {
+        KeyId(Key::Piano(midi))
+    }
+
+    fn example(midi: i32) -> Example {
+        Example::new(Vec::new(), Sound::key(key(midi)))
+    }
+
     #[test]
     fn the_button_plays_its_example_and_stops_it() {
         let mut p = Player::default();
-        assert!(p.press(A, &Sound::key(60)));
+        assert!(p.press(A, &example(60)));
         assert!(p.plays(A) && !p.plays(B));
-        p.press(B, &Sound::key(62));
+        p.press(B, &example(62));
         assert!(p.plays(B) && !p.plays(A));
-        p.press(B, &Sound::key(62));
+        p.press(B, &example(62));
         assert!(p.playing().is_none());
         assert!(!p.stop());
     }
@@ -117,22 +126,25 @@ mod tests {
     fn a_tapped_key_is_not_the_example_of_its_place() {
         let mut p = Player::default();
         p.toggle_repeat();
-        p.tap(A, 2, 60);
-        assert_eq!((p.plays(A), p.tapped(A), p.tapped(B)), (false, Some(2), None));
-        assert!(!p.playing().unwrap().2, "a key does not repeat");
+        p.tap(A, &example(64), 2, key(60));
+        assert_eq!((p.plays(A), p.place()), (false, Some(A)));
+        let (playback, repeat) = p.playing().unwrap();
+        assert_eq!(playback.lit(0.1), [(2, key(60))]);
+        assert!(!repeat, "a key does not repeat");
         assert!(!p.set_speed(0.75) && !p.toggle_repeat(), "it rings on");
-        p.press(A, &Sound::key(64));
-        assert!(p.plays(A) && p.tapped(A).is_none());
+        p.press(A, &example(64));
+        assert!(p.plays(A));
     }
 
     #[test]
     fn speed_and_repeat_restart_whichever_example_sounds() {
         let mut p = Player::default();
         assert!(!p.set_speed(1.25), "nothing sounds");
-        p.press(A, &Sound::key(60));
+        p.press(A, &example(60));
         assert!(p.set_speed(0.75) && p.toggle_repeat());
         assert!(p.plays(A));
-        let (_, speed, repeat) = p.playing().unwrap();
-        assert_eq!((speed, repeat), (0.75, true));
+        let (playback, repeat) = p.playing().unwrap();
+        assert!(repeat);
+        assert_eq!(playback.samples(1000), example(60).play(0.75).samples(1000));
     }
 }

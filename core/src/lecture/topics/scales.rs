@@ -2,7 +2,7 @@
 
 use std::f64::consts::PI;
 
-use super::super::{Lecture, Passage, Sound};
+use super::super::{Lecture, Passage, PianoPassage, Sound};
 use super::{Shown, SCALES, compared, heard, left, lesson, music, piano, right, section, spelled, then, written};
 use crate::keys::Key;
 use crate::lesson::Hand;
@@ -14,7 +14,7 @@ const F_MAJOR: &str = "F4 G4 A4 Bb4 C5 D5 E5 F5";
 
 /// Music in 4/4 for the right hand, with its signs and naturals, and its fingers in order.
 fn signed(text: &'static str, score: &str, fingers: &[u8]) -> Passage {
-    Passage::of_rhythm(text, Hand::Right, lesson(4, score), fingers)
+    PianoPassage::of_rhythm(text, Hand::Right, lesson(4, score), fingers).into()
 }
 
 /// Two black keys, each with the two names it has.

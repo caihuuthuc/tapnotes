@@ -4,10 +4,10 @@ use std::collections::BTreeSet;
 
 use leptos::prelude::*;
 use crate::audio::Speaker;
-use tapnotes_core::lecture::{Place, Sound};
-use tapnotes_core::view::{Drawing, Shape};
+use tapnotes_core::lecture::{Example, Place};
+use tapnotes_core::view::{Drawing, KeyId, Shape};
 
-fn element(speaker: Speaker, place: Place, at: usize, shape: &Shape, down: Memo<BTreeSet<i32>>) -> AnyView {
+fn element(shape: &Shape, down: Memo<BTreeSet<KeyId>>, tap: Callback<KeyId>) -> AnyView {
     match shape {
         Shape::Fill { d, x, y } => {
             view! { <path d=d.clone() transform=format!("translate({x} {y})") fill="currentColor" /> }
@@ -26,12 +26,13 @@ fn element(speaker: Speaker, place: Place, at: usize, shape: &Shape, down: Memo<
         }
         &Shape::Rect { x, y, w, h } => view! { <rect x=x y=y width=w height=h fill="currentColor" /> }.into_any(),
         &Shape::Dot { cx, cy, r } => view! { <circle cx=cx cy=cy r=r fill="currentColor" /> }.into_any(),
-        &Shape::PianoKey { x, y, w, h, black, on, midi } => {
-            let is_down = move || down.with(|d| d.contains(&midi));
+        &Shape::PianoKey { x, y, w, h, black, on, .. } => {
+            let key = shape.key().expect("a piano key is a key");
+            let is_down = move || down.with(|d| d.contains(&key));
             view! { <rect class="key" class:black=black class:on=on class:down=is_down x=x y=y width=w height=h
-                role="button" tabindex="0" aria-label=Sound::key_pitch(midi).name_vi()
-                on:click=move |_| speaker.key(place,at,midi)
-                on:keydown=move |e| if matches!(e.key().as_str(), "Enter" | " ") { e.prevent_default(); speaker.key(place,at,midi); }
+                role="button" tabindex="0" aria-label=key.name()
+                on:click=move |_| tap.run(key)
+                on:keydown=move |e| if matches!(e.key().as_str(), "Enter" | " ") { e.prevent_default(); tap.run(key); }
             /> }.into_any()
         }
         &Shape::Mark { cx, cy, r } => view! { <circle class="mark" cx=cx cy=cy r=r /> }.into_any(),
@@ -43,28 +44,30 @@ fn element(speaker: Speaker, place: Place, at: usize, shape: &Shape, down: Memo<
 }
 
 /// `drawing` with every unit `scale` pixels wide, or smaller where there is no room for it. The keys
-/// with the MIDI numbers `down` are shown pressed. It is drawing `at` of its example.
-pub fn picture(speaker: Speaker, place: Place, at: usize, drawing: &Drawing, scale: f64, down: Memo<BTreeSet<i32>>) -> impl IntoView + use<> {
+/// `down` are shown pressed; one that is pressed goes to `tap`.
+pub fn picture(drawing: &Drawing, scale: f64, down: Memo<BTreeSet<KeyId>>, tap: Callback<KeyId>) -> impl IntoView + use<> {
     view! {
         <svg viewBox=format!("0 0 {} {}", drawing.width, drawing.height)
             style=format!("width: {}px", drawing.width * scale) class:piano=drawing.is_keyboard()>
-            {drawing.shapes.iter().map(|s| element(speaker, place, at, s, down)).collect_view()}
+            {drawing.shapes.iter().map(|s| element(s, down, tap)).collect_view()}
         </svg>
     }
 }
 
 /// A short run, with a column shared by the note, its finger and the white key.
-pub fn aligned(speaker: Speaker, place: Place, run: Vec<(tapnotes_core::lesson::Pitch,u8)>, fingers: bool) -> impl IntoView {
+pub fn aligned(speaker: Speaker, place: Place, example: Example, run: Vec<(tapnotes_core::lesson::Pitch,u8)>, fingers: bool) -> impl IntoView {
     let n = run.len().max(7);
+    let example = StoredValue::new(example);
+    let lit = move |key: KeyId| speaker.lit(place).iter().any(|l| l.1 == key);
     let notes = run.iter().enumerate().map(|(i,(p,finger))| {
         let x = 40 + i*80;
         let y = 120 - i*10;
-        let midi = p.midi();
+        let played = KeyId::piano(*p);
         let stem = if i<6 { x+12 } else { x-12 };
         let end = if i<6 { y-64 } else { y+64 };
         let label = finger.to_string();
         view! {
-            <g class:highlight=move || speaker.held(place).keys.contains(&midi)>
+            <g class:highlight=move || lit(played)>
                 {(i==0).then(|| view! { <path d="M18 120H62" stroke="currentColor" stroke-width="2"/> })}
                 <ellipse cx=x cy=y rx="14" ry="9" transform=format!("rotate(-20 {x} {y})") fill="currentColor"/>
                 <line x1=stem y1=y x2=stem y2=end stroke="currentColor" stroke-width="3"/>
@@ -76,14 +79,14 @@ pub fn aligned(speaker: Speaker, place: Place, run: Vec<(tapnotes_core::lesson::
     }).collect_view();
     let key = |index: usize, black: bool| {
         let pitch = tapnotes_core::lesson::Pitch::from_diatonic(28+index as i32, i8::from(black));
-        let midi = pitch.midi();
+        let id = KeyId::piano(pitch);
         let label = if black { String::new() } else if fingers {
             run.get(index).map(|p| p.1.to_string()).unwrap_or_default()
         } else { pitch.name_vi().trim_end_matches(char::is_numeric).to_owned() };
         view! {
             <button class="note" class:black=black class:marked=fingers && !black && index<run.len()
-                class:down=move || speaker.held(place).keys.contains(&midi)
-                aria-label=pitch.name_vi() style=format!("--pos:{index}") on:click=move |_| speaker.key(place,0,midi)>{label}</button>
+                class:down=move || lit(id)
+                aria-label=pitch.name_vi() style=format!("--pos:{index}") on:click=move |_| example.with_value(|e| speaker.key(place, e, 0, id))>{label}</button>
         }
     };
     view! {

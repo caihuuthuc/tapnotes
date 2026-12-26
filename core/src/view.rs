@@ -11,7 +11,7 @@ pub(crate) use staff::{STAFF_Y, aside, chord, empty_staff, empty_staff_at, offse
 
 use std::ops::Range;
 
-use crate::lesson::{Hand, Lesson, Meter};
+use crate::lesson::{Hand, Lesson, Meter, Pitch};
 use crate::notation::{beam_groups, elements};
 use crate::practice::{Grade, grade, offset_text};
 
@@ -183,7 +183,43 @@ pub enum Shape {
     Text { x: f64, y: f64, size: f64, text: String },
 }
 
+/// A key of an instrument. An app gets it from a shape and only hands it back.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord)]
+pub struct KeyId(pub(crate) Key);
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord)]
+pub(crate) enum Key {
+    /// The MIDI number of the note a piano key plays.
+    Piano(i32),
+}
+
+impl KeyId {
+    /// The key of a piano that plays `pitch`.
+    pub fn piano(pitch: Pitch) -> KeyId {
+        KeyId(Key::Piano(pitch.midi()))
+    }
+
+    /// "Đô4".
+    pub fn name(self) -> String {
+        let Key::Piano(midi) = self.0;
+        Pitch::from_midi(midi).name_vi()
+    }
+}
+
 impl Shape {
+    /// The key it is, if it can be pressed.
+    pub fn key(&self) -> Option<KeyId> {
+        match *self {
+            Shape::PianoKey { midi, .. } => Some(KeyId(Key::Piano(midi))),
+            _ => None,
+        }
+    }
+
+    /// Its key if it is marked.
+    pub(crate) fn marked(&self) -> Option<KeyId> {
+        if let Shape::PianoKey { on: true, .. } = self { self.key() } else { None }
+    }
+
     /// The same `dy` further down.
     pub(crate) fn lowered(mut self, dy: f64) -> Shape {
         match &mut self {
@@ -211,6 +247,11 @@ impl Drawing {
     /// Whether it shows a piano.
     pub fn is_keyboard(&self) -> bool {
         self.shapes.iter().any(|s| matches!(s, Shape::PianoKey { .. }))
+    }
+
+    /// Whether it shows an instrument whose keys can be pressed.
+    pub fn is_instrument(&self) -> bool {
+        self.shapes.iter().any(|s| s.key().is_some())
     }
 }
 

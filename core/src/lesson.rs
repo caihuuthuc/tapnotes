@@ -59,6 +59,12 @@ impl Pitch {
         format!("{}{}", signed(self.step.index(), self.alter), self.octave)
     }
 
+    /// With a sharp where it needs a sign.
+    pub fn from_midi(midi: i32) -> Pitch {
+        let step = SEMITONES.partition_point(|&n| n <= midi.rem_euclid(12)) - 1;
+        Pitch::from_diatonic((midi.div_euclid(12) - 1) * 7 + step as i32, (midi.rem_euclid(12) - SEMITONES[step]) as i8)
+    }
+
     pub fn from_diatonic(d: i32, alter: i8) -> Pitch {
         Pitch {
             step: STEPS[d.rem_euclid(7) as usize],

@@ -5,7 +5,8 @@ use std::time::Duration;
 
 use leptos::prelude::*;
 use crate::icon::{self, icon};
-use tapnotes_core::lecture::{Held, Place, Player, Sound};
+use tapnotes_core::lecture::{Example, Place, Playback, Player};
+use tapnotes_core::view::KeyId;
 use wasm_bindgen::JsValue;
 use web_sys::{AudioBufferSourceNode, AudioContext};
 
@@ -38,12 +39,12 @@ fn play_when_silenced() {
 /// How often it is looked up which keys are down, and whether the sound is over.
 const LOOK_EVERY: Duration = Duration::from_millis(25);
 
-/// Starts `sound` and gives its source, its length in seconds, and what tells how many of them were heard.
+/// Starts `playback` and gives its source, its length in seconds, and what tells how many of them were heard.
 /// Must be called straight from a click handler: iOS only unlocks audio there.
-fn start(sound: &Sound, speed: f64, repeat: bool) -> Result<(AudioBufferSourceNode, f64, impl Fn() -> f64 + 'static), JsValue> {
+fn start(playback: &Playback, repeat: bool) -> Result<(AudioBufferSourceNode, f64, impl Fn() -> f64 + 'static), JsValue> {
     let ctx = context()?;
     let _ = ctx.resume()?;
-    let samples = sound.samples_at_speed(ctx.sample_rate() as u32, speed);
+    let samples = playback.samples(ctx.sample_rate() as u32);
     let buffer = ctx.create_buffer(1, samples.len() as u32, ctx.sample_rate())?;
     buffer.copy_to_channel(&samples, 0)?;
     let source = ctx.create_buffer_source()?;
@@ -70,8 +71,8 @@ struct Playing {
 pub struct Speaker {
     player: RwSignal<Player>,
     elapsed: RwSignal<(f64, f64)>,
-    /// The keys that are down in what sounds.
-    held: RwSignal<Held>,
+    /// The keys that are down in what sounds, each with the drawing it is on.
+    lit: RwSignal<Vec<(usize, KeyId)>>,
     /// The last sound could not be played.
     failed: RwSignal<bool>,
     playing: StoredValue<Option<Playing>, LocalStorage>,
@@ -82,7 +83,7 @@ impl Speaker {
         let speaker = Speaker {
             player: RwSignal::default(),
             elapsed: RwSignal::default(),
-            held: RwSignal::default(),
+            lit: RwSignal::default(),
             failed: RwSignal::new(false),
             playing: StoredValue::new_local(None),
         };
@@ -105,18 +106,13 @@ impl Speaker {
         self.change(Player::stop);
     }
 
-    /// The keys that are down in the sound of `place`.
-    pub fn held(self, place: Place) -> Held {
-        if self.player.with(|p| p.place() == Some(place)) { self.held.get() } else { Held::default() }
+    /// The keys that are down in the sound of `place`, each with the drawing it is on.
+    pub fn lit(self, place: Place) -> Vec<(usize, KeyId)> {
+        if self.player.with(|p| p.place() == Some(place)) { self.lit.get() } else { Vec::new() }
     }
 
-    /// The drawing of `place` whose key sounds because it was tapped.
-    pub fn tapped(self, place: Place) -> Option<usize> {
-        self.player.with(|p| p.tapped(place))
-    }
-
-    pub fn key(self, place: Place, drawing: usize, midi: i32) {
-        self.change(|p| p.tap(place, drawing, midi));
+    pub fn key(self, place: Place, example: &Example, drawing: usize, key: KeyId) {
+        self.change(|p| p.tap(place, example, drawing, key));
     }
 
     /// Makes heard what `change` makes of the player, when it says that this is something else now.
@@ -125,10 +121,10 @@ impl Speaker {
             return;
         }
         self.silence();
-        self.held.set(Held::default());
-        let playing = self.player.with_untracked(|p| p.playing().map(|(sound, speed, repeat)| (sound.clone(), speed, repeat)));
-        let Some((sound, speed, repeat)) = playing else { return };
-        let Ok((source, secs, passed)) = start(&sound, speed, repeat) else {
+        self.lit.set(Vec::new());
+        let playing = self.player.with_untracked(|p| p.playing().map(|(playback, repeat)| (playback.clone(), repeat)));
+        let Some((playback, repeat)) = playing else { return };
+        let Ok((source, secs, passed)) = start(&playback, repeat) else {
             self.failed.set(true);
             self.stop();
             return;
@@ -143,20 +139,20 @@ impl Speaker {
             }
             let now = now.max(0.0) % secs;
             self.elapsed.set((now, secs));
-            let held = sound.held_at_speed(now, speed);
-            if self.held.with_untracked(|h| *h != held) {
-                self.held.set(held);
+            let lit = playback.lit(now);
+            if self.lit.with_untracked(|l| *l != lit) {
+                self.lit.set(lit);
             }
         };
         let timer = set_interval_with_handle(look, LOOK_EVERY).ok();
         self.playing.set_value(Some(Playing { source, timer }));
     }
 
-    /// The button that plays `sound`, and stops it while it sounds.
-    pub fn button(self, place: Place, sound: Sound) -> impl IntoView {
+    /// The button that plays `example`, and stops it while it sounds.
+    pub fn button(self, place: Place, example: Example) -> impl IntoView {
         let sounding = move || self.player.with(|p| p.plays(place));
-        let sound = StoredValue::new(sound);
-        let press = move |_| sound.with_value(|s| self.change(|p| p.press(place, s)));
+        let example = StoredValue::new(example);
+        let press = move |_| example.with_value(|e| self.change(|p| p.press(place, e)));
         view! {
             <div class="player">
                 <button class="listen" on:click=press>

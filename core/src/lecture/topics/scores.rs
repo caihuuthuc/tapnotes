@@ -1,6 +1,6 @@
 //! The Lectures on what a real score says besides its notes, and on how it is built.
 
-use super::super::{FINGERS_Y, Lecture, Passage, Sound};
+use super::super::{FINGERS_Y, Lecture, PianoPassage, Sound};
 use super::{Shown, Hand, SCORES, compared, heard, heard_chords, keyboards, left, music, piano, right, section, spelled, strikes, then, written};
 use crate::clock::TICKS_PER_QUARTER;
 use crate::lesson::Pitch;
@@ -25,7 +25,7 @@ impl Marked {
         let strikes = strikes(&notes.split_whitespace().map(with_finger).collect::<String>());
         let y = |p: Pitch| offset_y(step_offset(Hand::Right, p.diatonic()));
         let ys: Vec<f64> = strikes.iter().map(|s| y(s.notes[0].0)).collect();
-        let mut drawing = Passage::new("", Hand::Right, strikes).staff();
+        let mut drawing = PianoPassage::new("", Hand::Right, strikes).staff();
         // The fingers tell where the notes are, and are not shown.
         let finger = |s: &Shape| match s {
             Shape::Text { x, y, text, .. } if *y == FINGERS_Y => Some((*x, text != "Ngón")),

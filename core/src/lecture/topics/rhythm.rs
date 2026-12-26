@@ -1,16 +1,16 @@
 //! The Lectures on rhythm. Their music is written as in `docs/score-text-format.md`.
 
-use super::super::{Lecture, Passage};
+use super::super::{Lecture, Passage, PianoPassage};
 use super::{READING, lesson, music, music_in, section, then};
 use crate::lesson::Hand;
 
 /// A passage in bars of `beats`, as in `Meter`, with its fingers in order.
 fn right(beats: u8, text: &'static str, score: &str, fingers: &[u8]) -> Passage {
-    Passage::of_rhythm(text, Hand::Right, lesson(beats, score), fingers)
+    PianoPassage::of_rhythm(text, Hand::Right, lesson(beats, score), fingers).into()
 }
 
 fn left(beats: u8, text: &'static str, score: &str, fingers: &[u8]) -> Passage {
-    Passage::of_rhythm(text, Hand::Left, lesson(beats, &format!("L: {score}")), fingers)
+    PianoPassage::of_rhythm(text, Hand::Left, lesson(beats, &format!("L: {score}")), fingers).into()
 }
 
 pub fn meters() -> Lecture {
