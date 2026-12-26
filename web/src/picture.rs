@@ -3,8 +3,8 @@
 use std::collections::BTreeSet;
 
 use leptos::prelude::*;
-use crate::audio::{Speaker, Place};
-use tapnotes_core::lecture::Sound;
+use crate::audio::Speaker;
+use tapnotes_core::lecture::{Place, Sound};
 use tapnotes_core::view::{Drawing, Shape};
 
 fn element(speaker: Speaker, place: Place, at: usize, shape: &Shape, down: Memo<BTreeSet<i32>>) -> AnyView {

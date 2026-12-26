@@ -16,7 +16,10 @@ use crate::view::{
     rest_shape, sign_glyph,
 };
 
+mod player;
 mod topics;
+
+pub use player::{Place, Player};
 
 pub use topics::all;
 

@@ -2,9 +2,9 @@
 
 use leptos::prelude::*;
 use crate::icon::{self, icon};
-use tapnotes_core::lecture::{Lecture, Passage, Section, keyboard_of};
+use tapnotes_core::lecture::{Lecture, Passage, Place, Section, keyboard_of};
 use tapnotes_core::view::Drawing;
-use crate::audio::{Place, Speaker};
+use crate::audio::Speaker;
 use crate::picture::picture;
 
 fn pictures(speaker: Speaker, place: Place, drawings: Vec<Drawing>) -> impl IntoView {
