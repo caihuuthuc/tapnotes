@@ -1,5 +1,4 @@
 use leptos::prelude::*;
-use crate::icon::{self, icon};
 use tapnotes_core::lecture::{self, Instrument};
 
 use crate::home::HomeView;
@@ -22,6 +21,7 @@ pub fn App() -> impl IntoView {
         window().scroll_to_with_x_and_y(0.0, 0.0);
     });
     let choose = move |chosen| {
+        open.set(None);
         storage::choose(chosen);
         instrument.set(chosen);
     };
@@ -36,17 +36,19 @@ pub fn App() -> impl IntoView {
         <header>
             <div class="page topbar">
                 <button class="logo" on:click=move |_| open.set(None)>
-                    <img src="./icons/icon-192.png" width="44" height="44" alt=""/>
+                    <img src="./icons/icon-192.png" width="48" height="48" alt=""/>
                     "TapNotes"
                 </button>
-                {move || open.get().map(|i| view! {
-                    <button class="back" on:click=move |_| open.set(None)>{icon(icon::BACK)}"Giáo trình"
-                        <span>{course().with_value(|all| format!("   /   {}",all[i].part))}</span>
-                    </button>
-                })}
+                <select class="instruments" aria-label="Nhạc cụ" on:change=move |ev| {
+                    choose(Instrument::load(Some(&event_target_value(&ev))));
+                }>
+                    {Instrument::ALL.map(|i| view! {
+                        <option value=i.name() selected=instrument.get_untracked()==i>{format!("{} cơ bản", i.name())}</option>
+                    }).collect_view()}
+                </select>
                 <div class="progress">
-                    {move || format!("Đã học {} / {} bài",count(),total())}
-                    <progress aria-label="Số bài đã học" max=total value=count/>
+                    <progress aria-label="Số bài đã học" max=total value=count style=move || format!("--total:{}",total())/>
+                    {move || format!("{}/{} bài",count(),total())}
                 </div>
             </div>
         </header>
@@ -55,12 +57,6 @@ pub fn App() -> impl IntoView {
         })}
         {move || match open.get() {
             None => view! {
-                <div class="page instruments" role="group" aria-label="Nhạc cụ">
-                    {Instrument::ALL.map(|i| view! {
-                        <button aria-pressed=move || (instrument.get()==i).to_string() on:click=move |_| choose(i)>{i.name()}</button>
-                    }).collect_view()}
-                </div>
-                // On its own, so that the button just pressed stays and keeps the focus.
                 {move || view! { <HomeView instrument=instrument.get() lectures=course() finished=finished on_open=Callback::new(move |i| open.set(Some(i))) /> }}
             }.into_any(),
             Some(i) => {

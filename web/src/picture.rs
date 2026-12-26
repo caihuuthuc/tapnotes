@@ -53,13 +53,33 @@ fn element(shape: &Shape, down: Memo<BTreeSet<Spot>>, tap: Callback<Spot>) -> An
     }
 }
 
+/// Follow the actual string positions so the wood never moves the playable frets.
+fn fretboard(drawing: &Drawing) -> Option<impl IntoView + use<>> {
+    if !drawing.is_instrument() || drawing.is_keyboard() || drawing.is_diagram() {
+        return None;
+    }
+    let mut strings = drawing.shapes.iter().filter_map(|shape| match *shape {
+        Shape::StaffLine { x1, x2, y, .. } => Some((x1, x2, y)),
+        _ => None,
+    });
+    let (left, right, top) = strings.next()?;
+    let (_, _, bottom) = strings.next_back()?;
+    Some(view! {
+        <rect x="0" y=top-8.0 width=left height=bottom-top+16.0 rx="5" fill="#efbd80"/>
+        <rect x=left y=top-8.0 width=right-left height=bottom-top+16.0 fill="#593425"/>
+    })
+}
+
 /// `drawing` with every unit `scale` pixels wide, or smaller where there is no room for it. The keys
 /// `down` are shown pressed; one that is pressed goes to `tap`.
 pub fn picture(drawing: &Drawing, scale: f64, down: Memo<BTreeSet<Spot>>, tap: Callback<Spot>) -> impl IntoView + use<> {
+    let board = fretboard(drawing);
+    let neck = board.is_some();
     view! {
-        <svg viewBox=format!("0 0 {} {}", drawing.width, drawing.height)
+        <svg class:neck=neck viewBox=format!("0 0 {} {}", drawing.width, drawing.height)
             style=format!("--w:{}px; --h:{}px", drawing.width * scale, drawing.height) class:piano=drawing.is_keyboard()
             class:diagram=drawing.is_diagram()>
+            {board}
             {drawing.shapes.iter().map(|s| element(s, down, tap)).collect_view()}
         </svg>
     }

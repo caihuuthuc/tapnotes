@@ -130,9 +130,12 @@ pub fn LectureView(
         .chain([instrument.guide_title(),"Tóm tắt"]).collect::<Vec<_>>());
     let total = labels.with_value(Vec::len);
     let links = labels.with_value(|items| items.iter().copied().enumerate().map(|(i,s)| view! {
-        <button aria-current=move || if at.get()==i { "step" } else { "false" } on:click=move |_| go(i)>{s}</button>
+        <button aria-current=move || if at.get()==i { "step" } else { "false" } class:past=move || { at.get() > i } on:click=move |_| go(i)>
+            <span>{move || (at.get()>i).then(|| icon(icon::CHECK))}</span>{s}
+        </button>
     }).collect_view());
     let title = lecture.title;
+    let part = lecture.part;
     let lecture = StoredValue::new(lecture);
     let content = move || {
         let i = at.get();
@@ -162,21 +165,24 @@ pub fn LectureView(
             }
         });
         view! {
-            <div class="label">{format!("Mục {:02} / {total:02}",i+1)}</div>
-            <h2>{heading}</h2>
+            <div class="label">{format!("{number} · {heading}")}</div>
+            <h1>{title}</h1>
             {body}
             {(i+1<total).then(|| view! {
-                <button class="forward" on:click=move |_| go(i+1)>
-                    {labels.with_value(|l| format!("Tiếp theo · {}",l[i+1]))}{icon(icon::ARROW)}
-                </button>
+                <div class="navigation">
+                    <button class="back" on:click=move |_| if i == 0 { on_home.run(()) } else { go(i-1) }>
+                        {icon(icon::BACK)}"Quay lại"
+                    </button>
+                    <button class="forward" on:click=move |_| go(i+1)>"Tiếp theo"{icon(icon::ARROW)}</button>
+                </div>
             })}
         }
     };
     view! {
         <main class="page columns">
             <aside>
-                <div class="label">{number}</div>
-                <h1>{title}</h1>
+                <button class="catalog" on:click=move |_| on_home.run(())>{icon(icon::BACK)}"Mục lục"</button>
+                <h2>{part}</h2>
                 <button class="toggle" aria-expanded=move || expanded.get().to_string() on:click=move |_| expanded.update(|v| *v = !*v)>
                     <span>{icon(icon::LIST)}"Mục lục bài học"</span>
                     <span>{move || format!("{} / {total}", at.get()+1)}
@@ -184,10 +190,8 @@ pub fn LectureView(
                     </span>
                 </button>
                 <nav class="toc" class:expanded=move || expanded.get() aria-label="Trong bài này">
-                    <div class="label">"Trong bài này"</div>
                     {links}
                 </nav>
-                <button class="catalog" on:click=move |_| on_home.run(())>{icon(icon::BACK)}"Giáo trình"</button>
             </aside>
             <article>{content}</article>
             {speaker.notice()}

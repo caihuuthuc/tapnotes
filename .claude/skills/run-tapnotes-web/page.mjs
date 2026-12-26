@@ -93,6 +93,9 @@ async function walk() {
   const middle = e => { const r = e.getBoundingClientRect(); return r.x + r.width / 2; };
   const look = where => {
     seen.pages++;
+    const edge = selector => document.querySelector(selector).getBoundingClientRect().right;
+    if (innerWidth > 850 && Math.abs(edge('.logo') - edge('aside')) > 0.5) wrong.push(`${where}: header and sidebar dividers do not align`);
+    if (!document.querySelector('.logo img')?.naturalWidth) wrong.push(`${where}: missing TapNotes icon`);
     const over = document.documentElement.scrollWidth - innerWidth;
     if (over > 0) wrong.push(`${where}: ${over} px wider than the screen`);
     // A Lecture on a wide screen has room beside its pictures, so nobody has to scroll to the buttons under them,
@@ -110,8 +113,11 @@ async function walk() {
       });
     }
   };
-  for (let i = 0; i < all('.instruments button').length; i++) {
-    await press(all('.instruments button')[i]);
+  const instrument = document.querySelector('.instruments');
+  for (let i = 0; i < instrument.options.length; i++) {
+    instrument.selectedIndex = i;
+    instrument.dispatchEvent(new Event('change', { bubbles: true }));
+    await drawn();
     look(`home ${i + 1}`);
     for (let p = 0; p < all('.part').length; p++) {
       for (let l = 0; ; l++) {
@@ -186,7 +192,7 @@ async function play() {
     click(key);
     if (await until('a tapped black key is not shown down', () => key.classList.contains('down'))) {
       if (look(key) === before) wrong.push('a tapped marked black key keeps its colour');
-      if (label(0) !== 'Nghe') wrong.push(`the button says ${label(0)} while only a key sounds`);
+      if (label(0) !== 'Nghe thử') wrong.push(`the button says ${label(0)} while only a key sounds`);
     }
     await until('a tapped key stays down', () => !key.classList.contains('down'));
   } else wrong.push('no page with a marked black key: this check needs another one');
@@ -199,19 +205,26 @@ async function play() {
     await until('Nghe does not become Dừng', () => label(0) === 'Dừng');
     await until('no key goes down while an example plays', () => all('.down').length);
     await until('the example does not go on', () => at() > 0.3);
+    const volume = all('.volume input')[0];
+    volume.value = '0.4';
+    volume.dispatchEvent(new Event('input', { bubbles: true }));
+    await wait(50);
+    if (all('.volume input')[1].value !== '0.4') wrong.push('volume differs between examples');
     const before = at(), speed = all('.player select')[1];
     speed.value = '0.75';
     speed.dispatchEvent(new Event('change', { bubbles: true }));
     await wait(100);
     if (!(label(0) === 'Dừng' && at() < before)) wrong.push('a new speed does not start the example again');
     all('.listen')[0].click();
-    await until('Dừng does not stop the example', () => label(0) === 'Nghe' && !all('.down').length);
+    await until('Dừng does not stop the example', () => label(0) === 'Nghe thử' && !all('.down').length);
   } else wrong.push('no page with two examples: this check needs another one');
   document.querySelector('.logo').click();
   await wait(50);
 
   // The guitar: a tapped place, an example, and the choice after the page is opened again.
-  all('.instruments button')[1].click();
+  const instrument = document.querySelector('.instruments');
+  instrument.selectedIndex = 1;
+  instrument.dispatchEvent(new Event('change', { bubbles: true }));
   await wait(50);
   if (await find(() => all('.place:not(.on)').length)) {
     const place = all('.place:not(.on)')[0];
@@ -231,7 +244,11 @@ async function check() {
   const found = await Promise.all(sizes.map(async ([name, width, height]) => {
     const page = await open(width, height);
     const { wrong, seen } = await page.run(walk);
-    await page.run(() => document.querySelector('.instruments button').click());
+    await page.run(() => {
+      const instrument = document.querySelector('.instruments');
+      instrument.selectedIndex = 0;
+      instrument.dispatchEvent(new Event('change', { bubbles: true }));
+    });
     wrong.push(...await page.run(play), ...page.errors.map(e => `console: ${e}`));
     if (!seen.lectures || !seen.aligned) wrong.push('nothing was looked at: the page is built differently now');
     console.log(`${name}: ${seen.lectures} Lectures, ${seen.pages} pages, ${seen.aligned} aligned runs, ${wrong.length} wrong`);
@@ -247,6 +264,12 @@ async function shot(file, width = '1280', ...words) {
   const page = await open(+width, 844);
   for (const word of words) {
     const there = await page.run(word => {
+      const select = document.querySelector('.instruments');
+      if ([...select.options].some(o => o.value === word)) {
+        select.value = word;
+        select.dispatchEvent(new Event('change', { bubbles: true }));
+        return null;
+      }
       const b = [...document.querySelectorAll('button')].find(b => b.textContent.includes(word));
       b?.click();
       return b ? null : [...document.querySelectorAll('button')].map(b => b.textContent.trim());

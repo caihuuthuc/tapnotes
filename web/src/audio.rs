@@ -8,7 +8,7 @@ use crate::icon::{self, icon};
 use tapnotes_core::lecture::{Example, Place, Playback, Player};
 use tapnotes_core::view::Spot;
 use wasm_bindgen::JsValue;
-use web_sys::{AudioBufferSourceNode, AudioContext};
+use web_sys::{AudioBufferSourceNode, AudioContext, GainNode};
 
 thread_local! {
     /// One per page: browsers limit how many may exist.
@@ -41,7 +41,7 @@ const LOOK_EVERY: Duration = Duration::from_millis(25);
 
 /// Starts `playback` and gives its source, its length in seconds, and what tells how many of them were heard.
 /// Must be called straight from a click handler: iOS only unlocks audio there.
-fn start(playback: &Playback, repeat: bool) -> Result<(AudioBufferSourceNode, f64, impl Fn() -> f64 + 'static), JsValue> {
+fn start(playback: &Playback, repeat: bool, volume: f32) -> Result<(AudioBufferSourceNode, GainNode, f64, impl Fn() -> f64 + 'static), JsValue> {
     let ctx = context()?;
     let _ = ctx.resume()?;
     let samples = playback.samples(ctx.sample_rate() as u32);
@@ -50,18 +50,22 @@ fn start(playback: &Playback, repeat: bool) -> Result<(AudioBufferSourceNode, f6
     let source = ctx.create_buffer_source()?;
     source.set_loop(repeat);
     source.set_buffer(Some(&buffer));
-    source.connect_with_audio_node(&ctx.destination())?;
+    let gain = ctx.create_gain()?;
+    gain.gain().set_value(volume);
+    source.connect_with_audio_node(&gain)?;
+    gain.connect_with_audio_node(&ctx.destination())?;
     source.start()?;
     let from = ctx.current_time();
     // Not in web-sys. A Bluetooth speaker may be a quarter of a second behind; it is known only once sound is out.
     let latency = |ctx: &AudioContext| {
         js_sys::Reflect::get(ctx, &"outputLatency".into()).ok().and_then(|l| l.as_f64()).unwrap_or(0.0)
     };
-    Ok((source, buffer.duration(), move || ctx.current_time() - from - latency(&ctx)))
+    Ok((source, gain, buffer.duration(), move || ctx.current_time() - from - latency(&ctx)))
 }
 
 struct Playing {
     source: AudioBufferSourceNode,
+    gain: GainNode,
     /// Shows the keys and waits for the end.
     timer: Option<IntervalHandle>,
 }
@@ -70,6 +74,7 @@ struct Playing {
 #[derive(Clone, Copy)]
 pub struct Speaker {
     player: RwSignal<Player>,
+    volume: RwSignal<f32>,
     elapsed: RwSignal<(f64, f64)>,
     /// The keys that are down in what sounds, each with the drawing it is on.
     lit: RwSignal<Vec<(usize, Spot)>>,
@@ -82,6 +87,7 @@ impl Speaker {
     pub fn new() -> Speaker {
         let speaker = Speaker {
             player: RwSignal::default(),
+            volume: RwSignal::new(1.0),
             elapsed: RwSignal::default(),
             lit: RwSignal::default(),
             failed: RwSignal::new(false),
@@ -124,7 +130,7 @@ impl Speaker {
         self.lit.set(Vec::new());
         let playing = self.player.with_untracked(|p| p.playing().map(|(playback, repeat)| (playback.clone(), repeat)));
         let Some((playback, repeat)) = playing else { return };
-        let Ok((source, secs, passed)) = start(&playback, repeat) else {
+        let Ok((source, gain, secs, passed)) = start(&playback, repeat, self.volume.get_untracked()) else {
             self.failed.set(true);
             self.stop();
             return;
@@ -145,7 +151,7 @@ impl Speaker {
             }
         };
         let timer = set_interval_with_handle(look, LOOK_EVERY).ok();
-        self.playing.set_value(Some(Playing { source, timer }));
+        self.playing.set_value(Some(Playing { source, gain, timer }));
     }
 
     /// The button that plays `example`, and stops it while it sounds.
@@ -159,7 +165,7 @@ impl Speaker {
                     <span><svg width="24" height="24" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
                         <path d=move || if sounding() { "M5 5h14v14H5Z" } else { "M6 3L21 12 6 21Z" }/>
                     </svg></span>
-                    {move || if sounding() { "Dừng" } else { "Nghe" }}
+                    {move || if sounding() { "Dừng" } else { "Nghe thử" }}
                 </button>
                 <progress aria-label="Tiến độ phát" max="1" value=move || {
                     if !sounding() { return 0.0; }
@@ -177,7 +183,19 @@ impl Speaker {
                 </select>
                 <button aria-pressed=move || self.player.with(Player::repeat).to_string() on:click=move |_| {
                     self.change(Player::toggle_repeat);
-                }>{icon(icon::REPEAT)}"Lặp"</button>
+                } aria-label="Lặp">{icon(icon::REPEAT)}</button>
+                <label class="volume">
+                    {icon("M3 9h4l5-5v16l-5-5H3ZM16 8q4 4 0 8M19 5q7 7 0 14")}
+                    <input type="range" min="0" max="1" step="0.01" aria-label="Âm lượng"
+                        prop:value=move || self.volume.get().to_string()
+                        on:input=move |ev| {
+                            let volume = event_target_value(&ev).parse().unwrap_or(1.0);
+                            self.volume.set(volume);
+                            self.playing.with_value(|p| {
+                                if let Some(p) = p { p.gain.gain().set_value(volume); }
+                            });
+                        }/>
+                </label>
             </div>
         }
     }

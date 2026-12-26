@@ -22,18 +22,50 @@ pub fn HomeView(
         view! {
             <div class="hero">
                 <div>
-                    <div class="label">{format!("{}   /   Bài {:02}", if i == 0 { "Bắt đầu" } else { "Tiếp tục học" }, i+1)}</div>
+                    <div class="label">{if i == 0 { "Bắt đầu" } else { "Đang học" }}</div>
                     <h2>{title}</h2>
-                    <button class="primary" on:click=move |_| on_open.run(i)>"Vào bài học"{icon(icon::ARROW)}</button>
+                    <button class="primary" on:click=move |_| on_open.run(i)>{if i == 0 { "Vào bài học" } else { "Học tiếp" }}{icon(icon::ARROW)}</button>
                 </div>
-                <svg viewBox="0 0 550 290" aria-hidden="true">
-                    <circle cx="308" cy="145" r="125" fill="var(--sun)"/>
-                    {(0..5).map(|i| view! {
-                        <path d="M0 129 C180 191 294 -84 550 21" transform=format!("translate(0 {})",45+26*i)
-                            fill="none" stroke="var(--paper)" stroke-width="2"/>
-                    }).collect_view()}
-                    <path transform="translate(269 31) scale(1.6)" fill="var(--ink)" d="M20.281 103.367C1.281 92.292 18.381 68.296 37.381 79.371C58.281 92.292 44.981 116.287 24.081 114.442C3.181 112.596 -8.219 90.446 6.981 68.296C16.481 53.529 46.881 35.071 37.381 12.921C24.081 22.15 22.181 38.762 25.981 57.221L39.281 121.825C44.981 151.358 6.981 145.821 10.781 127.362C12.681 116.287 27.881 119.979 25.981 129.208C25.031 134.746 20.281 136.591 16.481 134.746C24.081 143.975 40.231 140.283 36.431 121.825L23.131 57.221C18.381 35.071 16.481 12.921 35.481 0C56.381 25.842 37.381 51.683 20.281 66.45C-6.319 88.6 6.981 110.75 24.081 111.673C44.981 112.596 48.781 86.754 29.781 85.831C20.281 84.908 12.681 94.137 21.231 101.89L20.281 103.367Z"/>
-                    <path fill="var(--paper)" d="M112 155v-70h4v72c0 20-36 28-36 10 0-11 21-19 32-12 M482 99v-70h4v72c0 20-36 28-36 10 0-11 21-19 32-12"/>
+                <svg viewBox="0 0 700 270" aria-hidden="true">
+                    <circle cx="365" cy="130" r="108" fill="#d75937"/>
+                    <path fill="var(--paper)" transform=if instrument == Instrument::Guitar { "translate(-38 -29)" } else { "" }
+                        d="M110 123v38c0 11-19 13-19 4q0-8 16-8v-34Z M203 62l30-9v30c0 9-17 12-17 4q0-8 14-7v-17l-24 7v22c0 9-17 12-17 4q0-8 14-7Z"/>
+                    {if instrument == Instrument::Piano {
+                        view! { <g stroke="var(--ink)" stroke-width="2">
+                            <path fill="var(--paper)" d="M0 270L130 158C340 165 418 44 710 44V166C415 151 355 294 0 290Z"/>
+                            {(0..15).map(|i| {
+                                let x = 130 + i * 40;
+                                let y = 101.0 + 57.0 * (i as f64 * 0.22).cos();
+                                view! { <g transform=format!("translate({x} {y}) skewX({})", i*2-44)>
+                                    <path d="M0 2V122"/>
+                                    {matches!(i%7,1|2|4|5|6).then(|| view! { <path fill="var(--ink)" d="M-10 -7H10V67H-10Z"/> })}
+                                </g> }
+                            }).collect_view()}
+                        </g> }.into_any()
+                    } else {
+                        view! { <g transform="translate(121 191) rotate(-15)" fill="var(--paper)">
+                            <path d="M0 0C0-69 58-105 121-69C165-44 169-67 206-67C282-67 282 67 206 67C169 67 165 44 121 69C58 105 0 69 0 0Z"/>
+                            <circle cx="151" cy="0" r="37" fill="var(--sun)" stroke="var(--ink)" stroke-width="3"/>
+                            <circle cx="151" cy="0" r="30" fill="var(--ink)"/>
+                            <path fill="var(--red)" d="M159 45Q189 39 196 22H235Q213 71 159 45Z"/>
+                            <rect x="66" y="-32" width="19" height="64" rx="5" fill="var(--ink)"/>
+                            <path d="M195-20L450-15L464-23H542V23H464L450 15L195 20Z"/>
+                            <path fill="var(--ink)" d="M199-16L447-11V11L199 16Z"/>
+                            <path stroke="var(--sun)" stroke-width="2" d="M212-16V16M228-15V15M246-15V15M266-14V14M288-14V14M312-13V13M339-13V13M369-12V12M402-12V12"/>
+                            {(0..6).map(|i| {
+                                let x = 477 + (i%3)*25;
+                                let side = if i < 3 { -1 } else { 1 };
+                                view! {
+                                    <rect x=x-6 y=side*28-6 width="12" height="12" rx="4" fill="var(--sun)"/>
+                                    <circle cx=x cy=side*11 r="5" fill="var(--ink)"/>
+                                    <g transform=format!("translate(0 {})",4*i-10)>
+                                        <path d="M76 0H447" stroke="var(--ink)" stroke-width="1.5"/>
+                                        <path d="M76 0H85M122 0H180M199 0H447" stroke="var(--paper)" stroke-width="1"/>
+                                    </g>
+                                }
+                            }).collect_view()}
+                        </g> }.into_any()
+                    }}
                 </svg>
             </div>
         }
@@ -45,8 +77,8 @@ pub fn HomeView(
                 <small>{format!("{:02}", i+1)}</small>
                 <span>{l.title}<small>{l.about}</small></span>
                 {if done.with_value(|d| d.has(l)) {
-                    view! { <span class="done">{icon(icon::CHECK)}"Đã học"</span> }.into_any()
-                } else { icon(icon::ARROW).into_any() }}
+                    view! { <span class="done" role="img" aria-label="Đã học">{icon(icon::CHECK)}</span> }.into_any()
+                } else { icon(if next == Some(i) { icon::ARROW } else { icon::NEXT }).into_any() }}
             </button></li>
         }).collect_view();
         view! { <ol>{rows}</ol> }
@@ -54,8 +86,9 @@ pub fn HomeView(
     // The selected part is folded in. Only where parts fold.
     let folded = RwSignal::new(false);
     let parts = lectures.with_value(|all| {
-        all.chunk_by(|a,b| a.part == b.part).map(|group| {
+        all.chunk_by(|a,b| a.part == b.part).enumerate().map(|(index,group)| {
             let part = group[0].part;
+            let name = part.split_once(". ").map_or(part, |(_, name)| name);
             let count = group.iter().filter(|l| done.with_value(|d| d.has(l))).count();
             let open = move || selected.get()==part && !folded.get();
             let button = NodeRef::<leptos::html::Button>::new();
@@ -71,7 +104,10 @@ pub fn HomeView(
             view! {
                 <button class="part" node_ref=button aria-pressed=move || (selected.get()==part).to_string()
                     aria-expanded=move || open().to_string() on:click=press>
-                    {part}<small>{format!("{count}/{}",group.len())}</small>
+                    <span>{format!("{:02}",index+1)}</span>{name}
+                    <small>{if count == group.len() {
+                        view! { <span class="done" role="img" aria-label="Đã học">{icon(icon::CHECK)}</span> }.into_any()
+                    } else { format!("{count}/{}",group.len()).into_any() }}</small>
                     <span class="fold">{move || icon(if open() { icon::UP } else { icon::DOWN })}</span>
                 </button>
                 {move || open().then(|| view! { <div class="fold">{rows(part)}</div> })}
@@ -83,7 +119,7 @@ pub fn HomeView(
         <main class="page home">
             {hero}
             <div class="columns">
-                <aside><h1>{format!("Giáo trình {}", instrument.name().to_lowercase())}</h1><nav aria-label="Các phần">{parts}</nav></aside>
+                <aside><h1>"Lộ trình học"</h1><nav aria-label="Các phần">{parts}</nav></aside>
                 <div class="course">{course}</div>
             </div>
         </main>
