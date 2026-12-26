@@ -21,6 +21,8 @@ node .claude/skills/run-tapnotes-web/page.mjs check
 
 Đạt khi cả ba dòng `phone`, `computer` và `wide` ghi `0 wrong`.
 
+Để chạy như CI, dùng `scripts/test-web.ps1` với Trunk, Python và Chrome hoặc Edge. Khi đặt `TAPNOTES_SCREENSHOTS`, công cụ lưu ảnh trạng thái cuối của các kích thước bị lỗi vào thư mục đó.
+
 3. Xem trang vừa sửa ở cả hai cỡ, 390 và 1280. Lệnh bấm lần lượt các nút có chữ đã cho rồi chụp cả trang; lưu ngoài repo:
 
 ```powershell

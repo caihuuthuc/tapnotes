@@ -3,7 +3,7 @@
 // node page.mjs shot <file.png> [width] [words...]  presses the buttons with these words in turn, then takes a picture
 // TAPNOTES_URL: where the app is served, http://localhost:8080 when left out.
 import { spawn } from 'node:child_process';
-import { existsSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 
@@ -46,6 +46,7 @@ async function open(width, height) {
     if (m.id) { waiting.get(m.id)(m); waiting.delete(m.id); }
     if (m.method === 'Runtime.exceptionThrown') errors.push(m.params.exceptionDetails.exception?.description ?? m.params.exceptionDetails.text);
     if (m.method === 'Runtime.consoleAPICalled' && m.params.type === 'error') errors.push(m.params.args.map(a => a.value ?? a.description).join(' '));
+    if (m.method === 'Log.entryAdded' && m.params.entry.level === 'error') errors.push(m.params.entry.text);
   };
   const send = (method, params = {}) => new Promise((done, fail) => {
     waiting.set(++last, m => m.error ? fail(new Error(`${method}: ${m.error.message}`)) : done(m.result));
@@ -59,15 +60,27 @@ async function open(width, height) {
     return r.result.value;
   };
   await send('Runtime.enable');
+  await send('Log.enable');
   await send('Page.enable');
   await send('Emulation.setFocusEmulationEnabled', { enabled: true });
   await send('Emulation.setDeviceMetricsOverride', { width, height, deviceScaleFactor: 1, mobile: width < 600 });
   await send('Page.navigate', { url: URL_ });
-  for (let i = 0; !(await run(() => !!document.querySelector('.logo'))); i++) {
-    if (i > 100) throw new Error(`${URL_} did not show the app`);
+  for (let i = 0; !(await run(() => document.querySelector('.logo img')?.complete)); i++) {
+    if (i > 240) {
+      await saveFailure(send, `startup-${width}`);
+      throw new Error([`${URL_} did not show the app at ${width}px`, ...errors].join('\n'));
+    }
     await wait(100);
   }
   return { send, run, errors };
+}
+
+async function saveFailure(send, name) {
+  const screenshots = process.env.TAPNOTES_SCREENSHOTS;
+  if (!screenshots) return;
+  mkdirSync(screenshots, { recursive: true });
+  const { data } = await send('Page.captureScreenshot', { format: 'png' });
+  writeFileSync(join(screenshots, `${name}.png`), Buffer.from(data, 'base64'));
 }
 
 // Runs in the page: goes through every section of every Lecture. What it finds wrong, a line each.
@@ -222,6 +235,7 @@ async function check() {
     wrong.push(...await page.run(play), ...page.errors.map(e => `console: ${e}`));
     if (!seen.lectures || !seen.aligned) wrong.push('nothing was looked at: the page is built differently now');
     console.log(`${name}: ${seen.lectures} Lectures, ${seen.pages} pages, ${seen.aligned} aligned runs, ${wrong.length} wrong`);
+    if (wrong.length) await saveFailure(page.send, name);
     return wrong.map(w => `${name}: ${w}`);
   }));
   found.flat().forEach(w => console.log(w));

@@ -13,6 +13,8 @@ Chạy ở gốc repo, PowerShell.
 python .claude/skills/run-tapnotes-android/phone.py up
 ```
 
+Với APK x86_64 đã build, dùng `phone.py up <file.apk>` để cài lại bản đó. Chụp icon của bản đã cài bằng `phone.py icon <file.png>`. Ảnh chụp từ trang thông tin ứng dụng của Android.
+
 2. Bấm theo chữ trên màn hình. Lệnh in ra chữ của màn hình sau khi bấm:
 
 ```powershell

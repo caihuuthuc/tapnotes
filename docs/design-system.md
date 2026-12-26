@@ -197,3 +197,5 @@ The Lectures in `web/` follow the Lectures page of `docs/design/web.figcraft`, e
 ## Cross-platform
 
 Android, desktop and web share the octopus drummer. Android places a 260 px mascot on a 432 px transparent foreground over paper (#FBF8F1). TapNotes and Cheatsheet use `desktop/assets/icon-256.png` for their windows and `docs/images/tapnotes-octopus.ico` for Windows resources, including the Cheatsheet tray icon.
+
+The approved source is `docs/design/tapnotes-mascot.png`. Run `scripts/update-icons.ps1` after replacing it. CI uses `-Check` to compare the generated assets. Update the mascot image in the affected FigCraft frames and export their previews with `scripts/export-design.ps1`.

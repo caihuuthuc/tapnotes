@@ -1,5 +1,9 @@
 # TapNotes
 
+- Tra cứu code khi repo có `.codegraph/`: gọi `codegraph_explore` trước khi tìm hoặc đọc code. Ghi chính xác tên file hoặc symbol trong query.
+- Sửa log hoặc truy ngược một sự kiện: xem `docs/logging.md`.
+- Đổi mascot ứng dụng: cập nhật ảnh nguồn và chạy `scripts/update-icons.ps1`. Xem mục Cross-platform trong `docs/design-system.md`.
+
 - Thêm, xem, kiểm tra bài nhạc: dùng `tapnotes-cli`, hướng dẫn ở `.claude/skills/run-tapnotes-cli/SKILL.md`.
 - Chạy thử app Android trên máy ảo: `.claude/skills/run-tapnotes-android/SKILL.md`.
 - Chạy thử app desktop: `.claude/skills/run-tapnotes-desktop/SKILL.md`.

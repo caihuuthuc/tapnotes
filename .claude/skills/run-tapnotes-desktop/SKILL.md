@@ -25,6 +25,8 @@ powershell -ExecutionPolicy Bypass -File .claude/skills/run-tapnotes-desktop/win
 powershell -ExecutionPolicy Bypass -File .claude/skills/run-tapnotes-desktop/window.ps1 shot "$env:TEMP\desktop.png"
 ```
 
+Thêm `-IncludeTitleBar` để thấy icon trên thanh tiêu đề Windows.
+
 4. Đóng app khi đã xem xong phần vừa sửa:
 
 ```powershell
