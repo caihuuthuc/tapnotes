@@ -69,6 +69,7 @@ pub enum Place {
 
 struct Playing {
     source: AudioBufferSourceNode,
+    sound: Sound,
     /// Shows the keys and waits for the end.
     timer: Option<IntervalHandle>,
 }
@@ -147,7 +148,7 @@ impl Speaker {
         };
         self.failed.set(false);
         self.elapsed.set((0.0, secs));
-        let sound = sound.clone();
+        let heard = sound.clone();
         let look = move || {
             let now = passed();
             if now >= secs && !repeat {
@@ -156,26 +157,35 @@ impl Speaker {
             }
             let now = now.max(0.0) % secs;
             self.elapsed.set((now, secs));
-            let held = sound.held_at_speed(now, speed);
+            let held = heard.held_at_speed(now, speed);
             if self.held.with_untracked(|h| *h != held) {
                 self.held.set(held);
             }
         };
         let timer = set_interval_with_handle(look, LOOK_EVERY).ok();
-        self.playing.set_value(Some(Playing { source, timer }));
+        self.playing.set_value(Some(Playing { source, sound: sound.clone(), timer }));
         self.at.set(Some(place));
+    }
+
+    /// Plays the example that sounds from its start again, at the speed and repeat now chosen. A tapped key rings on.
+    fn restart(self) {
+        let Some(place) = self.at.get_untracked().filter(|_| self.tapped.get_untracked().is_none()) else { return };
+        let sound = self.playing.with_value(|p| p.as_ref().map(|p| p.sound.clone()));
+        if let Some(sound) = sound {
+            self.play(place, &sound, self.repeat.get_untracked());
+        }
     }
 
     /// The button that plays `sound`, and stops it while it sounds.
     pub fn button(self, place: Place, sound: Sound) -> impl IntoView {
-        let sounding = move || self.at.get() == Some(place);
+        let sounding = move || self.at.get() == Some(place) && self.tapped.get().is_none();
         let sound = StoredValue::new(sound);
-        let start = move || sound.with_value(|s| self.play(place, s, self.repeat.get_untracked()));
         let press = move |_| {
-            if self.at.get_untracked() == Some(place) { self.stop() } else { start() }
-        };
-        let restart = move || {
-            if self.at.get_untracked() == Some(place) { start(); }
+            if untrack(sounding) {
+                self.stop();
+            } else {
+                sound.with_value(|s| self.play(place, s, self.repeat.get_untracked()));
+            }
         };
         view! {
             <div class="player">
@@ -193,7 +203,7 @@ impl Speaker {
                 <select aria-label="Tốc độ phát" prop:value=move || self.speed.get().to_string()
                     on:change=move |ev| {
                         self.speed.set(event_target_value(&ev).parse().unwrap_or(1.0));
-                        restart();
+                        self.restart();
                     }>
                     <option value="0.75">"0,75×"</option>
                     <option value="1" selected>"1×"</option>
@@ -201,7 +211,7 @@ impl Speaker {
                 </select>
                 <button aria-pressed=move || self.repeat.get().to_string() on:click=move |_| {
                     self.repeat.update(|v| *v = !*v);
-                    restart();
+                    self.restart();
                 }>{icon(icon::REPEAT)}"Lặp"</button>
             </div>
         }

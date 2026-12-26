@@ -69,12 +69,12 @@ article p { font-size: 20px; }
 .pictures svg { display: block; max-width: 100%; height: auto; }
 .pictures text { pointer-events: none; }
 .staff-line { stroke: #968e99; }
-.key { cursor: pointer; fill: white; stroke: var(--ink); stroke-width: .8; }
-.key.black { fill: var(--ink); }
+.key { cursor: pointer; fill: white; stroke: #968e99; stroke-width: .8; }
+.key.black { fill: var(--ink); stroke: none; }
 .key.on { fill: var(--rose); }
 .key.black.on { fill: #ce9985; }
-.key:hover, .key.down { fill: var(--sun); stroke-width: 1.5; }
-.key:focus-visible { outline: none; stroke: var(--red); stroke-width: 2; }
+.key:hover, .key.down, .key.black.down { fill: var(--sun); }
+.key:focus-visible, .key.black:focus-visible { outline: none; stroke: var(--red); stroke-width: 2; }
 .pair { display: grid; grid-template-columns: 1fr 1fr; gap: 20px; }
 .pair .example { min-width: 0; background: #f8e3d0; display:flex; flex-direction:column; }
 .pair .example + .example { background: #ebe5f3; }

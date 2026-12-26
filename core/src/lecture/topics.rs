@@ -333,13 +333,13 @@ fn keys() -> Lecture {
                 "Bên trái thấp, bên phải cao",
                 "Phím càng về bên phải kêu càng cao, càng về bên trái kêu càng thấp. \
                  Bấm Nghe để nghe các phím trắng lần lượt từ trái sang phải. \
-                 Phím nào đang kêu thì phím đó có màu xanh đậm.",
+                 Phím nào đang kêu thì phím đó có màu cam.",
                 (vec![piano(&[], Under::Nothing)], Some(Sound::melody(&whites(C - 7, 15)))),
             ),
             section(
                 "Nhóm hai và nhóm ba phím đen",
                 "Phím đen xếp thành nhóm hai phím rồi nhóm ba phím, lặp lại dọc bàn phím. Riêng đầu trái đàn 88 phím có một phím đen đứng lẻ. \
-                 Hình đầu tô xanh một nhóm hai, hình sau tô xanh một nhóm ba. \
+                 Hình đầu tô màu một nhóm hai, hình sau tô màu một nhóm ba. \
                  Nhìn các nhóm này để biết mình đang ở đâu.",
                 {
                     let (two, three) = (pitches(&[(C, 1), (D, 1)]), pitches(&[(F, 1), (G, 1), (A, 1)]));
