@@ -26,22 +26,25 @@ progress { width: 124px; height: 15px; accent-color: var(--red); mask: repeating
 .primary:focus-visible, .forward:focus-visible { outline-color: var(--red); }
 .hero { display: flex; justify-content: space-between; align-items: center; background: var(--ink); color: var(--paper); border-radius: 24px; padding: 32px 4%; gap: 3%; }
 .hero .label { color: var(--sun); }
-.hero h2 { font-size: clamp(36px, 4vw, 50px); margin: 20px 0 26px; }
-.hero > svg { width: 47%; flex-shrink: 0; }
+.hero h2 { font-size: clamp(32px, 3.2vw, 42px); margin: 14px 0 22px; }
+.hero > svg { width: 32%; flex-shrink: 0; }
 .hero button, .hero button:hover:not(:disabled) { background: var(--sun); color: var(--ink); }
 .hero button:hover { filter: brightness(1.12); }
 .hero button:focus-visible { outline-color: var(--paper); }
 .columns { display: grid; grid-template-columns: minmax(245px,26%) minmax(0,1fr); gap: 5%; }
-.home .columns { margin: 56px 0; grid-template-columns: minmax(300px,31%) minmax(0,1fr); }
+.home .columns { margin: 56px 0; grid-template-columns: minmax(300px,36%) minmax(0,1fr); }
 aside { border-right: 1px solid var(--rule); padding-right: 12%; }
 aside h1 { margin-top: 20px; }
 .home h1 { margin: 0; }
 nav, ol { padding: 0; list-style: none; margin: 32px 0 0; }
 .part, .lesson { width: 100%; text-align: left; padding: 13px 10px; }
 .part { border-radius: 12px; }
+.part small { margin-left: auto; }
+.fold { display: none; }
 .part[aria-pressed=true] { color: var(--red); background: var(--rose); }
 .lesson { min-height: 62px; border-top: 1px solid var(--rule); color: var(--green); }
 .lesson span:first-of-type { flex: 1; color: var(--ink); }
+.lesson span small { display: block; font-weight: 400; }
 .lesson:hover span, .next span { color: var(--red); }
 .toc { border-top: 1px solid var(--rule); padding-top: 28px; }
 .toc .label { color: var(--muted); margin: 0 0 20px; }
@@ -134,6 +137,14 @@ article p { font-size: 20px; }
 
   .player { flex-wrap:wrap; }
   .home .lesson { gap:8px; font-size:16px; }
+  /* The page keeps the pressed part in place itself. */
+  .home { overflow-anchor:none; }
+  .home aside { margin:0; }
+  .course { display:none; }
+  .fold { display:block; }
+  span.fold { display:flex; }
+  .fold ol { margin:4px 0 20px; }
+  .fold li:first-child .lesson { border-top:0; }
 }
 
 .tip { border-top:1px solid var(--rule); margin:24px 0 0; padding-top:18px; font-size:17px; }

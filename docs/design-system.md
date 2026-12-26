@@ -177,7 +177,7 @@ The Lectures in `web/` follow the Lectures page of `docs/design/web.figcraft`, e
 | Screen | Drawing and behaviour |
 |---|---|
 | **Header** | The TapNotes octopus and name return to the course. On desktop the header also shows the current part and a count and bar of finished Lectures. |
-| **Lectures** | A dark panel opens the first unfinished Lecture. Select one of five parts to see its numbered Lectures. Each part shows how many are finished. Every Lecture can be opened. |
+| **Lectures** | A dark panel opens the first unfinished Lecture. Select one of five parts to see its numbered Lectures. Under the title of each stands what it is about. At 850 px and below, the Lectures fold out under their part, one part at a time, and pressing the open part folds it in. Each part shows how many are finished. Every Lecture can be opened. |
 | **Lecture** | The left column lists the sections, Piano guide and summary. A ring and bold text mark the current item. The right column shows one item and a link to the next. At 850 px and below, the contents fold under the title. The summary lists three takeaways. Its last button records completion and opens the next Lecture or returns to the course. |
 | **Examples** | Play or stop one example at a time. Speed and repeat apply to the open Lecture. Changing either restarts the current example. Each piano key can be heard separately. On short ascending runs from middle C, each note stands above its key. The sounding note points to it. Lecture 8 gives the two steps separate players. |
 | **Piano guide** | Shows hand, passage number, instructions, staff, fingers and keyboard. Previous and next stop playback before changing passages. The guide asks for no microphone and keeps no score. |
