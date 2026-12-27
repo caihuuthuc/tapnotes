@@ -1,20 +1,21 @@
-//! The Cheatsheet (bảng tra): the learner chooses something and sees it on the staff, on a piano and
-//! in words. Each tab has its choices in a struct of its own, which also says what they show.
+//! The Cheatsheet (bảng tra): the learner chooses something and sees it on the staff, on a piano or
+//! the neck of a guitar, and in words. Each tab has its choices in a struct of its own, which also says what they show.
 
 use serde::{Deserialize, Serialize};
 
-use crate::intervals::Note;
-use crate::keys::{letter, note_name, pitch};
 use crate::lesson::{Hand, Pitch};
+use crate::theory::{Note, letter, note_name, pitch};
 use crate::view::Shape;
 
 mod chords;
+mod guitar;
 mod intervals;
 mod keys;
 mod notes;
 mod scales;
 
 pub use chords::Chords;
+pub use guitar::Guitar;
 pub use intervals::Intervals;
 pub use keys::{Degree, KeyCard, Keys};
 pub use notes::{Found, Notes};
@@ -132,9 +133,19 @@ fn sign_for(now: i8, offered: impl Fn(i8) -> bool) -> i8 {
     [now, 0, -1, 1].into_iter().find(|&sign| offered(sign)).unwrap_or(now)
 }
 
-/// The staff a tab shows.
-fn staff_of(bass: bool) -> Hand {
-    if bass { Hand::Left } else { Hand::Right }
+/// How the settings of the Cheatsheet keep the staff a tab shows: whether it is the bass staff.
+mod as_bass {
+    use serde::{Deserialize, Deserializer, Serializer};
+
+    use crate::lesson::Hand;
+
+    pub fn serialize<S: Serializer>(hand: &Hand, to: S) -> Result<S::Ok, S::Error> {
+        to.serialize_bool(*hand == Hand::Left)
+    }
+
+    pub fn deserialize<'de, D: Deserializer<'de>>(from: D) -> Result<Hand, D::Error> {
+        bool::deserialize(from).map(|bass| if bass { Hand::Left } else { Hand::Right })
+    }
 }
 
 fn clef_name(hand: Hand, lang: Lang) -> &'static str {
@@ -199,7 +210,7 @@ impl Piano {
             for &(midi, x, _) in keys.iter().filter(|k| k.2 == is_black) {
                 let mark = marks.iter().find(|m| m.0 == midi);
                 let tone = mark.map_or(Tone::Ink, |m| m.1);
-                let key = Shape::PianoKey { x: x - w / 2.0, y: 0.0, w, h, black: is_black, on: mark.is_some() };
+                let key = Shape::PianoKey { x: x - w / 2.0, y: 0.0, w, h, black: is_black, on: mark.is_some(), midi };
                 out.add(tone, [key]);
                 if mark.is_some_and(|m| m.2) {
                     out.add(tone, [Shape::Mark { cx: x, cy: h - 9.0, r: 3.6 }]);
@@ -251,6 +262,7 @@ mod tests {
                 let half = text.chars().count() as f64 * size * 0.28;
                 [x - half, y - size * 0.75, x + half, y + size * 0.2]
             }
+            Shape::Fret { x, y, w, h, .. } => [*x, *y, x + w, y + h],
             Shape::Stroke { .. } => panic!("not used in the Cheatsheet"),
         }
     }
@@ -273,14 +285,18 @@ mod tests {
         words(picture).into_iter().map(|w| w.0).filter(|w| is_symbol(w)).collect()
     }
 
-    /// Everything stays inside, and words stand on no other words, head, sign or line.
-    pub(super) fn check(picture: &Picture, what: &str) {
-        let shapes: Vec<_> = picture.parts.iter().flat_map(|p| &p.shapes).collect();
-        for shape in &shapes {
+    pub(super) fn check_inside(picture: &Picture, what: &str) {
+        for shape in picture.parts.iter().flat_map(|p| &p.shapes) {
             let [l, t, r, b] = room(shape);
             let inside = l >= -0.01 && t >= -0.01 && r <= picture.width + 0.01 && b <= picture.height + 0.01;
             assert!(inside, "{what}: {shape:?} in {} × {}", picture.width, picture.height);
         }
+    }
+
+    /// Everything stays inside, and words stand on no other words, head, sign or line.
+    pub(super) fn check(picture: &Picture, what: &str) {
+        check_inside(picture, what);
+        let shapes: Vec<_> = picture.parts.iter().flat_map(|p| &p.shapes).collect();
         let words: Vec<_> = shapes.iter().filter(|s| matches!(s, Shape::Text { .. })).collect();
         for (i, a) in words.iter().enumerate() {
             for b in &words[i + 1..] {

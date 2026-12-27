@@ -3,14 +3,12 @@
 
 use std::ops::Range;
 
+use crate::keys::Sound;
 use crate::lesson::{Hand, Pitch};
 use crate::level::{self, Exercise, Limits};
 use crate::notation::{bottom_line, step_offset};
-use crate::reading::{rare, signed};
+use crate::theory::{Note, rare, signed};
 use crate::view::{Drawing, keyboard, pairs};
-
-/// How long to leave a right answer on screen before `next`, in ms: until both notes have sounded.
-pub const SHOW_MS: u32 = 1100;
 
 /// Title and what is in it.
 const LEVELS: [(&str, &str); 7] = [
@@ -63,25 +61,18 @@ fn answers(level: usize) -> Answers {
     }
 }
 
-/// A note as `Pitch::diatonic` and its sign.
-pub(crate) type Note = (i32, i8);
-
 fn pitches(notes: [Note; 2]) -> [Pitch; 2] {
     notes.map(|(d, sign)| Pitch::from_diatonic(d, sign))
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord)]
 pub struct Question {
-    bass: bool,
+    hand: Hand,
     /// The lower one first.
     notes: [Note; 2],
 }
 
 impl Question {
-    fn hand(&self) -> Hand {
-        if self.bass { Hand::Left } else { Hand::Right }
-    }
-
     fn pitches(&self) -> [Pitch; 2] {
         pitches(self.notes)
     }
@@ -114,7 +105,7 @@ fn questions(level: usize) -> Vec<Question> {
             // Without a sign it would be a question of the level before.
             let fits = |high: &&Note| high.0 >= low.0 && (level != SIGNED || low.1 != 0 || high.1 != 0);
             let all = notes.iter().filter(fits);
-            out.extend(all.map(|&high| Question { bass: hand == Hand::Left, notes: [low, high] }));
+            out.extend(all.map(|&high| Question { hand, notes: [low, high] }));
         }
     }
     out.retain(|q| q.choice(level).is_some());
@@ -169,7 +160,7 @@ pub struct Guide {
     pub keyboard: Keyboard,
     pub text: &'static str,
     /// The pairs on the staff, to be heard one after the other.
-    pub sound: Vec<[Pitch; 2]>,
+    pub sound: Sound,
 }
 
 impl Guide {
@@ -179,7 +170,7 @@ impl Guide {
             staff: draw(hand, list),
             keyboard: Keyboard::new(list[0].0),
             text,
-            sound: list.iter().map(|&(notes, _)| pitches(notes)).collect(),
+            sound: Sound::pairs(list.iter().map(|&(notes, _)| pitches(notes))),
         }
     }
 }
@@ -278,15 +269,15 @@ impl Intervals {
         }
     }
 
-    /// The two notes, the lower one first.
-    pub fn pitches(&self) -> [Pitch; 2] {
-        self.question().pitches()
+    /// What to hear after an answer: the two notes, the lower one first.
+    pub fn sound(&self) -> Sound {
+        Sound::pairs([self.question().pitches()])
     }
 
     /// The staff with the two notes on it.
     pub fn staff(&self) -> Drawing {
         let q = self.question();
-        draw(q.hand(), &[(q.notes, "")])
+        draw(q.hand, &[(q.notes, "")])
     }
 
     /// Only after a wrong answer: before, it would give the interval away.
@@ -323,13 +314,13 @@ mod tests {
     }
 
     /// The question of two notes given as step, octave and sign.
-    fn ask(level: usize, bass: bool, notes: [(Step, i8, i8); 2]) -> Intervals {
+    fn ask(level: usize, hand: Hand, notes: [(Step, i8, i8); 2]) -> Intervals {
         let mut x = at(level);
         let notes = notes.map(|(step, octave, alter)| {
             let natural = Pitch { step, octave, alter: 0 };
             (natural.diatonic(), alter)
         });
-        let q = Question { bass, notes };
+        let q = Question { hand, notes };
         x.ask_for(q, q.choice(level).unwrap());
         x
     }
@@ -366,7 +357,7 @@ mod tests {
     #[test]
     fn names_the_interval_of_two_notes() {
         use Step::*;
-        let named = |a, b| solve(ask(6, false, [a, b]));
+        let named = |a, b| solve(ask(6, Hand::Right, [a, b]));
         assert_eq!(named((C, 4, 0), (E, 4, 0)), "3 trưởng");
         assert_eq!(named((D, 4, 0), (F, 4, 0)), "3 thứ");
         assert_eq!(named((F, 4, 0), (B, 4, 0)), "4 tăng");
@@ -376,15 +367,15 @@ mod tests {
         assert_eq!(named((E, 4, -1), (D, 5, 0)), "7 trưởng");
         assert_eq!(named((F, 4, 1), (F, 4, 1)), "1 đúng");
         assert_eq!(named((B, 4, -1), (B, 5, -1)), "8 đúng");
-        assert_eq!(solve(ask(1, true, [(G, 2, 0), (F, 3, 0)])), "7");
+        assert_eq!(solve(ask(1, Hand::Left, [(G, 2, 0), (F, 3, 0)])), "7");
     }
 
     #[test]
     fn levels_have_the_notes_they_promise() {
         for level in 0..LEVELS.len() {
             let all = questions(level);
-            assert_eq!(all.iter().any(|q| q.bass), level > 0, "{level}");
-            assert!(all.iter().any(|q| !q.bass));
+            assert_eq!(all.iter().any(|q| q.hand == Hand::Left), level > 0, "{level}");
+            assert!(all.iter().any(|q| q.hand == Hand::Right));
             for q in all {
                 let [low, high] = q.pitches();
                 assert!(low.midi() <= high.midi() && high.midi() - low.midi() <= 12, "{q:?}");
@@ -447,7 +438,7 @@ mod tests {
 
     #[test]
     fn a_miss_names_the_interval_and_shows_the_keyboard() {
-        let mut x = ask(2, false, [(Step::G, 4, 0), (Step::B, 4, 0)]);
+        let mut x = ask(2, Hand::Right, [(Step::G, 4, 0), (Step::B, 4, 0)]);
         assert_eq!((x.message().as_str(), x.keyboard()), ("Quãng này là quãng gì?", None));
         assert!(!x.answer(2, 0.0));
         assert_eq!(x.message(), "Chưa đúng, đây là 3 trưởng. Bấm 3 trưởng để tiếp");
@@ -463,7 +454,7 @@ mod tests {
         assert!(x.answer(x.choice() as u32, 0.0));
         assert_eq!((x.keyboard(), x.points()), (None, 1));
 
-        let mut x = ask(0, false, [(Step::G, 4, 0), (Step::B, 4, 0)]);
+        let mut x = ask(0, Hand::Right, [(Step::G, 4, 0), (Step::B, 4, 0)]);
         assert_eq!((x.message().as_str(), x.counting(), at(2).counting()), ("Hai nốt cách nhau quãng mấy?", true, false));
         x.answer(0, 0.0);
         assert_eq!(x.message(), "Chưa đúng, đây là quãng 3. Bấm 3 để tiếp");
@@ -496,8 +487,9 @@ mod tests {
                 Shape::Text { text, .. } => Some(text.clone()),
                 _ => None,
             }).collect();
-            assert_eq!(texts.len(), guide.sound.len());
-            for (label, [low, high]) in texts.iter().zip(&guide.sound) {
+            assert_eq!(2 * texts.len(), guide.sound.notes.len());
+            for (label, pair) in texts.iter().zip(guide.sound.notes.chunks(2)) {
+                let (low, high) = (pair[0].1, pair[1].1);
                 let (number, semitones) = (high.diatonic() - low.diatonic() + 1, high.midi() - low.midi());
                 let name = ALL[[(1, 0), (2, 1), (2, 2), (3, 3), (3, 4), (4, 5), (4, 6), (5, 6), (5, 7), (6, 8),
                     (6, 9), (7, 10), (7, 11), (8, 12)].iter().position(|&p| p == (number, semitones)).unwrap()];

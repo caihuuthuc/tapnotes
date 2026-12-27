@@ -4,6 +4,7 @@
 *.keystore
 /web/dist
 .codegraph
+/graphify-out/
 android/.gradle
 android/build
 android/app/build

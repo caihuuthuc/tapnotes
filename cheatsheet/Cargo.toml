@@ -6,6 +6,7 @@ publish = false
 
 [dependencies]
 tapnotes-core = { path = "../core" }
+tapnotes-fonts = { path = "../fonts" }
 applog = { path = "../../applog-crate" }
 eframe = "0.38"
 kurbo = "0.13"

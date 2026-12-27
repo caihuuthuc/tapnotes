@@ -1,3 +1,7 @@
 [build]
 public_url = "./"
 dist = "dist"
+
+[watch]
+# The Lectures are written in core.
+watch = [".", "../core"]

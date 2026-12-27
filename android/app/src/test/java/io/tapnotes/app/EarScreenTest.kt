@@ -7,8 +7,6 @@ import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.lifecycle.Lifecycle.State
-import androidx.lifecycle.LifecycleOwner
-import androidx.lifecycle.LifecycleRegistry
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import org.junit.Assert.assertEquals
 import org.junit.Rule
@@ -64,9 +62,7 @@ class EarScreenTest {
 
     private val state = AppState(RuntimeEnvironment.getApplication())
     private val trainer = SilentTrainer()
-    private val app = object : LifecycleOwner {
-        override val lifecycle = LifecycleRegistry.createUnsafe(this).apply { currentState = State.RESUMED }
-    }
+    private val app = TestApp()
 
     private fun press(text: String) = rule.onNodeWithText(text).performClick()
 

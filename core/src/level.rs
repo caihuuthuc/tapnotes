@@ -147,8 +147,24 @@ pub trait Question: Copy + Ord {
     /// For the mean time per question.
     fn limits(level: usize) -> Limits;
 
+    /// What is asked about, in "Trung bình 2,4 giây mỗi câu".
+    const UNIT: &'static str = "câu";
+
     /// Every question of a level with its answer. Each answer has at least one.
     fn all(level: usize) -> Vec<(Self, usize)>;
+
+    /// How many answers can be given, where `all` are the questions of the level.
+    fn answers(all: &[(Self, usize)]) -> usize {
+        all.iter().map(|a| a.1 + 1).max().unwrap_or(0)
+    }
+
+    /// How often each of `asked` comes up. Some answers have few questions: all answers together get
+    /// the same share each.
+    fn shares(asked: &[(Self, usize)]) -> Vec<f64> {
+        let mut counts = vec![0; Self::answers(asked)];
+        asked.iter().for_each(|&(_, c)| counts[c] += 1);
+        asked.iter().map(|&(_, c)| 1.0 / counts[c] as f64).collect()
+    }
 }
 
 #[derive(Default, Serialize, Deserialize)]
@@ -156,7 +172,8 @@ struct Stored {
     level: usize,
     /// As many as there were levels when it was stored.
     levels: Vec<Progress>,
-    /// Whether the page of the level was opened.
+    /// Whether the page of the level was opened; earlier versions had no pages.
+    #[serde(default)]
     seen: Vec<bool>,
 }
 
@@ -267,29 +284,22 @@ impl<Q: Question> Exercise<Q> {
 
     /// Any question but the last one.
     fn ask(&mut self, random: f64) {
-        let others = || self.all.iter().filter(|(q, _)| self.asked.is_none_or(|(last, _)| *q != last));
-        let mut counts = vec![0; self.answers()];
-        others().for_each(|&(_, c)| counts[c] += 1);
-        // Some answers have few questions: all answers together get the same share each.
-        let weigh = |&(q, c): &(Q, usize)| {
-            ((q, c), if self.missed.contains(&q) { MISSED_WEIGHT } else { 1.0 } / counts[c] as f64)
+        let last = self.asked.map(|a| a.0);
+        let others: Vec<_> = self.all.iter().copied().filter(|a| Some(a.0) != last).collect();
+        let weigh = |(a, share): (&(Q, usize), f64)| {
+            (*a, share * if self.missed.contains(&a.0) { MISSED_WEIGHT } else { 1.0 })
         };
-        let weighted: Vec<_> = others().map(weigh).collect();
+        let weighted: Vec<_> = others.iter().zip(Q::shares(&others)).map(weigh).collect();
         self.asked = pick(&weighted, random);
         self.state = State::Asked;
         self.chosen = None;
-    }
-
-    /// How many answers the level offers.
-    fn answers(&self) -> usize {
-        self.all.iter().map(|a| a.1 + 1).max().unwrap_or(0)
     }
 
     /// `choice` counts the buttons; `ms` is how long the learner took. Whether the answer is right
     /// now. After that, answers do nothing until `next`.
     pub fn answer(&mut self, choice: u32, ms: f64) -> bool {
         let (question, right) = (self.question(), choice as usize == self.choice());
-        let offered = (choice as usize) < self.answers();
+        let offered = (choice as usize) < Q::answers(&self.all);
         let p = &mut self.levels[self.level];
         match self.state {
             State::Right | State::Passed => return true,
@@ -331,7 +341,7 @@ impl<Q: Question> Exercise<Q> {
     pub fn passed(&self) -> Option<Pass> {
         let pass = self.pass.filter(|_| self.state == State::Passed)?;
         let names: Vec<_> = Q::LEVELS.iter().map(|l| l.0).collect();
-        Some(Pass::new(self.level, &names, pass, &Q::limits(self.level), "câu"))
+        Some(Pass::new(self.level, &names, pass, &Q::limits(self.level), Q::UNIT))
     }
 
     /// The button to point out, once there was an answer.
@@ -375,6 +385,12 @@ impl<Q: Question> Exercise<Q> {
         self.asked = Some((question, choice));
         self.state = State::Asked;
         self.chosen = None;
+    }
+
+    /// Asks any question, the last one too.
+    pub(crate) fn ask_anew(&mut self, random: f64) {
+        self.asked = None;
+        self.ask(random);
     }
 }
 

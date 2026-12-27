@@ -2,16 +2,16 @@
 
 use std::sync::{Arc, Mutex};
 
-use tapnotes_core::audio::Playback;
 use tapnotes_core::ear::{self, Ear, NOTE_SECS};
+use tapnotes_core::keys::Sound;
 use tapnotes_core::lesson::Pitch;
 use tapnotes_core::level::GOAL;
 use tapnotes_core::path::Exercise;
-use tapnotes_core::render::render_notes;
 use tapnotes_core::view::Drawing;
 
 use crate::path::{Step, Stored};
 use crate::reading::{Level, Pass};
+use crate::speaker::Speaker;
 use crate::theory::Guide;
 
 /// One of the staves after an answer.
@@ -58,20 +58,12 @@ pub struct EarCard {
 #[derive(uniffi::Object)]
 pub struct EarTrainer {
     ear: Mutex<Ear>,
-    sound: Mutex<Option<Playback>>,
+    speaker: Speaker,
 }
 
 impl EarTrainer {
-    fn sound(&self, make: impl FnOnce(u32) -> Vec<f32>) -> Option<u32> {
-        let mut sound = self.sound.lock().unwrap();
-        // Close the old stream before opening a new one.
-        *sound = None;
-        *sound = Playback::start(make).ok();
-        sound.as_ref().map(|s| (s.duration_secs() * 1000.0) as u32)
-    }
-
-    fn notes(&self, notes: &[(u32, Pitch)]) -> Option<u32> {
-        self.sound(|sample_rate| render_notes(notes, NOTE_SECS, sample_rate))
+    fn play_notes(&self, notes: Vec<(u32, Pitch)>) -> Option<u32> {
+        self.speaker.play(&Sound { notes, secs: NOTE_SECS })
     }
 }
 
@@ -79,7 +71,7 @@ impl EarTrainer {
 impl EarTrainer {
     #[uniffi::constructor]
     pub fn new(stored: Option<String>, random: f64) -> Arc<EarTrainer> {
-        Arc::new(EarTrainer { ear: Mutex::new(Ear::load(stored.as_deref(), random)), sound: Mutex::default() })
+        Arc::new(EarTrainer { ear: Mutex::new(Ear::load(stored.as_deref(), random)), speaker: Speaker::default() })
     }
 
     pub fn card(&self) -> EarCard {
@@ -108,30 +100,30 @@ impl EarTrainer {
     /// Plays the examples on that page.
     pub fn play_guide(&self) -> Option<u32> {
         let sound = self.ear.lock().unwrap().guide().sound;
-        self.sound(|sample_rate| render_notes(&sound.notes, sound.secs, sample_rate))
+        self.speaker.play(&sound)
     }
 
     /// Plays the question, after an answer as the answer is to be heard.
     pub fn play(&self) -> Option<u32> {
         let notes = self.ear.lock().unwrap().sound();
-        self.notes(&notes)
+        self.play_notes(notes)
     }
 
     /// Plays the last wrong answer to this question.
     pub fn play_wrong(&self) -> Option<u32> {
         let notes = self.ear.lock().unwrap().wrong_sound()?;
-        self.notes(&notes)
+        self.play_notes(notes)
     }
 
     /// Plays the last wrong answer to this question, then the right one.
     pub fn play_both(&self) -> Option<u32> {
         let notes = self.ear.lock().unwrap().both_sounds()?;
-        self.notes(&notes)
+        self.play_notes(notes)
     }
 
     /// Whether the sound broke off, as when the device is gone.
     pub fn lost(&self) -> bool {
-        self.sound.lock().unwrap().as_ref().is_some_and(Playback::failed)
+        self.speaker.lost()
     }
 
     pub fn levels(&self, stored: Stored) -> Vec<Level> {
@@ -180,7 +172,7 @@ impl EarTrainer {
 
     /// Ends the sound. Until then the device is kept open, even when all was heard.
     pub fn stop(&self) {
-        *self.sound.lock().unwrap() = None;
+        self.speaker.stop();
     }
 }
 

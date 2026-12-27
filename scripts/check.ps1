@@ -1,4 +1,5 @@
-# Runs clippy, the tests and a test of the release script; -Android also builds and tests the Kotlin app. The web app is deprecated and left out.
+# Runs clippy, the tests and a test of the release script; -Android also builds and tests the Kotlin app. The web app gets clippy only: its rules are tested in core.
+# Needs once: rustup target add wasm32-unknown-unknown
 # Runs every step even after one failed, and names the failed ones at the end.
 # The Android half and the release script test run beside the Rust half; their output comes after it.
 # Run from anywhere: powershell -ExecutionPolicy Bypass -File scripts/check.ps1 [-Android]
@@ -19,6 +20,9 @@ if ($Android) {
 
 cargo clippy --workspace --exclude tapnotes-web --all-targets -q -- -D warnings
 if ($LASTEXITCODE -ne 0) { $failed += 'cargo clippy' }
+
+cargo clippy -p tapnotes-web --target wasm32-unknown-unknown -q -- -D warnings
+if ($LASTEXITCODE -ne 0) { $failed += 'cargo clippy, web' }
 
 # Leaves out the crates and targets without tests.
 cargo test --workspace --exclude tapnotes-web --no-fail-fast -q |

@@ -1,8 +1,9 @@
 //! What each tab shows. Every one of them gives its memory aids.
 
 use eframe::egui::{self, Align2, Frame, Margin, RichText, Role, Sense, Stroke, Ui, WidgetInfo, vec2};
+use tapnotes_core::lecture::Instrument;
 use tapnotes_core::lesson::Hand;
-use tapnotes_core::lookup::{Aid, Choice, Chords, Found, Intervals, KeyCard, Keys, Lang, Notes, Picture, Scales};
+use tapnotes_core::lookup::{Aid, Choice, Chords, Found, Guitar, Intervals, KeyCard, Keys, Lang, Notes, Picture, Scales};
 
 use crate::app::{Cheatsheet, Tab};
 use crate::look::{ACCENT, BORDER, CANVAS, INK, MUTED, TINT, font, strong};
@@ -43,11 +44,12 @@ fn names(ui: &mut Ui, label: &str, names: &[Choice], signs: &[Choice]) -> (Optio
     .inner
 }
 
-/// `Khoá Sol` or `Khoá Fa`. Gives whether the bass staff was asked for.
-fn staff_choice(ui: &mut Ui, bass: bool, lang: Lang) -> Option<bool> {
+/// `Khoá Sol` or `Khoá Fa`. Gives the staff that was asked for.
+fn staff_choice(ui: &mut Ui, hand: Hand, lang: Lang) -> Option<Hand> {
     let choice = |text: &str, chosen| Choice { text: text.into(), chosen, offered: true };
     let [treble, low] = lang.pick(["Khoá Sol", "Khoá Fa"], ["Treble clef", "Bass clef"]);
-    widgets::choices(ui, &[choice(treble, !bass), choice(low, bass)], 190.0, 34.0, 13.0).map(|i| i == 1)
+    widgets::choices(ui, &[choice(treble, hand == Hand::Right), choice(low, hand == Hand::Left)], 190.0, 34.0, 13.0)
+        .map(|i| [Hand::Right, Hand::Left][i])
 }
 
 fn title(ui: &mut Ui, text: &str) {
@@ -99,7 +101,6 @@ fn found(ui: &mut Ui, found: Option<Found>, lang: Lang) {
 }
 
 impl Cheatsheet {
-    /// As wide as there is room.
     /// The keys of a tab under those of a whole piano, which show where they are. Gives the place of the first.
     fn piano(&mut self, ui: &mut Ui, whole: &Picture, keys: &Picture) -> egui::Rect {
         ui.scope(|ui| {
@@ -110,6 +111,7 @@ impl Cheatsheet {
         .inner
     }
 
+    /// As wide as there is room.
     fn picture(&mut self, ui: &mut Ui, picture: &Picture) -> egui::Rect {
         let size = paint::size(picture, ui.available_width());
         let (rect, _) = ui.allocate_exact_size(size, Sense::hover());
@@ -117,9 +119,9 @@ impl Cheatsheet {
         rect
     }
 
-    /// A card with the choice of staff and `staff` under it, and `words` on the right. Gives whether
-    /// the bass staff was asked for.
-    fn beside(&mut self, ui: &mut Ui, bass: bool, staff: &Picture, words: impl FnOnce(&mut Ui)) -> Option<bool> {
+    /// A card with the choice of staff and `staff` under it, and `words` on the right. Gives the
+    /// staff that was asked for.
+    fn beside(&mut self, ui: &mut Ui, hand: Hand, staff: &Picture, words: impl FnOnce(&mut Ui)) -> Option<Hand> {
         card()
             .show(ui, |ui| {
                 ui.set_width(ui.available_width());
@@ -128,7 +130,7 @@ impl Cheatsheet {
                     let clicked = ui.vertical(|ui| {
                         ui.set_width(half);
                         ui.add_space(4.0);
-                        let clicked = staff_choice(ui, bass, self.settings.lang);
+                        let clicked = staff_choice(ui, hand, self.settings.lang);
                         self.picture(ui, staff);
                         clicked
                     });
@@ -203,7 +205,7 @@ impl Cheatsheet {
 
         let [notes, interval, semitones] = now.words(lang);
         let mut listen = false;
-        self.beside(ui, now.bass(), &now.staff(lang), |ui| {
+        self.beside(ui, now.hand(), &now.staff(lang), |ui| {
             title(ui, &notes);
             ui.label(RichText::new(interval).font(font(14.0)).color(INK));
             ui.label(RichText::new(semitones).font(font(14.0)).color(MUTED));
@@ -211,10 +213,10 @@ impl Cheatsheet {
             listen = widgets::listen(ui, lang).clicked();
         })
         .into_iter()
-        .for_each(|bass| next.choose_staff(bass));
+        .for_each(|hand| next.choose_staff(hand));
         self.piano(ui, &now.whole_piano(), &now.piano(lang));
         if listen {
-            self.player.start(now.sound());
+            self.player.start(Instrument::Piano, now.sound());
         }
         self.settings.intervals = next;
         lang.pick(Intervals::AIDS, Intervals::AIDS_EN)
@@ -232,13 +234,13 @@ impl Cheatsheet {
             title(ui, &now.title(lang));
             ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
                 if widgets::listen(ui, lang).clicked() {
-                    self.player.start(now.sound());
+                    self.player.start(Instrument::Piano, now.sound());
                 }
             });
         });
         card().show(ui, |ui| {
             ui.add_space(4.0);
-            staff_choice(ui, now.bass(), lang).into_iter().for_each(|bass| next.choose_staff(bass));
+            staff_choice(ui, now.hand(), lang).into_iter().for_each(|hand| next.choose_staff(hand));
             self.picture(ui, &now.staff(lang));
         });
         self.piano(ui, &now.whole_piano(), &now.piano());
@@ -256,13 +258,13 @@ impl Cheatsheet {
         let mut next = now;
         row(ui, lang.pick("Hoá biểu", "Key signature"), &now.signatures()).into_iter().for_each(|i| next.choose_signature(i));
         let [count, signs] = now.words(lang);
-        self.beside(ui, now.bass(), &now.staff(), |ui| {
+        self.beside(ui, now.hand(), &now.staff(), |ui| {
             ui.add_space(26.0);
             ui.label(RichText::new(count).font(strong(16.0)).color(INK));
             ui.label(RichText::new(signs).font(font(14.0)).color(MUTED));
         })
         .into_iter()
-        .for_each(|bass| next.choose_staff(bass));
+        .for_each(|hand| next.choose_staff(hand));
 
         let opened = ui.horizontal_top(|ui| {
             const GAP: f32 = 8.0;
@@ -291,7 +293,7 @@ impl Cheatsheet {
         row(ui, lang.pick("Thể", "Inversion"), &now.inversions(lang)).into_iter().for_each(|i| next.choose_inversion(i));
         let [name, lowest, semitones] = now.words(lang);
         let mut listen = false;
-        self.beside(ui, now.bass(), &now.staff(lang), |ui| {
+        self.beside(ui, now.hand(), &now.staff(lang), |ui| {
             title(ui, &name);
             ui.label(RichText::new(lowest).font(font(14.0)).color(INK));
             ui.label(RichText::new(semitones).font(font(14.0)).color(MUTED));
@@ -299,13 +301,61 @@ impl Cheatsheet {
             listen = widgets::listen(ui, lang).clicked();
         })
         .into_iter()
-        .for_each(|bass| next.choose_staff(bass));
+        .for_each(|hand| next.choose_staff(hand));
         self.piano(ui, &now.whole_piano(), &now.piano(lang));
         widgets::small(ui, Chords::about_root(lang));
         if listen {
-            self.player.start(now.sound());
+            self.player.start(Instrument::Piano, now.sound());
         }
         self.settings.chords = next;
         lang.pick(Chords::AIDS, Chords::AIDS_EN)
+    }
+
+    pub fn guitar(&mut self, ui: &mut Ui) -> &'static [Aid] {
+        let (lang, now) = (self.settings.lang, self.settings.guitar);
+        let mut next = now;
+        let (name, sign) = names(ui, lang.pick("Nốt, hoặc nốt gốc", "Note, or root"), &now.names(lang), &now.signs());
+        name.into_iter().for_each(|i| next.choose_name(i));
+        sign.into_iter().for_each(|i| next.choose_sign(i));
+        row(ui, lang.pick("Tra gì", "What to look up"), &now.kinds(lang)).into_iter().for_each(|i| next.choose_kind(i));
+        let octaves = now.octaves();
+        if !octaves.is_empty() {
+            row(ui, lang.pick("Quãng tám", "Octave"), &octaves).into_iter().for_each(|i| next.choose_octave(i));
+        }
+
+        ui.horizontal(|ui| {
+            title(ui, &now.title(lang));
+            ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
+                if widgets::listen(ui, lang).clicked() {
+                    self.player.start(Instrument::Guitar, now.sound());
+                }
+            });
+        });
+        let words = |ui: &mut Ui| {
+            for line in now.words(lang) {
+                ui.label(RichText::new(line).font(font(14.0)).color(INK));
+            }
+        };
+        match now.staff() {
+            Some(staff) => {
+                card().show(ui, |ui| {
+                    ui.set_width(ui.available_width());
+                    ui.horizontal(|ui| {
+                        let half = (ui.available_width() - 16.0) / 2.0;
+                        ui.vertical(|ui| {
+                            ui.set_width(half);
+                            self.picture(ui, &staff);
+                        });
+                        ui.add_space(12.0);
+                        ui.vertical(words);
+                    });
+                });
+            }
+            None => words(ui),
+        }
+        self.picture(ui, &now.neck(lang));
+        widgets::small(ui, now.about(lang));
+        self.settings.guitar = next;
+        lang.pick(Guitar::AIDS, Guitar::AIDS_EN)
     }
 }

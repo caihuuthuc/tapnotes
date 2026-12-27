@@ -1,5 +1,6 @@
 package io.tapnotes.app
 
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.junit4.createComposeRule
@@ -12,6 +13,8 @@ import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performSemanticsAction
 import androidx.compose.ui.text.TextLayoutResult
 import androidx.compose.ui.unit.dp
+import androidx.lifecycle.Lifecycle.State
+import androidx.lifecycle.compose.LocalLifecycleOwner
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
@@ -118,6 +121,29 @@ class TheoryScreenTest {
         rule.onNodeWithContentDescription("Xem lại giải thích").performClick()
         rule.pass(60_000)
         press("Bắt đầu")
+        rule.pass(2_000)
+        answer(2u)
+        assertEquals(5_000.0, trainer.answeredAfter.single(), 200.0)
+    }
+
+    @Test
+    fun outOfTheAppNothingSoundsAndNoTimeCounts() {
+        val app = TestApp()
+        rule.setContent {
+            CompositionLocalProvider(LocalLifecycleOwner provides app) { TheoryScreen(state, trainers::getValue) {} }
+        }
+        press("Quãng")
+        press("Quãng 2 và 3")
+        press("Nghe thử")
+        val before = trainer.stops
+        rule.runOnUiThread { app.lifecycle.currentState = State.CREATED }
+        assertEquals(before + 1, trainer.stops)
+        rule.runOnUiThread { app.lifecycle.currentState = State.RESUMED }
+        press("Bắt đầu")
+        rule.pass(3_000)
+        rule.runOnUiThread { app.lifecycle.currentState = State.CREATED }
+        rule.pass(60_000)
+        rule.runOnUiThread { app.lifecycle.currentState = State.RESUMED }
         rule.pass(2_000)
         answer(2u)
         assertEquals(5_000.0, trainer.answeredAfter.single(), 200.0)

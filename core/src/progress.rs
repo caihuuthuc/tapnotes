@@ -55,10 +55,10 @@ impl Progress {
         best[slot(None)] > 0 || alone(Hand::Left, Hand::Right) || alone(Hand::Right, Hand::Left)
     }
 
-    /// What stands above the lesson list: how many of `lessons` are passed.
-    pub fn passed_label(&self, lessons: &[Lesson]) -> String {
+    /// What stands above the lesson list: how many of `lessons`, called `what`, are passed.
+    pub fn passed_label(&self, lessons: &[Lesson], what: &str) -> String {
         let passed = lessons.iter().filter(|l| self.passed(l)).count();
-        format!("Đã qua {passed}/{} bài", lessons.len())
+        format!("Đã qua {passed}/{} {what}", lessons.len())
     }
 
     /// What the lesson list says: the best tempo, ticked once it reaches the lesson's own.
@@ -108,12 +108,12 @@ mod tests {
     fn the_count_leaves_out_what_does_not_pass_a_lesson() {
         let all = builtins::all();
         let mut p = Progress::default();
-        assert_eq!(p.passed_label(&all), "Đã qua 0/32 bài");
+        assert_eq!(p.passed_label(&all, "bài"), "Đã qua 0/32 bài");
         p.pass(&all[0].name, Some(Hand::Right), 40);
         p.pass(&all[4].name, None, 40);
         p.pass(&all[5].name, Some(Hand::Left), 40);
         p.pass("Của tôi", None, 40);
-        assert_eq!(p.passed_label(&all), "Đã qua 2/32 bài");
+        assert_eq!(p.passed_label(&all, "bài"), "Đã qua 2/32 bài");
     }
 
     #[test]

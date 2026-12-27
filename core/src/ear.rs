@@ -2,11 +2,11 @@
 //! direction of the second note to every interval up to the octave, then three of chords.
 
 use crate::chords::{self, Chord, Kind, SEVENTH_NAMES};
-use crate::intervals::{self, INTERVALS, Note, draw};
+use crate::intervals::{self, INTERVALS, draw};
 use crate::keys::{Guide, Sound};
 use crate::lesson::{Hand, Pitch};
 use crate::level::{self, Exercise, Limits};
-use crate::reading::rare;
+use crate::theory::{Note, rare};
 use crate::view::{Drawing, Shape};
 
 /// How long to leave a right interval on screen before `next`, in ms.
@@ -275,9 +275,7 @@ fn guide(level: usize) -> Guide {
         _ => return chord_guide(level),
     };
     let page = intervals::Guide::new(Hand::Right, &list, text);
-    // Each pair one note after the other, then a rest.
-    let notes = (0..).zip(&page.sound).flat_map(|(i, &[a, b])| [(3 * i, a), (3 * i + 1, b)]).collect();
-    Guide { staff: page.staff, keyboard: page.keyboard, text, sound: Sound { notes, secs: 0.4 } }
+    Guide { staff: page.staff, keyboard: page.keyboard, text, sound: page.sound }
 }
 
 fn chord_guide(level: usize) -> Guide {

@@ -10,6 +10,7 @@ path = "src/main.rs"
 
 [dependencies]
 tapnotes-core = { path = "../core" }
+tapnotes-fonts = { path = "../fonts" }
 applog = { path = "../../applog-crate" }
 eframe = "0.38"
 rfd = "0.18"

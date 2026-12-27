@@ -40,7 +40,7 @@ fn two_four_example_from_the_doc() {
          L: 1/C3      | 1/G2 2/G2      | 1/C3\n",
         2,
     );
-    assert_eq!((l.name.as_str(), l.beats, l.bars, l.tempo), ("T", 2, 3, 80));
+    assert_eq!((l.name.as_str(), l.meter.0, l.bars, l.tempo), ("T", 2, 3, 80));
     assert_eq!(
         l.right,
         vec![
@@ -129,6 +129,8 @@ fn errors_name_line_and_bar() {
     assert_eq!(err("1 2 &", 4), (1, 1, BadDuration));
     assert_eq!(err("R: 1\nL: 1 | 1", 4).2, BarCountMismatch);
     assert_eq!(err("R: 1\nR: 1", 4), (2, 0, DuplicateHand));
+    assert_eq!(err("R: 1 | 1\nL: 1 | 1/r 2/t", 2), (2, 2, LooseTie));
+    assert_eq!(err("1/t", 4), (1, 1, LooseTie));
 }
 
 #[test]
@@ -164,7 +166,7 @@ fn written_text_parses_back_to_the_same_lesson() {
     let tricky = ok("R: 1/F#4 & 2/r a | 1/Bb3 la/r li/A5 2/C6\nL: 1/r 2 | 1/E4 e &", 2);
     for l in builtins::all().into_iter().chain([tricky]) {
         let text = write(&l);
-        let back = parse(&text, &l.name, l.beats, l.tempo).unwrap_or_else(|e| panic!("{}: {e}\n{text}", l.name));
+        let back = parse(&text, &l.name, l.meter.0, l.tempo).unwrap_or_else(|e| panic!("{}: {e}\n{text}", l.name));
         assert_eq!(back, l, "{text}");
     }
 }

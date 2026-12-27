@@ -112,7 +112,7 @@ pub fn picture(p: &Painter, masks: &mut Masks, picture: &Picture, rect: Rect) {
                 Shape::Dot { cx, cy, r } | Shape::Mark { cx, cy, r } => {
                     p.circle_filled(at(cx, cy), r as f32 * k, ink);
                 }
-                Shape::PianoKey { x, y, w, h, black, on } => {
+                Shape::PianoKey { x, y, w, h, black, on, .. } => {
                     let edge = Stroke::new(thick(0.9), INK);
                     p.rect(area(x, y, w, h), 2.0, key_color(part.tone, black, on), edge, StrokeKind::Middle);
                 }
@@ -120,6 +120,13 @@ pub fn picture(p: &Painter, masks: &mut Masks, picture: &Picture, rect: Rect) {
                     let size = size as f32 * k;
                     let font = if part.tone == Tone::Muted { look::font(size) } else { look::strong(size) };
                     words(p, at(x, y), text, font, ink);
+                }
+                // Nothing to see but where the picture is on: a disc, or a ring for an open string.
+                Shape::Fret { on: false, .. } => {}
+                Shape::Fret { x, y, w, h, at: place, .. } => {
+                    let fill = if place.fret > 0 && part.tone == Tone::Chosen { TINT } else { Color32::WHITE };
+                    let r = w.min(h) as f32 * 0.46 * k;
+                    p.circle(area(x, y, w, h).center(), r, fill, (thick(1.2), ink));
                 }
                 Shape::Stroke { .. } => unreachable!("the Cheatsheet has no strokes"),
             }

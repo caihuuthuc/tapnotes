@@ -109,8 +109,8 @@ private fun Lesson(
         Zones(state, run.tick, run::tap)
         if (stopped) StartTarget(run::start)
         run.count?.let {
-            val beats = remember(state.lesson) { state.shelf.meta(state.lesson).beats }
-            CountOverlay(it, strongCount(beats, it.toUInt()), run.last?.verdict)
+            val meter = remember(state.lesson) { state.shelf.meta(state.lesson).meter }
+            CountOverlay(it, strongCount(meter, it.toUInt()), run.last?.verdict)
         }
         run.report?.let {
             val next = remember(it) { if (it.passed) state.shelf.after(state.lesson, state.stored()) else null }
@@ -137,7 +137,7 @@ private fun Lesson(
         MeterSign(state)
         if (stopped && onPage != null) PageButton(Modifier.align(Alignment.TopEnd), onPage)
         MenuButton {
-            run.stop()
+            run.halt()
             onMenu(true)
         }
         Drawer(

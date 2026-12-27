@@ -1,10 +1,15 @@
 # TapNotes
 
+- Tra cứu code khi repo có `.codegraph/`: gọi `codegraph_explore` trước khi tìm hoặc đọc code. Ghi chính xác tên file hoặc symbol trong query.
+- Sửa log hoặc truy ngược một sự kiện: xem `docs/logging.md`.
+- Đổi mascot ứng dụng: cập nhật ảnh nguồn và chạy `scripts/update-icons.ps1`. Xem mục Cross-platform trong `docs/design-system.md`.
+
 - Thêm, xem, kiểm tra bài nhạc: dùng `tapnotes-cli`, hướng dẫn ở `.claude/skills/run-tapnotes-cli/SKILL.md`.
 - Chạy thử app Android trên máy ảo: `.claude/skills/run-tapnotes-android/SKILL.md`.
 - Chạy thử app desktop: `.claude/skills/run-tapnotes-desktop/SKILL.md`.
-- `web/` ngừng phát triển: bỏ qua phần web trong mọi task, kể cả khi tiêu chí của task có nhắc web.
-- Tiêu chí cần người nghe hoặc cần điện thoại thật: nêu ra cho người dùng trước khi viết code, vì chỉ họ kiểm tra được.
+- Chạy thử và kiểm tra app web: `.claude/skills/run-tapnotes-web/SKILL.md`.
+- `web/` chỉ để dạy bằng bài giảng (Lecture), Android giữ mọi bài tập: `docs/adr/0002-web-teaches-android-trains.md`. Task về bài tập thì bỏ qua phần web, kể cả khi tiêu chí của task có nhắc web.
+- Tiêu chí cần người nghe hoặc cần điện thoại thật: tách thành task riêng giao cho người dùng (`-a @user`) và nêu ra trước khi viết code, vì chỉ họ kiểm tra được. Task code đóng khi các tiêu chí còn lại đạt.
 - Review theo `CODING_STANDARDS.md`. Commit chưa review: `scripts/unreviewed.ps1`.
 - Định dạng file text của bài: `docs/score-text-format.md`.
 - Tổng quan repo, build và test: `README.md`.

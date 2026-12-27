@@ -153,7 +153,7 @@ pub fn page(lesson: &Lesson) -> Option<LessonPage> {
     let (ticks, text) = about(&lesson.name)?;
     let sounds = |hand| lesson.hand(hand).iter().any(|i| i.elements().iter().any(|e| *e != Element::Rest));
     let notes = |hand| sounds(hand).then(|| excerpt(lesson, hand, ticks.clone()));
-    let meter = lesson.meter();
+    let meter = lesson.meter;
     // Every whole count, also while a note is held, and what notes start on between them.
     let whole = ticks.clone().step_by(meter.count_ticks() as usize);
     let mut labels: BTreeMap<u32, String> =
@@ -192,12 +192,18 @@ impl SeenPages {
 
 /// Whether to remind of calibrating before `lesson` opens. `reminded` is whether that was done.
 pub fn reminds(library: &Library, lesson: &Lesson, progress: &Progress, calibrated: bool, reminded: bool) -> bool {
-    lesson.name == library.first(false).name && !calibrated && !reminded && !progress.any()
+    lesson.name == library.first(false).name && reminds_to_calibrate(progress, calibrated, reminded)
+}
+
+/// The same where nothing comes before another, as with strumming patterns.
+pub fn reminds_to_calibrate(progress: &Progress, calibrated: bool, reminded: bool) -> bool {
+    !calibrated && !reminded && !progress.any()
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::lesson::Meter;
     use crate::builtins::{self, GROUPS};
     use crate::lesson::Item;
     use crate::timeline::onsets;
@@ -217,8 +223,8 @@ mod tests {
             l.left.iter().chain(&l.right).any(single)
         };
         let mut firsts = vec![
-            first(&|l| l.beats == 2),
-            first(&|l| l.beats == 6),
+            first(&|l| l.meter == Meter(2)),
+            first(&|l| l.meter == Meter(6)),
             first(&|l| has(l, Some(6), &|e| *e == Element::Rest)),
             first(&|l| has(l, Some(9), &|e| *e != Element::Rest)),
             first(&|l| has(l, None, &|e| *e == Element::Tie)),

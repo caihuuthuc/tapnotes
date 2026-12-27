@@ -52,7 +52,7 @@ impl Run {
         if heard > self.sound_secs + TAIL_SECS {
             return RunFrame::Over;
         }
-        let meter = self.lesson.meter();
+        let meter = self.lesson.meter;
         let tick = meter.transport(self.bpm, meter.count_in_secs(self.bpm)).tick_at(heard);
         let left = -tick / meter.count_ticks() as f64;
         let count = (tick < 0.0).then(|| (left.ceil() as u32).min(meter.count_in()));
@@ -66,7 +66,7 @@ impl Run {
 
     /// The results, left then right; `None` for a hand that is not practised.
     pub fn finish(&self, delay_ms: f64) -> [Option<HandResult>; 2] {
-        let meter = self.lesson.meter();
+        let meter = self.lesson.meter;
         let start = meter.count_in_secs(self.bpm);
         let click_ms = meter.click_secs(self.bpm) * 1000.0;
         [(Hand::Left, 0), (Hand::Right, 1)].map(|(hand, i)| {
@@ -157,6 +157,7 @@ impl Calibration {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::lesson::Meter;
     use crate::clock::TICKS_PER_QUARTER;
     use crate::{builtins, songs};
 
@@ -220,7 +221,7 @@ mod tests {
     #[test]
     fn a_read_through_in_six_eight_goes_by_its_two_beats() {
         // 60 dotted quarters a minute: 2 s for the count-in from 6, and 2 s for each bar.
-        let piece = builtins::all().into_iter().find(|l| l.beats == 6 && l.bars > 1).unwrap();
+        let piece = builtins::all().into_iter().find(|l| l.meter == Meter(6) && l.bars > 1).unwrap();
         let r = ReadThrough::new(piece, 60.0, 60.0);
         let playing = |count, bar| ReadThroughFrame::Playing { count, bar };
         assert_eq!(r.frame(0.1, 0.0), playing(Some(6), 0));

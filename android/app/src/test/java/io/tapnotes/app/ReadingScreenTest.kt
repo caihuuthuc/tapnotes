@@ -1,5 +1,6 @@
 package io.tapnotes.app
 
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.test.assert
@@ -12,6 +13,8 @@ import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.unit.dp
+import androidx.lifecycle.Lifecycle.State
+import androidx.lifecycle.compose.LocalLifecycleOwner
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Rule
@@ -128,6 +131,28 @@ class ReadingScreenTest {
         press("Rê")
         assertEquals(5_000.0, reader.answeredAfter.single(), 200.0)
         rule.onNodeWithText("1/20").assertIsDisplayed()
+    }
+
+    @Test
+    fun outOfTheAppNothingSoundsAndNoTimeCounts() {
+        val app = TestApp()
+        rule.setContent {
+            CompositionLocalProvider(LocalLifecycleOwner provides app) { ReadingScreen(state, reader) {} }
+        }
+        open()
+        press("Nghe thử")
+        val before = reader.stops
+        rule.runOnUiThread { app.lifecycle.currentState = State.CREATED }
+        assertEquals(before + 1, reader.stops)
+        rule.runOnUiThread { app.lifecycle.currentState = State.RESUMED }
+        press("Bắt đầu")
+        rule.pass(3_000)
+        rule.runOnUiThread { app.lifecycle.currentState = State.CREATED }
+        rule.pass(60_000)
+        rule.runOnUiThread { app.lifecycle.currentState = State.RESUMED }
+        rule.pass(2_000)
+        press("Rê")
+        assertEquals(5_000.0, reader.answeredAfter.single(), 200.0)
     }
 
     @Test

@@ -10,6 +10,7 @@
 #   window.ps1 drag                    window moved and resized with the real mouse; not while the PC is in use
 param([Parameter(Mandatory)][ValidateSet('up', 'show', 'tap', 'shot', 'down', 'readme', 'look', 'drag')][string]$Command,
     [switch]$Cheatsheet,
+    [switch]$IncludeTitleBar,
     [Parameter(ValueFromRemainingArguments)][string[]]$Rest)
 
 $ErrorActionPreference = 'Stop'
@@ -143,15 +144,25 @@ function Invoke-Button([string]$Text) {
 function Save-Picture([string]$Path) {
     $handle = [IntPtr](Get-Window).Current.NativeWindowHandle
     $box = New-Object Win+Box
-    [void][Win]::GetClientRect($handle, [ref]$box)
-    $picture = New-Object Drawing.Bitmap $box.Right, $box.Bottom
+    if ($IncludeTitleBar) {
+        [void][Win]::GetWindowRect($handle, [ref]$box)
+        $width = $box.Right - $box.Left
+        $height = $box.Bottom - $box.Top
+        $flags = 2
+    } else {
+        [void][Win]::GetClientRect($handle, [ref]$box)
+        $width = $box.Right
+        $height = $box.Bottom
+        $flags = 3
+    }
+    $picture = New-Object Drawing.Bitmap $width, $height
     $canvas = [Drawing.Graphics]::FromImage($picture)
     # All of one colour until the app has drawn.
     for ($i = 0; $i -lt 20; $i++) {
         $target = $canvas.GetHdc()
-        $ok = [Win]::PrintWindow($handle, $target, 3) # the client area, drawn by the GPU
+        $ok = [Win]::PrintWindow($handle, $target, $flags)
         $canvas.ReleaseHdc($target)
-        $colours = 0..199 | ForEach-Object { $picture.GetPixel($_ * $box.Right / 200, $_ * $box.Bottom / 200).ToArgb() } | Sort-Object -Unique
+        $colours = 0..199 | ForEach-Object { $picture.GetPixel([Math]::Floor($_ * $width / 200), [Math]::Floor($_ * $height / 200)).ToArgb() } | Sort-Object -Unique
         if ($ok -and @($colours).Count -gt 1) { $picture.Save($Path); return }
         Start-Sleep -Milliseconds 250
     }

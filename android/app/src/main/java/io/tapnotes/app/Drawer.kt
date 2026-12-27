@@ -36,6 +36,7 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
@@ -93,11 +94,11 @@ fun StepButton(up: Boolean, onClick: () -> Unit) {
     ) { Text(if (up) "+" else "−") }
 }
 
-/** The note BPM counts, where `beats` is the upper number of the meter. */
+/** The note BPM counts, where `meter` is its upper number. */
 @Composable
-fun BeatNote(beats: UByte) {
+fun BeatNote(meter: UByte) {
     val geometry = remember { geometry() }
-    Shapes(remember(beats) { beatNote(beats) }, geometry.beatWidth, geometry.beatHeight, Modifier.size(15.dp, 26.dp))
+    Shapes(remember(meter) { beatNote(meter) }, geometry.beatWidth, geometry.beatHeight, Modifier.size(15.dp, 26.dp))
 }
 
 /** The file's text; `null` when it cannot be read or is too big to be a lesson. */
@@ -165,7 +166,7 @@ fun Drawer(
         enter = slideInHorizontally { -it },
         exit = slideOutHorizontally { -it },
     ) {
-        Panel(state, onPicked, onCalibrate, onBack)
+        Panel(state, open, onPicked, onCalibrate, onBack)
     }
 }
 
@@ -177,7 +178,7 @@ private fun Choices(content: @Composable () -> Unit) = FlowRow(
 ) { content() }
 
 @Composable
-private fun Panel(state: AppState, onPicked: () -> Unit, onCalibrate: () -> Unit, onBack: () -> Unit) {
+private fun Panel(state: AppState, open: Boolean, onPicked: () -> Unit, onCalibrate: () -> Unit, onBack: () -> Unit) {
     val focus = LocalFocusManager.current
     var error by remember { mutableStateOf<String?>(null) }
     var doomed by remember { mutableStateOf<String?>(null) }
@@ -185,7 +186,7 @@ private fun Panel(state: AppState, onPicked: () -> Unit, onCalibrate: () -> Unit
     var version by remember { mutableIntStateOf(0) }
     val rows = remember(version, state.only) { state.shelf.rows(state.only?.toUInt(), state.stored()) }
     var typed by remember(state.bpm) { mutableStateOf(state.bpm.toString()) }
-    val beats = remember(state.lesson) { state.shelf.meta(state.lesson).beats }
+    val meter = remember(state.lesson) { state.shelf.meta(state.lesson).meter }
     fun commit() {
         parseBpm(typed)?.let { state.tempo(it.toInt()) }
         typed = state.bpm.toString()
@@ -193,6 +194,8 @@ private fun Panel(state: AppState, onPicked: () -> Unit, onCalibrate: () -> Unit
     // Closing the menu does not take the focus away first, so keep what was typed.
     val commitOnClose by rememberUpdatedState(::commit)
     DisposableEffect(Unit) { onDispose { commitOnClose() } }
+    // Not only once it has slid away: a run may start before.
+    LaunchedEffect(open) { if (!open) commit() }
 
     val import = rememberImport(state) {
         error = it
@@ -216,7 +219,7 @@ private fun Panel(state: AppState, onPicked: () -> Unit, onCalibrate: () -> Unit
             Column {
                 Text("BPM")
                 Row(Modifier.clearAndSetSemantics { }, verticalAlignment = Alignment.CenterVertically) {
-                    BeatNote(beats)
+                    BeatNote(meter)
                     Text(" =")
                 }
             }
@@ -229,7 +232,7 @@ private fun Panel(state: AppState, onPicked: () -> Unit, onCalibrate: () -> Unit
                         // Three digits, also in large text.
                         .width(80.dp * LocalDensity.current.fontScale.coerceIn(1f, 1.4f))
                         .onFocusChanged { if (!it.isFocused) commit() }
-                        .semantics { contentDescription = tempoLabel(beats) },
+                        .semantics { contentDescription = tempoLabel(meter) },
                     singleLine = true,
                     keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number, imeAction = ImeAction.Done),
                     keyboardActions = KeyboardActions(onDone = { commit(); focus.clearFocus() }),
