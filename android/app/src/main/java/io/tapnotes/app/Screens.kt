@@ -237,14 +237,13 @@ fun ResultsScreen(report: Report, next: Step?, onNext: (Step) -> Unit, onAgain: 
             Modifier.fillMaxWidth(),
             horizontalArrangement = Arrangement.spacedBy(16.dp, Alignment.CenterHorizontally),
         ) {
-            for ((title, column) in listOf("Tay trái" to report.left, "Tay phải" to report.right)) {
-                if (column == null) continue
+            for (column in report.columns) {
                 Column(
                     Modifier.weight(1f, fill = false).widthIn(max = 600.dp),
                     horizontalAlignment = Alignment.CenterHorizontally,
                     verticalArrangement = Arrangement.spacedBy(4.dp),
                 ) {
-                    Text(title, fontSize = 20.sp, fontWeight = FontWeight.Bold)
+                    Text(column.title, fontSize = 20.sp, fontWeight = FontWeight.Bold)
                     column.lines.forEachIndexed { i, line ->
                         Text(
                             line,
@@ -255,7 +254,7 @@ fun ResultsScreen(report: Report, next: Step?, onNext: (Step) -> Unit, onAgain: 
                     }
                     if (column.offsets.isNotEmpty()) {
                         Column(Modifier.semantics { contentDescription = column.offsets.joinToString() }) {
-                            column.bars.forEach { MarkedBar(it) }
+                            column.bars.forEach { MarkedBar(it, row = column.row) }
                         }
                     }
                 }
@@ -315,9 +314,9 @@ fun CalibrationScreen(
     }
 }
 
-/** Comes once, before the first lesson. Both buttons lead on to it. */
+/** Comes once, before the first lesson. Both buttons lead on to it. `later` is where else to calibrate. */
 @Composable
-fun ReminderScreen(onCalibrate: () -> Unit, onSkip: () -> Unit) {
+fun ReminderScreen(onCalibrate: () -> Unit, onSkip: () -> Unit, later: String = "Menu › Hiệu chỉnh tay") {
     Overlay(Alignment.CenterVertically) {
         Text(
             "Đo độ trễ của máy trước nhé?",
@@ -338,7 +337,7 @@ fun ReminderScreen(onCalibrate: () -> Unit, onSkip: () -> Unit) {
             Primary("Hiệu chỉnh", onClick = onCalibrate)
             OutlinedButton(onSkip, Modifier.heightIn(min = 48.dp)) { Text("Bỏ qua") }
         }
-        Text("Bỏ qua thì vẫn đo được sau: Menu › Hiệu chỉnh tay", color = Ink.muted, textAlign = TextAlign.Center)
+        Text("Bỏ qua thì vẫn đo được sau: $later", color = Ink.muted, textAlign = TextAlign.Center)
     }
 }
 

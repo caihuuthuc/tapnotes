@@ -14,8 +14,24 @@ while read -r _ commit remote _; do
     check=1
 done
 [ -n "$check" ] || exit 0
-if [ -n "$(git status --porcelain)" ]; then
-    echo "Not pushed: the check would run with uncommitted changes. Commit or stash them (git stash -u) first." >&2
+check() { powershell -NoProfile -ExecutionPolicy Bypass -File scripts/check.ps1; }
+if [ -z "$(git status --porcelain)" ]; then
+    check
+    exit
+fi
+# Beside the repo, because Cargo.toml finds applog-crate by a relative path.
+root=$(git rev-parse --show-toplevel)
+copy=$(dirname "$root")/tapnotes-push-check
+if [ -e "$copy" ]; then
+    echo "Not pushed: $copy exists. Another push is being checked, or one was stopped: then run git worktree remove $copy" >&2
     exit 1
 fi
-exec powershell -NoProfile -ExecutionPolicy Bypass -File scripts/check.ps1
+echo "There are uncommitted changes: checking the commit without them, in $copy" >&2
+# Git tells a hook which repo it runs for; in the copy that would be the wrong folder.
+unset $(git rev-parse --local-env-vars)
+trap 'cd "$root" && git worktree remove --force "$copy"' EXIT
+trap 'exit 1' INT TERM
+git worktree add --quiet --detach "$copy" "$head" && cd "$copy" || exit 1
+# The libraries are compiled already.
+export CARGO_TARGET_DIR="${CARGO_TARGET_DIR:-$root/target}"
+check

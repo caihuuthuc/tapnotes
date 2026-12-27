@@ -2,7 +2,9 @@
 
 How each exercise works, how it is scored and what its levels ask. Labels are given as the app shows them, in Vietnamese. All exercises are in the Android app; the web app has Lectures instead.
 
-The home page has two groups: `Thực hành` (Practice), with rhythm practice, note reading, sight-reading and ear training, and `Nhạc lý` (music theory), with intervals, scales and keys, and chords. Back leads from an exercise to its group, also when `Học tiếp` opened it, and from there to the home page.
+On top of the home page the learner chooses `Piano` or `Guitar`; the choice is remembered on the device. Each has its own exercises and its own Path, and what is passed for one is kept while the other is chosen. What follows is about the piano, up to [The guitar](#the-guitar).
+
+The home page of the piano has two groups: `Thực hành` (Practice), with rhythm practice, note reading, sight-reading and ear training, and `Nhạc lý` (music theory), with intervals, scales and keys, and chords. Back leads from an exercise to its group, also when `Học tiếp` opened it, and from there to the home page.
 
 ## The Path (`Lộ trình`)
 
@@ -118,3 +120,50 @@ Choose `Thực hành` on the home page, then `Luyện tai` and a level. Each que
 8. major or minor chords
 9. diminished and augmented chords added
 10. a triad or a dominant seventh
+
+## The guitar
+
+Android only. Choose `Guitar` on the home page. It has three exercises: `Nốt trên cần đàn`, `Thế bấm` and `Quạt dây`. All are for standard tuning and frets 0 to 12. Notes are written as guitar music is, an octave above what sounds, and the app plays them as a plucked string. Rhythm practice, music theory and ear training are not repeated here: they stand under `Piano`.
+
+**The Path of the guitar** works as the one of the piano. `Học tiếp` names its next step, what is early is faded and opens all the same, and nothing on it counts for the piano.
+
+| Stage | In this order |
+|---|---|
+| 1 | Places on the neck 1–2, Chord shapes 1, Strumming 1–2 |
+| 2 | Places on the neck 3, Chord shapes 2, Strumming 3–4 |
+| 3 | Places on the neck 4–6, Chord shapes 3, Strumming 5–6 |
+| 4 | Places on the neck 7, Chord shapes 4, Strumming 7–9 |
+| 5 | Places on the neck 8, Chord shapes 5, Strumming 10–11 |
+| 6 | Places on the neck 9–11, Chord shapes 6–7, Strumming 12 |
+
+### Places on the neck (`Nốt trên cần đàn`)
+
+Three kinds of question come equally often: name a written note, press the place of a written note on the neck, and name a place that is marked on the neck. Where a level has the note in two places, either is right, unless the question tells the string. After an answer the note is plucked, and the neck shows its place; after a wrong one the place pressed is marked ✗ and the right one has to be pressed to go on. Each level has a page that explains it, and points work as in note reading. Two stars need a mean under 5 seconds per note at levels 1–7 and under 8 seconds at levels 8–11; three stars need half that time. The eleven levels:
+
+1. string 1, open to fret 3
+2. string 2
+3. string 3, with strings 1 and 2
+4. string 4
+5. string 5
+6. string 6
+7. all six strings in first position, frets 0 to 3
+8. sharps and flats in first position; the two names of a place share a button
+9. fifth position: strings 1 to 3, frets 5 to 8
+10. fifth position on all six strings
+11. all six strings, frets 5 to 12
+
+### Chord shapes (`Thế bấm`)
+
+Half of the questions show a chord diagram to name, the others a chord to pick the diagram of, out of four. In a diagram string 6 is on the left; a number is the finger, a ring an open string, × a string that is not struck. After an answer the chord is strummed and the diagrams have their names. Points work as in note reading; two stars need a mean under 5 seconds, three stars under 2.5. The seven levels:
+
+1. Em, E, Am and A
+2. C, G, D and Dm
+3. the eight of levels 1 and 2
+4. E7, A7, D7, G7, B7 and C7
+5. F, over four strings and with a barre, Fm, B♭ and Bm
+6. the same barre shapes moved along the neck
+7. all of them
+
+### Strumming (`Quạt dây`)
+
+Twelve patterns, each four bars long with chords that change. Choose one, set the BPM with `−` and `+` and press ▶. Tap anywhere on the screen with one hand, once for each stroke; ↓ is a stroke down, ↑ one up. The app cannot tell which way a real hand goes, so only the time of the strokes is scored. It is a Run like those of Rhythm practice, with the same count-in, colours, result and 80% to pass, and a pattern passed at its own BPM or faster has a ✓ in the list. The result shows the arrow of each stroke under its offset. `Chỉ có click` leaves the chords out; the switch is the one of Rhythm practice. The page of the list has `Hiệu chỉnh tay`, whose result is shared with Rhythm practice, and so is the reminder to calibrate: it comes once, before the first pattern or the first built-in lesson, and stays away when the device is calibrated or something of that exercise was passed.

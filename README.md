@@ -3,9 +3,9 @@
 An app for learning to read rhythm with both hands: the right hand follows the treble staff, the left hand follows the bass staff. The app itself is in Vietnamese.
 
 - **Desktop (Windows)**: write lessons. Enter notes, listen to them, save, and export a `.tapnotes` file to share.
-- **Android**: practise by tapping along with a lesson, train note reading, music theory and the ear, with one path for beginners through all of them, and sight-read familiar songs.
+- **Android**: practise by tapping along with a lesson, train note reading, music theory and the ear, with one path for beginners through all of them, and sight-read familiar songs. For the guitar: notes on the neck, chord shapes and strumming, with a path of their own.
 - **Cheatsheet (Windows)**: a small window above the others to look up music theory while another app has the focus.
-- **Web**: Lectures on music theory for a beginner at a computer, each with a guide to playing it on a piano.
+- **Web**: Lectures on music theory for a beginner at a computer, each with a guide to playing it on a piano, and a course for the guitar.
 
 How each exercise works, its scoring and its levels: [docs/exercises.md](docs/exercises.md).
 
@@ -99,14 +99,16 @@ taskkill /IM tapnotes.exe /F
 
 ## Build and run the Cheatsheet
 
+To use it without building it, download `tapnotes-cheatsheet.exe` from [Releases](https://github.com/caihuuthuc/tapnotes/releases) and open it. It is not signed, so Windows may warn the first time: `More info`, then `Run anyway`.
+
 ```powershell
 cargo run -p tapnotes-cheatsheet --release
 ```
 
 The executable is `target\release\tapnotes-cheatsheet.exe`, a single file that runs from wherever you copy it. It does not start with Windows by itself.
 
-- The tabs `Nốt`, `Quãng`, `Gam`, `Giọng` and `Hợp âm` open with a click or the keys 1 to 5. What a tab needs is chosen with its buttons; the answer is on a staff, on a piano and in words. The small piano has all 88 keys and shows where the large keys below it are. `Mẹo nhớ` unfolds what helps to work it out without the Cheatsheet.
-- `Nghe` in `Quãng`, `Gam` and `Hợp âm` plays what is shown. Another choice, another tab or hiding the window stops it.
+- The tabs `Nốt`, `Quãng`, `Gam`, `Giọng`, `Hợp âm` and `Guitar` open with a click or the keys 1 to 6. What a tab needs is chosen with its buttons; the answer is on a staff, on a piano and in words. `Guitar` shows every place of a note on the neck, or ways to hold a chord. The small piano has all 88 keys and shows where the large keys below it are. `Mẹo nhớ` unfolds what helps to work it out without the Cheatsheet.
+- `Nghe` in `Quãng`, `Gam`, `Hợp âm` and `Guitar` plays what is shown. Another choice, another tab or hiding the window stops it.
 - `Ctrl+Alt+N` shows it and hides it again, from any app. `Esc` hides it while it has the focus.
 - It has no title bar: drag any empty place to move it, an edge or a corner to resize it.
 - X hides it too. It stays in the system tray: click the icon to show it, right-click for `Hiện`, `Trợ giúp`, `Giới thiệu` and `Thoát`. Only `Thoát` ends it.
@@ -149,7 +151,13 @@ Where tests go, agreed for every change:
 - `ffi`: what exists only in the bridge, called through the objects Kotlin uses.
 - `android/app/src/test`: Compose screens with a fake trainer. They catch errors in clocks, timers and navigation; let time pass with `rule.pass(ms)`. They cannot hear real sound.
 
-GitHub runs the check with `-Android` for every PR into `develop`, and once more after the merge.
+Try every page of a release build of the web app in a browser, as GitHub does (needs Trunk, Python, Node 22 and Chrome or Edge):
+
+```powershell
+powershell -ExecutionPolicy Bypass -File scripts/test-web.ps1
+```
+
+GitHub runs the check with `-Android` and the web test for every PR into `develop`, and once more after the merge.
 
 To have git run the check on every push, and with `-Android` on every merge into `learning-path`, where GitHub does not run it, turn it on once per clone. The second line is needed because git runs no hook for a fast-forward:
 
@@ -158,7 +166,7 @@ git config core.hooksPath scripts/hooks
 git config branch.learning-path.mergeoptions --no-ff
 ```
 
-The push check reads the files on disk, so it refuses a branch that is not the commit checked out, and a tree with uncommitted changes.
+The push check refuses a branch that is not the commit checked out. With uncommitted changes it checks the commit without them, in a temporary checkout beside the repo.
 
 Git does not check a merge with conflicts, nor one that you finish with `git commit` or `git merge --continue` after the check failed. Run the check with `-Android` before you commit the first; undo the second with `git merge --abort`, fix the branch and merge again.
 
@@ -186,7 +194,7 @@ The Cheatsheet has its own `logs\` and `applog.conf` in `%APPDATA%\TapNotes\chea
 
 ## Web
 
-<https://caihuuthuc.github.io/tapnotes/>, put there by `.github/workflows/pages.yml`: a static web app (Leptos, runs in the browser) with twenty-four Lectures in five parts, from the names of the keys and rhythm to scales, keys, chords, harmony and what a real score says. Each explains one topic with music to see and hear, and ends with a Piano guide: which keys, which fingers, in what order. It has no exercises; those are in the Android app ([why](docs/adr/0002-web-teaches-android-trains.md)). The browser remembers which Lectures are finished. Their texts and music are in `core/src/lecture/topics.rs` and its folder.
+<https://caihuuthuc.github.io/tapnotes/>, put there by `.github/workflows/pages.yml`: a static web app (Leptos, runs in the browser) with two courses. The one for the piano has twenty-four Lectures in five parts, from the names of the keys and rhythm to scales, keys, chords, harmony and what a real score says. The one for the guitar has nineteen in three parts: reading in the first position, accompaniment, then tab, higher positions and fingerstyle. Each Lecture explains one topic with music to see and hear, has a Piano guide or a Guitar guide (which keys or frets, which fingers, in what order) and ends with a summary. It has no exercises; those are in the Android app ([why](docs/adr/0002-web-teaches-android-trains.md)). The browser remembers the chosen instrument and which Lectures are finished. Their texts and music are in `core/src/lecture/topics.rs` and its folder.
 
 Install once:
 
@@ -208,7 +216,7 @@ To only build the release, add `-NoServe`. The result is in `web/dist/` (ignored
 
 ## Android
 
-A native app that runs in landscape: rhythm practice, note reading, sight-reading, theory (intervals, scales and keys, chords) and ear training. How each one works and is scored: [docs/exercises.md](docs/exercises.md).
+A native app that runs in landscape: rhythm practice, note reading, sight-reading, theory (intervals, scales and keys, chords) and ear training, and for the guitar notes on the neck, chord shapes and strumming. How each one works and is scored: [docs/exercises.md](docs/exercises.md).
 
 You need Android Studio (SDK, NDK). Install once:
 

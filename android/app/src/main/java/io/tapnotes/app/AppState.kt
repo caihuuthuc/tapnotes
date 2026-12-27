@@ -6,9 +6,15 @@ import androidx.compose.runtime.mutableDoubleStateOf
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
+import uniffi.tapnotes_ffi.GuitarStored
+import uniffi.tapnotes_ffi.GuitarTopic
+import uniffi.tapnotes_ffi.Instrument
 import uniffi.tapnotes_ffi.Shelf
 import uniffi.tapnotes_ffi.Stored
+import uniffi.tapnotes_ffi.Strumming
 import uniffi.tapnotes_ffi.TheoryTopic
+import uniffi.tapnotes_ffi.instrumentName
+import uniffi.tapnotes_ffi.loadInstrument
 import uniffi.tapnotes_ffi.parseBpm
 
 /** What the app remembers. */
@@ -103,7 +109,12 @@ class AppState(context: Context) {
 
     /** Whether to remind of calibrating before the lesson opens, which is once on each phone. */
     fun remind(): Boolean {
-        if (!shelf.reminds(lesson, manualMs != null, device.contains("tapnotes.reminded"))) return false
+        return once { shelf.reminds(lesson, manualMs != null, it) }
+    }
+
+    /** `due` is given whether the learner was reminded before. */
+    private fun once(due: (Boolean) -> Boolean): Boolean {
+        if (!due(device.contains("tapnotes.reminded"))) return false
         device.edit().putString("tapnotes.reminded", "1").commit()
         return true
     }
@@ -194,6 +205,45 @@ class AppState(context: Context) {
         chords = theory(TheoryTopic.CHORDS),
         ear = ear(),
     )
+
+    /** The strumming patterns with the tempo each was passed at. */
+    val strumming = Strumming(prefs.getString("tapnotes.strumming", null))
+
+    /** `false` when that could not be written. */
+    fun passStrum(pattern: String, bpm: Int): Boolean {
+        strumming.pass(pattern, bpm.toUInt())
+        return put("tapnotes.strumming", strumming.stored())
+    }
+
+    fun guitar(topic: GuitarTopic): String? = prefs.getString(key(topic), null)
+
+    fun saveGuitar(topic: GuitarTopic, stored: String): Boolean = put(key(topic), stored)
+
+    private fun key(topic: GuitarTopic) = when (topic) {
+        GuitarTopic.PLACES -> "tapnotes.guitar_places"
+        GuitarTopic.CHORD_SHAPES -> "tapnotes.guitar_shapes"
+    }
+
+    /** The progress the Path of the guitar is worked out from. */
+    fun guitarStored() = GuitarStored(
+        places = guitar(GuitarTopic.PLACES),
+        chordShapes = guitar(GuitarTopic.CHORD_SHAPES),
+        strumming = strumming.stored(),
+    )
+
+    /** What the learner has in their hands: it decides what the home page offers. */
+    var instrument by mutableStateOf(loadInstrument(prefs.getString("tapnotes.instrument", null)))
+        private set
+
+    fun choose(chosen: Instrument) {
+        instrument = chosen
+        put("tapnotes.instrument", instrumentName(chosen))
+    }
+
+    /** As `remind`, before a strumming pattern. */
+    fun remindOfDelay(): Boolean {
+        return once { strumming.reminds(manualMs != null, it) }
+    }
 
     fun setLatency(ms: Double?): Boolean {
         if (!device.edit().putString("tapnotes.latency_ms", ms?.toString() ?: "").commit()) return false

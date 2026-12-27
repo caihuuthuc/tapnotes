@@ -1,17 +1,20 @@
-//! Drawing primitives, and one hand's rhythm: one row per bar without staff or pitch. Notes on a staff
-//! and a piano for the exercises are in `staff` and `keyboard`.
+//! Drawing primitives, and one hand's rhythm: one row per bar without staff or pitch. Notes on a staff,
+//! a piano and the neck of a guitar are in `staff`, `keyboard` and `neck`.
 
 mod keyboard;
+mod neck;
 mod staff;
 
 pub use keyboard::{keyboard, neighbours_keyboard, steps_keyboard};
-pub(crate) use keyboard::{Under, key_name, lecture_keyboard, step_text};
+pub(crate) use keyboard::{Under, key_name, lecture_keyboard, step_text, whole_keyboard};
+pub(crate) use neck::{diagram, diagram_under, neck, neck_with, strokes};
 pub use staff::{STAFF_HEIGHT, STAFF_WIDTH, StaffNote, chords, pairs, row, staff};
 pub(crate) use staff::{STAFF_Y, aside, chord, empty_staff, empty_staff_at, offset_y, sign_glyph, signature, step_y, whole_note};
 
 use std::ops::Range;
 
-use crate::lesson::{Hand, Lesson, Meter};
+use crate::guitar::Fret;
+use crate::lesson::{Hand, Lesson, Meter, Pitch};
 use crate::notation::{beam_groups, elements};
 use crate::practice::{Grade, grade, offset_text};
 
@@ -177,18 +180,69 @@ pub enum Shape {
     Dot { cx: f64, cy: f64, r: f64 },
     /// A key of the piano, ink outlined; `on` tints it. `midi` is the note it plays.
     PianoKey { x: f64, y: f64, w: f64, h: f64, black: bool, on: bool, midi: i32 },
+    /// A place on the neck of a guitar: nothing to see unless it is `on`, which is a disc with room for a word, or a
+    /// ring for an open string.
+    Fret { x: f64, y: f64, w: f64, h: f64, on: bool, at: Fret },
     /// A blue dot on a key.
     Mark { cx: f64, cy: f64, r: f64 },
     /// `size` units high, centred on `x`, its baseline at `y`.
     Text { x: f64, y: f64, size: f64, text: String },
 }
 
+/// Where an instrument is pressed to sound: a key of a piano, a Fret of a guitar. An app gets it from a shape and only hands it back.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord)]
+pub struct Spot(pub(crate) SpotKind);
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord)]
+pub(crate) enum SpotKind {
+    /// The MIDI number of the note a piano key plays.
+    Piano(i32),
+    Fret(Fret),
+}
+
+impl Spot {
+    /// The key of a piano that plays `pitch`.
+    pub fn piano(pitch: Pitch) -> Spot {
+        Spot(SpotKind::Piano(pitch.midi()))
+    }
+
+    /// "Đô4", "Dây 2, ngăn 1: Đô", "Dây 2 buông: Si".
+    pub fn name(self) -> String {
+        match self.0 {
+            SpotKind::Piano(_) => self.note(),
+            SpotKind::Fret(at) => format!("{}: {}", at.place(), self.note()),
+        }
+    }
+
+    /// The note alone: "Đô4" for a key of a piano, "Đô" for a place on the neck.
+    pub fn note(self) -> String {
+        match self.0 {
+            SpotKind::Piano(midi) => Pitch::from_midi(midi).name_vi(),
+            SpotKind::Fret(at) => key_name(at.written()),
+        }
+    }
+}
+
 impl Shape {
+    /// The spot it is, if it can be pressed.
+    pub fn spot(&self) -> Option<Spot> {
+        match *self {
+            Shape::PianoKey { midi, .. } => Some(Spot(SpotKind::Piano(midi))),
+            Shape::Fret { at, .. } => Some(Spot(SpotKind::Fret(at))),
+            _ => None,
+        }
+    }
+
+    /// Its spot if it is marked.
+    pub(crate) fn marked(&self) -> Option<Spot> {
+        if let Shape::PianoKey { on: true, .. } | Shape::Fret { on: true, .. } = self { self.spot() } else { None }
+    }
+
     /// The same `dy` further down.
     pub(crate) fn lowered(mut self, dy: f64) -> Shape {
         match &mut self {
             Shape::Fill { y, .. } | Shape::Stroke { y, .. } | Shape::StaffLine { y, .. } | Shape::Rect { y, .. }
-            | Shape::PianoKey { y, .. } | Shape::Text { y, .. } => *y += dy,
+            | Shape::PianoKey { y, .. } | Shape::Fret { y, .. } | Shape::Text { y, .. } => *y += dy,
             Shape::Dot { cy, .. } | Shape::Mark { cy, .. } => *cy += dy,
             Shape::Line { y1, y2, .. } => {
                 *y1 += dy;
@@ -211,6 +265,16 @@ impl Drawing {
     /// Whether it shows a piano.
     pub fn is_keyboard(&self) -> bool {
         self.shapes.iter().any(|s| matches!(s, Shape::PianoKey { .. }))
+    }
+
+    /// Whether it shows an instrument that can be pressed.
+    pub fn is_instrument(&self) -> bool {
+        self.shapes.iter().any(|s| s.spot().is_some())
+    }
+
+    /// Whether it shows how a chord is held on a guitar: the only one of a neck that is upright.
+    pub fn is_diagram(&self) -> bool {
+        self.shapes.iter().any(|s| matches!(s, Shape::Fret { .. })) && self.width < self.height
     }
 }
 

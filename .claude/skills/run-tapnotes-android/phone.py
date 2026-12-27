@@ -10,6 +10,8 @@ python phone.py walk out.png "Thực hành" "Thị tấu" "Khúc hoan ca" "Chạ
                                       for a screen that moves: "+3.5" is 3.5 seconds after the last tap. Prints when it
                                       was taken, as one takes a moment, and whether the app was playing sound
 python phone.py up                    emulator started, app built, installed and opened; ends once the app stays on screen
+python phone.py up path/to/app.apk    install and open an APK already built for the emulator
+python phone.py icon out.png          show the installed icon in Android App info and capture it
 python phone.py pass ear 3            level 3 played from 19 points to its pass, by guessing;
                                       also "intervals", "keys", "chords" and "reading". Overwrites its progress
 python phone.py start                 how long the longest lesson takes from ▶ to its count-in, three times; fails over 500 ms.
@@ -191,7 +193,24 @@ def screen_as(font, size):
         adb("shell", "wm", "density", "reset")
 
 
-def up():
+def wake():
+    adb("shell", "input", "keyevent", "KEYCODE_WAKEUP")
+    adb("shell", "wm", "dismiss-keyguard")
+
+
+def icon(path):
+    wake()
+    adb("shell", "am", "start", "-W", "-a", "android.settings.APPLICATION_DETAILS_SETTINGS", "-d", f"package:{APP}")
+    for _ in range(8):
+        if any(n.app == "com.android.settings" and n.text == "TapNotes" and n.seen() for n in dump()):
+            with open(path, "wb") as out:
+                out.write(screenshot())
+            return
+        time.sleep(0.5)
+    sys.exit("TapNotes did not appear in Android App info")
+
+
+def up(apk=None):
     if b"emulator-" not in subprocess.run([ADB, "devices"], capture_output=True).stdout:
         # Without its own console and output it does not hold this script.
         subprocess.Popen(
@@ -199,7 +218,8 @@ def up():
             stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL,
             creationflags=subprocess.DETACHED_PROCESS | subprocess.CREATE_NEW_PROCESS_GROUP,
         )
-    subprocess.run(["powershell", "-ExecutionPolicy", "Bypass", "-File", "scripts/build-android.ps1", "-Emulator"], cwd=ROOT, check=True)
+    if apk is None:
+        subprocess.run(["powershell", "-ExecutionPolicy", "Bypass", "-File", "scripts/build-android.ps1", "-Emulator"], cwd=ROOT, check=True)
     for _ in range(90):
         booted = subprocess.run([ADB, "-e", "shell", "getprop", "sys.boot_completed"], capture_output=True).stdout
         if booted.strip() == b"1":
@@ -209,8 +229,12 @@ def up():
         sys.exit("the emulator did not start")
     # Otherwise "Pixel Launcher isn't responding" may cover the app.
     adb("shell", "settings", "put", "global", "hide_error_dialogs", "1")
-    env = {"JAVA_HOME": r"C:\Program Files\Android\Android Studio\jbr", "ANDROID_HOME": SDK, **os.environ}
-    subprocess.run([ROOT + r"\android\gradlew.bat", "-p", "android", "-q", "installDebug"], cwd=ROOT, env=env, check=True)
+    if apk is None:
+        env = {"JAVA_HOME": r"C:\Program Files\Android\Android Studio\jbr", "ANDROID_HOME": SDK, **os.environ}
+        subprocess.run([ROOT + r"\android\gradlew.bat", "-p", "android", "-q", "installDebug"], cwd=ROOT, env=env, check=True)
+    else:
+        subprocess.run([ADB, "-e", "install", "-r", apk], check=True)
+    wake()
     open_app()
     # A phone that has just started may still put its launcher over the app.
     steady = 0
@@ -467,9 +491,11 @@ def main(command):
             for text in texts:
                 tap(text)
             print(*(n[0] for n in nodes()), sep="\n")
-        case ["up"]:
-            up()
+        case ["up", *apks] if len(apks) <= 1:
+            up(apks[0] if apks else None)
             print(*(n[0] for n in nodes()), sep="\n")
+        case ["icon", path]:
+            icon(path)
         case ["pass", key, level] if key in WAYS:
             play(key, int(level))
             print(*(n[0] for n in nodes()), sep="\n")

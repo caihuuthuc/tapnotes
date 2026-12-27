@@ -9,6 +9,11 @@ pub fn on_degrees() -> Lecture {
         part: HARMONY,
         title: "Hợp âm trên từng bậc",
         about: "Bảy hợp âm có sẵn trong mỗi giọng",
+        summary: [
+            "Dùng các nốt cách bậc trong gam để dựng hợp âm.",
+            "Trong giọng trưởng, I, IV và V là hợp âm trưởng.",
+            "Trong La thứ, nâng Sol lên Sol thăng biến Em thành E.",
+        ],
         sections: vec![
             section(
                 "Bảy hợp âm của Đô trưởng",
@@ -98,6 +103,11 @@ pub fn functions() -> Lecture {
         part: HARMONY,
         title: "Chức năng hoà âm và kết",
         about: "Hợp âm nghỉ, hợp âm rời đi, hợp âm kéo về",
+        summary: [
+            "Chủ tạo chỗ nghỉ, hạ át dẫn đi và át tạo sức căng.",
+            "Kết nửa dừng ở V, kết biến cách đi từ IV về I.",
+            "Cuối câu, thử thay I sau V bằng vi để nghe kết tránh.",
+        ],
         sections: vec![
             section(
                 "Ba vai trò",
@@ -110,7 +120,7 @@ pub fn functions() -> Lecture {
             section(
                 "Kết trọn",
                 "Chỗ câu nhạc dừng lại gọi là kết. \
-                 V về I là kết trọn, còn gọi là kết chính cách, nghe như dấu chấm hết câu. \
+                 V về I ở cuối câu là kết chính cách. Để kết trọn, cả hai hợp âm phải ở thể gốc và nốt cao nhất khi về I phải là âm chủ. Nếu thiếu một điều kiện, đó là kết chính cách không hoàn toàn. \
                  Dùng V7 thay cho V thì sức kéo còn mạnh hơn.",
                 two_hands(&[("G3+D4+G4+B4", "V"), ("C3+E4+G4+C5", "I")]),
             ),
@@ -162,6 +172,11 @@ pub fn progressions() -> Lecture {
         part: HARMONY,
         title: "Vòng hợp âm và nối hợp âm",
         about: "Những vòng hay gặp, và cách chuyển tay cho mượt",
+        summary: [
+            "Đọc vòng bằng bậc để chuyển sang giọng khác.",
+            "Giữ nốt chung và chọn thể đảo để tay di chuyển ít hơn.",
+            "Trong Đô trưởng, ii–V–I có thể chơi bằng Dm7, G7 và Cmaj7.",
+        ],
         sections: vec![
             section(
                 "Vòng I, V, vi, IV",
@@ -188,7 +203,7 @@ pub fn progressions() -> Lecture {
                 "Nếu hợp âm nào cũng ở thể gốc thì tay phải nhảy xa và tiếng nghe giật. \
                  Hãy giữ yên nốt chung, đưa các nốt còn lại đến phím gần nhất. \
                  Cùng là C, F, G, C: ở hình đầu mọi hợp âm ở thể gốc nên tay nhảy, ở hình sau nối bằng thể đảo. \
-                 Bấm Nghe để nghe hình đầu rồi đến hình sau.",
+                 Bấm Nghe thử để nghe hình đầu rồi đến hình sau.",
                 {
                     let jumping = [("C4+E4+G4", "C"), ("F4+A4+C5", "F"), ("G4+B4+D5", "G"), ("C4+E4+G4", "C")];
                     let joined = [("C4+E4+G4", "C"), ("C4+F4+A4", "F/C"), ("B3+D4+G4", "G/B"), ("C4+E4+G4", "C")];
@@ -228,6 +243,11 @@ pub fn beyond() -> Lecture {
         part: HARMONY,
         title: "Nốt ngoài hợp âm, hợp âm mượn và chuyển giọng",
         about: "Bước ra khỏi giọng rồi quay về",
+        summary: [
+            "Nốt lướt nối hai nốt, nốt thêu rời rồi trở về cùng một nốt.",
+            "Hợp âm mượn có thể đến từ giọng cùng tên.",
+            "Át phụ có thể làm nổi một hợp âm mà chưa đổi hẳn âm chủ.",
+        ],
         sections: vec![
             section(
                 "Nốt lướt và nốt thêu",
@@ -268,11 +288,12 @@ pub fn beyond() -> Lecture {
                 "Chuyển giọng",
                 "Chuyển giọng là đổi hẳn sang một nốt chủ mới. \
                  Cách êm nhất là đi qua một hợp âm có trong cả hai giọng: Am là vi của Đô trưởng, cũng là ii của Sol trưởng. \
-                 Sau đó D7 rồi G xác nhận nhà mới. \
+                 D7 rồi G có thể chỉ làm nổi bật Sol trong chốc lát. Nghe thêm C, D7 rồi G ở thể gốc để cảm nhận Sol đã thành chỗ nghỉ. \
                  Nếu bản nhạc ở lại đó lâu, hoá biểu cũng được đổi theo.",
                 progression(
                     0,
-                    &[("C4+E4+G4", "C"), ("C4+E4+A4", "Am/C"), ("C4+D4+F#4+A4", "D7/C"), ("B3+D4+G4", "G/B")],
+                    &[("C4+E4+G4", "C"), ("C4+E4+A4", "Am/C"), ("C4+D4+F#4+A4", "D7/C"), ("B3+D4+G4", "G/B"),
+                      ("C4+E4+G4", "C"), ("D4+F#4+A4+C5", "D7"), ("G4+B4+D5", "G")],
                 ),
             ),
         ],

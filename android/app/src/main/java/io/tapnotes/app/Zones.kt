@@ -102,19 +102,7 @@ fun Zones(
                     .weight(1f)
                     .fillMaxHeight()
                     .background(if (hand == 0) Ink.left else Ink.right)
-                    // Every finger that lands is a tap, so both hands count when they land together.
-                    .pointerInput(hand) {
-                        awaitPointerEventScope {
-                            while (true) {
-                                for (change in awaitPointerEvent().changes) {
-                                    if (change.changedToDown()) {
-                                        tap(hand, change.uptimeMillis)
-                                        change.consume()
-                                    }
-                                }
-                            }
-                        }
-                    }
+                    .taps(hand, tap)
                     .windowInsetsPadding(
                         WindowInsets.safeDrawing.only(side + WindowInsetsSides.Vertical)
                     )
@@ -129,9 +117,23 @@ fun Zones(
     }
 }
 
+/** Every finger that lands is a tap, so both hands count when they land together. */
+fun Modifier.taps(hand: Int, onTap: (hand: Int, eventMs: Long) -> Unit) = pointerInput(hand) {
+    awaitPointerEventScope {
+        while (true) {
+            for (change in awaitPointerEvent().changes) {
+                if (change.changedToDown()) {
+                    onTap(hand, change.uptimeMillis)
+                    change.consume()
+                }
+            }
+        }
+    }
+}
+
 /** One bar, gliding to its place around the current one. */
 @Composable
-private fun BarRow(bar: Bar, place: Int, tick: Double?) {
+fun BarRow(bar: Bar, place: Int, tick: Double?) {
     val geometry = remember { geometry() }
     val look = look(place.toLong())
     // Both follow the system's animator scale, so "remove animations" turns the glide off.
@@ -155,12 +157,12 @@ private fun BarRow(bar: Bar, place: Int, tick: Double?) {
     }
 }
 
-/** One bar of the results, each note in the colour of its grade; without `marks` there is no room for them. */
+/** One bar of the results, each note in the colour of its grade; `row` high, or as high as its marks need, if there are `marks`. */
 @Composable
-fun MarkedBar(bar: Bar, marks: Boolean = true) {
+fun MarkedBar(bar: Bar, marks: Boolean = true, row: Double? = null) {
     val g = remember { geometry() }
     val paths = remember(bar) { HashMap<String, Path>() }
-    val height = if (marks) g.markedRow else g.row - g.markedTop
+    val height = row ?: if (marks) g.markedRow else g.row - g.markedTop
     Canvas(Modifier.fillMaxWidth().aspectRatio((g.width / height).toFloat())) {
         scale(size.width / g.width.toFloat(), pivot = Offset.Zero) {
             translate(0f, -g.markedTop.toFloat()) {
@@ -261,6 +263,12 @@ private fun DrawScope.draw(shape: Shape, color: Color, paths: HashMap<String, Pa
             val area = Size(shape.w.toFloat(), shape.h.toFloat())
             drawRect(if (shape.on) Ink.left else if (shape.black) Ink.text else Ink.bg, at, area)
             drawRect(Ink.text, at, area, style = Stroke(0.8f))
+        }
+        is Shape.Fret -> if (shape.on) {
+            val at = Offset((shape.x + shape.w / 2).toFloat(), (shape.y + shape.h / 2).toFloat())
+            val r = (minOf(shape.w, shape.h) * 0.46).toFloat()
+            drawCircle(if (shape.at.fret == 0.toUByte()) Ink.bg else Ink.left, r, at)
+            drawCircle(Ink.text, r, at, style = Stroke(0.8f))
         }
         is Shape.Mark -> drawCircle(
             Ink.sounding,

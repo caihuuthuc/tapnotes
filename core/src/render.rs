@@ -1,10 +1,10 @@
 //! Mixes lessons, notes and clicks to samples.
 
 use crate::clock::{MAX_BPM, TICKS_PER_QUARTER, Transport};
-use crate::lesson::{Hand, Lesson, Pitch};
+use crate::lesson::{Hand, Lesson, Meter, Pitch};
 use crate::practice::{CALIBRATION_CLICKS, CALIBRATION_GAP_SECS, CALIBRATION_WARMUP};
 use crate::schedule::{Event, EventKind, Score};
-use crate::synth::{RELEASE_SECS, click, note_sample};
+use crate::synth::{RELEASE_SECS, click, note_sample, pluck};
 
 /// The calibration clicks, evenly spaced, the first at sample 0. The ones to listen to are higher.
 pub fn calibration_clicks(sample_rate: u32) -> Vec<f32> {
@@ -41,7 +41,15 @@ impl Sound for Vec<f32> {
 enum Voice {
     Click { accent: bool },
     Note { freq: f64, secs: f64 },
+    /// A string of a guitar, all of its samples.
+    String { samples: Vec<f32> },
 }
+
+/// Seconds from one string to the next when a chord is strummed.
+const STRUM_SECS: f64 = 0.014;
+/// How loud a string is, alone and in a chord: six together do not clip.
+const STRING_ALONE: f32 = 0.3;
+const STRING_IN_CHORD: f32 = 0.15;
 
 /// Clicks and notes that are mixed only when read. A lesson may last minutes: making all of its
 /// samples first would keep the learner waiting for the count-in.
@@ -77,6 +85,31 @@ impl Mix {
         }
     }
 
+    /// `score` with its notes played on a guitar where `plucked`, which has an entry for each of them. More than three of
+    /// these at once are strummed in the order they stand in.
+    pub fn plucked(score: &Score, plucked: &[bool], transport: &Transport, sample_rate: u32) -> Mix {
+        let mut mix = Mix::score(score, transport, sample_rate);
+        let is_note = |e: &&Event| matches!(e.kind, EventKind::Note { .. });
+        // The ticks of the notes; those of the strings alone tell how many are struck at once.
+        let ticks: Vec<u32> = score.events.iter().filter(is_note).map(|e| e.tick).collect();
+        let strings = |tick| ticks.iter().zip(plucked).filter(|&(&t, &p)| p && t == tick).count();
+        let notes = mix.voices.iter_mut().filter(|v| matches!(v.1, Voice::Note { .. }));
+        let mut before = (u32::MAX, 0);
+        for (((start, voice), &tick), _) in notes.zip(&ticks).zip(plucked).filter(|n| *n.1) {
+            let Voice::Note { freq, secs } = *voice else { unreachable!("only notes") };
+            let place = if before.0 == tick { before.1 + 1 } else { 0 };
+            before = (tick, place);
+            let chord = strings(tick) > 2;
+            if strings(tick) > 3 {
+                *start += (place as f64 * STRUM_SECS * sample_rate as f64) as usize;
+            }
+            let gain = if chord { STRING_IN_CHORD } else { STRING_ALONE };
+            let samples = pluck(freq, secs, sample_rate).into_iter().map(|s| s * gain).collect();
+            *voice = Voice::String { samples };
+        }
+        mix
+    }
+
     /// The count-in, then `lesson` with a click on every whole count.
     /// `clicks_only` leaves its notes out, to be read rather than echoed.
     pub fn lesson(lesson: &Lesson, bpm: f64, sample_rate: u32, clicks_only: bool) -> Mix {
@@ -87,14 +120,19 @@ impl Mix {
     pub fn hands(lesson: &Lesson, bpm: f64, sample_rate: u32, hands: &[Hand]) -> Mix {
         let meter = lesson.meter;
         let score = Score::of_hands(lesson, true, hands);
-        let mut mix = Mix::score(&score, &meter.transport(bpm, meter.count_in_secs(bpm)), sample_rate);
-        mix.voices.extend((0..meter.count_in()).map(|i| {
+        Mix::score(&score, &meter.transport(bpm, meter.count_in_secs(bpm)), sample_rate).with_count_in(meter, bpm)
+    }
+
+    /// With the clicks before a lesson, for which `self` left room.
+    pub(crate) fn with_count_in(mut self, meter: Meter, bpm: f64) -> Mix {
+        let sample_rate = self.sample_rate as f64;
+        self.voices.extend((0..meter.count_in()).map(|i| {
             // In 6/8 it sounds like a bar of the lesson; the 3 2 1 of the others has no accent.
             let accent = meter.is_compound() && meter.strong_count(meter.count_in() - i);
-            let at = (i as f64 * meter.click_secs(bpm) * sample_rate as f64) as usize;
+            let at = (i as f64 * meter.click_secs(bpm) * sample_rate) as usize;
             (at, Voice::Click { accent })
         }));
-        mix
+        self
     }
 
     /// All of it at once.
@@ -119,12 +157,14 @@ impl Sound for Mix {
             let len = match voice {
                 Voice::Click { .. } => self.normal.len(),
                 Voice::Note { secs, .. } => ((secs + RELEASE_SECS) * sr) as usize,
+                Voice::String { samples } => samples.len(),
             };
             for frame in first.max(*start)..end.min(start + len) {
                 let i = frame - start;
                 out[frame - first] += match voice {
                     Voice::Click { accent } => if *accent { self.accent[i] } else { self.normal[i] },
                     Voice::Note { freq, secs } => note_sample(*freq, i as f64 / sr, *secs),
+                    Voice::String { samples } => samples[i],
                 };
             }
         }
@@ -139,12 +179,22 @@ pub fn render(lesson: &Lesson, bpm: f64, sample_rate: u32, clicks_only: bool) ->
 /// Notes of `secs`, each with the place it starts at, counted in such notes. Two in the same place
 /// sound together. The last one comes last. `secs` is at least 0.3: `Transport` plays no faster.
 pub fn render_notes(notes: &[(u32, Pitch)], secs: f64, sample_rate: u32) -> Vec<f32> {
+    let (score, transport) = one_by_one(notes, secs);
+    Mix::score(&score, &transport, sample_rate).samples()
+}
+
+/// The same on a guitar.
+pub fn pluck_notes(notes: &[(u32, Pitch)], secs: f64, sample_rate: u32) -> Vec<f32> {
+    let (score, transport) = one_by_one(notes, secs);
+    Mix::plucked(&score, &vec![true; notes.len()], &transport, sample_rate).samples()
+}
+
+fn one_by_one(notes: &[(u32, Pitch)], secs: f64) -> (Score, Transport) {
     debug_assert!(secs >= 60.0 / MAX_BPM, "notes of {secs} s would sound slower than asked");
     let kind = |pitch: Pitch| EventKind::Note { pitch, ticks: TICKS_PER_QUARTER };
     let events = notes.iter().map(|&(at, p)| Event { tick: at * TICKS_PER_QUARTER, kind: kind(p) }).collect();
     let length_ticks = notes.last().map_or(0, |n| (n.0 + 1) * TICKS_PER_QUARTER);
-    let transport = Transport::new(60.0 / secs, TICKS_PER_QUARTER, 0.05);
-    Mix::score(&Score { events, length_ticks }, &transport, sample_rate).samples()
+    (Score { events, length_ticks }, Transport::new(60.0 / secs, TICKS_PER_QUARTER, 0.05))
 }
 
 #[cfg(test)]

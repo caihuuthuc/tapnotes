@@ -1,8 +1,8 @@
-//! The Lectures, in the order they are learned in.
+//! The Lectures, in the order they are learned in: here those of the piano, in `guitar` those of the guitar.
 
 use std::collections::HashMap;
 
-use super::{Lecture, Passage, Section, Sound, Strike, TEMPO, strikes};
+use super::{Example, Instrument, Lecture, Part, Passage, PianoPassage, Section, Sound, Strike, TEMPO, strikes};
 use crate::chords::{self, Chord, Kind};
 use crate::clock::TICKS_PER_QUARTER;
 use crate::intervals;
@@ -11,20 +11,21 @@ use crate::notation::{ledger_lines, step_offset};
 use crate::sheet::one_line;
 use crate::text::{self, parse_pitch};
 use crate::theory::{Note, key_alter};
-use crate::view::{self, Drawing, STAFF_WIDTH, Shape, StaffNote, Under, empty_staff_at, key_name, lecture_keyboard, line, offset_y, row, whole_note};
+use crate::view::{self, Drawing, STAFF_WIDTH, Shape, StaffNote, Under, empty_staff_at, key_name, lecture_keyboard, line, offset_y, row, whole_keyboard, whole_note};
 
 mod chord_kinds;
+mod guitar;
 mod harmony;
 mod rhythm;
 mod scales;
 mod scores;
 
 /// The parts of the course.
-const READING: &str = "Phần 1. Đọc nốt và nhịp";
-const SCALES: &str = "Phần 2. Gam và giọng";
-const CHORDS: &str = "Phần 3. Quãng và hợp âm";
-const HARMONY: &str = "Phần 4. Hoà âm";
-const SCORES: &str = "Phần 5. Đọc bản nhạc thật";
+const READING: Part = Part { number: 1, name: "Đọc nốt và nhịp" };
+const SCALES: Part = Part { number: 2, name: "Gam và giọng" };
+const CHORDS: Part = Part { number: 3, name: "Quãng và hợp âm" };
+const HARMONY: Part = Part { number: 4, name: "Hoà âm" };
+const SCORES: Part = Part { number: 5, name: "Đọc bản nhạc thật" };
 
 /// Notes as `Pitch::diatonic`: C4 to B4. The octave above is 7 more, the one below 7 less.
 const C: i32 = 28;
@@ -272,23 +273,29 @@ fn then((mut drawings, sound): Shown, (more, other): Shown) -> Shown {
 
 /// Without a keyboard among its drawings it gets one with the keys it is heard on.
 fn section(title: &'static str, text: &'static str, (mut drawings, sound): Shown) -> Section {
-    if let Some(sound) = &sound
-        && !drawings.iter().any(Drawing::is_keyboard)
-    {
+    let sound = sound.expect("a section is heard");
+    if !drawings.iter().any(Drawing::is_keyboard) {
         drawings.push(piano(&sound.pitches(), Under::Names));
     }
-    Section { title, text, drawings, sound }
+    Section { title, text, example: Example::new(drawings, sound), comparison: vec![], scale: None }
 }
 
 fn right(text: &'static str, notes: &str) -> Passage {
-    Passage::new(text, Hand::Right, strikes(notes))
+    PianoPassage::new(text, Hand::Right, strikes(notes)).into()
 }
 
 fn left(text: &'static str, notes: &str) -> Passage {
-    Passage::new(text, Hand::Left, strikes(notes))
+    PianoPassage::new(text, Hand::Left, strikes(notes)).into()
 }
 
-pub fn all() -> Vec<Lecture> {
+pub fn all(instrument: Instrument) -> Vec<Lecture> {
+    match instrument {
+        Instrument::Piano => piano_course(),
+        Instrument::Guitar => guitar::course(),
+    }
+}
+
+fn piano_course() -> Vec<Lecture> {
     vec![
         keys(),
         staves(),
@@ -323,18 +330,23 @@ fn keys() -> Lecture {
         part: READING,
         title: "Phím đàn và tên nốt",
         about: "Tìm nốt Đô và gọi tên các phím trắng",
+        summary: [
+            "Tìm Đô ở bên trái nhóm hai phím đen.",
+            "Đô giữa trên đàn 88 phím thường được ghi là C4.",
+            "Ở cả hai tay, ngón cái là 1 và ngón út là 5.",
+        ],
         sections: vec![
             section(
                 "Bên trái thấp, bên phải cao",
                 "Phím càng về bên phải kêu càng cao, càng về bên trái kêu càng thấp. \
-                 Bấm Nghe để nghe các phím trắng lần lượt từ trái sang phải. \
-                 Phím nào đang kêu thì phím đó có màu xanh đậm.",
+                 Bấm Nghe thử để nghe các phím trắng lần lượt từ trái sang phải. \
+                 Phím nào đang kêu thì phím đó có màu cam.",
                 (vec![piano(&[], Under::Nothing)], Some(Sound::melody(&whites(C - 7, 15)))),
             ),
             section(
                 "Nhóm hai và nhóm ba phím đen",
-                "Phím đen xếp thành nhóm hai phím rồi nhóm ba phím, lặp lại suốt cây đàn. \
-                 Hình đầu tô xanh một nhóm hai, hình sau tô xanh một nhóm ba. \
+                "Phím đen xếp thành nhóm hai phím rồi nhóm ba phím, lặp lại dọc bàn phím. Riêng đầu trái đàn 88 phím có một phím đen đứng lẻ. \
+                 Hình đầu tô màu một nhóm hai, hình sau tô màu một nhóm ba. \
                  Nhìn các nhóm này để biết mình đang ở đâu.",
                 {
                     let (two, three) = (pitches(&[(C, 1), (D, 1)]), pitches(&[(F, 1), (G, 1), (A, 1)]));
@@ -355,6 +367,15 @@ fn keys() -> Lecture {
                 "Nốt Đô nằm gần giữa cây đàn nhất gọi là Đô giữa. Người mới học bắt đầu từ đây. \
                  Từ một nốt Đô đến nốt Đô kế tiếp là một quãng 8: hai nốt nghe rất giống nhau, chỉ khác cao thấp.",
                 (vec![piano(&whites(C, 1), Under::Names)], Some(Sound::melody(&pitches(&[(C, 0), (C + 7, 0)])))),
+            ),
+            section(
+                "Đàn 88 phím",
+                "Đàn piano đầy đủ có 88 phím, đi từ nốt La thấp nhất đến nốt Đô cao nhất, trong đó có tám nốt Đô. \
+                 Để khỏi lẫn, người ta đánh số tám nốt ấy từ trái sang phải, C1 đến C8, vì C là tên chữ cái của Đô. \
+                 Đô giữa là C4, nốt Đô thứ tư tính từ bên trái. \
+                 Đàn ít phím hơn vẫn có Đô giữa, nhưng có thể không còn là nốt Đô thứ tư. \
+                 Vài hãng đàn và phần mềm ghi Đô giữa là C3, phím thì vẫn là phím đó.",
+                (vec![whole_keyboard()], Some(Sound::melody(&pitches(&[-3, -2, -1, 0, 1, 2, 3, 4].map(|octave| (C + 7 * octave, 0)))))),
             ),
         ],
         guide: vec![
@@ -386,6 +407,11 @@ fn staves() -> Lecture {
         part: READING,
         title: "Khuông nhạc và hai khoá",
         about: "Khoá Sol, khoá Fa và Đô giữa",
+        summary: [
+            "Đếm dòng và khe từ dưới lên.",
+            "Khoá Sol đánh dấu dòng 2, khoá Fa đánh dấu dòng 4.",
+            "Đô giữa có thể viết trên dòng kẻ phụ của cả hai khuông.",
+        ],
         sections: vec![
             section(
                 "Năm dòng kẻ, bốn khe",
@@ -477,6 +503,11 @@ fn lengths() -> Lecture {
         part: READING,
         title: "Độ dài nốt và phách",
         about: "Nốt tròn, trắng, đen, móc đơn và dấu lặng",
+        summary: [
+            "Trong nhịp 4/4, một nốt đen dài một phách.",
+            "Hai nốt trắng hoặc bốn nốt đen dài bằng một nốt tròn.",
+            "Khi gặp dấu lặng, nhấc tay và tiếp tục đếm.",
+        ],
         sections: vec![
             section(
                 "Phách và ô nhịp",
@@ -535,20 +566,37 @@ fn lengths() -> Lecture {
 }
 
 fn scale() -> Lecture {
+    let ascending = right(
+        "Đi hết gam: sau khi luồn, các ngón còn lại đi tiếp từ Fa đến Đô trên. \
+         Đánh chậm và đều, đừng để nghe ra chỗ luồn ngón.",
+        "C4=1 D4=2 E4=3 F4=1 G4=2 A4=3 B4=4 C5=5",
+    );
+    let half = on_its_own("E4 F4/2", "Nửa cung");
+    let whole = on_its_own("C4 D4/2", "Một cung");
+    let alone = |(drawings, sound): &Shown| Example::new(drawings.clone(), sound.clone().expect("it is heard"));
+    let comparison = vec![
+        ("Nửa cung", "Mi và Fa nằm sát nhau.", alone(&half)),
+        ("Một cung", "Giữa Đô và Rê có một phím đen.", alone(&whole)),
+    ];
     Lecture {
         id: "scale",
         part: SCALES,
         title: "Cung, nửa cung và gam Đô trưởng",
         about: "Nửa cung, dấu thăng, dấu giáng và gam đầu tiên",
+        summary: [
+            "Nửa cung là khoảng cách giữa hai phím liền nhau.",
+            "Một cung bằng hai nửa cung.",
+            "Dấu thăng nâng và dấu giáng hạ nốt một nửa cung.",
+        ],
         sections: vec![
-            section(
+            Section { comparison, ..section(
                 "Nửa cung và một cung",
                 "Nửa cung là bước nhỏ nhất, từ một phím đàn sang phím ngay cạnh, tính cả phím đen. \
                  Một cung bằng hai nửa cung. \
                  Giữa các phím trắng, chỉ Mi–Fa và Si–Đô là nửa cung, vì ở đó không có phím đen xen giữa. \
-                 Nghe nửa cung Mi–Fa trước, rồi một cung Đô–Rê.",
-                then(on_its_own("E4 F4/2", "Nửa cung"), on_its_own("C4 D4/2", "Một cung")),
-            ),
+                 Bấm Nghe thử ở từng hình để so sánh hai khoảng cách.",
+                then(half, whole),
+            ) },
             section(
                 "Dấu thăng và dấu giáng",
                 "Dấu thăng ♯ nâng nốt lên nửa cung, dấu giáng ♭ hạ nốt xuống nửa cung. \
@@ -561,14 +609,14 @@ fn scale() -> Lecture {
                     Some(Sound::melody(&pitches(&[(F, 0), (F, 1), (G, 0)]))),
                 ),
             ),
-            section(
+            Section { scale: Some(ascending.clone()), ..section(
                 "Gam Đô trưởng",
-                "Gam là các nốt xếp theo thứ tự, từ một nốt lên đến nốt cùng tên kế tiếp. \
+                "Chơi tám phím trắng từ Đô đến Đô để nghe gam Đô trưởng. \
                  Nốt mở đầu gọi là nốt chủ, gam mang tên nốt ấy. \
                  Gam trưởng nào cũng đi theo các bước 1, 1, ½, 1, 1, 1, ½ cung. \
-                 Bắt đầu từ Đô thì các bước ấy rơi đúng vào tám phím trắng.",
-                (vec![piano(&whites(C, 8), Under::Steps)], Some(Sound::melody(&whites(C, 8)))),
-            ),
+                 Lắng nghe hai bước ngắn nhất khi đi lên.",
+                (vec![piano(&whites(C, 8), Under::Steps)], Some(ascending.example().sound)),
+            ) },
         ],
         guide: vec![
             right(
@@ -579,13 +627,9 @@ fn scale() -> Lecture {
             right(
                 "Gam có tám nốt mà tay chỉ có năm ngón, nên phải luồn ngón cái. \
                  Đánh Đô, Rê, Mi bằng ngón 1, 2, 3, rồi đưa ngón cái luồn dưới ngón 3 sang Fa.",
-                "C4=1 D4=2 E4=3 F4=1/2",
+                "C4=1 D4=2 E4=3 F4=1",
             ),
-            right(
-                "Đi hết gam: sau khi luồn, các ngón còn lại đi tiếp từ Fa đến Đô trên. \
-                 Đánh chậm và đều, đừng để nghe ra chỗ luồn ngón.",
-                "C4=1 D4=2 E4=3 F4=1 G4=2 A4=3 B4=4 C5=5",
-            ),
+            ascending,
             right(
                 "Đi xuống với đúng các ngón ấy: đến Fa là ngón 1 thì vắt ngón 3 qua trên ngón cái sang Mi.",
                 "C5=5 B4=4 A4=3 G4=2 F4=1 E4=3 D4=2 C4=1",
@@ -605,6 +649,11 @@ fn the_intervals() -> Lecture {
         part: CHORDS,
         title: "Quãng",
         about: "Hai nốt cách nhau bao xa",
+        summary: [
+            "Đếm cả hai tên nốt đầu và cuối để gọi số quãng.",
+            "Đếm số bước nửa cung để so độ rộng.",
+            "Đô–Mi và Rê–Fa đều là quãng 3 nhưng rộng khác nhau.",
+        ],
         sections: vec![
             section(
                 "Đếm tên nốt",
@@ -667,6 +716,11 @@ fn triads() -> Lecture {
         part: CHORDS,
         title: "Hợp âm trưởng và hợp âm thứ",
         about: "Ba nốt vang lên cùng lúc",
+        summary: [
+            "Chồng hai quãng 3 để tạo hợp âm ba thể gốc.",
+            "Hợp âm trưởng có 4 rồi 3 nửa cung, hợp âm thứ có 3 rồi 4.",
+            "Giữ Đô và Sol, hạ Mi nửa cung để chuyển từ C sang Cm.",
+        ],
         sections: vec![
             section(
                 "Tên nốt bằng chữ cái",

@@ -5,6 +5,7 @@ pub mod chords;
 pub mod clock;
 pub mod ear;
 pub mod file;
+pub mod guitar;
 pub mod intervals;
 pub mod keys;
 pub mod lecture;

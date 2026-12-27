@@ -6,6 +6,7 @@ use std::fmt;
 use std::sync::{Arc, Mutex};
 
 use tapnotes_core::file::FileError;
+use tapnotes_core::guitar::Fret;
 use tapnotes_core::lesson::{Hand, Lesson, Meter};
 use tapnotes_core::lesson_page::{self, Count, SeenPages};
 use tapnotes_core::library::Library;
@@ -17,6 +18,7 @@ use tapnotes_core::view::{self, Bar, Drawing, Look, Note, Shape};
 #[cfg(target_os = "android")]
 mod android;
 mod ear;
+mod guitar;
 mod path;
 mod reading;
 mod session;
@@ -24,6 +26,10 @@ mod speaker;
 mod theory;
 
 pub use ear::{AnswerStaff, EarCard, EarTrainer};
+pub use guitar::{
+    GuitarCard, GuitarGuide, GuitarStored, GuitarTopic, GuitarTrainer, Strum, Strumming, guitar_picture, instrument_name,
+    load_instrument, next_guitar_step, place_name, strumming_picture,
+};
 pub use path::{Screen, Step, Stored, next_step};
 pub use reading::{Card, Level, Pass, Reader};
 pub use session::{Column, Frame, Report, Session};
@@ -40,8 +46,15 @@ pub enum Shape {
     Rect { x: f64, y: f64, w: f64, h: f64 },
     Dot { cx: f64, cy: f64, r: f64 },
     PianoKey { x: f64, y: f64, w: f64, h: f64, black: bool, on: bool, midi: i32 },
+    Fret { x: f64, y: f64, w: f64, h: f64, on: bool, at: Fret },
     Mark { cx: f64, cy: f64, r: f64 },
     Text { x: f64, y: f64, size: f64, text: String },
+}
+
+#[uniffi::remote(Record)]
+pub struct Fret {
+    pub string: u8,
+    pub fret: u8,
 }
 
 #[uniffi::remote(Record)]
@@ -260,7 +273,7 @@ impl Shelf {
     /// How many built-in lessons are passed.
     pub fn passed_label(&self) -> String {
         let library = self.library.lock().unwrap();
-        self.progress.lock().unwrap().passed_label(&library.builtins)
+        self.progress.lock().unwrap().passed_label(&library.builtins, "bài")
     }
 
     /// Where to go on once the lesson is passed; `None` at the end of the Path and for an imported lesson.

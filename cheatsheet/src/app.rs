@@ -38,16 +38,18 @@ pub enum Tab {
     Scales,
     Keys,
     Chords,
+    Guitar,
 }
 
 impl Tab {
     /// From left to right, each with the key that opens it.
-    const ALL: [(Tab, [&str; 2], Key); 5] = [
+    const ALL: [(Tab, [&str; 2], Key); 6] = [
         (Tab::Notes, ["Nốt", "Notes"], Key::Num1),
         (Tab::Intervals, ["Quãng", "Intervals"], Key::Num2),
         (Tab::Scales, ["Gam", "Scales"], Key::Num3),
         (Tab::Keys, ["Giọng", "Keys"], Key::Num4),
         (Tab::Chords, ["Hợp âm", "Chords"], Key::Num5),
+        (Tab::Guitar, ["Guitar", "Guitar"], Key::Num6),
     ];
 }
 
@@ -94,6 +96,7 @@ impl Cheatsheet {
             Tab::Intervals => Some(self.settings.intervals.sound()),
             Tab::Scales => Some(self.settings.scales.sound()),
             Tab::Chords => Some(self.settings.chords.sound()),
+            Tab::Guitar => Some(self.settings.guitar.sound()),
         }
     }
 
@@ -165,6 +168,8 @@ impl Cheatsheet {
     fn header(&mut self, ui: &mut Ui) {
         let lang = self.settings.lang;
         ui.horizontal(|ui| {
+            // Six tabs and three buttons in the narrowest window.
+            ui.spacing_mut().item_spacing.x = 1.0;
             for (tab, [vi, en], _) in Tab::ALL {
                 let open = self.guide.is_none() && self.settings.tab == tab;
                 if widgets::tab(ui, lang.pick(vi, en), open).clicked() {
@@ -255,6 +260,7 @@ impl Cheatsheet {
             Tab::Scales => self.scales(ui),
             Tab::Keys => self.keys_of(ui),
             Tab::Chords => self.chords(ui),
+            Tab::Guitar => self.guitar(ui),
         };
         self.player.keep(ui.ctx(), self.sound());
         ui.add_space(4.0);
@@ -394,7 +400,7 @@ mod tests {
             let ctx = egui::Context::default();
             look::configure(&ctx);
             let mut app = Cheatsheet::new(Settings::default(), PathBuf::new(), || HIDDEN.set(HIDDEN.get() + 1));
-            app.player = Player::new(|_| {
+            app.player = Player::new(|_, _| {
                 if BROKEN.get() {
                     return Err(AudioError::NoDevice);
                 }
@@ -645,9 +651,28 @@ mod tests {
     }
 
     #[test]
+    fn a_note_and_a_chord_are_looked_up_on_the_neck() {
+        let mut screen = Screen::new();
+        screen.press(Key::Num6);
+        assert!(screen.sees("Đô (C4)") && screen.sees("Dây 5, ngăn 3") && screen.sees("Dây 6, ngăn 8"));
+        screen.tap("C5");
+        assert!(screen.sees("Dây 2, ngăn 1") && !screen.sees("Dây 5, ngăn 3"));
+        screen.tap("Trưởng");
+        assert!(screen.sees("Đô trưởng (C)") && screen.sees("Có dây buông") && screen.sees("Chặn ngăn 3"));
+        assert!(!screen.sees("C5"));
+        // The tabs and the buttons beside them have room for each other.
+        for lang in [Lang::Vi, Lang::En] {
+            screen.app.settings.lang = lang;
+            screen.step(vec![]);
+            let guitar = screen.texts.iter().find(|t| t.0 == "Guitar").unwrap().1;
+            assert!(guitar.right() + 8.0 <= Settings::default().size.0 - 125.0, "{lang:?} {guitar:?}");
+        }
+    }
+
+    #[test]
     fn a_sound_starts_when_asked_for_and_goes_with_its_choice() {
         let mut screen = Screen::new();
-        for tab in [Key::Num1, Key::Num2, Key::Num3, Key::Num4, Key::Num5] {
+        for tab in [Key::Num1, Key::Num2, Key::Num3, Key::Num4, Key::Num5, Key::Num6] {
             screen.press(tab);
         }
         assert_eq!(STARTED.get(), 0);
@@ -669,7 +694,7 @@ mod tests {
             leave(&mut screen);
             assert_eq!(PLAYING.get(), 0, "{i}");
         }
-        for tab in [Key::Num2, Key::Num3] {
+        for tab in [Key::Num2, Key::Num3, Key::Num6] {
             screen.press(tab);
             let before = STARTED.get();
             screen.tap("Nghe");

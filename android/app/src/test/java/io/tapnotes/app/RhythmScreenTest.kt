@@ -274,8 +274,8 @@ class RhythmScreenTest {
 
     private fun result(passed: Boolean, bars: Int = 4): Report {
         val bar = state.shelf.bars(FIRST, 1u)[0]
-        val right = Column(listOf("Đúng 16/16"), listOf("0"), List(bars) { bar })
-        return Report(null, right, "Độ trễ", if (passed) "Đạt 100%" else "Chưa đạt 50%", passed)
+        val right = Column("Tay phải", listOf("Đúng 16/16"), listOf("0"), List(bars) { bar }, 84.0)
+        return Report(listOf(right), "Độ trễ", if (passed) "Đạt 100%" else "Chưa đạt 50%", passed)
     }
 
     /** A run of the lesson chosen that was passed, as `Runner` ends it. */

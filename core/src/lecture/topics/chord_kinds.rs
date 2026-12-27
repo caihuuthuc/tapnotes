@@ -20,6 +20,11 @@ pub fn qualities() -> Lecture {
         part: CHORDS,
         title: "Đủ các quãng và đảo quãng",
         about: "Đúng, trưởng, thứ, tăng, giảm",
+        summary: [
+            "Quãng trưởng rộng hơn quãng thứ cùng số một nửa cung.",
+            "Quãng 4 tăng và 5 giảm đều rộng sáu nửa cung.",
+            "Hai quãng đơn đảo nhau có tổng số bằng 9.",
+        ],
         sections: vec![
             section(
                 "Bốn quãng đúng",
@@ -105,6 +110,11 @@ pub fn more_triads() -> Lecture {
         part: CHORDS,
         title: "Hợp âm giảm, tăng, sus và thể đảo",
         about: "Những hợp âm ba nốt còn lại",
+        summary: [
+            "Hai quãng 3 thứ tạo hợp âm ba giảm, hai quãng 3 trưởng tạo hợp âm ba tăng.",
+            "Sus2 và sus4 thay nốt 3 bằng nốt 2 hoặc 4.",
+            "Nốt trầm nhất quyết định thể đảo.",
+        ],
         sections: vec![
             section(
                 "Giảm và tăng",
@@ -172,6 +182,11 @@ pub fn sevenths() -> Lecture {
         part: CHORDS,
         title: "Hợp âm bảy",
         about: "Bốn nốt, đầy và căng hơn",
+        summary: [
+            "Thêm quãng 7 tính từ gốc vào hợp âm ba để có hợp âm bảy.",
+            "Cmaj7 có Si, C7 có Si giáng.",
+            "Khi G7 về C, nghe Si lên Đô và Fa xuống Mi.",
+        ],
         sections: vec![
             section(
                 "Chồng thêm một quãng 3",

@@ -1,6 +1,7 @@
 mod app;
 mod audio;
 mod home;
+mod icon;
 mod lecture;
 mod picture;
 mod storage;

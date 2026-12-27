@@ -2,7 +2,7 @@
 
 use std::f64::consts::PI;
 
-use super::super::{Lecture, Passage, Sound};
+use super::super::{Lecture, Passage, PianoPassage, Sound};
 use super::{Shown, SCALES, compared, heard, left, lesson, music, piano, right, section, spelled, then, written};
 use crate::keys::Key;
 use crate::lesson::Hand;
@@ -14,7 +14,7 @@ const F_MAJOR: &str = "F4 G4 A4 Bb4 C5 D5 E5 F5";
 
 /// Music in 4/4 for the right hand, with its signs and naturals, and its fingers in order.
 fn signed(text: &'static str, score: &str, fingers: &[u8]) -> Passage {
-    Passage::of_rhythm(text, Hand::Right, lesson(4, score), fingers)
+    PianoPassage::of_rhythm(text, Hand::Right, lesson(4, score), fingers).into()
 }
 
 /// Two black keys, each with the two names it has.
@@ -45,6 +45,11 @@ pub fn accidentals() -> Lecture {
         part: SCALES,
         title: "Dấu hoá, dấu bình và nốt trùng âm",
         about: "Một dấu thăng có hiệu lực đến đâu",
+        summary: [
+            "Dấu hoá bất thường tác động trên cùng dòng hoặc khe đến hết ô, trừ khi có dấu khác thay thế.",
+            "Dấu bình đưa nốt về cao độ tự nhiên.",
+            "Fa thăng và Sol giáng cùng một phím trên đàn piano.",
+        ],
         sections: vec![
             section(
                 "Dấu hoá giữ đến hết ô nhịp",
@@ -107,6 +112,11 @@ pub fn major_keys() -> Lecture {
         part: SCALES,
         title: "Các gam trưởng và hoá biểu",
         about: "Từ nốt nào cũng dựng được gam trưởng",
+        summary: [
+            "Gam trưởng đi theo các bước 1, 1, ½, 1, 1, 1, ½ cung.",
+            "Hoá biểu áp dụng cho các nốt cùng tên ở mọi quãng tám.",
+            "Sol trưởng có Fa thăng, Fa trưởng có Si giáng.",
+        ],
         sections: vec![
             section(
                 "Gam Sol trưởng",
@@ -197,6 +207,11 @@ pub fn minor_scales() -> Lecture {
         part: SCALES,
         title: "Ba gam thứ và giọng song song",
         about: "Gam nghe tối hơn, và ba dạng của nó",
+        summary: [
+            "Gam thứ hoà thanh nâng bậc VII của gam thứ tự nhiên.",
+            "Gam thứ giai điệu cổ điển nâng VI và VII khi đi lên, thường trở về dạng tự nhiên khi đi xuống.",
+            "Giọng song song chung hoá biểu, giọng cùng tên chung âm chủ.",
+        ],
         sections: vec![
             section(
                 "Gam thứ tự nhiên",
@@ -226,7 +241,7 @@ pub fn minor_scales() -> Lecture {
                 "Đô trưởng và La thứ dùng chung bảy nốt, nên chung một hoá biểu. Hai giọng như vậy gọi là song song. \
                  Từ nốt chủ của giọng trưởng xuống một cung rưỡi là nốt chủ của giọng thứ song song. \
                  Sol trưởng song song với Mi thứ, cả hai có một dấu thăng. \
-                 Muốn biết bài ở giọng nào trong hai, hãy xem nốt cuối bài và nốt trầm nhất ở cuối.",
+                 Nốt cuối và bè trầm chỉ gợi ý, nên hãy nghe cả câu để tìm nốt tạo cảm giác trở về.",
                 compared([
                     ("G4", written(1, "G4", &["Sol trưởng"]), "Sol trưởng"),
                     ("E4", written(1, "E4", &["Mi thứ"]), "Mi thứ"),
@@ -311,6 +326,11 @@ pub fn fifths() -> Lecture {
         part: SCALES,
         title: "Vòng quãng 5",
         about: "Tấm bản đồ của mọi giọng",
+        summary: [
+            "Từ Đô đi theo chiều kim đồng hồ đến Sol rồi Rê.",
+            "Đi ngược từ Đô đến Fa rồi Si giáng.",
+            "Hai gam trưởng kề nhau trên vòng có sáu cao độ chung nếu bỏ qua quãng tám.",
+        ],
         sections: vec![
             section(
                 "Mỗi bước thêm một dấu thăng",
@@ -377,6 +397,11 @@ pub fn degrees() -> Lecture {
         part: SCALES,
         title: "Bậc trong giọng",
         about: "Vai trò của từng nốt trong gam",
+        summary: [
+            "Âm chủ là bậc I, hạ át là IV, át là V.",
+            "Âm dẫn nằm dưới âm chủ một nửa cung.",
+            "Khi dịch giai điệu sang giọng trưởng khác, giữ nguyên thứ tự bậc.",
+        ],
         sections: vec![
             section(
                 "Bảy bậc",

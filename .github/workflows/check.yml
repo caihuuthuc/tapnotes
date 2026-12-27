@@ -30,3 +30,22 @@ jobs:
       - run: rustup target add aarch64-linux-android wasm32-unknown-unknown
       - run: cargo install cargo-ndk --version 4.1.2 --locked
       - run: powershell -ExecutionPolicy Bypass -File scripts/check.ps1 -Android
+      - if: success() || failure()
+        run: powershell -ExecutionPolicy Bypass -File scripts/update-icons.ps1 -Check
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - run: cargo install trunk --version 0.22.2 --locked
+      - run: powershell -ExecutionPolicy Bypass -File scripts/test-web.ps1
+        env:
+          TAPNOTES_SCREENSHOTS: target/web-check
+      - uses: actions/upload-artifact@v4
+        # Also after a pass: the reviewer compares them with docs/design/web-current.png
+        if: success() || failure()
+        with:
+          name: web-check-screenshots
+          path: target/web-check/
+          if-no-files-found: ignore

@@ -4,9 +4,12 @@ use std::cell::RefCell;
 use std::time::Duration;
 
 use leptos::prelude::*;
-use tapnotes_core::lecture::{Held, Sound};
+use crate::icon::{self, icon};
+use crate::storage;
+use tapnotes_core::lecture::{Example, LISTEN, Place, Playback, Player, SPEEDS, STOP};
+use tapnotes_core::view::Spot;
 use wasm_bindgen::JsValue;
-use web_sys::{AudioBufferSourceNode, AudioContext};
+use web_sys::{AudioBufferSourceNode, AudioContext, GainNode};
 
 thread_local! {
     /// One per page: browsers limit how many may exist.
@@ -37,35 +40,33 @@ fn play_when_silenced() {
 /// How often it is looked up which keys are down, and whether the sound is over.
 const LOOK_EVERY: Duration = Duration::from_millis(25);
 
-/// Starts `sound` and gives its source, its length in seconds, and what tells how many of them were heard.
+/// Starts `playback` and gives its source, its length in seconds, and what tells how many of them were heard.
 /// Must be called straight from a click handler: iOS only unlocks audio there.
-fn start(sound: &Sound) -> Result<(AudioBufferSourceNode, f64, impl Fn() -> f64 + 'static), JsValue> {
+fn start(playback: &Playback, repeat: bool, volume: f32) -> Result<(AudioBufferSourceNode, GainNode, f64, impl Fn() -> f64 + 'static), JsValue> {
     let ctx = context()?;
     let _ = ctx.resume()?;
-    let samples = sound.samples(ctx.sample_rate() as u32);
+    let samples = playback.samples(ctx.sample_rate() as u32);
     let buffer = ctx.create_buffer(1, samples.len() as u32, ctx.sample_rate())?;
     buffer.copy_to_channel(&samples, 0)?;
     let source = ctx.create_buffer_source()?;
+    source.set_loop(repeat);
     source.set_buffer(Some(&buffer));
-    source.connect_with_audio_node(&ctx.destination())?;
+    let gain = ctx.create_gain()?;
+    gain.gain().set_value(volume);
+    source.connect_with_audio_node(&gain)?;
+    gain.connect_with_audio_node(&ctx.destination())?;
     source.start()?;
     let from = ctx.current_time();
     // Not in web-sys. A Bluetooth speaker may be a quarter of a second behind; it is known only once sound is out.
     let latency = |ctx: &AudioContext| {
         js_sys::Reflect::get(ctx, &"outputLatency".into()).ok().and_then(|l| l.as_f64()).unwrap_or(0.0)
     };
-    Ok((source, buffer.duration(), move || ctx.current_time() - from - latency(&ctx)))
-}
-
-/// Which `Nghe` of a page a sound belongs to.
-#[derive(Clone, Copy, PartialEq)]
-pub enum Place {
-    Section(usize),
-    Passage(usize),
+    Ok((source, gain, buffer.duration(), move || ctx.current_time() - from - latency(&ctx)))
 }
 
 struct Playing {
     source: AudioBufferSourceNode,
+    gain: GainNode,
     /// Shows the keys and waits for the end.
     timer: Option<IntervalHandle>,
 }
@@ -73,19 +74,24 @@ struct Playing {
 /// What sounds on a page. It stops when the page is gone.
 #[derive(Clone, Copy)]
 pub struct Speaker {
-    at: RwSignal<Option<Place>>,
-    /// The keys that are down in what sounds.
-    held: RwSignal<Held>,
+    player: RwSignal<Player>,
+    volume: RwSignal<f32>,
+    elapsed: RwSignal<(f64, f64)>,
+    /// The keys that are down in what sounds, each with the drawing it is on.
+    lit: RwSignal<Vec<(usize, Spot)>>,
     /// The last sound could not be played.
     failed: RwSignal<bool>,
     playing: StoredValue<Option<Playing>, LocalStorage>,
 }
 
 impl Speaker {
-    pub fn new() -> Speaker {
+    /// `volume` is that of the whole app.
+    pub fn new(volume: RwSignal<f32>) -> Speaker {
         let speaker = Speaker {
-            at: RwSignal::new(None),
-            held: RwSignal::default(),
+            player: RwSignal::default(),
+            volume,
+            elapsed: RwSignal::default(),
+            lit: RwSignal::default(),
             failed: RwSignal::new(false),
             playing: StoredValue::new_local(None),
         };
@@ -105,57 +111,102 @@ impl Speaker {
     }
 
     pub fn stop(self) {
+        self.change(Player::stop);
+    }
+
+    /// The keys that are down in the sound of `place`, each with the drawing it is on.
+    pub fn lit(self, place: Place) -> Vec<(usize, Spot)> {
+        if self.player.with(|p| p.place() == Some(place)) { self.lit.get() } else { Vec::new() }
+    }
+
+    pub fn key(self, place: Place, example: &Example, drawing: usize, key: Spot) {
+        self.change(|p| p.tap(place, example, drawing, key));
+    }
+
+    /// Makes heard what `change` makes of the player, when it says that this is something else now.
+    fn change(self, change: impl FnOnce(&mut Player) -> bool) {
+        if !self.player.try_update(change).unwrap_or(false) {
+            return;
+        }
         self.silence();
-        self.at.set(None);
-        self.held.set(Held::default());
-    }
-
-    /// The keys that are down in the sound of `place`.
-    pub fn held(self, place: Place) -> Held {
-        if self.at.get() == Some(place) { self.held.get() } else { Held::default() }
-    }
-
-    fn play(self, place: Place, sound: &Sound) {
-        self.stop();
-        let Ok((source, secs, passed)) = start(sound) else {
+        self.lit.set(Vec::new());
+        let playing = self.player.with_untracked(|p| p.playing().map(|(playback, repeat)| (playback.clone(), repeat)));
+        let Some((playback, repeat)) = playing else { return };
+        let Ok((source, gain, secs, passed)) = start(&playback, repeat, self.volume.get_untracked()) else {
             self.failed.set(true);
+            self.stop();
             return;
         };
         self.failed.set(false);
-        let sound = sound.clone();
+        self.elapsed.set((0.0, secs));
         let look = move || {
             let now = passed();
-            if now >= secs {
+            if now >= secs && !repeat {
                 self.stop();
                 return;
             }
-            let held = sound.held_at(now);
-            if self.held.with_untracked(|h| *h != held) {
-                self.held.set(held);
+            let now = now.max(0.0) % secs;
+            self.elapsed.set((now, secs));
+            let lit = playback.lit(now);
+            if self.lit.with_untracked(|l| *l != lit) {
+                self.lit.set(lit);
             }
         };
         let timer = set_interval_with_handle(look, LOOK_EVERY).ok();
-        self.playing.set_value(Some(Playing { source, timer }));
-        self.at.set(Some(place));
+        self.playing.set_value(Some(Playing { source, gain, timer }));
     }
 
-    /// The button that plays `sound`, and stops it while it sounds.
-    pub fn button(self, place: Place, sound: Sound) -> impl IntoView {
-        let sounding = move || self.at.get() == Some(place);
-        let press = move |_| {
-            if self.at.get_untracked() == Some(place) { self.stop() } else { self.play(place, &sound) }
-        };
+    /// The button that plays `example`, and stops it while it sounds.
+    pub fn button(self, place: Place, example: Example) -> impl IntoView {
+        let sounding = move || self.player.with(|p| p.plays(place));
+        let example = StoredValue::new(example);
+        let press = move |_| example.with_value(|e| self.change(|p| p.press(place, e)));
         view! {
-            <button class="listen" class:sounding=sounding on:click=press>
-                {move || if sounding() { "■ Dừng" } else { "▶ Nghe" }}
-            </button>
+            <div class="player">
+                <button class="listen" on:click=press>
+                    <span><svg width="24" height="24" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
+                        <path d=move || if sounding() { "M5 5h14v14H5Z" } else { "M6 3L21 12 6 21Z" }/>
+                    </svg></span>
+                    {move || if sounding() { STOP } else { LISTEN }}
+                </button>
+                <progress aria-label="Tiến độ phát" max="1" value=move || {
+                    if !sounding() { return 0.0; }
+                    let (now, duration) = self.elapsed.get();
+                    now / duration
+                }/>
+                <select aria-label="Tốc độ phát" prop:value=move || self.player.with(Player::speed).to_string()
+                    on:change=move |ev| {
+                        let speed = event_target_value(&ev).parse().unwrap_or(1.0);
+                        self.change(|p| p.set_speed(speed));
+                    }>
+                    {SPEEDS.map(|(speed, label)| view! {
+                        <option value=speed.to_string() selected=self.player.with_untracked(Player::speed) == speed>{label}</option>
+                    }).collect_view()}
+                </select>
+                <button aria-pressed=move || self.player.with(Player::repeat).to_string() on:click=move |_| {
+                    self.change(Player::toggle_repeat);
+                } aria-label="Lặp">{icon(icon::REPEAT)}</button>
+                <label class="volume">
+                    {icon("M3 9h4l5-5v16l-5-5H3ZM16 8q4 4 0 8M19 5q7 7 0 14")}
+                    <input type="range" min="0" max="1" step="0.01" aria-label="Âm lượng"
+                        prop:value=move || self.volume.get().to_string()
+                        on:input=move |ev| {
+                            let volume = event_target_value(&ev).parse().unwrap_or(1.0);
+                            self.volume.set(volume);
+                            storage::set_volume(volume);
+                            self.playing.with_value(|p| {
+                                if let Some(p) = p { p.gain.gain().set_value(volume); }
+                            });
+                        }/>
+                </label>
+            </div>
         }
     }
 
     pub fn notice(self) -> impl IntoView {
         move || {
             self.failed.get().then(|| view! {
-                <p class="notice" role="alert">"Máy không phát được tiếng. Kiểm tra loa hoặc tai nghe rồi bấm Nghe lại."</p>
+                <p class="notice" role="alert">{format!("Máy không phát được tiếng. Kiểm tra loa hoặc tai nghe rồi bấm {LISTEN} một lần nữa.")}</p>
             })
         }
     }

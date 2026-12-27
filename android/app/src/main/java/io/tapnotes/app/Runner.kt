@@ -35,6 +35,9 @@ class Runner(private val state: AppState, private val session: SessionInterface 
         private set
     private var bpm = 0
 
+    /** The strumming pattern that runs; `null` for a lesson. */
+    private var pattern: String? = null
+
     /** When the lesson was started, until its count-in shows. */
     private var startedAt: Long? = null
     var calibration by mutableStateOf<Calibration?>(null)
@@ -50,12 +53,22 @@ class Runner(private val state: AppState, private val session: SessionInterface 
         val pressed = SystemClock.uptimeMillis()
         startedAt = pressed
         report = null
+        pattern = null
         bpm = state.bpm
         began(
             session.start(state.shelf, state.lesson, bpm.toUInt(), state.only?.toUInt(), state.clicksOnly)
         )
         // `phone.py start` reads this line and the one in `frame`.
         Log.i(LOG, "${state.lesson}: session.start took ${SystemClock.uptimeMillis() - pressed} ms")
+    }
+
+    /** Runs a strumming pattern, once. */
+    fun strum(name: String, bpm: Int) {
+        stop()
+        report = null
+        pattern = name
+        this.bpm = bpm
+        began(session.strum(name, bpm.toUInt(), state.clicksOnly))
     }
 
     /** Starts the read-through of a piece with the clicks, and with its `notes` to listen to it. */
@@ -113,8 +126,10 @@ class Runner(private val state: AppState, private val session: SessionInterface 
             }
             is Frame.Done -> {
                 stop()
-                if (f.report.passed && !state.pass(bpm)) error = "Không lưu được tiến độ trên máy này"
-                if (state.looping) playLesson()
+                val strummed = pattern
+                fun keep() = if (strummed == null) state.pass(bpm) else state.passStrum(strummed, bpm)
+                if (f.report.passed && !keep()) error = "Không lưu được tiến độ trên máy này"
+                if (state.looping && strummed == null) playLesson()
                 // Not running if there is no loop, or no sound for it.
                 if (running) last = f.report else report = f.report
             }

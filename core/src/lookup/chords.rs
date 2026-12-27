@@ -11,13 +11,13 @@ use crate::notation::{bottom_line, step_offset};
 use crate::theory::{Note, pitch};
 use crate::view::{STAFF_Y, chord, empty_staff_at};
 
-const KINDS: [Kind; 5] = [Kind::Major, Kind::Minor, Kind::Diminished, Kind::Augmented, Kind::Seventh];
+pub(super) const KINDS: [Kind; 5] = [Kind::Major, Kind::Minor, Kind::Diminished, Kind::Augmented, Kind::Seventh];
 
 /// `INVERSION_NAMES` in English.
 const INVERSIONS_EN: [&str; 3] = ["Root position", "1st inversion", "2nd inversion"];
 
 /// "Minor".
-fn kind_name(kind: Kind, lang: Lang) -> &'static str {
+pub(super) fn kind_name(kind: Kind, lang: Lang) -> &'static str {
     let en = match kind {
         Kind::Major => "Major",
         Kind::Minor => "Minor",

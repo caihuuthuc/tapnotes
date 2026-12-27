@@ -192,7 +192,12 @@ impl SeenPages {
 
 /// Whether to remind of calibrating before `lesson` opens. `reminded` is whether that was done.
 pub fn reminds(library: &Library, lesson: &Lesson, progress: &Progress, calibrated: bool, reminded: bool) -> bool {
-    lesson.name == library.first(false).name && !calibrated && !reminded && !progress.any()
+    lesson.name == library.first(false).name && reminds_to_calibrate(progress, calibrated, reminded)
+}
+
+/// The same where nothing comes before another, as with strumming patterns.
+pub fn reminds_to_calibrate(progress: &Progress, calibrated: bool, reminded: bool) -> bool {
+    !calibrated && !reminded && !progress.any()
 }
 
 #[cfg(test)]

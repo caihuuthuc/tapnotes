@@ -20,7 +20,7 @@ const HELP: [Part; 3] = [
         "Phím tắt",
         &[
             ("Ctrl+Alt+N", "hiện hoặc ẩn bảng tra, bấm được từ mọi chương trình."),
-            ("1 đến 5", "mở từng tab, từ trái sang phải."),
+            ("1 đến 6", "mở từng tab, từ trái sang phải."),
             ("Esc", "đóng trang này, hoặc ẩn bảng tra."),
         ],
     ),
@@ -38,7 +38,7 @@ const HELP: [Part; 3] = [
         &[
             ("Nốt", "rê chuột lên nốt để xem nhanh, bấm để giữ lại."),
             ("C4", "chữ là tên nốt, số là quãng tám. C4 là Đô giữa."),
-            ("Nút mờ", "không ghép được với các lựa chọn khác, vì sẽ cần dấu hoá kép hoặc quá bốn dấu ở hoá biểu."),
+            ("Nút mờ", "không ghép được với các lựa chọn khác, vì sẽ cần dấu hoá kép, quá bốn dấu ở hoá biểu, hoặc không có trên cần đàn."),
             ("Giọng", "bấm một hợp âm để mở nó ở tab Hợp âm."),
             ("Nghe", "phát những nốt đang hiện. Chọn thứ khác thì tiếng dừng."),
         ],
@@ -50,7 +50,7 @@ const HELP_EN: [Part; 3] = [
         "Shortcuts",
         &[
             ("Ctrl+Alt+N", "shows or hides the Cheatsheet, from any program."),
-            ("1 to 5", "open the tabs, from left to right."),
+            ("1 to 6", "open the tabs, from left to right."),
             ("Esc", "closes this page, or hides the Cheatsheet."),
         ],
     ),
@@ -68,7 +68,7 @@ const HELP_EN: [Part; 3] = [
         &[
             ("Notes", "point at a note for a quick look, click to keep it."),
             ("C4", "the letter is the note, the number its octave. C4 is middle C."),
-            ("Faded buttons", "do not go with the other choices: they would need a double sharp or flat, or more than four signs in the key."),
+            ("Faded buttons", "do not go with the other choices: they would need a double sharp or flat or more than four signs in the key, or are not on the neck."),
             ("Keys", "click a chord to open it in Chords."),
             ("Listen", "plays the notes that are shown. Another choice stops the sound."),
         ],

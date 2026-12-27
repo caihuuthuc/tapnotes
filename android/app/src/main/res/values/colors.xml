@@ -1,5 +1,5 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <!-- The dark ground of web/icons/icon-512.png. -->
-    <color name="ic_launcher_background">#04383F</color>
+    <!-- Paper behind the transparent TapNotes mascot. -->
+    <color name="ic_launcher_background">#FBF8F1</color>
 </resources>

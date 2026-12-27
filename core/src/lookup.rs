@@ -1,5 +1,5 @@
-//! The Cheatsheet (bảng tra): the learner chooses something and sees it on the staff, on a piano and
-//! in words. Each tab has its choices in a struct of its own, which also says what they show.
+//! The Cheatsheet (bảng tra): the learner chooses something and sees it on the staff, on a piano or
+//! the neck of a guitar, and in words. Each tab has its choices in a struct of its own, which also says what they show.
 
 use serde::{Deserialize, Serialize};
 
@@ -8,12 +8,14 @@ use crate::theory::{Note, letter, note_name, pitch};
 use crate::view::Shape;
 
 mod chords;
+mod guitar;
 mod intervals;
 mod keys;
 mod notes;
 mod scales;
 
 pub use chords::Chords;
+pub use guitar::Guitar;
 pub use intervals::Intervals;
 pub use keys::{Degree, KeyCard, Keys};
 pub use notes::{Found, Notes};
@@ -260,6 +262,7 @@ mod tests {
                 let half = text.chars().count() as f64 * size * 0.28;
                 [x - half, y - size * 0.75, x + half, y + size * 0.2]
             }
+            Shape::Fret { x, y, w, h, .. } => [*x, *y, x + w, y + h],
             Shape::Stroke { .. } => panic!("not used in the Cheatsheet"),
         }
     }
@@ -282,14 +285,18 @@ mod tests {
         words(picture).into_iter().map(|w| w.0).filter(|w| is_symbol(w)).collect()
     }
 
-    /// Everything stays inside, and words stand on no other words, head, sign or line.
-    pub(super) fn check(picture: &Picture, what: &str) {
-        let shapes: Vec<_> = picture.parts.iter().flat_map(|p| &p.shapes).collect();
-        for shape in &shapes {
+    pub(super) fn check_inside(picture: &Picture, what: &str) {
+        for shape in picture.parts.iter().flat_map(|p| &p.shapes) {
             let [l, t, r, b] = room(shape);
             let inside = l >= -0.01 && t >= -0.01 && r <= picture.width + 0.01 && b <= picture.height + 0.01;
             assert!(inside, "{what}: {shape:?} in {} × {}", picture.width, picture.height);
         }
+    }
+
+    /// Everything stays inside, and words stand on no other words, head, sign or line.
+    pub(super) fn check(picture: &Picture, what: &str) {
+        check_inside(picture, what);
+        let shapes: Vec<_> = picture.parts.iter().flat_map(|p| &p.shapes).collect();
         let words: Vec<_> = shapes.iter().filter(|s| matches!(s, Shape::Text { .. })).collect();
         for (i, a) in words.iter().enumerate() {
             for b in &words[i + 1..] {

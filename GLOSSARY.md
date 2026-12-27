@@ -37,15 +37,60 @@ One go at a piece in **Sight-reading**, from the count-in to the last bar, with 
 _Avoid_: **Run**, which is tapped and scored
 
 **Lecture** (bài giảng):
-Teaches one topic of music theory from the beginning, without questions or a score. It is made of sections (mục), one thought each, and a **Piano guide**. **Lectures** come in one order of their own, grouped in parts (phần), and are not on the **Path**.
+Teaches one topic from the beginning, without questions or a score. It is made of sections (mục), one thought each, a **Piano guide** or **Guitar guide**, and a summary (tóm tắt) of the main ideas. The piano and the guitar have a course (giáo trình) of **Lectures** each, in an order of its own, grouped in parts (phần) and not on the **Path**. Music theory is taught in the piano course, which the guitar course points to.
 _Avoid_: Lesson, which is a piece to tap; using it for a **Lesson page** or an explanation page
 
 **Piano guide** (hướng dẫn tập đàn):
 The part of a **Lecture** that shows how to play what it taught on a piano: which keys, which fingers, in what order. It goes by passages (đoạn), a few notes for one hand each. The app listens to nothing and gives no score.
 _Avoid_: Thực hành, which is **Practice**
 
+**Guitar guide** (hướng dẫn tập guitar):
+The same for a guitar: which string, which **Fret**, which fingers. A passage is written notes or strummed chords.
+_Avoid_: Thực hành, which is **Practice**
+
+**Neck** (cần đàn):
+The part of a guitar the left hand presses. Six strings (dây) go along it: string 1 is the thinnest and highest, string 6 the thickest and lowest. It is drawn with the head on the left and string 1 on top.
+_Avoid_: Keyboard, fretboard
+
+**Fret** (ngăn):
+A place on the **Neck** between two of its metal bars, counted from the head. Each is a half step higher than the one before; an open string (dây buông) is fret 0.
+_Avoid_: Phím, which is a key of a piano
+
+**Position** (thế):
+Where the left hand stands on the **Neck**, named after the **Fret** of the first finger: thế một, thế năm.
+_Avoid_: **Chord shape**, which is what the fingers press
+
+**Chord shape** (thế bấm):
+The strings and **Frets** a chord is played at, with a finger for each. A chord has several. Its picture is a chord diagram (hình thế bấm).
+_Avoid_: Calling it the chord, which is its notes wherever they are played
+
+**Spot** (chỗ):
+Where an instrument is pressed to sound: a key of a piano, or a string at a **Fret**. On the **Neck** the learner reads and sees a place (chỗ bấm), and a note has several.
+
+**Barre** (chặn):
+One finger pressing several strings at the same **Fret**, so that a **Chord shape** can stand anywhere on the **Neck**.
+
+**Tab**:
+Six lines for the strings with the number of the **Fret** on them, string 1 on top. It is shown under the staff when the learner asks for it.
+_Avoid_: Using it for the staff
+
+**Strumming** (quạt dây):
+Brushing across the strings of a **Chord shape** in one stroke, down or up. Picking (rải) sounds them one after the other, with the thumb p and the fingers i, m and a.
+_Avoid_: Using one word for both
+
+**Strumming pattern** (kiểu quạt):
+The strokes of one bar, repeated. As an exercise it is tapped with one hand and scored as a **Run**; the app cannot tell a stroke down from one up.
+_Avoid_: Calling it a lesson, which is a piece to tap with two hands
+
+**Capo**:
+A clamp across all strings at one **Fret**. **Chord shapes** are counted from it, so the same shape sounds higher.
+
+**Written pitch**:
+The pitch a guitar note has on the staff. It sounds an octave lower.
+_Avoid_: Saying pitch alone where the two differ
+
 **Cheatsheet** (bảng tra):
-Where the learner looks up a note on the staff, an **Interval**, a **Scale**, a **Key** or a **Chord**: they choose one and see it. It asks no questions, gives no score and does not teach from the beginning.
+Where the learner looks up a note on the staff, an **Interval**, a **Scale**, a **Key**, a **Chord** or a place on the **Neck**: they choose one and see it. It asks no questions, gives no score and does not teach from the beginning.
 _Avoid_: **Lecture**, which teaches a topic from the beginning
 
 **Calibration**:
@@ -68,14 +113,14 @@ One step of an exercise, passed by collecting points. Levels are numbered 1, 2, 
 _Avoid_: Bậc, which is a **Degree**
 
 **Path** (lộ trình):
-The one order in which the app advises a beginner to learn, across the exercises: their **Levels** and the **Built-in lessons**. It never locks: what is not due yet still opens.
+The one order in which the app advises a beginner to learn, across the exercises: their **Levels**, the **Built-in lessons** and the **Strumming patterns**. The piano and the guitar have one each, and what is passed on one does not count on the other. It never locks: what is not due yet still opens.
 _Avoid_: Mở khoá, khoá cấp
 
 **Stage** (chặng):
-One of the seven parts of the **Path**, taken in order. Exercises that share a stage do not wait for each other.
+One of the parts of a **Path**, seven for the piano and six for the guitar, taken in order. Exercises that share a stage do not wait for each other.
 
 **Step** (bước):
-One item of the **Path**: a **Level** of an exercise or a **Built-in lesson**. `Học tiếp` opens the first one not passed yet.
+One item of the **Path**: a **Level** of an exercise, a **Built-in lesson** or a **Strumming pattern**. `Học tiếp` opens the first one not passed yet.
 _Avoid_: Using it for a **Half step** or **whole step**, always written with its first word, or for the letter of a note, which only the code calls a step
 
 **Early** (chưa tới lượt):

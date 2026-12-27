@@ -230,8 +230,8 @@ fun Heading(back: String, title: String, onBack: () -> Unit) {
 @Composable
 fun ColumnScope.Levels(levels: List<Level>, current: Int, onPick: (Int) -> Unit) {
     BoxWithConstraints(Modifier.weight(1f, fill = false).heightIn(max = 400.dp).widthIn(max = 720.dp)) {
-        // Two rows, so that ten levels are as high as eight.
-        val columns = maxOf(4, (levels.size + 1) / 2)
+        // Two rows, so that ten levels are as high as eight. More would be too narrow to read.
+        val columns = if (levels.size > 10) 4 else maxOf(4, (levels.size + 1) / 2)
         val rows = levels.withIndex().chunked(columns)
         // They fill the height. Large text makes them higher, and then the list scrolls.
         val height = (maxHeight - 10.dp * (rows.size - 1)) / rows.size

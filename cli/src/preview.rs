@@ -41,7 +41,7 @@ fn element(shape: &Shape) -> String {
         Shape::Text { x, y, size, text } => {
             format!("<text x='{x}' y='{y}' font-size='{size}' font-family='Roboto,Segoe UI,Arial' text-anchor='middle'>{text}</text>")
         }
-        Shape::PianoKey { .. } | Shape::Mark { .. } => unreachable!("no piano on a sheet"),
+        Shape::PianoKey { .. } | Shape::Fret { .. } | Shape::Mark { .. } => unreachable!("no instrument on a sheet"),
     }
 }
 
